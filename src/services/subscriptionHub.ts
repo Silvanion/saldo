@@ -1,5 +1,6 @@
 import { Profile, Payment, RecurringRule, SupportedCurrency } from "../types";
 import { roundCurrency, getLocalDateIso } from "../utils";
+import { convertAmountToCurrency } from "./currencyService";
 
 export type FixedCostType = "subscription" | "fixed_bill" | "recurring_cost";
 
@@ -72,7 +73,7 @@ export function classifyFixedCostType(name: string, category?: string): FixedCos
   return "recurring_cost";
 }
 
-function calculateNormalizedAmounts(amount: number, frequency: FixedCostItem["frequency"]) {
+export function normalizeRecurringAmounts(amount: number, frequency: FixedCostItem["frequency"]) {
   const amt = Math.max(0, amount);
   switch (frequency) {
     case "weekly":
@@ -143,10 +144,12 @@ export function detectFixedCostItems(
 
     processedRuleIds.add(rule.id);
     const normName = (rule.name || "").toLowerCase().trim();
-    if (normName) processedNames.add(normName);
+    const ruleCurrency = rule.currency || profileCurrency;
+    const duplicateKey = `${normName}_${roundCurrency(convertAmountToCurrency(amount, ruleCurrency, profileCurrency))}`;
+    if (normName) processedNames.add(duplicateKey);
 
     const freq = rule.frequency || "monthly";
-    const { monthlyAmount, yearlyAmount } = calculateNormalizedAmounts(amount, freq);
+    const { monthlyAmount, yearlyAmount } = normalizeRecurringAmounts(amount, freq);
     const nextDueDate = rule.nextDueDate || todayStr;
     const type = classifyFixedCostType(rule.name, rule.category);
 
@@ -165,7 +168,7 @@ export function detectFixedCostItems(
       status: getItemDueStatus(nextDueDate, false, todayStr),
       paidBy: rule.paidBy,
       splitMode: rule.splitMode,
-      currency: rule.currency || profileCurrency,
+      currency: ruleCurrency,
     });
   }
 
@@ -192,14 +195,15 @@ export function detectFixedCostItems(
     }
 
     // Deduplicate if we already have an item with the same name and amount
-    const duplicateKey = `${normName}_${roundCurrency(amount)}`;
+    const paymentCurrency = p.currency || profileCurrency;
+    const duplicateKey = `${normName}_${roundCurrency(convertAmountToCurrency(amount, paymentCurrency, profileCurrency))}`;
     if (processedNames.has(duplicateKey)) {
       continue;
     }
     processedNames.add(duplicateKey);
 
     const freq: FixedCostItem["frequency"] = "monthly";
-    const { monthlyAmount, yearlyAmount } = calculateNormalizedAmounts(amount, freq);
+    const { monthlyAmount, yearlyAmount } = normalizeRecurringAmounts(amount, freq);
     const nextDueDate = p.dueDate || todayStr;
     const isPaid = p.status === "Opłacono";
 
@@ -218,7 +222,7 @@ export function detectFixedCostItems(
       status: getItemDueStatus(nextDueDate, isPaid, todayStr),
       paidBy: p.paidBy,
       splitMode: p.splitMode,
-      currency: p.currency || profileCurrency,
+      currency: paymentCurrency,
     });
   }
 
@@ -232,7 +236,10 @@ export function detectFixedCostItems(
   });
 }
 
-export function summarizeFixedCosts(items: FixedCostItem[]): FixedCostSummary {
+export function summarizeFixedCosts(
+  items: FixedCostItem[],
+  targetCurrency?: SupportedCurrency
+): FixedCostSummary {
   let monthlyTotal = 0;
   let yearlyTotal = 0;
   let subscriptionsCount = 0;
@@ -240,8 +247,12 @@ export function summarizeFixedCosts(items: FixedCostItem[]): FixedCostSummary {
   let otherCount = 0;
 
   for (const item of items) {
-    monthlyTotal += item.monthlyAmount;
-    yearlyTotal += item.yearlyAmount;
+    monthlyTotal += targetCurrency
+      ? convertAmountToCurrency(item.monthlyAmount, item.currency, targetCurrency)
+      : item.monthlyAmount;
+    yearlyTotal += targetCurrency
+      ? convertAmountToCurrency(item.yearlyAmount, item.currency, targetCurrency)
+      : item.yearlyAmount;
     if (item.type === "subscription") {
       subscriptionsCount++;
     } else if (item.type === "fixed_bill") {
@@ -273,5 +284,5 @@ export function getFixedCostHubData(
   todayIsoStr?: string
 ): FixedCostSummary {
   const items = detectFixedCostItems(profile, recurringRules, todayIsoStr);
-  return summarizeFixedCosts(items);
+  return summarizeFixedCosts(items, profile?.currency || "PLN");
 }

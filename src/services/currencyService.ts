@@ -138,3 +138,11 @@ export function convertCurrency(
 
   return Math.round((converted + Number.EPSILON) * 100) / 100;
 }
+
+export function convertAmountToCurrency(
+  amount: number,
+  from: SupportedCurrency | undefined,
+  to: SupportedCurrency
+): number {
+  return convertCurrency(amount, from || to, to, getCachedRates()?.rates);
+}

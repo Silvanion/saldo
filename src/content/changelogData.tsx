@@ -11,6 +11,17 @@ export interface ChangelogEntry {
 
 export const changelogData: ChangelogEntry[] = [
   {
+    version: "Unreleased",
+    date: "Grudzień 2026",
+    title: "Bezpieczeństwo, praca offline i poprawki kalkulatorów",
+    icon: <Shield className="w-5 h-5 text-brand" />,
+    features: [
+      "[Bezpieczeństwo] Zawężono połączenia do wymaganych usług Google/Firebase; nieużywane endpointy OpenAI, Anthropic, Gemini i Ollama są blokowane przez CSP.",
+      "[Praca offline] Po pierwszym zapisaniu aplikacji lokalnie można uruchomić onboarding, korzystać z głównych widoków i zapisywać transakcje bez sieci; zapis pozostaje dostępny po ponownym uruchomieniu.",
+      "[Kalkulatory finansowe] Poprawiono przeliczanie walut i spójność budżetów, prognoz przepływów, majątku netto, rezerw celów, kondycji finansowej, podatków oraz analiz subskrypcji."
+    ]
+  },
+  {
     version: "v1.6.7",
     date: "Listopad 2026",
     title: "Poprawki Bezpieczeństwa i Prywatności po Audycie",

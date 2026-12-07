@@ -1,5 +1,6 @@
 import { Profile, RecurringRule, Payment } from "../types";
 import { getLocalDateIso, addMonthsClamped, roundCurrency } from "../utils";
+import { convertAmountToCurrency } from "./currencyService";
 
 export interface CashflowEvent {
   id: string;
@@ -130,7 +131,7 @@ export function calculateCashflowForecast(
   const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
   const currentBalance = roundCurrency(
     transactions.reduce((sum, tx) => {
-      const amt = Number(tx.amount) || 0;
+      const amt = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
       if (tx.type === "income") return sum + amt;
       if (tx.type === "expense") return sum - amt;
       return sum;
@@ -167,7 +168,7 @@ export function calculateCashflowForecast(
   for (const p of payments) {
     if (!p || p.status === "Opłacono") continue;
     const dueDate = p.dueDate;
-    const amount = Number(p.amount) || 0;
+    const amount = convertAmountToCurrency(Number(p.amount) || 0, p.currency, profile.currency);
     if (amount <= 0 || !dueDate) continue;
 
     if (dueDate >= todayStr && dueDate <= endDateStr) {
@@ -191,7 +192,7 @@ export function calculateCashflowForecast(
 
   for (const rule of activeRules) {
     if (!rule || rule.isActive === false) continue;
-    const ruleAmount = Number(rule.amount) || 0;
+    const ruleAmount = convertAmountToCurrency(Number(rule.amount) || 0, rule.currency, profile.currency);
     if (ruleAmount <= 0) continue;
 
     let currDate = rule.nextDueDate;
@@ -238,12 +239,30 @@ export function calculateCashflowForecast(
     }
   }
 
-  // 4. Construct Day-by-Day timeline (Day 1 to 90)
+  // 4. Construct the current-day point and the next 90 days
   const timeline: DailyCashflowPoint[] = [];
-  let runningBalance = currentBalance;
-  const allDiscreteEvents: CashflowEvent[] = [];
+  const todayEvents = eventsByDate.get(todayStr) || [];
+  const allDiscreteEvents: CashflowEvent[] = [...todayEvents];
 
   const hasAnyActivity = transactions.length > 0 || eventsByDate.size > 0 || dailyBurnRate > 0;
+  let todayIncomes = 0;
+  let todayExpenses = 0;
+  for (const event of todayEvents) {
+    if (event.type === "income") todayIncomes += event.amount;
+    else todayExpenses += event.amount;
+  }
+  let runningBalance = roundCurrency(currentBalance + todayIncomes - todayExpenses);
+
+  timeline.push({
+    date: todayStr,
+    dayOffset: 0,
+    incomes: roundCurrency(todayIncomes),
+    expenses: roundCurrency(todayExpenses),
+    netChange: roundCurrency(todayIncomes - todayExpenses),
+    projectedBalance: runningBalance,
+    isRiskDip: hasAnyActivity && runningBalance < safetyBuffer,
+    events: todayEvents,
+  });
 
   for (let day = 1; day <= maxDays; day++) {
     const dateStr = addDaysToIso(todayStr, day);
@@ -279,9 +298,9 @@ export function calculateCashflowForecast(
 
   // 5. Build summary metrics for 30, 60, 90 days
   const computeSummary = (days: 30 | 60 | 90): CashflowHorizonSummary => {
-    const slice = timeline.slice(0, days);
+    const slice = timeline.filter((point) => point.dayOffset <= days);
     const targetDate = addDaysToIso(todayStr, days);
-    const projectedBalance = slice.length > 0 ? slice[slice.length - 1].projectedBalance : currentBalance;
+    const projectedBalance = slice.at(-1)?.projectedBalance ?? currentBalance;
     const netChange = roundCurrency(projectedBalance - currentBalance);
 
     let totalIncomes = 0;

@@ -1,10 +1,10 @@
 import React, { memo } from "react";
-import { NetWorthBreakdown } from "../../services/budgetCalculations";
+import { NetWorthSummary } from "../../services/netWorthCalculations";
 import { formatMoney } from "../../utils/format";
-import { Gem, TrendingUp, ShieldCheck, CreditCard, Info, Layers } from "lucide-react";
+import { Gem, TrendingUp, ShieldCheck, CreditCard, Info, Layers, Home } from "lucide-react";
 
 interface NetWorthHeroCardProps {
-  netWorthData: NetWorthBreakdown;
+  netWorthData: NetWorthSummary;
   currency: string;
 }
 
@@ -12,19 +12,28 @@ export const NetWorthHeroCard = memo(function NetWorthHeroCard({
   netWorthData,
   currency,
 }: NetWorthHeroCardProps) {
-  const {
-    netWorth,
-    liquidAssets,
-    goalsAssets,
-    investmentsAssets,
-    totalAssets,
-    unpaidLiabilities,
-    creditLiabilities,
-    totalLiabilities,
-    assetClasses
-  } = netWorthData;
+  const { netWorth, assets, liabilities } = netWorthData;
+  const liquidAssets = assets.liquidCash;
+  const goalsAssets = assets.savings;
+  const investmentsAssets = assets.investments;
+  const propertyAssets = assets.property;
+  const totalAssets = assets.totalAssets;
+  const unpaidLiabilities = liabilities.unpaidBills;
+  const creditLiabilities = liabilities.debts;
+  const totalLiabilities = liabilities.totalLiabilities;
 
   const totalLiquidAndGoals = liquidAssets + goalsAssets;
+  const assetClasses = [
+    { name: "Środki płynne", amount: liquidAssets },
+    { name: "Cele i rezerwy", amount: goalsAssets },
+    { name: "Inwestycje", amount: investmentsAssets },
+    { name: "Nieruchomości", amount: propertyAssets },
+  ]
+    .filter((asset) => asset.amount > 0)
+    .map((asset) => ({
+      ...asset,
+      percent: totalAssets > 0 ? Math.round((asset.amount / totalAssets) * 100) : 0,
+    }));
 
   return (
     <div className="bg-surface border border-border/70 rounded-xl p-5 sm:p-6 shadow-xs relative overflow-hidden space-y-6" id="net-worth-hero-card">
@@ -61,7 +70,7 @@ export const NetWorthHeroCard = memo(function NetWorthHeroCard({
       </div>
 
       {/* 3 Pillar Summary Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
         {/* 1. Liquid Assets & Goals */}
         <div className="bg-surface-2/60 border border-border/70 p-4 rounded-xl space-y-2 relative overflow-hidden shadow-xs">
           <div className="flex items-center justify-between">
@@ -99,7 +108,22 @@ export const NetWorthHeroCard = memo(function NetWorthHeroCard({
           </p>
         </div>
 
-        {/* 3. Liabilities */}
+        {/* 3. Property */}
+        <div className="bg-surface-2/60 border border-border/70 p-4 rounded-xl space-y-2 relative overflow-hidden shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-text-muted flex items-center gap-1.5">
+              <Home className="w-3.5 h-3.5 text-brand" /> Nieruchomości
+            </span>
+          </div>
+          <p className="text-xl font-black text-text-main tabular-nums">
+            {formatMoney(propertyAssets, currency)}
+          </p>
+          <p className="text-xs text-text-faint pt-1 border-t border-border/50">
+            Wycena ewidencyjna
+          </p>
+        </div>
+
+        {/* 4. Liabilities */}
         <div className="bg-surface-2/60 border border-border/70 p-4 rounded-xl space-y-2 relative overflow-hidden shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-text-muted flex items-center gap-1.5">
@@ -116,7 +140,7 @@ export const NetWorthHeroCard = memo(function NetWorthHeroCard({
           </p>
           <div className="text-xs text-text-faint flex justify-between pt-1 border-t border-border/50">
             <span>Rachunki: {formatMoney(unpaidLiabilities, currency)}</span>
-            <span>Limity: {formatMoney(creditLiabilities, currency)}</span>
+            <span>Długi: {formatMoney(creditLiabilities, currency)}</span>
           </div>
         </div>
       </div>

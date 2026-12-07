@@ -14,6 +14,19 @@ describe("KROK 8F - Miesięczny przegląd finansowy bez AI", () => {
     expect(res.summaryText).toContain("Brak danych finansowych w tym miesiącu");
   });
 
+  it("normalizuje walutę transakcji do waluty profilu", () => {
+    const txs: Transaction[] = [
+      { id: "eur-income", name: "Wpłata EUR", amount: 100, category: "Praca", account: "Konto", type: "income", isoDate: "2026-07-10", currency: "EUR" },
+      { id: "eur-expense", name: "Wydatek EUR", amount: 50, category: "Zakupy", account: "Konto", type: "expense", isoDate: "2026-07-11", currency: "EUR" },
+    ];
+
+    const result = generateMonthlyDigest(txs, 2026, 6, "PLN");
+
+    expect(result.totalIncome).toBe(425);
+    expect(result.totalExpenses).toBe(212.5);
+    expect(result.balance).toBe(212.5);
+  });
+
   it("wyłącznie przychody", () => {
     const txs = [
       { id: "1", name: "Wypłata", amount: 5000, category: "Wpływy", account: "Główne", type: "income", isoDate: "2026-07-10",

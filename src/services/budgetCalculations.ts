@@ -1,5 +1,6 @@
-import { Profile, RecurringRule, Transaction, Payment } from "../types";
+import { Profile, RecurringRule, Transaction, Payment, SupportedCurrency } from "../types";
 import { getLocalDateIso, addMonthsClamped, roundCurrency, getMonthName } from "../utils";
+import { convertAmountToCurrency } from "./currencyService";
 
 export interface SafeToSpendBreakdown {
   currentBalance: number;
@@ -37,7 +38,8 @@ export function calculateBudgetWarnings(
 
   const categorySpentMap: Record<string, number> = {};
   for (const t of thisMonthExpenses) {
-    categorySpentMap[t.category] = (categorySpentMap[t.category] || 0) + (Number(t.amount) || 0);
+    const amount = convertAmountToCurrency(Number(t.amount) || 0, t.currency, profile.currency);
+    categorySpentMap[t.category] = (categorySpentMap[t.category] || 0) + amount;
   }
 
   const warnings: BudgetWarning[] = [];
@@ -103,7 +105,8 @@ function calculateFutureRecurring(
   existingRecurringInstances: Set<string>,
   todayStr: string,
   endOfMonthStr: string,
-  includeIncomes: boolean
+  includeIncomes: boolean,
+  targetCurrency: SupportedCurrency
 ): { incomesSum: number; expensesSum: number } {
   let incomesSum = 0;
   let expensesSum = 0;
@@ -113,7 +116,7 @@ function calculateFutureRecurring(
       if (!rule || rule.isActive === false) continue;
       if (!includeIncomes && rule.type !== "expense") continue;
 
-      const ruleAmount = Number(rule.amount) || 0;
+      const ruleAmount = convertAmountToCurrency(Number(rule.amount) || 0, rule.currency, targetCurrency);
       if (ruleAmount <= 0) continue;
 
       let currDueDate = rule.nextDueDate;
@@ -190,7 +193,7 @@ export function calculateEndOfMonthForecast(
   // 2. Current total balance from all transactions
   const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
   const currentBalance = transactions.reduce((sum, tx) => {
-    const amount = Number(tx.amount) || 0;
+    const amount = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
     if (tx.type === "income") return sum + amount;
     if (tx.type === "expense") return sum - amount;
     return sum;
@@ -201,7 +204,7 @@ export function calculateEndOfMonthForecast(
   const unpaidPaymentsSum = payments.reduce((sum, p) => {
     if (p.status === "Opłacono") return sum;
     if (p.dueDate && p.dueDate <= endOfMonthStr) {
-      return sum + (Number(p.amount) || 0);
+      return sum + convertAmountToCurrency(Number(p.amount) || 0, p.currency, profile.currency);
     }
     return sum;
   }, 0);
@@ -215,7 +218,8 @@ export function calculateEndOfMonthForecast(
     existingRecurringInstances,
     todayStr,
     endOfMonthStr,
-    true
+    true,
+    profile.currency
   );
   const futureRecurringIncomesSum = futureRecurring.incomesSum;
   const futureRecurringExpensesSum = futureRecurring.expensesSum;
@@ -263,7 +267,7 @@ export function calculateSafeToSpend(
   // 2. Calculate current total balance from all profile transactions
   const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
   const currentBalance = transactions.reduce((sum, tx) => {
-    const amount = Number(tx.amount) || 0;
+    const amount = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
     if (tx.type === "income") return sum + amount;
     if (tx.type === "expense") return sum - amount;
     return sum;
@@ -274,7 +278,7 @@ export function calculateSafeToSpend(
   const unpaidPaymentsSum = payments.reduce((sum, p) => {
     if (p.status === "Opłacono") return sum;
     if (p.dueDate && p.dueDate <= endOfMonthStr) {
-      return sum + (Number(p.amount) || 0);
+      return sum + convertAmountToCurrency(Number(p.amount) || 0, p.currency, profile.currency);
     }
     return sum;
   }, 0);
@@ -288,14 +292,15 @@ export function calculateSafeToSpend(
     existingRecurringInstances,
     todayStr,
     endOfMonthStr,
-    false
+    false,
+    profile.currency
   );
   const futureRecurringExpensesSum = futureRecurring.expensesSum;
 
   // 5. Sum reserved funds assigned to active goals
   const goals = Array.isArray(profile.goals) ? profile.goals : [];
   const reservedGoalsSum = goals.reduce((sum, g) => {
-    const saved = Number(g.saved) || 0;
+    const saved = convertAmountToCurrency(Number(g.saved) || 0, g.currency, profile.currency);
     return saved > 0 ? sum + saved : sum;
   }, 0);
 
@@ -320,7 +325,11 @@ export interface MonthlyTotals {
   categorySpentMap: Record<string, number>;
 }
 
-export function calculateMonthlyTotals(transactions: Transaction[] = [], selectedDate: Date): MonthlyTotals {
+export function calculateMonthlyTotals(
+  transactions: Transaction[] = [],
+  selectedDate: Date,
+  targetCurrency: SupportedCurrency = transactions[0]?.currency || "PLN"
+): MonthlyTotals {
   const currentYear = selectedDate.getFullYear();
   const currentMonthIdx = selectedDate.getMonth();
   const targetPrefix = `${currentYear}-${String(currentMonthIdx + 1).padStart(2, "0")}`;
@@ -333,12 +342,12 @@ export function calculateMonthlyTotals(transactions: Transaction[] = [], selecte
   for (let i = 0; i < txs.length; i++) {
     const t = txs[i];
     if (!t.isoDate || !t.isoDate.startsWith(targetPrefix)) continue;
+    const amount = convertAmountToCurrency(Number(t.amount) || 0, t.currency, targetCurrency);
     if (t.type === "income") {
-      totalIncome += Number(t.amount) || 0;
+      totalIncome += amount;
     } else if (t.type === "expense") {
-      const amt = Number(t.amount) || 0;
-      totalExpense += amt;
-      categorySpentMap[t.category] = (categorySpentMap[t.category] || 0) + amt;
+      totalExpense += amount;
+      categorySpentMap[t.category] = (categorySpentMap[t.category] || 0) + amount;
     }
   }
 
@@ -360,11 +369,14 @@ export function calculateEmergencyLimit(accounts: Profile["accounts"] = []): num
   return emergencyLimit;
 }
 
-export function calculateInvestmentCushion(investments: Profile["investments"] = []): number {
+export function calculateInvestmentCushion(
+  investments: Profile["investments"] = [],
+  targetCurrency: SupportedCurrency = investments[0]?.currency || "PLN"
+): number {
   let investmentCushion = 0;
   (investments || []).forEach((inv) => {
     if (inv.type === "Poduszka finansowa") {
-      investmentCushion += Number(inv.amount) || 0;
+      investmentCushion += convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, targetCurrency);
     }
   });
   return investmentCushion;
@@ -416,7 +428,7 @@ export function calculateRunway(profile: Profile | null, monthsToAverage: number
 
   const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
   const currentBalance = transactions.reduce((sum, tx) => {
-    const amt = Number(tx.amount) || 0;
+    const amt = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
     if (tx.type === "income") return sum + amt;
     if (tx.type === "expense") return sum - amt;
     return sum;
@@ -424,26 +436,28 @@ export function calculateRunway(profile: Profile | null, monthsToAverage: number
 
   const goals = Array.isArray(profile.goals) ? profile.goals : [];
   const reservedGoalsSum = goals.reduce((sum, g) => {
-    const saved = Number(g.saved) || 0;
+    const saved = convertAmountToCurrency(Number(g.saved) || 0, g.currency, profile.currency);
     return saved > 0 ? sum + saved : sum;
   }, 0);
 
   const investments = Array.isArray(profile.investments) ? profile.investments : [];
   const investmentCushion = investments.reduce((sum, inv) => {
     if (inv.type === "Poduszka finansowa" || /poduszka|oszczędn/i.test(inv.name || "")) {
-      return sum + (Number(inv.amount) || 0);
+      return sum + convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, profile.currency);
     }
     return sum;
   }, 0);
 
-  const liquidAssets = Math.max(0, roundCurrency(currentBalance + reservedGoalsSum + investmentCushion));
+  const reservedAvailable = Math.min(Math.max(0, currentBalance), Math.max(0, reservedGoalsSum));
+  const liquidAssets = Math.max(0, roundCurrency(currentBalance - reservedAvailable + investmentCushion));
 
   // Compute average monthly expenses across last N calendar months with data
   const monthExpenseMap: Record<string, number> = {};
   for (const tx of transactions) {
     if (tx.type === "expense" && tx.isoDate) {
       const monthKey = tx.isoDate.slice(0, 7); // "YYYY-MM"
-      monthExpenseMap[monthKey] = (monthExpenseMap[monthKey] || 0) + (Number(tx.amount) || 0);
+      monthExpenseMap[monthKey] = (monthExpenseMap[monthKey] || 0) +
+        convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
     }
   }
 
@@ -490,7 +504,11 @@ export interface MoMTrend {
   incomeDiffPercent: number;
 }
 
-export function calculateMoMTrends(transactions: Transaction[] = [], referenceDate: Date = new Date()): MoMTrend {
+export function calculateMoMTrends(
+  transactions: Transaction[] = [],
+  referenceDate: Date = new Date(),
+  targetCurrency: SupportedCurrency = transactions[0]?.currency || "PLN"
+): MoMTrend {
   const curYear = referenceDate.getFullYear();
   const curMonth = referenceDate.getMonth();
 
@@ -512,7 +530,7 @@ export function calculateMoMTrends(transactions: Transaction[] = [], referenceDa
     const isPrev = !isCur && tx.isoDate.startsWith(prevPrefix);
     if (!isCur && !isPrev) continue;
 
-    const amt = Number(tx.amount) || 0;
+    const amt = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, targetCurrency);
     if (isCur) {
       if (tx.type === "expense") curExpenses += amt;
       if (tx.type === "income") curIncome += amt;
@@ -545,9 +563,14 @@ export interface Breakdown503020 {
   wants: { amount: number; percentage: number; targetPercentage: 30 };
   savings: { amount: number; percentage: number; targetPercentage: 20 };
   totalExpense: number;
+  monthlyIncome: number;
 }
 
-export function calculate503020(transactions: Transaction[] = [], selectedDate: Date = new Date()): Breakdown503020 {
+export function calculate503020(
+  transactions: Transaction[] = [],
+  selectedDate: Date = new Date(),
+  targetCurrency: SupportedCurrency = transactions[0]?.currency || "PLN"
+): Breakdown503020 {
   const curYear = selectedDate.getFullYear();
   const curMonth = selectedDate.getMonth();
   const curPrefix = `${curYear}-${String(curMonth + 1).padStart(2, "0")}`;
@@ -555,14 +578,21 @@ export function calculate503020(transactions: Transaction[] = [], selectedDate: 
   let needsAmount = 0;
   let wantsAmount = 0;
   let savingsAmount = 0;
+  let monthlyIncome = 0;
 
   const NEEDS_PATTERN = /żywność|jedzenie|zakupy spożywcze|dom|mieszkanie|rachunki|opłaty|czynsz|prąd|gaz|woda|transport|paliwo|bilet|zdrowie|leki|apteka|edukacja|dzieci|ubezpieczenie|podatki/i;
   const SAVINGS_PATTERN = /kredyt|raty|spłata|pożyczka|oszczędn|inwestycj|lokata|emerytur/i;
 
   for (const tx of transactions) {
-    if (!tx.isoDate || tx.type !== "expense" || !tx.isoDate.startsWith(curPrefix)) continue;
+    if (!tx.isoDate || !tx.isoDate.startsWith(curPrefix)) continue;
 
-    const amt = Number(tx.amount) || 0;
+    const amt = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, targetCurrency);
+    if (tx.type === "income") {
+      monthlyIncome += amt;
+      continue;
+    }
+    if (tx.type !== "expense") continue;
+
     const cat = (tx.category || "").toLowerCase();
 
     if (SAVINGS_PATTERN.test(cat)) {
@@ -575,13 +605,15 @@ export function calculate503020(transactions: Transaction[] = [], selectedDate: 
   }
 
   const totalExpense = needsAmount + wantsAmount + savingsAmount;
-  const toPercent = (amt: number) => (totalExpense > 0 ? Math.round((amt / totalExpense) * 100) : 0);
+  savingsAmount = monthlyIncome - needsAmount - wantsAmount;
+  const toPercent = (amt: number) => (monthlyIncome > 0 ? Math.round((amt / monthlyIncome) * 100) : 0);
 
   return {
     needs: { amount: roundCurrency(needsAmount), percentage: toPercent(needsAmount), targetPercentage: 50 },
     wants: { amount: roundCurrency(wantsAmount), percentage: toPercent(wantsAmount), targetPercentage: 30 },
     savings: { amount: roundCurrency(savingsAmount), percentage: toPercent(savingsAmount), targetPercentage: 20 },
-    totalExpense: roundCurrency(totalExpense)
+    totalExpense: roundCurrency(totalExpense),
+    monthlyIncome: roundCurrency(monthlyIncome)
   };
 }
 
@@ -618,23 +650,23 @@ export function calculateNetWorth(profile: Profile | null): NetWorthBreakdown {
     };
   }
 
-  // 1. Liquid operating balance:
-  const totalIncome = (profile.transactions || [])
-    .filter((t) => t.type === "income")
-    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-  const totalExpense = (profile.transactions || [])
-    .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-  const liquidAssets = Math.max(0, roundCurrency(totalIncome - totalExpense));
-
-  // 2. Goals / Savings:
-  const goalsAssets = roundCurrency(
-    (profile.goals || []).reduce((sum, g) => sum + (Number(g.saved) || 0), 0)
+  const currentBalance = (profile.transactions || []).reduce((sum, tx) => {
+    const amount = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
+    return tx.type === "income" ? sum + amount : sum - amount;
+  }, 0);
+  const reservedGoals = (profile.goals || []).reduce(
+    (sum, goal) => sum + convertAmountToCurrency(Number(goal.saved) || 0, goal.currency, profile.currency),
+    0
   );
+  const goalsAssets = roundCurrency(Math.min(Math.max(0, currentBalance), Math.max(0, reservedGoals)));
+  const liquidAssets = Math.max(0, roundCurrency(currentBalance - goalsAssets));
 
   // 3. Investments capital:
   const investmentsAssets = roundCurrency(
-    (profile.investments || []).reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0)
+    (profile.investments || []).reduce(
+      (sum, inv) => sum + convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, profile.currency),
+      0
+    )
   );
 
   const totalAssets = roundCurrency(liquidAssets + goalsAssets + investmentsAssets);
@@ -643,7 +675,7 @@ export function calculateNetWorth(profile: Profile | null): NetWorthBreakdown {
   const unpaidLiabilities = roundCurrency(
     (profile.payments || [])
       .filter((p) => p.status !== "Opłacono")
-      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+      .reduce((sum, p) => sum + convertAmountToCurrency(Number(p.amount) || 0, p.currency, profile.currency), 0)
   );
 
   let creditLiabilities = 0;
@@ -666,7 +698,8 @@ export function calculateNetWorth(profile: Profile | null): NetWorthBreakdown {
   }
   for (const inv of (profile.investments || [])) {
     const typeName = inv.type || "Inne inwestycje";
-    classMap[typeName] = (classMap[typeName] || 0) + (Number(inv.amount) || 0);
+    classMap[typeName] = (classMap[typeName] || 0) +
+      convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, profile.currency);
   }
 
   const assetClasses: NetWorthAssetClass[] = Object.entries(classMap).map(([name, amount]) => ({
@@ -710,7 +743,8 @@ export interface RollingTrendsResult {
 
 export function calculateRollingTrends(
   transactions: Transaction[],
-  selectedDate: Date
+  selectedDate: Date,
+  targetCurrency: SupportedCurrency = transactions[0]?.currency || "PLN"
 ): RollingTrendsResult {
   const currentYear = selectedDate.getFullYear();
   const currentMonthIdx = selectedDate.getMonth();
@@ -721,9 +755,10 @@ export function calculateRollingTrends(
     let total = 0;
     for (const t of transactions) {
       if (t.type !== "expense" || !t.isoDate || !t.isoDate.startsWith(targetPrefix)) continue;
-      total += t.amount;
+      const amount = convertAmountToCurrency(Number(t.amount) || 0, t.currency, targetCurrency);
+      total += amount;
       const cat = t.category || "Inne";
-      categoryMap[cat] = (categoryMap[cat] || 0) + t.amount;
+      categoryMap[cat] = (categoryMap[cat] || 0) + amount;
     }
     return { total: roundCurrency(total), categoryMap };
   };
@@ -832,7 +867,7 @@ export function calculateEmergencySimulator(
   const txs = profile.transactions || [];
   for (let i = 0; i < txs.length; i++) {
     const t = txs[i];
-    const amt = Number(t.amount) || 0;
+    const amt = convertAmountToCurrency(Number(t.amount) || 0, t.currency, profile.currency);
     const isThisMonth = Boolean(t.isoDate && t.isoDate.startsWith(targetPrefix));
 
     if (t.type === "income") {
@@ -846,14 +881,17 @@ export function calculateEmergencySimulator(
 
   const currentMonthlySavings = roundCurrency(thisMonthIncome - thisMonthExpense);
 
-  const rolling = calculateRollingTrends(profile.transactions || [], selectedDate);
+  const rolling = calculateRollingTrends(profile.transactions || [], selectedDate, profile.currency);
   const monthlyBurnRate = rolling.avg3MonthExpense > 0 ? rolling.avg3MonthExpense : (thisMonthExpense > 0 ? thisMonthExpense : 3000);
 
   const requiredCapital = roundCurrency(monthlyBurnRate * targetMonths);
   const liquidFunds = Math.max(0, allIncomes - allExpenses);
 
-  const goalsSavings = (profile.goals || []).reduce((sum, g) => sum + (Number(g.saved) || 0), 0);
-  const currentLiquidCapital = roundCurrency(liquidFunds + goalsSavings);
+  const goalsSavings = (profile.goals || []).reduce(
+    (sum, g) => sum + convertAmountToCurrency(Number(g.saved) || 0, g.currency, profile.currency),
+    0
+  );
+  const currentLiquidCapital = roundCurrency(Math.max(0, liquidFunds - goalsSavings));
 
   const shortfall = roundCurrency(Math.max(0, requiredCapital - currentLiquidCapital));
   const progressPercent = requiredCapital > 0
@@ -919,7 +957,8 @@ export interface PeriodComparisonResult {
 
 export function calculatePeriodComparison(
   transactions: Transaction[],
-  selectedDate: Date
+  selectedDate: Date,
+  targetCurrency: SupportedCurrency = transactions[0]?.currency || "PLN"
 ): PeriodComparisonResult {
   const currentYear = selectedDate.getFullYear();
   const currentMonthIdx = selectedDate.getMonth();
@@ -939,7 +978,7 @@ export function calculatePeriodComparison(
 
     for (const t of transactions || []) {
       if (!t.isoDate || !t.isoDate.startsWith(targetPrefix) || !Number.isFinite(Number(t.amount))) continue;
-      const amt = Number(t.amount);
+      const amt = convertAmountToCurrency(Number(t.amount), t.currency, targetCurrency);
       if (t.type === "income") {
         income += amt;
       } else if (t.type === "expense") {
