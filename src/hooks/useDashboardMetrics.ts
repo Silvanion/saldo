@@ -69,9 +69,9 @@ export function calculateDashboardMetrics(profile: Profile, selectedDate: Date, 
   const payments = profile.payments || [];
   const budgets = profile.budgets || {};
 
-  const { totalIncome, totalExpense, balance, categorySpentMap } = calculateMonthlyTotals(transactions, selectedDate);
+  const { totalIncome, totalExpense, balance, categorySpentMap } = calculateMonthlyTotals(transactions, selectedDate, profile.currency);
   const emergencyLimit = calculateEmergencyLimit(profile.accounts);
-  const investmentCushion = calculateInvestmentCushion(profile.investments);
+  const investmentCushion = calculateInvestmentCushion(profile.investments, profile.currency);
   const { unpaidPayments, urgentPaymentsCount } = getUnpaidAndUrgentPayments(payments);
   const { totalPlannedBudget, totalActualSpentInBudget } = calculateBudgetSummary(budgets, categorySpentMap, budgetCategories);
 
@@ -141,7 +141,7 @@ export function calculateDashboardMetrics(profile: Profile, selectedDate: Date, 
   }
 
   const runway = calculateRunway(profile, 3);
-  const momTrends = calculateMoMTrends(transactions, selectedDate);
+  const momTrends = calculateMoMTrends(transactions, selectedDate, profile.currency);
 
   return {
     totalIncome,

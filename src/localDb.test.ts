@@ -70,6 +70,57 @@ describe("PROMPT C1 — localDb & IndexedDB storage with migration & fallback", 
     expect(JSON.parse(lsV2!).activeProfileId).toBe("p1");
   });
 
+  it("prefers a newer localStorage snapshot when IndexedDB contains an older copy", async () => {
+    const olderState: AppState = {
+      profiles: [{
+        id: "p1",
+        name: "Older",
+        kind: "personal",
+        transactions: [],
+        payments: [],
+        goals: [],
+        investments: [],
+        currency: "PLN",
+        budgets: {},
+      }],
+      activeProfileId: "p1",
+      updatedAt: "2026-07-01T10:00:00.000Z",
+    };
+    const newerState: AppState = {
+      ...olderState,
+      profiles: [{ ...olderState.profiles[0], name: "Newer" }],
+      updatedAt: "2026-07-02T10:00:00.000Z",
+    };
+
+    await saveState(olderState);
+    localStorage.setItem(LOCAL_STORAGE_KEY_V2, JSON.stringify(newerState));
+
+    const loaded = await loadState();
+
+    expect(loaded?.profiles[0].name).toBe("Newer");
+  });
+
+  it("uses IndexedDB when reading the localStorage backup fails", async () => {
+    const state: AppState = {
+      profiles: [{ id: "p1", name: "IndexedDB", kind: "personal", transactions: [], payments: [], goals: [], investments: [], currency: "PLN", budgets: {} }],
+      activeProfileId: "p1",
+      updatedAt: "2026-07-01T10:00:00.000Z",
+    };
+    await saveState(state);
+
+    const getItemSpy = vi.spyOn(localStorage, "getItem").mockImplementation(() => {
+      throw new Error("localStorage unavailable");
+    });
+
+    try {
+      await expect(loadState()).resolves.toMatchObject({
+        profiles: [{ name: "IndexedDB" }],
+      });
+    } finally {
+      getItemSpy.mockRestore();
+    }
+  });
+
   it("3. loadState migrates data from localStorage V2 to IndexedDB if IDB is empty", async () => {
     const v2State: AppState = {
       profiles: [{

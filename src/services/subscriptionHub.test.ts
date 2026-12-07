@@ -140,6 +140,59 @@ describe("subscriptionHub Service", () => {
       expect(items).toHaveLength(1);
       expect(items[0].id).toBe("rule_rule_spotify");
     });
+
+    it("deduplicates an unlinked payment with a matching rule name and amount", () => {
+      const recurringRule: RecurringRule = {
+        id: "rule_internet",
+        name: "Internet domowy",
+        amount: 100,
+        type: "expense",
+        category: "Internet",
+        account: "Konto",
+        frequency: "monthly",
+        nextDueDate: "2026-09-01",
+        isActive: true,
+        currency: "PLN",
+      };
+      const profile = createMockProfile({
+        payments: [{
+          id: "internet-current",
+          name: "Internet domowy",
+          amount: 100,
+          dueDate: "2026-08-20",
+          status: "Do opłacenia",
+          isRecurring: true,
+          currency: "PLN",
+        }],
+      });
+
+      const items = detectFixedCostItems(profile, [recurringRule], "2026-08-15");
+
+      expect(items).toHaveLength(1);
+      expect(items[0].id).toBe("rule_rule_internet");
+    });
+
+    it("normalizes fixed-cost totals to the profile currency", () => {
+      const euroRule: RecurringRule = {
+        id: "rule_eur",
+        name: "Internet EUR",
+        amount: 100,
+        type: "expense",
+        category: "Internet",
+        account: "Konto",
+        frequency: "monthly",
+        nextDueDate: "2026-09-01",
+        isActive: true,
+        currency: "EUR",
+      };
+
+      const summary = getFixedCostHubData(createMockProfile({ payments: [] }), [euroRule], "2026-08-15");
+
+      expect(summary.monthlyTotal).toBe(425);
+      expect(summary.yearlyTotal).toBe(5100);
+      expect(summary.items[0].amount).toBe(100);
+      expect(summary.items[0].currency).toBe("EUR");
+    });
   });
 
   describe("summarizeFixedCosts & getFixedCostHubData", () => {

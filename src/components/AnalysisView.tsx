@@ -112,16 +112,16 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
   }, [currentMonthIdx, currentYear]);
 
   const monthlyDigest = useMemo(() => {
-    return generateMonthlyDigest(profile.transactions, currentYear, currentMonthIdx);
+    return generateMonthlyDigest(profile.transactions, currentYear, currentMonthIdx, profile.currency);
   }, [profile.transactions, currentYear, currentMonthIdx]);
 
   const breakdown503020 = useMemo(() => {
-    return calculate503020(profile.transactions, selectedDate);
+    return calculate503020(profile.transactions, selectedDate, profile.currency);
   }, [profile.transactions, selectedDate]);
 
   // Rolling multi-month trends & drivers
   const rollingTrends = useMemo(() => {
-    return calculateRollingTrends(profile.transactions, selectedDate);
+    return calculateRollingTrends(profile.transactions, selectedDate, profile.currency);
   }, [profile.transactions, selectedDate]);
 
   // Emergency cushion simulator
@@ -135,7 +135,7 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
   }, [profile, selectedDate, extraDebtPayment]);
 
   const periodComparison = useMemo(() => {
-    return calculatePeriodComparison(profile.transactions, selectedDate);
+    return calculatePeriodComparison(profile.transactions, selectedDate, profile.currency);
   }, [profile.transactions, selectedDate]);
 
   const drillDownTransactions = useMemo(() => {

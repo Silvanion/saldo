@@ -2,7 +2,8 @@ import { Profile, RecurringRule } from "../types";
 import { getLocalDateIso, roundCurrency } from "../utils";
 import { calculateBudgetWarnings } from "./budgetCalculations";
 import { calculateCashflowForecast } from "./cashflowForecast";
-import { getFixedCostHubData } from "./subscriptionHub";
+import { getFixedCostHubData, normalizeRecurringAmounts } from "./subscriptionHub";
+import { convertAmountToCurrency } from "./currencyService";
 
 export type AlertSeverity = "critical" | "warning" | "positive";
 export type HealthScoreStatus = "ACTIVE" | "INSUFFICIENT_DATA";
@@ -275,11 +276,17 @@ export function getFinancialHealthSummary(
   // Compute estimated monthly income (from recurring income rules or monthly transaction average)
   const monthlyRecurringIncome = (recurringRules.length > 0 ? recurringRules : (profile.recurringRules || []))
     .filter(r => r && r.isActive !== false && r.type === "income")
-    .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    .reduce((sum, r) => {
+      const amount = convertAmountToCurrency(Number(r.amount) || 0, r.currency, profile.currency);
+      return sum + normalizeRecurringAmounts(amount, r.frequency).monthlyAmount;
+    }, 0);
 
   const thisMonthIncome = (profile.transactions || [])
     .filter(t => t && t.type === "income" && t.isoDate?.startsWith(todayStr.slice(0, 7)))
-    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    .reduce(
+      (sum, t) => sum + convertAmountToCurrency(Number(t.amount) || 0, t.currency, profile.currency),
+      0
+    );
 
   const baselineIncome = Math.max(monthlyRecurringIncome, thisMonthIncome, 0);
 

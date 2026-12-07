@@ -47,10 +47,10 @@ describe("cashflowForecast Service", () => {
 
     // Initial balance: 5000 - 1000 = 4000
     expect(result.currentBalance).toBe(4000);
-    expect(result.timeline).toHaveLength(90);
+    expect(result.timeline).toHaveLength(91);
 
     // Pay1 is due on 2026-08-25 (day 10 from 2026-08-15)
-    const day10 = result.timeline[9]; // index 9 = day 10
+    const day10 = result.timeline[10]; // index 10 = day 10, after the day-zero point
     expect(day10.date).toBe("2026-08-25");
     expect(day10.events).toHaveLength(1);
     expect(day10.events[0].name).toBe("Czynsz");
@@ -64,6 +64,51 @@ describe("cashflowForecast Service", () => {
     // 60 days summary includes pay1 + pay2 = 1800
     expect(result.summary60.totalBills).toBe(1800);
     expect(result.summary60.projectedBalance).toBe(2200);
+  });
+
+  it("includes due-today payments in the day-zero point, summaries and upcoming events", () => {
+    const profile = createMockProfile({
+      transactions: [
+        { id: "opening", name: "Saldo", amount: 1000, type: "income", category: "Inne", account: "Konto", isoDate: "2026-08-01", currency: "PLN" },
+      ],
+      payments: [
+        { id: "today", name: "Rachunek dziś", amount: 100, dueDate: "2026-08-15", status: "Do opłacenia", currency: "PLN" },
+      ],
+      budgets: {},
+    });
+
+    const result = calculateCashflowForecast(profile, [], {
+      todayIsoStr: "2026-08-15",
+      includeDailyRunRate: false,
+    });
+
+    expect(result.timeline[0].date).toBe("2026-08-15");
+    expect(result.timeline[0].dayOffset).toBe(0);
+    expect(result.timeline[0].events.map((event) => event.id)).toContain("payment_today");
+    expect(result.timeline[0].projectedBalance).toBe(900);
+    expect(result.upcomingEvents.map((event) => event.id)).toContain("payment_today");
+    expect(result.summary30.totalBills).toBe(100);
+    expect(result.summary30.projectedBalance).toBe(900);
+  });
+
+  it("converts foreign-currency transactions and payments to profile currency", () => {
+    const profile = createMockProfile({
+      transactions: [
+        { id: "eur", name: "Wpłata EUR", amount: 100, type: "income", category: "Inne", account: "Konto", isoDate: "2026-08-01", currency: "EUR" },
+      ],
+      payments: [
+        { id: "due", name: "EUR payment", amount: 50, dueDate: "2026-08-16", status: "Do opłacenia", currency: "EUR" },
+      ],
+      budgets: {},
+    });
+
+    const result = calculateCashflowForecast(profile, [], {
+      todayIsoStr: "2026-08-15",
+      includeDailyRunRate: false,
+    });
+
+    expect(result.currentBalance).toBe(425);
+    expect(result.timeline[1].projectedBalance).toBe(212.5);
   });
 
   it("incorporates daily variable run-rate calculated from active budgets", () => {
@@ -84,8 +129,8 @@ describe("cashflowForecast Service", () => {
     expect(result.dailyBurnRate).toBe(70);
 
     // Day 1: 4000 - 70 = 3930
-    expect(result.timeline[0].expenses).toBe(70);
-    expect(result.timeline[0].projectedBalance).toBe(3930);
+    expect(result.timeline[1].expenses).toBe(70);
+    expect(result.timeline[1].projectedBalance).toBe(3930);
 
     // In 30 days: 4000 - (30 * 70) = 4000 - 2100 = 1900
     expect(result.summary30.totalVariableSpend).toBe(2100);

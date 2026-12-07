@@ -143,6 +143,42 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
 
     expect(onAddInvestment).toHaveBeenCalledWith("IKE ETF", 1200, "Poduszka finansowa");
   });
+
+  it("uses the complete net-worth calculation including property and debt", () => {
+    const profile: Profile = {
+      ...mockProfile,
+      transactions: [
+        { id: "income", name: "Wpłata", amount: 10000, type: "income", category: "Praca", account: "Konto", isoDate: "2026-08-01", currency: "PLN" },
+      ],
+      goals: [{ id: "goal", name: "Cel", target: 2000, saved: 1000, currency: "PLN" }],
+      investments: [{ id: "investment", name: "ETF", amount: 5000, isoDate: "2026-08-01", currency: "PLN" }],
+      debts: [{
+        id: "mortgage",
+        name: "Hipoteka",
+        institution: "Bank",
+        type: "mortgage",
+        currency: "PLN",
+        balance: 150000,
+        monthlyPayment: 1000,
+        interestRate: 5,
+        propertyValue: 200000,
+        status: "active",
+        createdAt: "2025-01-01",
+      }],
+    };
+
+    render(
+      <GoalsView
+        profile={profile}
+        onOpenGoalModal={vi.fn()}
+        onOpenGoalDepositModal={vi.fn()}
+        onAddInvestment={vi.fn()}
+        onDeleteGoal={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/65[\s\u00a0]000,00/)).toBeTruthy();
+  });
 });
 
 // Uwaga: pole kwoty w formularzu inwestycji to <input type="number">, więc DOM natywnie

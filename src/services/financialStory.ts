@@ -1,6 +1,7 @@
 import { Profile, Transaction } from "../types";
 import { getFinancialHealthSummary } from "./financialHealth";
 import { calculateNetWorthSummary } from "./netWorthCalculations";
+import { convertAmountToCurrency } from "./currencyService";
 
 export interface StorySlideBase {
   id: string;
@@ -149,7 +150,7 @@ export function generateFinancialStory(
     const isPrev = !isCur && tx.isoDate.startsWith(prevPrefix);
     if (!isCur && !isPrev) continue;
 
-    const amount = Math.abs(Number(tx.amount)) || 0;
+    const amount = convertAmountToCurrency(Math.abs(Number(tx.amount)) || 0, tx.currency, profile.currency);
 
     if (isCur) {
       currentMonthTxCount++;
@@ -216,8 +217,8 @@ export function generateFinancialStory(
   const liquidSavings = netWorthSummary.assets.liquidCash;
 
   const goalsProgress = (profile.goals || []).slice(0, 3).map((g) => {
-    const target = Number(g.target) || 1;
-    const current = Number(g.saved) || 0;
+    const current = convertAmountToCurrency(Number(g.saved) || 0, g.currency, profile.currency);
+    const target = convertAmountToCurrency(Number(g.target) || 1, g.currency, profile.currency);
     const percent = Math.min(100, Math.round((current / target) * 100));
     return {
       title: g.name || "Cel",

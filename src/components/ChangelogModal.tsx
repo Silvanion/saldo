@@ -18,6 +18,10 @@ export function ChangelogModal({ isOpen, onClose }: ChangelogModalProps) {
 
   const [checkState, setCheckState] = useState<"idle" | "checking" | "up-to-date" | "available" | "error">("idle");
   const [checkMessage, setCheckMessage] = useState<string | null>(null);
+  const installedVersion =
+    typeof __APP_VERSION__ === "string" && __APP_VERSION__
+      ? `v${__APP_VERSION__}`
+      : changelogData.find((release) => release.version !== "Unreleased")?.version ?? "development";
 
   const handleCheckForUpdates = async () => {
     setCheckState("checking");
@@ -83,7 +87,7 @@ export function ChangelogModal({ isOpen, onClose }: ChangelogModalProps) {
             >
               <RefreshCw className={`w-3.5 h-3.5 text-brand ${checkState === "checking" ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">
-                {checkState === "checking" ? "Sprawdzanie..." : `Wersja ${changelogData[0]?.version} • Sprawdź aktualizacje`}
+                {checkState === "checking" ? "Sprawdzanie..." : `Wersja ${installedVersion} • Sprawdź aktualizacje`}
               </span>
               <span className="sm:hidden">Sprawdź</span>
             </button>

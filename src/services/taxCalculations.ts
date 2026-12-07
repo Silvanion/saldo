@@ -1,4 +1,5 @@
 import { Transaction } from "../types";
+import { convertAmountToCurrency } from "./currencyService";
 
 export type ZusTier = "full" | "preferential" | "relief_start";
 export type RyczaltRate = 3 | 5.5 | 8.5 | 12 | 14 | 15 | 17;
@@ -296,9 +297,10 @@ export function calculateCurrentMonthTaxBuffer(
   for (const t of transactions) {
     if (!t.isoDate || !t.isoDate.startsWith(targetYearMonth)) continue;
     if (config.accountId && t.account !== config.accountId) continue;
+    const amount = convertAmountToCurrency(Number(t.amount) || 0, t.currency, "PLN");
 
     if (t.type === "income") {
-      revenue += t.amount;
+      revenue += amount;
     } else if (t.type === "expense") {
       // Wykluczamy podatki/ZUS, aby nie dublować kosztów
       const catLower = (t.category || "").toLowerCase();
@@ -312,7 +314,7 @@ export function calculateCurrentMonthTaxBuffer(
         nameLower.includes("zus");
 
       if (!isTaxPayment) {
-        costs += t.amount;
+        costs += amount;
       }
     }
   }
@@ -338,9 +340,14 @@ export function calculateCurrentMonthTaxBuffer(
 
   // Obliczenie dni do najbliższych terminów (20. - ZUS/PIT, 25. - VAT)
   const now = new Date();
-  const currentDay = now.getDate();
-  const daysTo20th = currentDay <= 20 ? 20 - currentDay : 20 + (30 - currentDay);
-  const daysTo25th = currentDay <= 25 ? 25 - currentDay : 25 + (30 - currentDay);
+  const daysUntilDeadline = (day: number) => {
+    const currentDate = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const nextDueMonth = now.getMonth() + (now.getDate() > day ? 1 : 0);
+    const dueDate = Date.UTC(now.getFullYear(), nextDueMonth, day);
+    return Math.round((dueDate - currentDate) / (24 * 60 * 60 * 1000));
+  };
+  const daysTo20th = daysUntilDeadline(20);
+  const daysTo25th = daysUntilDeadline(25);
 
   return {
     revenue: Math.round(revenue),

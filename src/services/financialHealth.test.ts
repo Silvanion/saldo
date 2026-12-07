@@ -136,6 +136,25 @@ describe("financialHealth service", () => {
     expect(fixedAlert?.title).toContain("Wysokie koszty stałe");
   });
 
+  it("normalizes annual recurring income before assessing fixed-cost burden", () => {
+    const result = getFinancialHealthSummary(
+      {
+        ...baseProfile,
+        transactions: [
+          { id: "tx_exp", name: "Zakupy", amount: 1, type: "expense", category: "Inne", isoDate: "2026-07-10", account: "Konto", currency: "PLN" },
+        ],
+      },
+      [
+        { id: "annual_income", name: "Premia roczna", type: "income", amount: 3000, category: "Praca", account: "Konto", frequency: "yearly", nextDueDate: "2027-01-01", isActive: true, currency: "PLN" },
+        { id: "rent", name: "Czynsz", type: "expense", amount: 200, category: "Czynsz", account: "Konto", frequency: "monthly", nextDueDate: "2026-08-01", isActive: true, currency: "PLN" },
+      ],
+      { todayIsoStr }
+    );
+
+    expect(result.pillars.fixedCosts.score).toBe(20);
+    expect(result.pillars.fixedCosts.summary).toContain("80%");
+  });
+
   it("handles null or low-data profile safely with INSUFFICIENT_DATA and score null", () => {
     const resultNull = getFinancialHealthSummary(null);
     expect(resultNull.isLowData).toBe(true);

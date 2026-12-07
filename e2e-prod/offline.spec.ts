@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { setupApp, navigateToView } from "../e2e/helpers";
 
 // PWA offline na buildzie produkcyjnym (PERF-03): app shell z precache działa bez sieci, a ciężkie leniwe
 // paczki (PDF/canvas), usunięte z precache, trafiają do cache przy pierwszym użyciu i są wtedy dostępne offline.
@@ -45,5 +46,50 @@ test("leniwa paczka PDF nie jest w precache, ale po pierwszym użyciu działa of
   await page.waitForTimeout(500);
   await context.setOffline(true);
   expect((await page.evaluate((u) => fetch(u).then((r) => r.status), url))).toBe(200); // offline z cache
+  await context.setOffline(false);
+});
+
+test("główne widoki i zapis transakcji działają offline po pierwszym uruchomieniu", async ({ page, context }) => {
+  const pageErrors: string[] = [];
+  const failedLocalAssets: string[] = [];
+  let localOrigin = "";
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("requestfailed", (request) => {
+    const url = new URL(request.url());
+    if (url.origin === localOrigin && url.pathname.startsWith("/assets/")) {
+      failedLocalAssets.push(url.pathname);
+    }
+  });
+
+  await page.goto("/");
+  await page.waitForSelector("button", { state: "visible" });
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await page.waitForSelector("button", { state: "visible" });
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+
+  localOrigin = new URL(page.url()).origin;
+  await context.setOffline(true);
+  await setupApp(page, { profileName: "Profil offline E2E" });
+  for (const view of ["dashboard", "transactions", "payments", "budget", "goals", "analysis", "debts", "settings", "help"] as const) {
+    await navigateToView(page, view);
+    await expect(page.locator(`#nav-${view}`)).toHaveAttribute("aria-current", "page");
+  }
+  await page.locator("#nav-transactions").click();
+  await expect(page.locator("#tx-search-input")).toBeVisible();
+  await page.locator("#btn-quick-add-tx").click();
+  await page.locator("#input-tx-name").fill("Transakcja offline");
+  await page.locator("#input-tx-amount").fill("75");
+  await page.locator("#btn-tx-submit").click();
+  await expect(page.locator("#tx-table").getByText("Transakcja offline")).toBeVisible();
+  await expect.poll(
+    () => page.evaluate(() => localStorage.getItem("saldo-local-fallback-v2")?.includes("Transakcja offline") ?? false)
+  ).toBe(true);
+  await page.reload();
+  await page.locator("#nav-transactions").click();
+  await expect(page.locator("#tx-table").getByText("Transakcja offline")).toBeVisible();
+
+  expect(failedLocalAssets).toEqual([]);
+  expect(pageErrors).toEqual([]);
   await context.setOffline(false);
 });

@@ -214,9 +214,11 @@ export function NetWorthView({ profile, onChangeView }: NetWorthViewProps) {
                 <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-text-main tracking-tight">
-                      Trajektoria Majątku Netto
+                      Historia zarejestrowanych przepływów
                     </h3>
-                    <p className="text-xs text-text-muted">Historia akumulacji majątku w czasie</p>
+                    <p className="text-xs text-text-muted">
+                      Transakcje i datowane inwestycje; historyczne wyceny nieruchomości, długów i rachunków nie są dostępne.
+                    </p>
                   </div>
 
                   {/* Period Selector */}
@@ -275,7 +277,7 @@ export function NetWorthView({ profile, onChangeView }: NetWorthViewProps) {
                             <div className="bg-surface p-3 rounded-xl border border-border shadow-lg text-xs space-y-1">
                               <span className="font-bold text-text-main block">{data.label}</span>
                               <div className="flex justify-between gap-4 text-emerald-500 font-semibold">
-                                <span>Majątek Netto:</span>
+                                <span>Saldo zarejestrowane:</span>
                                 <span>{formatMoney(data.netWorth, cur)}</span>
                               </div>
                               <div className="flex justify-between gap-4 text-text-muted">
@@ -283,8 +285,8 @@ export function NetWorthView({ profile, onChangeView }: NetWorthViewProps) {
                                 <span>{formatMoney(data.assets, cur)}</span>
                               </div>
                               <div className="flex justify-between gap-4 text-rose-500">
-                                <span>Zobowiązania:</span>
-                                <span>{formatMoney(data.liabilities, cur)}</span>
+                                <span>Zobowiązania historyczne:</span>
+                                <span>{data.liabilities === null ? "Brak danych" : formatMoney(data.liabilities, cur)}</span>
                               </div>
                             </div>
                           );
@@ -297,7 +299,7 @@ export function NetWorthView({ profile, onChangeView }: NetWorthViewProps) {
                         strokeWidth={2.5}
                         fillOpacity={1}
                         fill="url(#netWorthGradient)"
-                        name="Majątek Netto"
+                        name="Saldo zarejestrowane"
                       />
                     </AreaChart>
                   </ResponsiveContainer>

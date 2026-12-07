@@ -672,13 +672,13 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
           { id: "i1", name: "Obligacje skarbowe", amount: 6000, type: "Poduszka finansowa", isoDate: "2026-01-01", currency: "PLN" }
         ]
       };
-      // Liquid assets = (20000 - 4000) + 4000 (goal) + 6000 (cushion) = 26000
+      // Available balance = 20000 - 4000 (goal reserve) - 4000 spent + 6000 (cushion) = 18000
       // Avg monthly expense = (2000 + 2000) / 2 = 2000
-      // Runway = 26000 / 2000 = 13 months -> healthy
+      // Runway = 18000 / 2000 = 9 months -> healthy
       const healthyRes = calculateRunway(healthyProfile, 3);
-      expect(healthyRes.liquidAssets).toBe(26000);
+      expect(healthyRes.liquidAssets).toBe(18000);
       expect(healthyRes.avgMonthlyExpenses).toBe(2000);
-      expect(healthyRes.runwayMonths).toBe(13);
+      expect(healthyRes.runwayMonths).toBe(9);
       expect(healthyRes.status).toBe("healthy");
 
       // 4. Critical runway (< 3 months)
@@ -729,6 +729,7 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
 
     it("calculate503020 — dzieli wydatki na Needs (50), Wants (30) i Savings (20)", () => {
       const transactions: Transaction[] = [
+        { id: "income", name: "Wynagrodzenie", amount: 10000, type: "income", category: "Praca", account: "Konto", isoDate: "2026-08-01", currency: "PLN" },
         // Needs: 500 zł (Żywność) + 1500 zł (Mieszkanie i Rachunki) = 2000 zł
         { id: "t1", name: "Biedronka", amount: 500, type: "expense", category: "Żywność", account: "Konto", isoDate: "2026-08-05", currency: "PLN" },
         { id: "t2", name: "Czynsz", amount: 1500, type: "expense", category: "Dom i rachunki", account: "Konto", isoDate: "2026-08-01", currency: "PLN" },
@@ -740,18 +741,17 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
       ];
 
       // Total = 2000 + 1200 + 800 = 4000 zł
-      // Needs % = 2000 / 4000 = 50%
-      // Wants % = 1200 / 4000 = 30%
-      // Savings % = 800 / 4000 = 20%
+      // Shares are measured against 10000 zł of monthly income.
       const res = calculate503020(transactions, new Date("2026-08-20T12:00:00"));
 
       expect(res.totalExpense).toBe(4000);
+      expect(res.monthlyIncome).toBe(10000);
       expect(res.needs.amount).toBe(2000);
-      expect(res.needs.percentage).toBe(50);
+      expect(res.needs.percentage).toBe(20);
       expect(res.wants.amount).toBe(1200);
-      expect(res.wants.percentage).toBe(30);
-      expect(res.savings.amount).toBe(800);
-      expect(res.savings.percentage).toBe(20);
+      expect(res.wants.percentage).toBe(12);
+      expect(res.savings.amount).toBe(6800);
+      expect(res.savings.percentage).toBe(68);
     });
 
     it("calculateNetWorth — calculates total assets, liabilities and net worth accurately", () => {
@@ -782,19 +782,20 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
         budgets: {},
       };
 
-      // Total Assets = 6000 (liquid) + 18000 (goals) + 40000 (investments) = 64000 zł
+      // Goal reserves are part of liquid cash, not additional assets.
+      // Total Assets = 6000 (liquid and reserved cash) + 40000 (investments) = 46000 zł
       // Total Liabilities = 2500 (unpaid) + 1200 (credit) = 3700 zł
-      // Net Worth = 64000 - 3700 = 60300 zł
+      // Net Worth = 46000 - 3700 = 42300 zł
       const nw = calculateNetWorth(profile);
 
-      expect(nw.liquidAssets).toBe(6000);
-      expect(nw.goalsAssets).toBe(18000);
+      expect(nw.liquidAssets).toBe(0);
+      expect(nw.goalsAssets).toBe(6000);
       expect(nw.investmentsAssets).toBe(40000);
-      expect(nw.totalAssets).toBe(64000);
+      expect(nw.totalAssets).toBe(46000);
       expect(nw.unpaidLiabilities).toBe(2500);
       expect(nw.creditLiabilities).toBe(1200);
       expect(nw.totalLiabilities).toBe(3700);
-      expect(nw.netWorth).toBe(60300);
+      expect(nw.netWorth).toBe(42300);
       expect(nw.assetClasses.length).toBeGreaterThan(0);
     });
 
@@ -858,17 +859,18 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
       // Target 6 months:
       // Burn rate (3M avg) = 1400 PLN/mc
       // Required = 6 * 1400 = 8400 PLN
-      // Liquid available = Incomes(6000) - Expenses(4900) + Goals(4000) = 1100 + 4000 = 5100 PLN
-      // Shortfall = 8400 - 5100 = 3300 PLN
-      // Savings rate = 3900 PLN/mc -> 1 month to complete
+      // The goal is a reserve within the transaction balance; the balance is below the reserved amount.
+      // Liquid available = max(0, Incomes(6000) - Expenses(4900) - Goals(4000)) = 0 PLN
+      // Shortfall = 8400 PLN
+      // Savings rate = 3900 PLN/mc -> 3 months to complete
       const sim = calculateEmergencySimulator(profile, selectedDate, 6);
 
       expect(sim.targetMonths).toBe(6);
       expect(sim.requiredCapital).toBe(8400);
-      expect(sim.currentLiquidCapital).toBe(5100);
-      expect(sim.shortfall).toBe(3300);
+      expect(sim.currentLiquidCapital).toBe(0);
+      expect(sim.shortfall).toBe(8400);
       expect(sim.currentMonthlySavings).toBe(3900);
-      expect(sim.monthsToTarget).toBe(1);
+      expect(sim.monthsToTarget).toBe(3);
       expect(sim.status).toBe("on_track");
     });
 

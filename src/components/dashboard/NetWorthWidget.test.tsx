@@ -63,13 +63,14 @@ describe("NetWorthWidget", () => {
     };
 
     render(<NetWorthWidget profile={richProfile} />);
-    // Aktywa: 50000 + 25000 = 75000
+    // Oszczędności celu są częścią salda, nie dodatkowym aktywem.
+    // Aktywa: 50000
     // Pasywa: 15000
-    // Majątek netto: 60000
+    // Majątek netto: 35000
     const valueEl = screen.getByTestId("net-worth-value");
-    expect(valueEl.textContent).toContain("60");
+    expect(valueEl.textContent).toContain("35");
     expect(screen.getByText(/Zadłużenie \/ Aktywa/i)).toBeTruthy();
-    expect(screen.getByText("20.0%")).toBeTruthy(); // 15000 / 75000 * 100%
+    expect(screen.getByText("30.0%")).toBeTruthy(); // 15000 / 50000 * 100%
   });
 
   it("wywołuje onOpenNetWorthModal po kliknięciu w przycisk Szczegóły", () => {

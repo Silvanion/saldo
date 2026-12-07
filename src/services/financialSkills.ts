@@ -239,7 +239,7 @@ export function generateBudget503020Plan(profile: Profile): FinancialActionPlan 
   const cur = profile.currency || "PLN";
   const nowIso = new Date().toISOString();
   const txs = Array.isArray(profile.transactions) ? profile.transactions : [];
-  const analysis = calculate503020(txs);
+  const analysis = calculate503020(txs, new Date(), cur);
 
   const items: FinancialActionPlanItem[] = [];
 
@@ -247,7 +247,7 @@ export function generateBudget503020Plan(profile: Profile): FinancialActionPlan 
   if (analysis.needs.percentage > 55) {
     items.push({
       id: `b503020-step-${Date.now()}-needs`,
-      title: `Potrzeby pochłaniają ${analysis.needs.percentage}% budżetu (cel: do 50%)`,
+      title: `Potrzeby pochłaniają ${analysis.needs.percentage}% dochodu (cel: do 50%)`,
       description: `Wydatki na mieszkanie, rachunki i transport przekraczają standard bezpieczeństwa. Sprawdź możliwości redukcji rachunków i kosztów dojazdów.`,
       category: "budget",
       completed: false,
@@ -265,7 +265,7 @@ export function generateBudget503020Plan(profile: Profile): FinancialActionPlan 
 
   // Analiza zachcianek (Wants 30%)
   if (analysis.wants.percentage > 35) {
-    const excess = roundCurrency(analysis.wants.amount - analysis.totalExpense * 0.3);
+    const excess = roundCurrency(analysis.wants.amount - analysis.monthlyIncome * 0.3);
     items.push({
       id: `b503020-step-${Date.now()}-wants`,
       title: `Ogranicz wydatki na styl życia o ok. ${formatMoney(excess, cur)}`,
@@ -287,7 +287,7 @@ export function generateBudget503020Plan(profile: Profile): FinancialActionPlan 
 
   // Analiza oszczędności (Savings 20%)
   if (analysis.savings.percentage < 20) {
-    const targetSavingsMonthly = roundCurrency(analysis.totalExpense * 0.25);
+    const targetSavingsMonthly = roundCurrency(analysis.monthlyIncome * 0.2);
     items.push({
       id: `b503020-step-${Date.now()}-savings`,
       title: `Zwiększ stopę oszczędności do 20% (obecnie ${analysis.savings.percentage}%)`,
@@ -311,7 +311,7 @@ export function generateBudget503020Plan(profile: Profile): FinancialActionPlan 
     id: `plan-b503020-${Date.now()}`,
     skillId: "budget-50-30-20-rebalancer",
     title: "Optymalizacja Budżetu Metodą 50/30/20",
-    description: `Podział Twoich wydatków: ${analysis.needs.percentage}% Potrzeby | ${analysis.wants.percentage}% Styl życia | ${analysis.savings.percentage}% Oszczędności.`,
+    description: `Podział Twojego dochodu: ${analysis.needs.percentage}% Potrzeby | ${analysis.wants.percentage}% Styl życia | ${analysis.savings.percentage}% Oszczędności.`,
     status: "in_progress",
     createdAt: nowIso,
     items,
