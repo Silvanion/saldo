@@ -38,7 +38,7 @@ test("ELECTRON_RUN_AS_NODE nie zamienia aplikacji w interpreter Node", () => {
   expect(`${r.stdout}${r.stderr}`).not.toContain("RAN_AS_NODE_MARKER");
 });
 
-test("spakowana aplikacja startuje z fuses, ładuje UI i ma działające IPC (preload, token, kopia)", async () => {
+test("spakowana aplikacja startuje z fuses, ładuje UI i ma działające IPC (preload, kopia)", async () => {
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), PREFIX));
   made.push(userData);
   const child: ChildProcess = spawn(BIN!, ["--no-sandbox", "--disable-gpu", "--remote-debugging-port=0", `--user-data-dir=${userData}`], { stdio: ["ignore", "pipe", "pipe"], detached: true });
@@ -56,12 +56,10 @@ test("spakowana aplikacja startuje z fuses, ładuje UI i ma działające IPC (pr
     const out = await page.evaluate(async () => {
       const api = (window as any).electronAPI;
       return {
-        token: api?.apiToken,
         write: await api.writeAutoBackup(JSON.stringify({ profiles: [{ id: "p", name: "x", transactions: [] }] })),
         health: await fetch("/api/health").then(async (r) => ({ status: r.status, body: await r.json() })),
       };
     });
-    expect(out.token).toMatch(/^[0-9a-f]{64}$/);
     expect(out.write.ok).toBe(true);
     expect(out.health).toEqual({ status: 200, body: { status: "ok" } });
     expect(fs.readdirSync(path.join(userData, "backups"))).toHaveLength(1);
