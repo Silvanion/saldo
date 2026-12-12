@@ -172,7 +172,9 @@ jobs:
           if grep -qi "CN=Android Debug" apksigner.txt; then
             echo "::error::APK podpisany kluczem debug"; exit 1
           fi
-          actual=$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)$/\1/p' apksigner.txt | tr 'a-f' 'A-F')
+          # apksigner pisze "Signer #1 certificate ..." albo "V2 Signer: certificate ..." zależnie od schematów.
+          actual=$(sed -nE 's/^(Signer #1|V[0-9.]+ Signer):? certificate SHA-256 digest: ([0-9a-fA-F]+)$/\2/p' apksigner.txt | head -1 | tr 'a-f' 'A-F')
+          [ -n "$actual" ] || { echo "::error::Nie udało się odczytać SHA-256 certyfikatu z apksigner"; exit 1; }
           echo "SHA-256 certyfikatu: $actual"
           if [ "$MODE" = "release" ] && [ -n "$EXPECTED_SHA256" ]; then
             expected=$(printf '%s' "$EXPECTED_SHA256" | tr -d ': ' | tr 'a-f' 'A-F')
