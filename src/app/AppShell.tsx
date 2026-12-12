@@ -11,6 +11,7 @@ import { Sidebar } from "./Sidebar";
 import { useWindowScale } from "../services/WindowScaleManager";
 import { useMobileHardwareBack } from "../hooks/useMobileHardwareBack";
 import { useMobileStatusBar } from "../hooks/useMobileStatusBar";
+import { isFirebaseConfigured } from "../firebaseConfig";
 
 const CommandPaletteModal = lazy(() => import("../components/CommandPaletteModal").then(m => ({ default: m.CommandPaletteModal })));
 import {
@@ -230,7 +231,7 @@ export function AppShell({
                 onClick={() => setIsDemoMode(false)}
                 className="text-[11px] font-semibold text-brand hover:underline cursor-pointer"
               >
-                Połącz z Google
+                {isFirebaseConfigured ? "Połącz z Google" : "Zakończ demo"}
               </button>
               <button
                 onClick={() => setShowDemoBanner(false)}

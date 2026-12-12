@@ -3,24 +3,9 @@ import type { Auth, User } from "firebase/auth";
 import type { Firestore } from "firebase/firestore";
 import { AppState } from "./types";
 import { pickSyncableState } from "./utils/stateMigration";
+import { firebaseConfig, isFirebaseConfigured } from "./firebaseConfig";
 
-const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyBBsBsPAJ0vt_s8hsUVf2b6DBy0Vl56nCA",
-  authDomain: "saldoapp-70f93.firebaseapp.com",
-  projectId: "saldoapp-70f93",
-  storageBucket: "saldoapp-70f93.firebasestorage.app",
-  messagingSenderId: "773510198391",
-  appId: "1:773510198391:web:aa9a3f31fb0497aefec272"
-};
-
-const apiKey = import.meta.env.VITE_FIREBASE_API_KEY || DEFAULT_FIREBASE_CONFIG.apiKey;
-const isValidApiKey = Boolean(
-  apiKey &&
-  apiKey !== "your-public-firebase-api-key" &&
-  apiKey !== "your_firebase_api_key_here" &&
-  !apiKey.startsWith("your-") &&
-  apiKey.length > 10
-);
+export { isFirebaseConfigured };
 
 // Firebase (auth + firestore) to ~680KB, które wcześniej ładowało się dla KAŻDEGO
 // użytkownika, nawet pracujących wyłącznie offline/lokalnie. Moduły SDK są teraz
@@ -39,14 +24,12 @@ export let auth: Auth | any = {
 };
 export let db: Firestore | any = null;
 
-export const isFirebaseConfigured = isValidApiKey;
-
 let authMod: typeof import("firebase/auth") | null = null;
 let firestoreMod: typeof import("firebase/firestore") | null = null;
 let initPromise: Promise<boolean> | null = null;
 
 async function ensureFirebaseReady(): Promise<boolean> {
-  if (!isValidApiKey) return false;
+  if (!isFirebaseConfigured) return false;
   if (authMod && firestoreMod) return true;
   if (!initPromise) {
     initPromise = (async () => {
@@ -56,15 +39,6 @@ async function ensureFirebaseReady(): Promise<boolean> {
           import("firebase/auth"),
           import("firebase/firestore")
         ]);
-
-        const firebaseConfig = {
-          apiKey: import.meta.env.VITE_FIREBASE_API_KEY || DEFAULT_FIREBASE_CONFIG.apiKey,
-          authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || DEFAULT_FIREBASE_CONFIG.authDomain,
-          projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_CONFIG.projectId,
-          storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || DEFAULT_FIREBASE_CONFIG.storageBucket,
-          messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || DEFAULT_FIREBASE_CONFIG.messagingSenderId,
-          appId: import.meta.env.VITE_FIREBASE_APP_ID || DEFAULT_FIREBASE_CONFIG.appId
-        };
 
         app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
         auth = loadedAuthMod.getAuth(app);
@@ -142,7 +116,7 @@ export const initAuth = (
   onAuthSuccess?: (user: User, token: string | null) => void,
   onAuthFailure?: () => void
 ) => {
-  if (!isValidApiKey) {
+  if (!isFirebaseConfigured) {
     onAuthFailure?.();
     return () => {};
   }
@@ -246,8 +220,8 @@ export const requestGoogleCalendarAccess = async (): Promise<{ user: User; acces
 const requestGoogleAccess = async (kind: GoogleScopeSet, scopes: string[]): Promise<{ user: User; accessToken: string } | null> => {
   const ready = await ensureFirebaseReady();
   if (!ready || !authMod) {
-    if (!isValidApiKey) {
-      throw new Error("Logowanie Firebase jest niedostępne (brak poprawnego VITE_FIREBASE_API_KEY).");
+    if (!isFirebaseConfigured) {
+      throw new Error("Synchronizacja z Google jest wyłączona w tej wersji aplikacji. Dane zostają na tym urządzeniu.");
     }
     throw new Error(
       typeof navigator !== "undefined" && navigator.onLine === false
