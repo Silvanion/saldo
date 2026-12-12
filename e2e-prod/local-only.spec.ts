@@ -303,6 +303,7 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
 
   test("„Połącz z Google” bez internetu pokazuje komunikat o braku sieci, a nie o kluczu API", async ({ page, context }) => {
     test.info().annotations.push({ type: "allows-firebase-chunk", description: "test celowo próbuje logowania" });
+    test.skip(process.env.VITE_DISABLE_FIREBASE === "true", "Build bez Firebase nie ma przycisku logowania Google.");
     await onboardLocal(page, "Google offline E2E");
     await page.locator("#nav-settings").click();
     await page.locator("#btn-settings-tab-cloud").click();

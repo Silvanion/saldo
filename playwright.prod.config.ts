@@ -28,7 +28,6 @@ export default defineConfig({
       NODE_ENV: "production",
       PORT: String(PORT),
       ALLOWED_ORIGINS: `http://localhost:${PORT}`,
-      FIREBASE_PROJECT_ID: "saldo-e2e", // serwer produkcyjny odmawia startu bez projectId
     },
   },
 });

@@ -24,6 +24,7 @@ import { getHorizonSummary } from "./dashboard/PaymentsTimelineWidget";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { formatMoney } from "../utils/format";
+import { isFirebaseConfigured } from "../firebaseConfig";
 import { getFixedCostHubData, FixedCostItem } from "../services/subscriptionHub";
 
 interface PaymentsViewProps {
@@ -537,7 +538,7 @@ export function PaymentsView({
                   <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 mt-3 sm:mt-0">
                     <span className="text-sm font-bold text-text-main whitespace-nowrap shrink-0 tabular-nums" title={formatMoney(p.amount, p.currency || profile?.currency || 'PLN')}>{formatMoney(p.amount, p.currency || profile?.currency || 'PLN')}</span>
                     <div className="flex items-center gap-2 shrink-0">
-                      {!isPaid && (
+                      {!isPaid && isFirebaseConfigured && (
                         <button
                           onClick={() => onTriggerCalendarReminder(p)}
                           className="bg-surface hover:bg-surface-2 text-text-main font-semibold px-2.5 py-1.5 rounded-lg active:scale-[0.98] transition-all text-xs flex items-center gap-1.5 cursor-pointer border border-border/70 shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring"

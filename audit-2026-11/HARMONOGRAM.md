@@ -40,7 +40,7 @@ Legenda: ✅ zrobione · 🟡 w toku / częściowo · ⏳ czeka na decyzję · �
 | PERF-03 precache | ✅ | 4,6 → 3,5 MB; PDF/canvas/zrzuty pomocy z cache przy użyciu |
 | A11Y-04 axe w e2e | ✅ | 18 skanów (9 widoków × 2 motywy) w CI; naprawione: kontrast (menu, ciemny akcent), 7 etykiet `aria-label`, 15 pasków postępu. Sprawdzane tylko `serious`/`critical` |
 | SEC-06 web | ✅ | klucz BYOK tylko w `sessionStorage`; stare wpisy z `localStorage` usuwane; użytkownicy web wpiszą klucz ponownie |
-| SEC-11 token lokalnego API | ✅ | middleware + testy, sprawdzone na prawdziwym serwerze (401/401/200/403); **preload/IPC niezweryfikowane w Electronie** |
+| SEC-11 token lokalnego API | ✅ → usunięte | 12.12.2026: middleware nigdy nie był podpięty, a po usunięciu AI lokalne API ma tylko /api/health; token, IPC i middleware usunięte |
 | SEC-13 CSP bez `unsafe-inline` | ✅ | 52 testy e2e na serwerze produkcyjnym bez naruszeń CSP; **nie sprawdzono logowania Google** |
 | PERF-02 | 🟡 | 243 → 241 kB gzip; dalej wymaga decyzji o `LazyMotion` (patrz niżej) |
 | ARCH-07 | ✖ | dwa pliki `useAppActions.payment.test.ts` są **różne** (nie duplikat) — bez zmian |
