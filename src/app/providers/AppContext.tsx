@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from "react";
+import { isVaultMode } from "../../services/masterKey";
 import { Goal, Payment, AppState, Profile } from "../../types";
 import { AppView } from "../../uiTypes";
 import { useAuth } from "../../hooks/useAuth";
@@ -66,7 +67,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const authData = useAuth();
-  const budgetData = useBudgetState(authData.googleUser);
+  // Tryb skarbca urządzenia (SEC-02): dane v2 nie mogą trafić do users/{uid} ani na Dysk, dopóki nie ma
+  // osobnego dokumentu w chmurze (starsze wersje nadpisują cały dokument) — synchronizacja jest wyłączona.
+  const vaultMode = isVaultMode();
+  const budgetData = useBudgetState(vaultMode ? null : authData.googleUser);
   
   const [isDriveAutoSyncEnabled, setIsDriveAutoSyncEnabled] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -83,7 +87,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const driveSyncData = useDriveSync({
-    driveToken: authData.driveToken,
+    driveToken: vaultMode ? null : authData.driveToken,
     state: budgetData.state,
     onImportState: budgetData.saveState,
     onBeforeRestore: budgetData.makeUndoBackup,
@@ -92,7 +96,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Background Auto-Sync effect
   useEffect(() => {
-    if (!isDriveAutoSyncEnabled || !authData.driveToken || !isOnline) {
+    if (vaultMode || !isDriveAutoSyncEnabled || !authData.driveToken || !isOnline) {
       return;
     }
     const currentUpdatedAt = budgetData.state.updatedAt;
@@ -113,7 +117,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 2500);
 
     return () => clearTimeout(timer);
-  }, [isDriveAutoSyncEnabled, authData.driveToken, isOnline, budgetData.state.updatedAt, driveSyncData.backupToDriveManual]);
+  }, [vaultMode, isDriveAutoSyncEnabled, authData.driveToken, isOnline, budgetData.state.updatedAt, driveSyncData.backupToDriveManual]);
 
   const activeProfile = budgetData.state.profiles.find((p) => p.id === budgetData.state.activeProfileId) || null;
 
