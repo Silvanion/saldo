@@ -16,6 +16,16 @@ Legenda: ✅ zrobione · 🟡 w toku / częściowo · ⏳ czeka na decyzję · �
 | Kopia zapasowa (UX-01) | folder aplikacji, 7 dziennych (zaszyfrowane po SEC-02) |
 | AI | usunięte: suggest-event, explain; import skanu za zgodą; nazwy Wealthfolio/Claude Skills zmienione |
 
+## Aktualizacja 2026-12-12 (po usunięciu AI)
+
+17.11.2026 (`4c46122`, `5a7206c`) moduły AI/LLM zostały usunięte w całości. Pozycje **AI-01…AI-11** oraz **SEC-06** (klucz BYOK w webowym vaulcie) są przez to **nieaktualne (✖ bezprzedmiotowe)**: kod, którego dotyczyły, już nie istnieje. Statusy w tabelach niżej zostają jako zapis historyczny.
+
+| Zmiana | Status | Uwagi |
+|---|---|---|
+| PR #32 tryb w pełni lokalny | ✅ | e2e `local-only.spec.ts` (zero żądań poza localhost), 6 poprawek; kursy NBP tylko przy walutach obcych, cache 24 h |
+| PR #33 Firebase opcjonalny | ✅ | usunięty `firebase-admin`, SEC-11 (token/middleware); `VITE_DISABLE_FIREBASE=true` = wersja bez Google |
+| Kursy NBP na Androidzie | 🟡 | natywny HTTP Capacitora (bez CORS); **nie sprawdzone na urządzeniu**, web/Electron nadal `fetch` z niezweryfikowanym CORS |
+
 ## Wdrożone 2026-11-12 (po decyzjach)
 
 | ID | Status | Uwagi |
@@ -58,7 +68,7 @@ Legenda: ✅ zrobione · 🟡 w toku / częściowo · ⏳ czeka na decyzję · �
 1. SEC-02 faza 2c — po decyzjach.
 2. ~~UX-01 auto-kopia~~ ✅ (wariant tymczasowy: forma jak w bazie; po haśle głównym kopie będą szyfrowane DEK-iem).
 3. **Decyzja:** PERF-02 przez `LazyMotion` (41 plików) — pozwoliłoby zejść ok. 20–30 kB gzip; ryzyko wizualnych regresji.
-4. THIRD_PARTY_NOTICES, DEVOPS-01/02, TEST-03 (coverage), PERF-05 (test obciążeniowy), AI-05/06/07.
+4. THIRD_PARTY_NOTICES, DEVOPS-01/02, TEST-03 (coverage), PERF-05 (test obciążeniowy). ~~AI-05/06/07~~ (AI usunięte).
 
 ## S0 — hotfix (wydanie 1.6.7) · 2026-11-12
 
@@ -92,7 +102,7 @@ Uwaga operacyjna: lokalny npm 10.9.9 wywraca się na `npm update` (arborist); re
 SEC-02 faza 1 (KDF v2 + DEK) · SEC-07 · ARCH-01 spike · AI-02/03/04 · SEC-12/13/14/15/18 · A11Y-02/03/04 · PERF-02/03 · TEST-02 · DATA-01 · UX-02/03 · PRIV-03
 
 ## S3–S5 — 12-14 → 2027-01-22 (przerwa świąteczna)
-SEC-02 faza 2 · PRIV-01 · AI-01 · AI-05/06/07 · ARCH-01 (protocol handler) · DEVOPS-01/02 · SEC-11/16 · PERF-05 · PRIV-04
+SEC-02 faza 2 · PRIV-01 · ~~AI-01 · AI-05/06/07~~ (AI usunięte) · ARCH-01 (protocol handler) · DEVOPS-01/02 · ~~SEC-11~~ (usunięte)/SEC-16 · PERF-05 · PRIV-04
 
 ## S4+ / backlog
 ARCH-02 · ARCH-03 · pozostałe P3

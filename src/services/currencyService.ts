@@ -1,3 +1,4 @@
+import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { SupportedCurrency } from "../types";
 
 export interface NbpRateEntry {
@@ -55,7 +56,17 @@ export function saveCachedRates(data: RatesCache): void {
   }
 }
 
-export async function fetchNbpRates(): Promise<RatesCache> {
+// Na Androidzie (Capacitor) zapytanie idzie natywnym HTTP: WebView ma origin https://localhost, więc
+// zwykły fetch zależałby od nagłówków CORS po stronie NBP, których nie da się tu zagwarantować.
+async function getNbpTables(): Promise<unknown> {
+  if (Capacitor.isNativePlatform()) {
+    const response = await CapacitorHttp.get({ url: NBP_API_URL, headers: { Accept: "application/json" } });
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error(`NBP API error: HTTP ${response.status}`);
+    }
+    return typeof response.data === "string" ? JSON.parse(response.data) : response.data;
+  }
+
   const response = await fetch(NBP_API_URL, {
     headers: { Accept: "application/json" }
   });
@@ -63,8 +74,11 @@ export async function fetchNbpRates(): Promise<RatesCache> {
   if (!response.ok) {
     throw new Error(`NBP API error: HTTP ${response.status}`);
   }
+  return response.json();
+}
 
-  const data: NbpTableResponse[] = await response.json();
+export async function fetchNbpRates(): Promise<RatesCache> {
+  const data = (await getNbpTables()) as NbpTableResponse[];
   if (!Array.isArray(data) || data.length === 0 || !Array.isArray(data[0].rates)) {
     throw new Error("Invalid NBP API response structure");
   }
