@@ -6,6 +6,22 @@ Wewnątrz aplikacji, treść "Co nowego" jest generowana z pliku `src/content/ch
 Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
+### Nowości
+- **Wersja w pełni lokalna:** build z `VITE_DISABLE_FIREBASE=true` nie ma logowania Google ani synchronizacji; Ustawienia pokazują „Wersja w pełni lokalna”. Domyślny build zachowuje opcjonalną synchronizację (#33).
+- **Kursy NBP tylko przy obcych walutach:** pobierane, gdy profil ma pozycje w obcej walucie lub walutę bazową inną niż PLN; cache 24 h; formularz transakcji pokazuje datę tabeli NBP, a offline „Kurs przybliżony”. Pomoc uczciwie opisuje, że to kurs bieżący, nie z dnia operacji (#32). Na Androidzie zapytanie idzie przez natywny HTTP Capacitora, bez zależności od CORS (#35).
+- Nagłówek pokazuje „Zapisywanie…” w trakcie zapisu i „Zapisano lokalnie” bez konta Google (zamiast mylącego „Zsynchronizowano”) (#36).
+
+### Poprawki
+- **Utrata ostatniej zmiany przy szybkim zamknięciu:** transakcja lub reset danych znikały po natychmiastowym przeładowaniu (powtarzalnie). Kopia w localStorage zapisuje się teraz synchronicznie, IndexedDB czeka na zatwierdzenie transakcji, starszy zapis nie nadpisuje nowszego; przeglądarka pyta przed zamknięciem karty w trakcie zapisu, a desktop wstrzymuje zamknięcie okna do końca zapisu (maks. 5 s); błędy zapisu są pokazywane użytkownikowi (#36).
+- Reset danych działa bez serwera (Android, hosting statyczny, PWA offline); usunięty endpoint `/api/state/reset` (#32).
+- Eksport czytelnych danych pobiera jeden plik zamiast dwóch; „Eksport zaszyfrowanej kopii” ostrzega, gdy profile bez PIN-u zostaną zapisane jawnie (#32).
+- Onboarding: PIN ma 4 cyfry i nie gubi szybko wpisywanych cyfr (#32).
+- „Połącz z Google” bez internetu pokazuje komunikat o braku sieci zamiast o kluczu API; nieudana inicjalizacja może być ponowiona (#32).
+- Cele oszczędnościowe nie są już liczone podwójnie w majątku netto i runway; runway i symulator poduszki = saldo + inwestycje-poduszka; 50/30/20 jako % dochodu (#31).
+
+### Usunięte
+- `firebase-admin`, martwy middleware tokenu lokalnego API (`SALDO_API_TOKEN`, IPC `get-api-token`, `apiToken` w preload) (#33).
+
 ### Bezpieczeństwo
 - Zawężono `connect-src` do wymaganych usług Google/Firebase; usunięto wildcard `*.googleapis.com`, który niepotrzebnie dopuszczał Gemini API. CSP blokuje endpointy OpenAI, Anthropic, Gemini i Ollama.
 
@@ -14,6 +30,8 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Zweryfikowano pracę offline po pierwszym cache PWA: onboarding, główne widoki, zapis transakcji z odtworzeniem po przeładowaniu i leniwy moduł PDF po pierwszym użyciu.
 
 ### Testy
+- Nowy zestaw `e2e-prod/local-only.spec.ts`: tryb w pełni lokalny na buildzie produkcyjnym z blokadą każdego żądania poza `localhost` (onboarding, widoki, trwałość, PIN, kopie, NBP, zamknięcie karty w trakcie zapisu) (#32, #36).
+- E2E Electrona: zamknięcie aplikacji zaraz po zapisie (z PIN-em i bez, także przy pełnym localStorage i wolnym IndexedDB) (#36).
 - Zaktualizowano E2E Electrona do istniejącego lokalnego endpointu zdrowia i platform wieloplatformowych; usunięto oczekiwania wobec wycofanego API AI.
 
 ## [v1.6.7] - Listopad 2026
