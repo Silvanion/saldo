@@ -116,6 +116,8 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 - 💱 **Kursy NBP tylko wtedy, gdy są potrzebne:** pobierane wyłącznie przy pozycjach w obcej walucie lub walucie bazowej innej niż PLN, cache 24 h, data tabeli widoczna w formularzu, „Kurs przybliżony” offline. Na Androidzie przez natywny HTTP.
 - 💾 **Trwały zapis:** zmiana nie ginie przy natychmiastowym zamknięciu karty lub aplikacji (przeglądarka pyta przed zamknięciem w trakcie zapisu, desktop czeka z zamknięciem okna), a błędy zapisu są widoczne.
 - 🧮 **Poprawione wyliczenia:** cele oszczędnościowe liczone raz w majątku netto i poduszce płynności, 50/30/20 jako procent dochodu, przeliczanie walut.
+- 🔑 **Zaszyfrowany eksport z osobnym hasłem:** „Eksport zaszyfrowanej kopii” szyfruje całą bazę, wszystkie profile, jednym hasłem eksportu (co najmniej 12 znaków, PBKDF2-SHA256 600 000 iteracji, AES-GCM). Wcześniej profile bez PIN-u trafiały do tego pliku jawnie. Plik otworzysz na dowolnym urządzeniu, znając hasło. Starsze kopie nadal da się wczytać.
+- 📱 **Android bez kopii Google:** dane aplikacji są wyłączone z kopii w chmurze i z przenoszenia na nowe urządzenie.
 - 🔐 **W przygotowaniu: szyfrowanie wszystkich danych kluczem z sejfu systemu** (Keychain, DPAPI, Android Keystore) z obowiązkowym kluczem odzyskiwania. Kod dla desktopu jest w repozytorium, ale **domyślnie wyłączony** (flaga `VITE_DEVICE_VAULT`) do czasu ręcznych testów na Windows i macOS. Obecnie szyfrowane są tylko profile z PIN-em.
 
 Pełna lista: [CHANGELOG.md](CHANGELOG.md).
@@ -161,7 +163,8 @@ Aplikacja na Androida to ta sama aplikacja webowa uruchomiona w natywnej powłoc
 - **Wymagania:** Android 7.0 (API 24) lub nowszy.
 - **Instalacja:** pobierz APK z Releases i zezwól na instalację z nieznanego źródła. Aplikacji nie ma w Google Play ani F-Droid.
 - **Aktualizacje:** APK nie aktualizuje się sam. Możesz śledzić wydania w [Obtainium](https://github.com/ImranR98/Obtainium), dodając adres `https://github.com/Silvanion/saldo`.
-- **Ograniczenia:** logowanie kontem Google (opcjonalna synchronizacja) nie było sprawdzane w aplikacji na Androida. Kopia zapasowa systemu Android może obejmować dane aplikacji; do czasu zmian w tym zakresie najpewniej chronić je PIN-em profilu.
+- **Kopia systemu Android:** od następnego wydania dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.
+- **Ograniczenia:** logowanie kontem Google (opcjonalna synchronizacja) nie było sprawdzane w aplikacji na Androida.
 
 ---
 
@@ -182,7 +185,8 @@ Wyciągi są przetwarzane lokalnie, w aplikacji. Przed zapisaniem widzisz podgl�
 
 Szczegóły: **[SECURITY_AUTH_PRIVACY.md](SECURITY_AUTH_PRIVACY.md)** · **[SECURITY.md](SECURITY.md)** (zgłaszanie podatności) · **[SIGNPATH_SETUP.md](SIGNPATH_SETUP.md)**
 
-- **Szyfrowanie:** profile chronione PIN-em są szyfrowane AES-GCM kluczem wyprowadzonym z PIN-u (PBKDF2). **Profile bez PIN-u są zapisywane na urządzeniu jawnym tekstem**, także w automatycznych kopiach i w eksporcie.
+- **Szyfrowanie na urządzeniu:** profile chronione PIN-em są szyfrowane AES-GCM kluczem wyprowadzonym z PIN-u (PBKDF2). **Profile bez PIN-u są zapisywane na urządzeniu jawnym tekstem**, także w automatycznych kopiach desktopu i w zwykłym eksporcie `.json`.
+- **Szyfrowanie eksportu:** zaszyfrowany eksport (na `main`, jeszcze niewydany) chroni całą bazę osobnym hasłem eksportu, niezależnie od PIN-ów.
 - **Połączenia z internetem:** tylko opcjonalna synchronizacja z Google (po zalogowaniu) i tabela kursów NBP (tylko przy obcych walutach). Brak analityki i skryptów śledzących.
 - **Odporność na awarie:** zapis do IndexedDB czeka na zatwierdzenie transakcji, kopia w localStorage powstaje synchronicznie, a zamknięcie w trakcie zapisu jest wstrzymywane (przeglądarka pyta, desktop czeka do 5 s). Nagłego zabicia procesu przez system nie da się wykluczyć.
 - **Kopie zapasowe:** desktop tworzy codziennie kopię bazy w katalogu danych użytkownika i trzyma ostatnie 7. Na każdej platformie możesz wyeksportować pełną bazę do pliku `.json`.
