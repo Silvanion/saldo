@@ -433,7 +433,7 @@ describe('SettingsView Diagnostic Loop', () => {
     fireEvent.click(accountsTabBtn);
     expect(screen.getByText('+ Dodaj konto')).toBeTruthy();
   });
-  it('warns before an "encrypted" backup that would contain profiles without PIN in plain text', () => {
+  it('encrypted backup asks for a separate export password and rejects a short one (SEC-02 C)', async () => {
     const createObjectURL = vi.fn(() => 'blob:mock-url');
     URL.createObjectURL = createObjectURL as any;
     const stateWithUnprotectedProfile = {
@@ -480,8 +480,12 @@ describe('SettingsView Diagnostic Loop', () => {
 
     fireEvent.click(screen.getByText('Eksport zaszyfrowanej kopii'));
 
-    expect(screen.getByText('Część danych nie zostanie zaszyfrowana')).toBeTruthy();
-    expect(screen.getByRole('dialog').textContent).toContain('Domowy bez PIN');
+    expect(screen.getByText('Hasło do zaszyfrowanej kopii')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Hasło'), { target: { value: 'krotkie' } });
+    fireEvent.change(screen.getByLabelText('Powtórz hasło'), { target: { value: 'krotkie' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Zaszyfruj i zapisz' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('co najmniej 12');
 
     fireEvent.click(screen.getByRole('button', { name: 'Anuluj' }));
     expect(screen.queryByRole('dialog')).toBeNull();

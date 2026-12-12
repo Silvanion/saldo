@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useApp } from "./providers/AppContext";
 import { AppShell } from "./AppShell";
 import { AppViewRouter } from "./AppViewRouter";
@@ -15,10 +15,14 @@ import { useIdleLock } from "../hooks/useIdleLock";
 import { useAutoBackup } from "../hooks/useAutoBackup";
 import { isVaultUnlocked } from "../services/vaultV2";
 import { validateAndMigrateState } from "../utils/stateMigration";
+import { decryptExport, isEncryptedExport, type EncryptedExport } from "../services/exportCrypto";
+import { ExportPasswordModal } from "../components/settings/ExportPasswordModal";
 import { useExchangeRates } from "../hooks/useExchangeRates";
 import { profileNeedsExchangeRates } from "../services/currencyService";
 
 export function AppContent() {
+  // Zaszyfrowana kopia (SEC-02 etap C) wybrana na ekranie powitalnym: czeka na hasło.
+  const [pendingEncryptedImport, setPendingEncryptedImport] = useState<EncryptedExport | null>(null);
   const {
     state, isDemoMode, setIsDemoMode, disconnectGoogle,
     activeProfile,
@@ -77,7 +81,20 @@ export function AppContent() {
   }
 
   if (!googleUser && !isDemoMode && state.profiles.length === 0) {
+    const restoreState = async (parsed: unknown) => {
+      const validated = validateAndMigrateState(parsed);
+      await saveState(validated);
+      showToast("Baza danych została pomyślnie wczytana!", "success");
+    };
     return (
+      <>
+      {pendingEncryptedImport && (
+        <ExportPasswordModal
+          mode="import"
+          onClose={() => setPendingEncryptedImport(null)}
+          onSubmit={async (password) => { await restoreState(await decryptExport(pendingEncryptedImport, password)); }}
+        />
+      )}
       <OnboardingWizard
         onEnterDemo={() => setIsDemoMode(true)}
         onComplete={handleAddProfile}
@@ -85,10 +102,10 @@ export function AppContent() {
           try {
             const text = await file.text();
             const parsed = JSON.parse(text);
-            if (parsed && Array.isArray(parsed.profiles)) {
-              const validated = validateAndMigrateState(parsed);
-              await saveState(validated);
-              showToast("Baza danych została pomyślnie wczytana!", "success");
+            if (isEncryptedExport(parsed)) {
+              setPendingEncryptedImport(parsed); // hasło w oknie, odszyfrowanie i zapis w onSubmit
+            } else if (parsed && Array.isArray(parsed.profiles)) {
+              await restoreState(parsed);
             } else {
               showToast("Plik JSON nie zawiera prawidłowej bazy danych Saldo.", "error");
             }
@@ -97,6 +114,7 @@ export function AppContent() {
           }
         }}
       />
+      </>
     );
   }
 
