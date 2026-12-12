@@ -421,6 +421,17 @@ export interface RunwayCalculation {
   status: "critical" | "warning" | "healthy" | "infinite";
 }
 
+/** Suma inwestycji pełniących rolę poduszki finansowej, w walucie profilu. */
+function sumCushionInvestments(profile: Profile): number {
+  const investments = Array.isArray(profile.investments) ? profile.investments : [];
+  return investments.reduce((sum, inv) => {
+    if (inv.type === "Poduszka finansowa" || /poduszka|oszczędn/i.test(inv.name || "")) {
+      return sum + convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, profile.currency);
+    }
+    return sum;
+  }, 0);
+}
+
 export function calculateRunway(profile: Profile | null, monthsToAverage: number = 3): RunwayCalculation {
   if (!profile) {
     return { liquidAssets: 0, avgMonthlyExpenses: 0, runwayMonths: 0, status: "critical" };
@@ -434,22 +445,9 @@ export function calculateRunway(profile: Profile | null, monthsToAverage: number
     return sum;
   }, 0);
 
-  const goals = Array.isArray(profile.goals) ? profile.goals : [];
-  const reservedGoalsSum = goals.reduce((sum, g) => {
-    const saved = convertAmountToCurrency(Number(g.saved) || 0, g.currency, profile.currency);
-    return saved > 0 ? sum + saved : sum;
-  }, 0);
-
-  const investments = Array.isArray(profile.investments) ? profile.investments : [];
-  const investmentCushion = investments.reduce((sum, inv) => {
-    if (inv.type === "Poduszka finansowa" || /poduszka|oszczędn/i.test(inv.name || "")) {
-      return sum + convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, profile.currency);
-    }
-    return sum;
-  }, 0);
-
-  const reservedAvailable = Math.min(Math.max(0, currentBalance), Math.max(0, reservedGoalsSum));
-  const liquidAssets = Math.max(0, roundCurrency(currentBalance - reservedAvailable + investmentCushion));
+  // Środki na celach są częścią salda (wpłaty na cel nie tworzą transakcji), więc nie dodajemy ich
+  // drugi raz, ale też ich nie odejmujemy: w sytuacji awaryjnej są dostępne.
+  const liquidAssets = Math.max(0, roundCurrency(currentBalance + sumCushionInvestments(profile)));
 
   // Compute average monthly expenses across last N calendar months with data
   const monthExpenseMap: Record<string, number> = {};
@@ -887,11 +885,8 @@ export function calculateEmergencySimulator(
   const requiredCapital = roundCurrency(monthlyBurnRate * targetMonths);
   const liquidFunds = Math.max(0, allIncomes - allExpenses);
 
-  const goalsSavings = (profile.goals || []).reduce(
-    (sum, g) => sum + convertAmountToCurrency(Number(g.saved) || 0, g.currency, profile.currency),
-    0
-  );
-  const currentLiquidCapital = roundCurrency(Math.max(0, liquidFunds - goalsSavings));
+  // Jak w calculateRunway: saldo (z celami, liczonymi raz) plus inwestycje typu poduszka.
+  const currentLiquidCapital = roundCurrency(liquidFunds + sumCushionInvestments(profile));
 
   const shortfall = roundCurrency(Math.max(0, requiredCapital - currentLiquidCapital));
   const progressPercent = requiredCapital > 0

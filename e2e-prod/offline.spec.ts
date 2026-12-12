@@ -56,7 +56,11 @@ test("główne widoki i zapis transakcji działają offline po pierwszym uruchom
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("requestfailed", (request) => {
     const url = new URL(request.url());
-    if (url.origin === localOrigin && url.pathname.startsWith("/assets/")) {
+    // Zrzuty pomocy (/assets/help/*.png, ok. 3,5 MB) świadomie nie są w precache (PERF-03) i trafiają do
+    // cache dopiero przy pierwszym obejrzeniu online. Przy pierwszym uruchomieniu offline nie mogą się
+    // załadować; czy żądanie zdąży wyjść przed zmianą widoku, zależy od czasu, co czyniło test niestabilnym.
+    // Każdy inny zasób z /assets/ nadal musi przyjść z precache.
+    if (url.origin === localOrigin && url.pathname.startsWith("/assets/") && !url.pathname.startsWith("/assets/help/")) {
       failedLocalAssets.push(url.pathname);
     }
   });

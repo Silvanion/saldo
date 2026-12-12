@@ -175,7 +175,6 @@ export const StatsWidget = memo(function StatsWidget({
                     <CalendarClock className="w-4 h-4" strokeWidth={1.75} />
                   </div>
                   <h3 className="text-sm font-semibold text-text-main tracking-tight truncate" title="Prognoza na koniec miesiąca">Prognoza na koniec miesiąca</h3>
-                  <span className="bg-surface-2 border border-border text-text-muted text-[10px] font-medium px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">AI Calc</span>
                 </div>
                 <p className="text-xs text-text-muted font-medium truncate" title={`Przewidywany stan kont na dzień ${endOfMonthForecast.forecastDate}`}>
                   Przewidywany stan kont na dzień <span className="tabular-nums font-semibold">{endOfMonthForecast.forecastDate}</span>

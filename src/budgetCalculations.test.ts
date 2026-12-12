@@ -672,13 +672,13 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
           { id: "i1", name: "Obligacje skarbowe", amount: 6000, type: "Poduszka finansowa", isoDate: "2026-01-01", currency: "PLN" }
         ]
       };
-      // Available balance = 20000 - 4000 (goal reserve) - 4000 spent + 6000 (cushion) = 18000
+      // Balance = 20000 - 4000 spent = 16000 (the goal's 4000 is part of it, counted once) + 6000 (cushion) = 22000
       // Avg monthly expense = (2000 + 2000) / 2 = 2000
-      // Runway = 18000 / 2000 = 9 months -> healthy
+      // Runway = 22000 / 2000 = 11 months -> healthy
       const healthyRes = calculateRunway(healthyProfile, 3);
-      expect(healthyRes.liquidAssets).toBe(18000);
+      expect(healthyRes.liquidAssets).toBe(22000);
       expect(healthyRes.avgMonthlyExpenses).toBe(2000);
-      expect(healthyRes.runwayMonths).toBe(9);
+      expect(healthyRes.runwayMonths).toBe(11);
       expect(healthyRes.status).toBe("healthy");
 
       // 4. Critical runway (< 3 months)
@@ -859,19 +859,32 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
       // Target 6 months:
       // Burn rate (3M avg) = 1400 PLN/mc
       // Required = 6 * 1400 = 8400 PLN
-      // The goal is a reserve within the transaction balance; the balance is below the reserved amount.
-      // Liquid available = max(0, Incomes(6000) - Expenses(4900) - Goals(4000)) = 0 PLN
-      // Shortfall = 8400 PLN
-      // Savings rate = 3900 PLN/mc -> 3 months to complete
+      // The goal is part of the transaction balance and stays available in an emergency (counted once).
+      // Liquid available = max(0, Incomes(6000) - Expenses(4900)) + cushion investments(0) = 1100 PLN
+      // Shortfall = 8400 - 1100 = 7300 PLN
+      // Savings rate = 3900 PLN/mc -> 2 months to complete
       const sim = calculateEmergencySimulator(profile, selectedDate, 6);
 
       expect(sim.targetMonths).toBe(6);
       expect(sim.requiredCapital).toBe(8400);
-      expect(sim.currentLiquidCapital).toBe(0);
-      expect(sim.shortfall).toBe(8400);
+      expect(sim.currentLiquidCapital).toBe(1100);
+      expect(sim.shortfall).toBe(7300);
       expect(sim.currentMonthlySavings).toBe(3900);
-      expect(sim.monthsToTarget).toBe(3);
+      expect(sim.monthsToTarget).toBe(2);
       expect(sim.status).toBe("on_track");
+    });
+
+    it("calculateEmergencySimulator — wlicza inwestycję typu poduszka finansowa (jak runway)", () => {
+      const selectedDate = new Date("2026-08-15T12:00:00");
+      const profile: Profile = {
+        id: "p1", name: "Test", kind: "personal", transactions: mockTxs,
+        goals: [], payments: [], budgets: {}, currency: "PLN",
+        investments: [{ id: "i1", name: "Obligacje", amount: 5000, type: "Poduszka finansowa", isoDate: "2026-01-01", currency: "PLN" }]
+      };
+      const sim = calculateEmergencySimulator(profile, selectedDate, 6);
+      expect(sim.currentLiquidCapital).toBe(6100);
+      expect(sim.shortfall).toBe(2300);
+      expect(calculateRunway(profile, 3).liquidAssets).toBe(6100);
     });
 
     it("calculateDebtPayoffSimulator — computes snowball queue and acceleration savings", () => {

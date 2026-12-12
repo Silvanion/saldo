@@ -402,7 +402,9 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
             </div>
           </div>
           <span className="text-xs font-bold tabular-nums bg-surface-2 px-2.5 py-1 rounded-lg text-text-muted border border-border shrink-0 shadow-xs self-start sm:self-auto">
-            Suma wydatków: <span className="text-text-main font-black">{formatMoney(breakdown503020.totalExpense, profile.currency || "PLN")}</span>
+            Dochód: <span className="text-text-main font-black">{formatMoney(breakdown503020.monthlyIncome, profile.currency || "PLN")}</span>
+            <span className="mx-1.5 text-border" aria-hidden="true">·</span>
+            Wydatki: <span className="text-text-main font-black">{formatMoney(breakdown503020.totalExpense, profile.currency || "PLN")}</span>
           </span>
         </div>
 
@@ -411,7 +413,7 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
             code: "503020-no-expenses",
             severity: "info",
             title: "Brak wydatków w wybranym miesiącu",
-            message: "Reguła 50/30/20 dzieli Twoje wydatki na kategorie Potrzeb, Zachcianek i Oszczędności — bez żadnej zarejestrowanej transakcji wydatkowej nie ma czego podzielić, więc wynik 0% we wszystkich kolumnach nie oznacza \"idealnego budżetu\", tylko brak danych.",
+            message: "Reguła 50/30/20 dzieli Twój dochód na Potrzeby, Zachcianki i Oszczędności — bez żadnej zarejestrowanej transakcji wydatkowej nie ma czego podzielić, więc wynik 0% we wszystkich kolumnach nie oznacza \"idealnego budżetu\", tylko brak danych.",
             actionLabel: "Dodaj transakcję wydatku",
             onAction: () => onChangeView?.("transactions")
           };
@@ -420,7 +422,18 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
             reason={budgetRuleReason}
           />
           );
-        })() : (
+        })() : breakdown503020.monthlyIncome <= 0 ? (
+          <ReasonCard
+            reason={{
+              code: "503020-no-income",
+              severity: "info",
+              title: "Brak przychodów w wybranym miesiącu",
+              message: "Reguła 50/30/20 liczy udział Potrzeb, Zachcianek i Oszczędności w dochodzie miesiąca. Bez zarejestrowanego przychodu procentów nie da się policzyć.",
+              actionLabel: "Dodaj przychód",
+              onAction: () => onChangeView?.("transactions")
+            }}
+          />
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           {/* Needs (50%) */}
           <div className="p-3.5 sm:p-4 rounded-xl border border-border bg-surface-2 space-y-2 shadow-xs">
