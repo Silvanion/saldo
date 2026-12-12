@@ -120,12 +120,12 @@ describe("calculateDashboardMetrics", () => {
 
     // Runway
     // Balance = (6000 - 1000) + (6500 - 1200) = 10300
-    // Liquid assets = 10300 - 2000 (goal reserve) + 3000 (cushion) = 11300
+    // Liquid assets = 10300 (goal's 2000 is part of it, counted once) + 3000 (cushion) = 13300
     // Avg monthly expenses = (1000 + 1200) / 2 = 1100
-    // Runway = 11300 / 1100 = 10.27 months -> healthy
-    expect(result.runway.liquidAssets).toBe(11300);
+    // Runway = 13300 / 1100 = 12.09 months -> healthy
+    expect(result.runway.liquidAssets).toBe(13300);
     expect(result.runway.avgMonthlyExpenses).toBe(1100);
-    expect(result.runway.runwayMonths).toBe(10.27);
+    expect(result.runway.runwayMonths).toBe(12.09);
     expect(result.runway.status).toBe("healthy");
   });
 });
