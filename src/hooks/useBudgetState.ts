@@ -8,12 +8,16 @@ import * as localDb from "../services/localDb";
 import { trackSave } from "../services/pendingSaves";
 import { getLocalDateIso } from "../utils";
 import { validateAndMigrateState, CURRENT_SCHEMA_VERSION, pickSyncableState, createEmptyState } from "../utils/stateMigration";
+import { isVaultMode } from "../services/masterKey";
+import { openVaultState } from "../services/vaultV2";
 
 
 
 export function useBudgetState(googleUser: User | null) {
   const [state, setState] = useState<AppState>(() => {
-    if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
+    // Tryb skarbca urządzenia: kopia w localStorage jest zaszyfrowana, odczyt synchroniczny dałby same
+    // koperty. Startujemy od pustego stanu, a efekt niżej wczytuje i odszyfrowuje dane asynchronicznie.
+    if (!isVaultMode() && typeof window !== "undefined" && typeof localStorage !== "undefined") {
       const cachedV2 = localStorage.getItem(localDb.LOCAL_STORAGE_KEY_V2);
       if (cachedV2) {
         try {
@@ -61,7 +65,15 @@ export function useBudgetState(googleUser: User | null) {
     let isMounted = true;
     setIsSyncing(true);
 
-    localDb.loadState().then((loaded) => {
+    localDb.loadState().then(async (raw) => {
+      let loaded = raw;
+      if (raw && isVaultMode()) {
+        const opened = await openVaultState(raw);
+        loaded = opened.state;
+        if (opened.failed.length > 0) {
+          setApiError("Nie udało się odszyfrować części profili kluczem z sejfu systemu. Ich dane pozostają nienaruszone na dysku.");
+        }
+      }
       if (isMounted && loaded && loaded.updatedAt) {
         const loadedTime = loaded.updatedAt;
         const currentTime = localUpdatedAtRef.current;
@@ -134,7 +146,8 @@ export function useBudgetState(googleUser: User | null) {
           }
         }
       } else {
-        const cached = await localDb.loadState();
+        const rawCached = await localDb.loadState();
+        const cached = rawCached && isVaultMode() ? (await openVaultState(rawCached)).state : rawCached;
         const cachedTime = new Date(cached?.updatedAt || 0).getTime();
         const localTime = new Date(localUpdatedAtRef.current || 0).getTime();
         if (cached && cachedTime > localTime) {

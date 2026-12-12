@@ -22,6 +22,7 @@ import {
 import { AppState, Profile } from "../../types";
 import { generateCsvContent, downloadFile, shareOrDownloadBlob, getMonthName } from "../../utils";
 import { prepareStateForRemoteSave } from "../../services/crypto";
+import { isVaultMode } from "../../services/masterKey";
 import { ConfirmModal } from "../ConfirmModal";
 import { AutoBackupCard } from "./AutoBackupCard";
 
@@ -478,7 +479,8 @@ export function SettingsBackupSection({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 onClick={() => {
-                  const withoutPin = state.profiles.filter((p) => !p.pinHash).map((p) => p.name);
+                  // W trybie skarbca urządzenia profile bez PIN-u też są szyfrowane (kluczem z sejfu systemu).
+                  const withoutPin = isVaultMode() ? [] : state.profiles.filter((p) => !p.pinHash).map((p) => p.name);
                   if (withoutPin.length > 0) {
                     setUnencryptedProfileNames(withoutPin);
                     return;

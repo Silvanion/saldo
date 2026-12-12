@@ -62,7 +62,8 @@ Legenda: ✅ zrobione · 🟡 w toku / częściowo · ⏳ czeka na decyzję · �
 | 2a wersja rozpoznająca v2 (1.6.7) | ✅ gotowe do wydania |
 | 2b warstwa danych (keyring, sesja, szyfrowanie profili) | ✅ niepodpięta |
 | 2-dev slot urządzenia (sejf systemu) | ✅ PR A: `cryptoV2` (wrapDev, hasło opcjonalne), `electron/deviceKeyStore.cjs` (safeStorage, odrzuca `basic_text`, licznik prób PIN w procesie głównym), `deviceKey.ts` (Electron/Android), `vaultV2` — za flagą `VITE_DEVICE_VAULT`, **niepodpięte**; DPAPI/Keychain/Keystore nie sprawdzone na prawdziwym sprzęcie |
-| 2c podpięcie + UI | ⬜ PR B (zapis przez DEK, ekrany, migracja z kopią) |
+| 2c podpięcie + UI (desktop) | ✅ PR B: `DeviceVaultGate` (konfiguracja, klucz odzyskiwania z potwierdzeniem, PIN, odzyskiwanie), zapis profili bez PIN-u DEK-iem z odczytem zwrotnym (IndexedDB, localStorage, auto-kopie, eksport „zaszyfrowany”), migracja z kopią `saldo-przed-szyfrowaniem-*.json`, profile z PIN-em przechodzą na v2 przy odblokowaniu; chmura i Dysk wyłączone w trybie skarbca. Za flagą, **nie uruchomione w prawdziwym Electronie z sejfem** |
+| Android | ⬜ po sprawdzeniu `getCredentials` bez monitu na urządzeniu |
 | 3 migracja / 4 szybkie odblokowanie / 5 chmura | ⬜ |
 
 ## Następne (kolejność)
