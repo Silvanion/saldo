@@ -193,13 +193,43 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     await fresh.close();
   });
 
-  test("transakcja w obcej walucie działa bez dostępu do api.nbp.pl", async ({ page }) => {
+  test("profil tylko w PLN nie łączy się z NBP; pierwsza transakcja w EUR pobiera tabelę i pokazuje jej datę", async ({ page }) => {
+    const nbpCalls: string[] = [];
+    // page.route ma pierwszeństwo przed strażnikiem sieci z kontekstu: NBP jest jedynym dozwolonym hostem.
+    await page.route("https://api.nbp.pl/**", (route) => {
+      nbpCalls.push(route.request().url());
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify([{ table: "A", no: "240/A/NBP/2026", effectiveDate: "2026-12-11", rates: [
+          { currency: "euro", code: "EUR", mid: 4.2134 }, { currency: "dolar amerykański", code: "USD", mid: 3.6512 },
+        ] }]),
+      });
+    });
     await onboardLocal(page, "Waluty E2E");
+    await addTransaction(page, "E2E zakupy w PLN", "20");
+    expect(nbpCalls, "profil jednowalutowy (PLN) nie powinien odpytywać NBP").toEqual([]);
+
     await addTransaction(page, "E2E kawa w Berlinie", "10", "EUR");
     await expect(page.locator("#tx-table").getByText(/10,00\s*€/)).toBeVisible();
+    await expect.poll(() => nbpCalls.length).toBe(1);
+
+    await page.locator("#btn-quick-add-tx").click();
+    await page.locator("#select-tx-currency").selectOption("EUR");
+    await expect(page.locator("#tx-rate-info")).toContainText("kursie NBP z 11.12.2026");
+  });
+
+  test("bez dostępu do NBP przeliczenie działa na kursach przybliżonych i UI to mówi", async ({ page }) => {
+    const nbpCalls: string[] = [];
+    await page.route("https://api.nbp.pl/**", (route) => { nbpCalls.push(route.request().url()); return route.abort("internetdisconnected"); });
+    await onboardLocal(page, "Waluty offline E2E");
+    await addTransaction(page, "E2E kawa offline", "10", "EUR");
+    await expect.poll(() => nbpCalls.length).toBe(1);
     await page.locator("#nav-dashboard").click();
     await page.locator("#nav-analysis").click();
     await expect(page.locator("main")).toBeVisible();
+    await page.locator("#btn-quick-add-tx").click();
+    await page.locator("#select-tx-currency").selectOption("USD");
+    await expect(page.locator("#tx-rate-info")).toContainText("Kurs przybliżony");
   });
 });
 

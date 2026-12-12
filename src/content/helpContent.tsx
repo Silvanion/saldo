@@ -79,7 +79,7 @@ export const quickSummaryCards: QuickSummaryCardData[] = [
   },
   {
     title: "10 Banków & Kursy NBP",
-    description: "Automatyczny import wyciągów z 10 banków w Polsce z przeliczaniem walut po kursie średnim NBP.",
+    description: "Automatyczny import wyciągów z 10 banków w Polsce i przeliczanie walut po aktualnym kursie średnim NBP.",
     icon: <FileSpreadsheet className="w-5 h-5 text-brand" />,
     wrapperClass: "bg-surface border border-border/70 p-4 rounded-xl flex items-start gap-3 shadow-xs",
     iconClass: "p-2 bg-brand-subtle text-brand border border-brand/20 rounded-xl shrink-0"
@@ -628,7 +628,7 @@ export const helpSectionsData: HelpSectionData[] = [
     content: (
       <div className="space-y-4 text-sm text-text-muted">
         <p className="leading-relaxed">
-          Saldo posiada wbudowaną obsługę wielu walut z automatycznym pobieraniem oficjalnych tabel kursów średnich Narodowego Banku Polskiego (NBP):
+          Saldo obsługuje wiele walut i przelicza je po kursach średnich z tabeli A Narodowego Banku Polskiego (NBP):
         </p>
 
         <MockScreenShot title="Przelicznik walutowy NBP w Saldo" badge="Kursy oficjalne">
@@ -640,13 +640,14 @@ export const helpSectionsData: HelpSectionData[] = [
           badge="Zrzut ekranu aplikacji"
           src="/assets/help/03-add-transaction-modal.png"
           alt="Formularz dodawania transakcji z rozwijaną listą walut PLN, EUR, USD, GBP"
-          caption="W formularzu 'Dodaj transakcję' rozwijana lista 'Waluta' pozwala wybrać PLN, EUR, USD lub GBP — kwota zostanie automatycznie przeliczona po kursie średnim NBP z dnia operacji."
+          caption="W formularzu 'Dodaj transakcję' rozwijana lista 'Waluta' pozwala wybrać PLN, EUR, USD, GBP lub CHF. Pod listą widać, z którego dnia jest tabela NBP użyta do przeliczenia."
         />
 
         <ul className="list-disc pl-5 space-y-2 text-xs">
           <li><strong>Waluta bazowa profilu:</strong> PLN, EUR, USD, GBP lub CHF z dedykowanym formatowaniem kwot.</li>
-          <li><strong>Automatyczne przeliczanie:</strong> Importując transakcję w EUR na profilu PLN, system przeliczy kwotę według średniego kursu NBP z dnia operacji.</li>
-          <li><strong>Pełna praca offline:</strong> Pobierane tabele kursów są archiwizowane w lokalnym cache pamięci urządzenia.</li>
+          <li><strong>Aktualny kurs, nie kurs z dnia operacji:</strong> Kwoty w obcej walucie są przeliczane po najnowszej pobranej tabeli NBP. Gdy przyjdzie nowa tabela, zmienia się też przeliczenie starszych operacji.</li>
+          <li><strong>Połączenie z NBP tylko w razie potrzeby:</strong> Saldo pobiera tabelę (najwyżej raz na dobę) wyłącznie wtedy, gdy profil ma operacje w obcej walucie albo walutę bazową inną niż PLN. NBP dostaje zwykłe zapytanie o tabelę kursów (jak przy otwarciu strony WWW), bez żadnych Twoich danych finansowych.</li>
+          <li><strong>Praca offline:</strong> Ostatnia pobrana tabela zostaje na urządzeniu. Jeśli nigdy jej nie pobrano, Saldo używa kursów przybliżonych i wyraźnie to oznacza.</li>
         </ul>
       </div>
     )
@@ -1073,7 +1074,7 @@ export const faqData: FaqEntry[] = [
   },
   {
     question: "Skąd aplikacja pobiera kursy walut?",
-    answer: "Kursy są pobierane bezpośrednio z oficjalnego API Narodowego Banku Polskiego (Tabela A kursów średnich) i bezpiecznie zapisywane w pamięci lokalnej do pracy offline."
+    answer: "Z oficjalnego API Narodowego Banku Polskiego (tabela A kursów średnich), najwyżej raz na dobę i tylko gdy profil ma operacje w obcej walucie. Ostatnia tabela zostaje na urządzeniu do pracy offline; bez niej Saldo używa kursów przybliżonych i oznacza to przy przeliczeniu."
   },
   {
     question: "Jakie banki obsługuje importer CSV 2.0?",
