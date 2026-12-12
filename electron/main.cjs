@@ -397,6 +397,17 @@ ipcMain.handle('device-key-enroll', (event, opts) => (isMainWindowSender(event) 
 ipcMain.handle('device-key-unlock', (event, opts) => (isMainWindowSender(event) ? deviceKeyStore().unlock({ pin: opts && opts.pin }) : DENIED));
 ipcMain.handle('device-key-remove', (event) => (isMainWindowSender(event) ? deviceKeyStore().remove() : DENIED));
 
+ipcMain.handle('auto-backup-write-premigration', (event, json) => {
+  if (!isMainWindowSender(event)) return { ok: false, error: 'Niedozwolony nadawca.' };
+  try {
+    const result = autoBackup.writePreMigrationBackup(autoBackupDir(), json);
+    return { ok: true, skipped: result.skipped };
+  } catch (err) {
+    log.warn('[AutoBackup] Kopia przed migracją nie powiodła się:', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
 ipcMain.handle('auto-backup-list', (event) => (isMainWindowSender(event) ? autoBackup.listBackups(autoBackupDir()) : []));
 
 ipcMain.handle('auto-backup-read', (event, name) => {

@@ -1,6 +1,7 @@
 import { AppState } from "../types";
 import { validateAndMigrateState } from "../utils/stateMigration";
 import type { Keyring } from "./cryptoV2";
+import { clearMasterKey, setVaultMode } from "./masterKey";
 
 export const LOCAL_STORAGE_KEY_V2 = "saldo-local-fallback-v2";
 export const LOCAL_STORAGE_KEY_V1 = "saldo-local-fallback";
@@ -223,6 +224,10 @@ export async function loadKeyringLocal(): Promise<Keyring | null> {
  * Clears state from IndexedDB and localStorage fallback keys
  */
 export async function clearState(): Promise<void> {
+  // Bez keyringu klucz sesji nie ma już kopii na dysku: wszystko zaszyfrowane nim po resecie byłoby
+  // nie do odczytania po ponownym uruchomieniu. Wyłączamy więc tryb skarbca razem z kasowaniem keyringu.
+  clearMasterKey();
+  setVaultMode(false);
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {

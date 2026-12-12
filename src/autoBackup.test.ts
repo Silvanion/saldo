@@ -79,3 +79,24 @@ describe("kopia automatyczna (UX-01)", () => {
     expect(listBackups(path.join(os.tmpdir(), "saldo-no-such-dir-" + Date.now()))).toEqual([]);
   });
 });
+
+describe("kopia przed szyfrowaniem (SEC-02)", () => {
+  const { writePreMigrationBackup, writeDailyBackup: daily, listBackups: list } = require("../electron/autoBackup.cjs");
+  const state = (n: string) => JSON.stringify({ profiles: [{ id: n }] });
+
+  it("zapisuje kopię, nigdy jej nie nadpisuje i nie usuwa jej rotacja kopii dziennych", () => {
+    const dir = tmp();
+    const first = writePreMigrationBackup(dir, state("a"), new Date(2026, 11, 12));
+    expect(first.skipped).toBeNull();
+    expect(path.basename(first.file)).toBe("saldo-przed-szyfrowaniem-2026-12-12.json");
+    expect(writePreMigrationBackup(dir, state("b"), new Date(2026, 11, 13)).skipped).toBe("exists");
+    expect(fs.readFileSync(first.file, "utf8")).toBe(state("a"));
+    for (let d = 1; d <= 9; d++) daily(dir, state("x"), new Date(2026, 11, d), 2);
+    expect(fs.existsSync(first.file)).toBe(true);
+    expect(list(dir).map((b: { name: string }) => b.name)).not.toContain(path.basename(first.file));
+  });
+
+  it("odrzuca treść, która nie jest stanem aplikacji", () => {
+    expect(() => writePreMigrationBackup(tmp(), "{}")).toThrow();
+  });
+});
