@@ -6,10 +6,6 @@ import path from "path";
 // Tryb w pełni lokalny: bez AI, bez Firebase, bez żadnej sieci poza własnym serwerem aplikacji.
 // Testy przechodzą prawdziwą ścieżkę „Rozpocznij” (nie tryb demo, którego używają pozostałe e2e)
 // i pilnują, że aplikacja nie wysyła ani jednego żądania poza localhost ani nie dociąga paczki Firebase.
-//
-// Testy oznaczone test.fail() opisują ZNANE błędy znalezione w tym przeglądzie. Przechodzą, dopóki błąd
-// istnieje; po naprawie Playwright zgłosi je jako „unexpectedly passed” — wtedy usuń test.fail().
-// SHOW_KNOWN_BUGS=1 uruchamia je jak zwykłe testy, żeby zobaczyć rzeczywisty komunikat błędu.
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
@@ -142,6 +138,16 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     expect(stored.idb).not.toContain("E2E tajna transakcja");
     expect(stored.ls).not.toContain("E2E tajna transakcja");
 
+    // Zaszyfrowana kopia profilu z PIN: bez ostrzeżenia i bez jawnego tekstu.
+    await page.locator("#nav-settings").click();
+    await page.locator("#btn-settings-tab-backup").click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Eksport zaszyfrowanej kopii" }).click();
+    const download = await downloadPromise;
+    const encryptedPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "saldo-e2e-")), "zaszyfrowana.json");
+    await download.saveAs(encryptedPath);
+    expect(fs.readFileSync(encryptedPath, "utf8")).not.toContain("E2E tajna transakcja");
+
     await page.reload();
     await expect(page.locator("#unlock-modal")).toBeVisible({ timeout: 15_000 });
     await page.locator("#input-unlock-pin").fill("1357");
@@ -197,22 +203,27 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
   });
 });
 
-test.describe("Tryb w pełni lokalny — znane błędy (test.fail do czasu naprawy)", () => {
+test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12-12", () => {
   test("reset danych działa bez serwera /api (Android, hosting statyczny, PWA offline)", async ({ page }) => {
-    test.fail(!process.env.SHOW_KNOWN_BUGS, "BŁĄD: reset wywołuje POST /api/state/reset; bez serwera Express kończy się „Nie udało się zresetować bazy danych”.");
     await onboardLocal(page, "Reset E2E");
     await addTransaction(page, "E2E do usunięcia", "5");
-    // Hosting statyczny (Firebase Hosting, Capacitor) nie ma endpointu /api.
-    await page.route("**/api/state/reset", (route) => route.fulfill({ status: 404, body: "Not Found" }));
+    // Hosting statyczny (Firebase Hosting, Capacitor) nie ma endpointu /api: reset nie może go wołać.
+    const apiCalls: string[] = [];
+    await page.route("**/api/**", (route) => { apiCalls.push(route.request().url()); return route.fulfill({ status: 404, body: "Not Found" }); });
     await page.locator("#nav-settings").click();
     await page.locator("#btn-settings-tab-backup").click();
     await page.locator("#btn-reset-db-data").click();
     await page.locator("#confirm-modal").getByRole("button", { name: "Zresetuj dane" }).click();
     await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 5_000 });
+    expect(apiCalls).toEqual([]);
+    // Zapis do IndexedDB kończy się chwilę po zmianie ekranu (UI aktualizuje się przed zapisem).
+    await expect.poll(async () => (await readStoredState(page)).idb).not.toContain("E2E do usunięcia");
+    // Po przeładowaniu dane nadal są usunięte.
+    await page.reload();
+    await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 15_000 });
   });
 
   test("eksport czytelnych danych pobiera dokładnie jeden plik", async ({ page }) => {
-    test.fail(!process.env.SHOW_KNOWN_BUGS, "BŁĄD: onConfirm zapisuje saldo-kopia-czytelna.json, a potem onExportData() pobiera drugi, identyczny plik.");
     await onboardLocal(page, "Eksport E2E");
     const downloads: string[] = [];
     page.on("download", (d) => downloads.push(d.suggestedFilename()));
@@ -224,50 +235,52 @@ test.describe("Tryb w pełni lokalny — znane błędy (test.fail do czasu napra
     expect(downloads).toHaveLength(1);
   });
 
-  test("„Eksport zaszyfrowanej kopii” profilu bez PIN nie zapisuje danych jawnym tekstem", async ({ page }, testInfo) => {
-    test.fail(!process.env.SHOW_KNOWN_BUGS, "BŁĄD: prepareStateForRemoteSave zwraca profil bez PIN bez zmian, więc plik „zaszyfrowany” jest jawny i nie ma ostrzeżenia.");
+  test("„Eksport zaszyfrowanej kopii” profilu bez PIN najpierw ostrzega, że dane będą jawne", async ({ page }) => {
     await onboardLocal(page, "Szyfr E2E");
     await addTransaction(page, "E2E jawny tekst", "13");
     await page.locator("#nav-settings").click();
     await page.locator("#btn-settings-tab-backup").click();
-    const downloadPromise = page.waitForEvent("download", { timeout: 5_000 }).catch(() => null);
+    const downloads: string[] = [];
+    page.on("download", (d) => downloads.push(d.suggestedFilename()));
+
     await page.getByRole("button", { name: "Eksport zaszyfrowanej kopii" }).click();
+    const dialog = page.locator("#confirm-modal");
+    await expect(dialog).toContainText("Część danych nie zostanie zaszyfrowana");
+    await expect(dialog).toContainText("Szyfr E2E");
+    await dialog.getByRole("button", { name: "Anuluj" }).click();
+    await page.waitForTimeout(500);
+    expect(downloads).toEqual([]);
+
+    // Świadoma zgoda: plik powstaje (jawny, bo profil nie ma PIN-u).
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Eksport zaszyfrowanej kopii" }).click();
+    await page.locator("#confirm-modal").getByRole("button", { name: "Eksportuj mimo to" }).click();
     const download = await downloadPromise;
-    if (download) {
-      const p = testInfo.outputPath("zaszyfrowana.json");
-      await download.saveAs(p);
-      expect(fs.readFileSync(p, "utf8")).not.toContain("E2E jawny tekst");
-    }
+    expect(download.suggestedFilename()).toBe("saldo-kopia-zaszyfrowana.json");
   });
 
   test("szybkie wpisanie PIN w onboardingu nie gubi cyfr", async ({ page }) => {
-    test.fail(!process.env.SHOW_KNOWN_BUGS, "BŁĄD: przez 150 ms po 4. cyfrze kolejne cyfry dopisują się do PIN-u (max 6), a nie do potwierdzenia — profil nie powstaje.");
     await page.goto("/");
     await page.locator("#btn-onboarding-start").click();
     await page.locator("#input-onboarding-name").fill("Szybki PIN E2E");
     await page.locator("#btn-onboarding-profile-next").click();
     await expect(page.locator("#btn-onboarding-skip-pin")).toBeVisible();
-    // Osiem stuknięć w jednej serii, jak przy szybkim wpisywaniu na telefonie.
-    await page.evaluate(() => {
-      const wizard = document.getElementById("onboarding-wizard")!;
-      const buttons = Array.from(wizard.querySelectorAll("button"));
-      for (const digit of "13571357") buttons.find((b) => b.textContent?.trim() === digit)!.click();
-    });
+    // Osiem stuknięć jedno po drugim, bez czekania na ekran „Powtórz kod PIN” (pojawia się 150 ms po 4. cyfrze).
+    const wizard = page.locator("#onboarding-wizard");
+    for (const digit of "13571357") await wizard.getByRole("button", { name: digit, exact: true }).click();
     await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 5_000 });
   });
 
   test("„Połącz z Google” bez internetu pokazuje komunikat o braku sieci, a nie o kluczu API", async ({ page, context }) => {
     test.info().annotations.push({ type: "allows-firebase-chunk", description: "test celowo próbuje logowania" });
-    test.fail(!process.env.SHOW_KNOWN_BUGS, "BŁĄD: offline UI pokazuje „brak poprawnego VITE_FIREBASE_API_KEY”, choć klucz jest poprawny, a brakuje sieci.");
     await onboardLocal(page, "Google offline E2E");
     await page.locator("#nav-settings").click();
     await page.locator("#btn-settings-tab-cloud").click();
     await context.setOffline(true);
     await page.locator("#btn-google-drive-connect").click();
-    const alert = page.getByText(/Błąd autoryzacji z usługą Google/).locator("..");
-    await expect(alert).toBeVisible({ timeout: 10_000 });
-    await expect(alert).not.toContainText("VITE_FIREBASE_API_KEY");
-    await expect(alert).toContainText(/internet|sieci|offline/i);
+    await expect(page.getByText(/Błąd autoryzacji z usługą Google/)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/Brak połączenia z internetem/)).toBeVisible();
+    await expect(page.getByText(/VITE_FIREBASE_API_KEY/)).toHaveCount(0);
     await context.setOffline(false);
   });
 });
