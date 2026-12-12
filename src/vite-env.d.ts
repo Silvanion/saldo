@@ -29,6 +29,11 @@ interface Window {
     saveBiometricsPin?: (profileId: string, pin: string) => Promise<{ success: boolean; error?: string }>;
     promptBiometricsUnlock?: (profileId: string, promptReason?: string) => Promise<{ success: boolean; pin?: string; error?: string }>;
     removeBiometricsPin?: (profileId: string) => Promise<{ success: boolean; error?: string }>;
+    /** Sekret urządzenia w sejfie systemu (SEC-02). Zwracany sekret to base64 z 32 bajtów. */
+    deviceKeyStatus?: () => Promise<{ available: boolean; reason?: string; backend?: string; enrolled: boolean; unreadable?: boolean; pinSet: boolean; lockoutUntil: number | null }>;
+    deviceKeyEnroll?: (opts?: { pin?: string }) => Promise<{ ok: boolean; secret?: string; error?: string }>;
+    deviceKeyUnlock?: (opts?: { pin?: string }) => Promise<{ ok: boolean; secret?: string; error?: string; failed?: number; lockoutUntil?: number | null }>;
+    deviceKeyRemove?: () => Promise<{ ok: boolean; error?: string }>;
     platform?: string;
     getWindowState?: () => Promise<{ isMaximized: boolean; isFullScreen: boolean }>;
     onWindowStateChange?: (callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void) => () => void;

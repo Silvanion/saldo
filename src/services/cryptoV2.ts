@@ -23,18 +23,30 @@ export const MIN_PASSWORD_LENGTH = 12;
 
 const KEYRING_AAD = "saldo-keyring-v2";
 const RECOVERY_INFO = "saldo-recovery-v1";
+const DEVICE_INFO = "saldo-device-v1";
+/** Długość sekretu urządzenia (trzymanego w sejfie systemu: safeStorage / Android Keystore). */
+export const DEVICE_SECRET_BYTES = 32;
 
 interface Wrapped { iv: string; data: string }
 interface WrappedRecovery extends Wrapped { salt: string }
 
 export interface Keyring {
   v: 2;
-  kdf: { alg: typeof KDF_ALG; iter: number; salt: string };
-  /** DEK opakowany kluczem z hasła. */
-  wrapPw: Wrapped;
-  /** DEK opakowany kluczem z klucza odzyskiwania. */
+  /** Parametry KDF hasła. Brak = skarbiec bez hasła głównego (tylko sejf urządzenia + klucz odzyskiwania). */
+  kdf?: { alg: typeof KDF_ALG; iter: number; salt: string };
+  /** DEK opakowany kluczem z hasła (opcjonalny). */
+  wrapPw?: Wrapped;
+  /** DEK opakowany kluczem z klucza odzyskiwania — zawsze obecny. */
   wrapRec: WrappedRecovery;
+  /**
+   * DEK opakowany kluczem z sekretu urządzenia (sejf systemu). Sekret nie opuszcza urządzenia
+   * i NIE przechodzi na nowy komputer/telefon — wtedy odblokowuje się kluczem odzyskiwania lub hasłem.
+   */
+  wrapDev?: WrappedRecovery;
 }
+
+/** Sposób odblokowania: hasło, klucz odzyskiwania albo sekret urządzenia z sejfu systemu. */
+export type UnlockMethod = { password: string } | { recoveryKey: string } | { deviceSecret: Uint8Array };
 
 export interface CreatedKeyring {
   keyring: Keyring;
@@ -45,7 +57,7 @@ export interface CreatedKeyring {
 }
 
 export class CryptoV2Error extends Error {
-  constructor(public code: "INVALID_PASSWORD" | "INVALID_RECOVERY_KEY" | "INVALID_KEYRING" | "DECRYPTION_FAILED" | "WEAK_PASSWORD", message: string) {
+  constructor(public code: "INVALID_PASSWORD" | "INVALID_RECOVERY_KEY" | "INVALID_DEVICE_KEY" | "NO_PASSWORD" | "NO_DEVICE_SLOT" | "INVALID_KEYRING" | "DECRYPTION_FAILED" | "WEAK_PASSWORD", message: string) {
     super(message);
     this.name = "CryptoV2Error";
   }
@@ -138,6 +150,25 @@ async function recoveryKek(recoveryBytes: Uint8Array, saltB64: string): Promise<
   );
 }
 
+async function deviceKek(secret: Uint8Array, saltB64: string): Promise<CryptoKey> {
+  if (!(secret instanceof Uint8Array) || secret.length !== DEVICE_SECRET_BYTES) {
+    throw new CryptoV2Error("INVALID_DEVICE_KEY", "Nieprawidłowy klucz urządzenia.");
+  }
+  const base = await subtle().importKey("raw", secret, "HKDF", false, ["deriveKey"]);
+  return subtle().deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: fromB64(saltB64), info: utf8(DEVICE_INFO) },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["wrapKey", "unwrapKey"]
+  );
+}
+
+/** Nowy losowy sekret urządzenia — do zapisania w sejfie systemu (nigdy w IndexedDB/localStorage). */
+export function generateDeviceSecret(): Uint8Array {
+  return rand(DEVICE_SECRET_BYTES);
+}
+
 async function wrapDek(dek: CryptoKey, kek: CryptoKey): Promise<Wrapped> {
   const iv = rand(12);
   const data = await subtle().wrapKey("raw", dek, kek, { name: "AES-GCM", iv, additionalData: utf8(KEYRING_AAD) });
@@ -156,14 +187,27 @@ async function unwrapDek(wrapped: Wrapped, kek: CryptoKey): Promise<CryptoKey> {
   );
 }
 
+const isWrapped = (w: unknown): w is Wrapped =>
+  !!w && typeof (w as Wrapped).iv === "string" && typeof (w as Wrapped).data === "string";
+const isWrappedSalted = (w: unknown): w is WrappedRecovery => isWrapped(w) && typeof (w as WrappedRecovery).salt === "string";
+
 function assertKeyring(keyring: Keyring): void {
-  const ok =
-    keyring && keyring.v === 2 && keyring.kdf?.alg === KDF_ALG &&
+  const hasPw = keyring?.wrapPw !== undefined || keyring?.kdf !== undefined;
+  const pwOk = !hasPw || (
+    keyring.kdf?.alg === KDF_ALG &&
     Number.isInteger(keyring.kdf.iter) && keyring.kdf.iter >= MIN_KDF_ITERATIONS && keyring.kdf.iter <= MAX_KDF_ITERATIONS &&
-    typeof keyring.kdf.salt === "string" && keyring.wrapPw?.iv && keyring.wrapPw?.data &&
-    keyring.wrapRec?.iv && keyring.wrapRec?.data && keyring.wrapRec?.salt;
+    typeof keyring.kdf.salt === "string" && isWrapped(keyring.wrapPw)
+  );
+  const devOk = keyring?.wrapDev === undefined || isWrappedSalted(keyring.wrapDev);
+  const ok =
+    !!keyring && keyring.v === 2 && pwOk && devOk && isWrappedSalted(keyring.wrapRec) &&
+    // Musi istnieć coś do codziennego odblokowania: hasło albo sejf urządzenia.
+    (isWrapped(keyring.wrapPw) || isWrappedSalted(keyring.wrapDev));
   if (!ok) throw new CryptoV2Error("INVALID_KEYRING", "Uszkodzony lub nieobsługiwany nagłówek kluczy.");
 }
+
+export const keyringHasPassword = (keyring: Keyring): boolean => isWrapped(keyring?.wrapPw);
+export const keyringHasDeviceSlot = (keyring: Keyring): boolean => isWrappedSalted(keyring?.wrapDev);
 
 /** Tworzy nowy zestaw kluczy (DEK, opakowanie hasłem, opakowanie kluczem odzyskiwania). */
 export async function createKeyring(
@@ -200,6 +244,7 @@ export async function createKeyring(
 
 export async function unlockWithPassword(keyring: Keyring, password: string): Promise<CryptoKey> {
   assertKeyring(keyring);
+  if (!keyring.wrapPw || !keyring.kdf) throw new CryptoV2Error("NO_PASSWORD", "Ten skarbiec nie ma hasła głównego.");
   try {
     return await unwrapDek(keyring.wrapPw, await passwordKek(password, keyring.kdf.salt, keyring.kdf.iter));
   } catch {
@@ -219,48 +264,137 @@ export async function unlockWithRecoveryKey(keyring: Keyring, recoveryKey: strin
   }
 }
 
-/**
- * Ustawia nowe hasło po odblokowaniu (hasłem lub kluczem odzyskiwania). Wymaga wyciągnięcia DEK,
- * dlatego przyjmuje keyring + hasło/klucz, a nie sam nieeksportowalny DEK.
- */
-export async function changePassword(
-  keyring: Keyring,
-  unlock: { password: string } | { recoveryKey: string },
-  newPassword: string,
-  options: { iterations?: number } = {}
-): Promise<{ keyring: Keyring; dek: CryptoKey }> {
-  const policy = validateMasterPassword(newPassword);
-  if (!policy.ok) throw new CryptoV2Error("WEAK_PASSWORD", policy.reason!);
+export async function unlockWithDeviceSecret(keyring: Keyring, deviceSecret: Uint8Array): Promise<CryptoKey> {
   assertKeyring(keyring);
-
-  // Do ponownego opakowania potrzebny jest eksportowalny DEK — odpakowujemy go lokalnie, tylko tu.
-  let kek: CryptoKey, wrapped: Wrapped;
-  if ("password" in unlock) {
-    kek = await passwordKek(unlock.password, keyring.kdf.salt, keyring.kdf.iter); wrapped = keyring.wrapPw;
-  } else {
-    const bytes = parseRecoveryKey(unlock.recoveryKey);
-    kek = await recoveryKek(bytes, keyring.wrapRec.salt); wrapped = keyring.wrapRec; bytes.fill(0);
-  }
-  let extractableDek: CryptoKey;
+  if (!keyring.wrapDev) throw new CryptoV2Error("NO_DEVICE_SLOT", "Ten skarbiec nie jest powiązany z sejfem tego urządzenia.");
+  const kek = await deviceKek(deviceSecret, keyring.wrapDev.salt);
   try {
-    extractableDek = await subtle().unwrapKey(
+    return await unwrapDek(keyring.wrapDev, kek);
+  } catch {
+    throw new CryptoV2Error("INVALID_DEVICE_KEY", "Klucz z sejfu systemu nie pasuje do tego skarbca.");
+  }
+}
+
+function assertIterations(iterations: number): void {
+  if (!Number.isInteger(iterations) || iterations < MIN_KDF_ITERATIONS || iterations > MAX_KDF_ITERATIONS) {
+    throw new CryptoV2Error("INVALID_KEYRING", "Liczba iteracji KDF poza dozwolonym zakresem.");
+  }
+}
+
+/**
+ * Odpakowuje DEK w wersji eksportowalnej — potrzebne wyłącznie do ponownego opakowania (nowe hasło,
+ * nowe urządzenie). Wynik nie może wyjść poza ten moduł.
+ */
+async function extractDek(keyring: Keyring, unlock: UnlockMethod): Promise<CryptoKey> {
+  assertKeyring(keyring);
+  let kek: CryptoKey;
+  let wrapped: Wrapped;
+  let code: CryptoV2Error["code"];
+  let message: string;
+  if ("password" in unlock) {
+    if (!keyring.wrapPw || !keyring.kdf) throw new CryptoV2Error("NO_PASSWORD", "Ten skarbiec nie ma hasła głównego.");
+    kek = await passwordKek(unlock.password, keyring.kdf.salt, keyring.kdf.iter);
+    wrapped = keyring.wrapPw; code = "INVALID_PASSWORD"; message = "Nieprawidłowe hasło.";
+  } else if ("recoveryKey" in unlock) {
+    const bytes = parseRecoveryKey(unlock.recoveryKey);
+    kek = await recoveryKek(bytes, keyring.wrapRec.salt); bytes.fill(0);
+    wrapped = keyring.wrapRec; code = "INVALID_RECOVERY_KEY"; message = "Nieprawidłowy klucz odzyskiwania.";
+  } else {
+    if (!keyring.wrapDev) throw new CryptoV2Error("NO_DEVICE_SLOT", "Ten skarbiec nie jest powiązany z sejfem tego urządzenia.");
+    kek = await deviceKek(unlock.deviceSecret, keyring.wrapDev.salt);
+    wrapped = keyring.wrapDev; code = "INVALID_DEVICE_KEY"; message = "Klucz z sejfu systemu nie pasuje do tego skarbca.";
+  }
+  try {
+    return await subtle().unwrapKey(
       "raw", fromB64(wrapped.data), kek,
       { name: "AES-GCM", iv: fromB64(wrapped.iv), additionalData: utf8(KEYRING_AAD) },
       { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]
     );
   } catch {
-    throw new CryptoV2Error("password" in unlock ? "INVALID_PASSWORD" : "INVALID_RECOVERY_KEY", "password" in unlock ? "Nieprawidłowe hasło." : "Nieprawidłowy klucz odzyskiwania.");
+    throw new CryptoV2Error(code, message);
   }
+}
 
-  const iterations = options.iterations ?? DEFAULT_KDF_ITERATIONS;
-  if (iterations < MIN_KDF_ITERATIONS || iterations > MAX_KDF_ITERATIONS) {
-    throw new CryptoV2Error("INVALID_KEYRING", "Liczba iteracji KDF poza dozwolonym zakresem.");
+/** Nieeksportowalna kopia DEK do użycia w sesji (eksportowalną porzucamy). */
+async function sessionDek(extractableDek: CryptoKey): Promise<CryptoKey> {
+  const raw = new Uint8Array(await subtle().exportKey("raw", extractableDek));
+  try {
+    return await subtle().importKey("raw", raw, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  } finally {
+    raw.fill(0);
   }
+}
+
+/**
+ * Ustawia nowe (lub pierwsze) hasło po odblokowaniu hasłem, kluczem odzyskiwania albo sejfem urządzenia.
+ * Pozostałe sloty (odzyskiwanie, urządzenie) zostają bez zmian.
+ */
+export async function changePassword(
+  keyring: Keyring,
+  unlock: UnlockMethod,
+  newPassword: string,
+  options: { iterations?: number } = {}
+): Promise<{ keyring: Keyring; dek: CryptoKey }> {
+  const policy = validateMasterPassword(newPassword);
+  if (!policy.ok) throw new CryptoV2Error("WEAK_PASSWORD", policy.reason!);
+  const iterations = options.iterations ?? DEFAULT_KDF_ITERATIONS;
+  assertIterations(iterations);
+  const extractableDek = await extractDek(keyring, unlock);
+
   const kdfSalt = toB64(rand(16));
   const wrapPw = await wrapDek(extractableDek, await passwordKek(newPassword, kdfSalt, iterations));
-  const next: Keyring = { v: 2, kdf: { alg: KDF_ALG, iter: iterations, salt: kdfSalt }, wrapPw, wrapRec: keyring.wrapRec };
-  const dek = await unwrapDek(wrapPw, await passwordKek(newPassword, kdfSalt, iterations));
-  return { keyring: next, dek };
+  const next: Keyring = { ...keyring, v: 2, kdf: { alg: KDF_ALG, iter: iterations, salt: kdfSalt }, wrapPw };
+  return { keyring: next, dek: await sessionDek(extractableDek) };
+}
+
+/**
+ * Skarbiec bez hasła głównego: DEK opakowany sekretem urządzenia (sejf systemu) i kluczem odzyskiwania.
+ * Klucz odzyskiwania jest obowiązkowy — sekret urządzenia ginie przy reinstalacji systemu lub zmianie sprzętu.
+ */
+export async function createDeviceKeyring(deviceSecret: Uint8Array): Promise<CreatedKeyring> {
+  const extractableDek = await subtle().generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+  const recoveryBytes = rand(16);
+  const recoveryKey = formatRecoveryKey(recoveryBytes);
+  const recSalt = toB64(rand(16));
+  const devSalt = toB64(rand(16));
+  try {
+    const wrapDevData = await wrapDek(extractableDek, await deviceKek(deviceSecret, devSalt));
+    const wrapRecData = await wrapDek(extractableDek, await recoveryKek(recoveryBytes, recSalt));
+    const keyring: Keyring = {
+      v: 2,
+      wrapRec: { ...wrapRecData, salt: recSalt },
+      wrapDev: { ...wrapDevData, salt: devSalt }
+    };
+    return { keyring, dek: await sessionDek(extractableDek), recoveryKey };
+  } finally {
+    recoveryBytes.fill(0);
+  }
+}
+
+/**
+ * Wiąże skarbiec z (nowym) sejfem urządzenia, np. po odzyskaniu na nowym komputerze. Stary slot
+ * urządzenia jest zastępowany — sekret ze starej maszyny przestaje działać.
+ */
+export async function enrollDevice(
+  keyring: Keyring,
+  unlock: UnlockMethod,
+  newDeviceSecret: Uint8Array
+): Promise<{ keyring: Keyring; dek: CryptoKey }> {
+  const extractableDek = await extractDek(keyring, unlock);
+  const devSalt = toB64(rand(16));
+  const wrapDevData = await wrapDek(extractableDek, await deviceKek(newDeviceSecret, devSalt));
+  const next: Keyring = { ...keyring, wrapDev: { ...wrapDevData, salt: devSalt } };
+  return { keyring: next, dek: await sessionDek(extractableDek) };
+}
+
+/** Usuwa hasło główne. Dozwolone tylko, gdy zostaje slot urządzenia (inaczej codzienne odblokowanie byłoby niemożliwe). */
+export function removePassword(keyring: Keyring): Keyring {
+  assertKeyring(keyring);
+  if (!keyringHasDeviceSlot(keyring)) {
+    throw new CryptoV2Error("NO_DEVICE_SLOT", "Nie można usunąć hasła: skarbiec nie jest powiązany z sejfem urządzenia.");
+  }
+  const { kdf: _kdf, wrapPw: _wrapPw, ...rest } = keyring;
+  return rest;
 }
 
 // --- szyfrowanie danych (format v2: JSON {"v":2,"iv","data"}) ---

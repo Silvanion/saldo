@@ -2,6 +2,13 @@
 
 Decyzje właściciela (2026-11-12): **hasło główne dla wszystkiego**, **obowiązkowe** przy pierwszym uruchomieniu, **z kluczem odzyskiwania**.
 
+## Zmiana decyzji (2026-12-12)
+Właściciel wybrał: **losowy DEK w sejfie systemu + obowiązkowy klucz odzyskiwania, hasło główne opcjonalne**. Keyring dostaje slot `wrapDev` (DEK opakowany kluczem z HKDF nad 32-bajtowym sekretem urządzenia); `wrapPw`/`kdf` są opcjonalne, `wrapRec` obowiązkowy; musi istnieć `wrapPw` lub `wrapDev`.
+* Electron: sekret w `userData/device-key-v1.bin` zaszyfrowany `safeStorage`. Na Linuksie backend `basic_text`/`unknown` = niedostępny. safeStorage nie ma licznika prób ani monitu — PIN jest bramką aplikacji, licznik (5 darmowych prób, potem 30 s × 2ⁿ, maks. 1 h) leży w tym samym zaszyfrowanym pliku, w procesie głównym.
+* Android: sekret w `NativeBiometric.setCredentials` (Keystore). Nie przechodzi przez Auto Backup → po przywróceniu telefonu odzyskiwanie kluczem.
+* Web/PWA: brak sejfu → hasło główne albo uczciwy komunikat „niezaszyfrowane”.
+* Nowe urządzenie / reinstalacja: `recoverVaultOnThisDevice` (klucz odzyskiwania lub hasło) wiąże skarbiec z nowym sekretem; zły klucz nie kasuje działającego sekretu.
+
 ## Stan
 **Faza 1 — zrobiona:** `src/services/cryptoV2.ts` + 18 testów (czysty moduł; format v1 bez zmian).
 **Faza 2a — zrobiona (do wydania jako 1.6.7):** ta wersja rozpoznaje profile v2: odmawia ich odszyfrowania PIN-em, traktuje je jak zablokowane, `saveState` sprowadza je do „koperty” (zero danych jawnych), UI pokazuje „zaktualizuj aplikację” (`NewerVersionNotice`).
