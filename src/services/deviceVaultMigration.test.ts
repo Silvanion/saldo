@@ -156,4 +156,13 @@ describe("zapis w trybie skarbca (crypto.ts)", () => {
     setVaultMode(false);
     expect(convertUnlockedPinProfile(profile("p3", "x", { pinHash: "h" })).pinHash).toBe("h");
   });
+
+  it("reset danych urządzenia wyłącza tryb skarbca i usuwa klucz sesji razem z keyringiem", async () => {
+    await createDeviceVault(fakeStore()); setVaultMode(true);
+    await clearState();
+    const { isVaultMode, hasMasterKey } = await import("./masterKey");
+    expect(isVaultMode()).toBe(false);
+    expect(hasMasterKey()).toBe(false);
+    expect(await localDb.loadKeyringLocal()).toBeNull();
+  });
 });
