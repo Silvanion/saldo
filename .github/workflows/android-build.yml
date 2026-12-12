@@ -51,6 +51,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          # Cache zależności Gradle: mniej zapytań do Maven Central, który potrafi
+          # odpowiadać 429 Too Many Requests runnerom GitHuba.
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle
+            android/app/*.gradle
+            android/gradle/wrapper/gradle-wrapper.properties
 
       # Wersja w tagu, package.json i android/app/build.gradle musi się zgadzać, a versionCode
       # musi rosnąć z wersją (schemat MAJOR*10000 + MINOR*100 + PATCH, np. 1.6.7 -> 10607).
