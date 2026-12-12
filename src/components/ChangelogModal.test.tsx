@@ -51,6 +51,13 @@ describe("ChangelogModal Component", () => {
     expect(document.getElementById("btn-check-for-updates")).toBeTruthy();
   });
 
+  it("shows the installed app version separately from unreleased notes", () => {
+    render(<ChangelogModal isOpen={true} onClose={vi.fn()} />);
+    const appVersion = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "1.6.7";
+    expect(document.getElementById("btn-check-for-updates")?.textContent).toContain(`Wersja v${appVersion}`);
+    expect(screen.getByText("Unreleased")).toBeTruthy();
+  });
+
   it("tells the user they are up to date when no update is found", async () => {
     vi.mocked(UpdateManager.getInstance().checkForUpdates).mockResolvedValueOnce(null);
     render(<ChangelogModal isOpen={true} onClose={vi.fn()} />);

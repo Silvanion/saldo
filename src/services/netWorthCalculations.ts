@@ -1,5 +1,6 @@
 import { Profile } from "../types";
 import { calculateRunway } from "./budgetCalculations";
+import { convertAmountToCurrency } from "./currencyService";
 import { roundCurrency } from "../utils";
 
 export interface AssetBreakdown {
@@ -20,7 +21,7 @@ export interface NetWorthTimelinePoint {
   date: string; // "YYYY-MM"
   label: string; // "Sty 2026"
   assets: number;
-  liabilities: number;
+  liabilities: number | null;
   netWorth: number;
 }
 
@@ -57,30 +58,34 @@ export function calculateAssetBreakdown(profile: Profile | null): AssetBreakdown
   }
 
   const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
-  const liquidCash = roundCurrency(
-    transactions.reduce((sum, tx) => {
-      const amt = Number(tx.amount) || 0;
-      if (tx.type === "income") return sum + amt;
-      if (tx.type === "expense") return sum - amt;
-      return sum;
-    }, 0)
-  );
+  const currentBalance = transactions.reduce((sum, tx) => {
+    const amt = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
+    if (tx.type === "income") return sum + amt;
+    if (tx.type === "expense") return sum - amt;
+    return sum;
+  }, 0);
 
   const goals = Array.isArray(profile.goals) ? profile.goals : [];
-  const savings = roundCurrency(
-    goals.reduce((sum, g) => sum + (Number(g.saved) || 0), 0)
+  const savedGoals = goals.reduce(
+    (sum, g) => sum + convertAmountToCurrency(Number(g.saved) || 0, g.currency, profile.currency),
+    0
   );
+  const savings = roundCurrency(Math.min(Math.max(0, currentBalance), Math.max(0, savedGoals)));
+  const liquidCash = roundCurrency(currentBalance - savings);
 
   const investments = Array.isArray(profile.investments) ? profile.investments : [];
   const investmentsTotal = roundCurrency(
-    investments.reduce((sum, i) => sum + (Number(i.amount) || 0), 0)
+    investments.reduce(
+      (sum, i) => sum + convertAmountToCurrency(Number(i.amount) || 0, i.currency, profile.currency),
+      0
+    )
   );
 
   const debts = Array.isArray(profile.debts) ? profile.debts : [];
   const property = roundCurrency(
     debts
       .filter((d) => d.status !== "closed")
-      .reduce((sum, d) => sum + (Number(d.propertyValue) || 0), 0)
+      .reduce((sum, d) => sum + convertAmountToCurrency(Number(d.propertyValue) || 0, d.currency, profile.currency), 0)
   );
 
   const totalAssets = roundCurrency(liquidCash + savings + investmentsTotal + property);
@@ -110,14 +115,14 @@ export function calculateLiabilityBreakdown(profile: Profile | null): LiabilityB
   const debtsTotal = roundCurrency(
     debts
       .filter((d) => d.status !== "closed")
-      .reduce((sum, d) => sum + (Number(d.balance) || 0), 0)
+      .reduce((sum, d) => sum + convertAmountToCurrency(Number(d.balance) || 0, d.currency, profile.currency), 0)
   );
 
   const payments = Array.isArray(profile.payments) ? profile.payments : [];
   const unpaidBills = roundCurrency(
     payments
       .filter((p) => p.status !== "Opłacono")
-      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+      .reduce((sum, p) => sum + convertAmountToCurrency(Number(p.amount) || 0, p.currency, profile.currency), 0)
   );
 
   const totalLiabilities = roundCurrency(debtsTotal + unpaidBills);
@@ -163,62 +168,39 @@ export function generateNetWorthTimeline(
       date: m.key,
       label: m.label,
       assets: 0,
-      liabilities: 0,
+      liabilities: null,
       netWorth: 0,
     }));
   }
 
   const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
-  const goals = Array.isArray(profile.goals) ? profile.goals : [];
   const investments = Array.isArray(profile.investments) ? profile.investments : [];
-  const debts = Array.isArray(profile.debts) ? profile.debts : [];
-  const payments = Array.isArray(profile.payments) ? profile.payments : [];
 
-  const staticSavings = roundCurrency(
-    goals.reduce((sum, g) => sum + (Number(g.saved) || 0), 0)
-  );
-  const staticInvestments = roundCurrency(
-    investments.reduce((sum, i) => sum + (Number(i.amount) || 0), 0)
-  );
-  const staticProperty = roundCurrency(
-    debts
-      .filter((d) => d.status !== "closed")
-      .reduce((sum, d) => sum + (Number(d.propertyValue) || 0), 0)
-  );
-  const activeDebtsTotal = roundCurrency(
-    debts
-      .filter((d) => d.status !== "closed")
-      .reduce((sum, d) => sum + (Number(d.balance) || 0), 0)
-  );
-  const unpaidBillsTotal = roundCurrency(
-    payments
-      .filter((p) => p.status !== "Opłacono")
-      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
-  );
-
+  // Only dated ledger movements can be reconstructed historically; current debt, bill and property snapshots cannot.
   for (const m of months) {
     // Suma transakcji do końca danego miesiąca
     let liquidAtMonth = 0;
     for (const tx of transactions) {
       if (tx.isoDate && tx.isoDate <= m.endIso) {
-        const amt = Number(tx.amount) || 0;
+        const amt = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
         if (tx.type === "income") liquidAtMonth += amt;
         else if (tx.type === "expense") liquidAtMonth -= amt;
       }
     }
     liquidAtMonth = roundCurrency(liquidAtMonth);
 
-    const monthAssets = roundCurrency(
-      liquidAtMonth + staticSavings + staticInvestments + staticProperty
-    );
-    const monthLiabilities = roundCurrency(activeDebtsTotal + unpaidBillsTotal);
-    const monthNetWorth = roundCurrency(monthAssets - monthLiabilities);
+    const datedInvestments = investments.reduce((sum, investment) => {
+      if (!investment.isoDate || investment.isoDate > m.endIso) return sum;
+      return sum + convertAmountToCurrency(Number(investment.amount) || 0, investment.currency, profile.currency);
+    }, 0);
+    const monthAssets = roundCurrency(liquidAtMonth + datedInvestments);
+    const monthNetWorth = monthAssets;
 
     result.push({
       date: m.key,
       label: m.label,
       assets: monthAssets,
-      liabilities: monthLiabilities,
+      liabilities: null,
       netWorth: monthNetWorth,
     });
   }
@@ -252,20 +234,6 @@ export function calculateNetWorthSummary(
   // Oś czasu 6 miesięcy
   const timeline = generateNetWorthTimeline(profile, 6, referenceDate);
 
-  // Zmiana miesiąc do miesiąca (MoM)
-  let momAbsolute = 0;
-  let momPercentage = 0;
-  if (timeline.length >= 2) {
-    const current = timeline[timeline.length - 1].netWorth;
-    const prev = timeline[timeline.length - 2].netWorth;
-    momAbsolute = roundCurrency(current - prev);
-    if (prev > 0) {
-      momPercentage = roundCurrency((momAbsolute / prev) * 100);
-    } else if (prev < 0 && current > prev) {
-      momPercentage = roundCurrency(Math.abs((momAbsolute / prev) * 100));
-    }
-  }
-
   return {
     netWorth,
     assets,
@@ -273,8 +241,8 @@ export function calculateNetWorthSummary(
     debtToAssetsRatio,
     liquidRunwayMonths,
     momChange: {
-      absolute: momAbsolute,
-      percentage: momPercentage,
+      absolute: 0,
+      percentage: 0,
     },
     timeline,
   };

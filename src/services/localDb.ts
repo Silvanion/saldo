@@ -82,7 +82,28 @@ export async function loadState(): Promise<AppState | null> {
   }
 
   if (idbState) {
-    return validateAndMigrateState(idbState);
+    const validatedIdbState = validateAndMigrateState(idbState);
+    if (typeof localStorage !== "undefined") {
+      try {
+        const cachedV2 = localStorage.getItem(LOCAL_STORAGE_KEY_V2);
+        if (cachedV2) {
+          const cachedState = validateAndMigrateState(JSON.parse(cachedV2));
+          const cachedUpdatedAt = Date.parse(cachedState.updatedAt || "");
+          const idbUpdatedAt = Date.parse(validatedIdbState.updatedAt || "");
+          if (Number.isFinite(cachedUpdatedAt) && (!Number.isFinite(idbUpdatedAt) || cachedUpdatedAt > idbUpdatedAt)) {
+            try {
+              await saveStateToIDBOnly(cachedState);
+            } catch (idbErr) {
+              console.warn("Failed restoring the newer localStorage state to IndexedDB:", idbErr);
+            }
+            return cachedState;
+          }
+        }
+      } catch (err) {
+        console.warn("Failed reading localStorage V2:", err);
+      }
+    }
+    return validatedIdbState;
   }
 
   // Fallback / One-time Migration from localStorage (v2 or v1)

@@ -97,11 +97,11 @@ describe("netWorthCalculations", () => {
       });
 
       const breakdown = calculateAssetBreakdown(profile);
-      expect(breakdown.liquidCash).toBe(6000); // 10000 - 4000
-      expect(breakdown.savings).toBe(18500); // 3500 + 15000
+      expect(breakdown.liquidCash).toBe(0);
+      expect(breakdown.savings).toBe(6000); // rezerwa jest częścią salda gotówkowego
       expect(breakdown.investments).toBe(35000); // 25000 + 10000
       expect(breakdown.property).toBe(600000); // tylko aktywne nieruchomości
-      expect(breakdown.totalAssets).toBe(659500);
+      expect(breakdown.totalAssets).toBe(641000);
     });
 
     it("radzi sobie z ujemnym saldem płynnym (debet)", () => {
@@ -122,6 +122,109 @@ describe("netWorthCalculations", () => {
       const breakdown = calculateAssetBreakdown(profile);
       expect(breakdown.liquidCash).toBe(-500);
       expect(breakdown.totalAssets).toBe(-500);
+    });
+
+    it("converts currencies and treats goal balances as reserves within cash", () => {
+      const profile = createBaseProfile({
+        transactions: [
+          {
+            id: "eur-income",
+            name: "Przychód EUR",
+            category: "Praca",
+            account: "Konto",
+            amount: 100,
+            type: "income",
+            isoDate: "2026-03-01",
+            currency: "EUR",
+          },
+        ],
+        goals: [{ id: "g1", name: "Rezerwa", target: 1000, saved: 200, currency: "PLN" }],
+        investments: [{ id: "i1", name: "ETF", amount: 10, isoDate: "2026-03-01", currency: "EUR" }],
+      });
+
+      const breakdown = calculateAssetBreakdown(profile);
+
+      expect(breakdown.liquidCash).toBe(225);
+      expect(breakdown.savings).toBe(200);
+      expect(breakdown.investments).toBe(42.5);
+      expect(breakdown.totalAssets).toBe(467.5);
+    });
+
+    it("converts debt, property and unpaid bills to the profile currency", () => {
+      const profile = createBaseProfile({
+        transactions: [{
+          id: "eur-income",
+          name: "Przychód EUR",
+          category: "Praca",
+          account: "Konto",
+          amount: 100,
+          type: "income",
+          isoDate: "2026-03-01",
+          currency: "EUR",
+        }],
+        debts: [{
+          id: "d1",
+          name: "Kredyt EUR",
+          institution: "Bank",
+          type: "cash_loan",
+          currency: "EUR",
+          balance: 50,
+          monthlyPayment: 10,
+          interestRate: 5,
+          propertyValue: 100,
+          status: "active",
+          createdAt: "2025-01-01",
+        }],
+        payments: [{
+          id: "p1",
+          name: "Rachunek EUR",
+          amount: 30,
+          dueDate: "2026-03-20",
+          status: "Do opłacenia",
+          currency: "EUR",
+        }],
+      });
+
+      const summary = calculateNetWorthSummary(profile);
+
+      expect(summary.assets.liquidCash).toBe(425);
+      expect(summary.assets.property).toBe(425);
+      expect(summary.liabilities.debts).toBe(212.5);
+      expect(summary.liabilities.unpaidBills).toBe(127.5);
+      expect(summary.netWorth).toBe(510);
+    });
+
+    it("does not backfill future investments, goal transfers, or debt snapshots into earlier months", () => {
+      const profile = createBaseProfile({
+        goals: [{
+          id: "g1",
+          name: "Rezerwa",
+          target: 1000,
+          saved: 1000,
+          transfers: [{ id: "tr1", amount: 1000, isoDate: "2026-03-10" }],
+        }],
+        investments: [{ id: "i1", name: "ETF", amount: 500, isoDate: "2026-03-01" }],
+        debts: [{
+          id: "d1",
+          name: "Kredyt",
+          institution: "Bank",
+          type: "mortgage",
+          currency: "PLN",
+          balance: 5000,
+          monthlyPayment: 100,
+          interestRate: 5,
+          propertyValue: 10000,
+          status: "active",
+          createdAt: "2026-03-01",
+        }],
+      });
+
+      const timeline = generateNetWorthTimeline(profile, 3, new Date("2026-03-15"));
+
+      expect(timeline[0].netWorth).toBe(0);
+      expect(timeline[1].netWorth).toBe(0);
+      expect(timeline[2].netWorth).toBe(500);
+      expect(timeline[2].liabilities).toBeNull();
     });
   });
 
@@ -233,13 +336,13 @@ describe("netWorthCalculations", () => {
       });
 
       const summary = calculateNetWorthSummary(profile);
-      // Aktywa: 8000 (płynne) + 12000 (cele) = 20000
+      // Rezerwa celu jest częścią salda gotówkowego: aktywa = 8000.
       // Pasywa: 5000
-      // Net Worth: 15000
-      expect(summary.assets.totalAssets).toBe(20000);
+      // Net Worth: 3000
+      expect(summary.assets.totalAssets).toBe(8000);
       expect(summary.liabilities.totalLiabilities).toBe(5000);
-      expect(summary.netWorth).toBe(15000);
-      expect(summary.debtToAssetsRatio).toBe(25); // 5000 / 20000 * 100%
+      expect(summary.netWorth).toBe(3000);
+      expect(summary.debtToAssetsRatio).toBe(62.5); // 5000 / 8000 * 100%
     });
 
     it("zwraca poprawny debtToAssetsRatio gdy pasywa przewyższają aktywa", () => {

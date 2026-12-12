@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   calculateSocialZus,
   calculateHealthInsurance,
@@ -153,6 +153,36 @@ describe("taxCalculations - Polski Silnik Podatkowy B2B / JDG", () => {
   });
 
   describe("calculateCurrentMonthTaxBuffer", () => {
+    it("converts foreign-currency tax transactions to PLN", () => {
+      const result = calculateCurrentMonthTaxBuffer([
+        { id: "income", name: "Przychód EUR", amount: 100, type: "income", category: "Usługi", account: "Firmowe", isoDate: "2026-08-10", currency: "EUR" },
+        { id: "cost", name: "Koszt EUR", amount: 20, type: "expense", category: "Usługi", account: "Firmowe", isoDate: "2026-08-12", currency: "EUR" },
+      ], 2026, 7, {
+        zusTier: "full",
+        selectedForm: "ryczalt",
+      });
+
+      expect(result.revenue).toBe(425);
+      expect(result.costs).toBe(85);
+    });
+
+    it("calculates days to tax deadlines using actual month lengths", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-02-28T12:00:00"));
+
+      try {
+        const result = calculateCurrentMonthTaxBuffer([], 2026, 1, {
+          zusTier: "full",
+          selectedForm: "ryczalt",
+        });
+
+        expect(result.daysTo20th).toBe(20);
+        expect(result.daysTo25th).toBe(25);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("analizuje transakcje w danym miesiącu i wylicza rezerwę podatkową bez dublowania wpłat ZUS/US", () => {
       const mockTransactions: Transaction[] = [
         {

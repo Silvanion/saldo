@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   convertCurrency,
+  convertAmountToCurrency,
   fetchNbpRates,
   getCachedRates,
   saveCachedRates,
@@ -57,6 +58,20 @@ describe("currencyService", () => {
       expect(convertCurrency(150, "PLN", "PLN", mockRates)).toBe(150);
       expect(convertCurrency(99.99, "EUR", "EUR", mockRates)).toBe(99.99);
       expect(convertCurrency(0, "USD", "EUR", mockRates)).toBe(0);
+    });
+
+    describe("convertAmountToCurrency", () => {
+      it("uses the cached rates to normalize amounts to the profile currency", () => {
+        saveCachedRates({
+          effectiveDate: "2026-08-15",
+          fetchedAt: new Date().toISOString(),
+          tableNo: "150/A/NBP/2026",
+          rates: { PLN: 1, EUR: 4.3, USD: 4, GBP: 5, CHF: 4.5 }
+        });
+
+        expect(convertAmountToCurrency(100, "EUR", "PLN")).toBe(430);
+        expect(convertAmountToCurrency(100, undefined, "PLN")).toBe(100);
+      });
     });
 
     it("converts from foreign currency to PLN correctly", () => {

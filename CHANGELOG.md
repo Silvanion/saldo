@@ -5,6 +5,17 @@ Wewnątrz aplikacji, treść "Co nowego" jest generowana z pliku `src/content/ch
 
 Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
+## [Unreleased]
+### Bezpieczeństwo
+- Zawężono `connect-src` do wymaganych usług Google/Firebase; usunięto wildcard `*.googleapis.com`, który niepotrzebnie dopuszczał Gemini API. CSP blokuje endpointy OpenAI, Anthropic, Gemini i Ollama.
+
+### Poprawki
+- Naprawiono przeliczanie walut oraz spójność kalkulatorów budżetu, prognozy przepływów, majątku netto, rezerw celów, kondycji finansowej, podatków i subskrypcji.
+- Zweryfikowano pracę offline po pierwszym cache PWA: onboarding, główne widoki, zapis transakcji z odtworzeniem po przeładowaniu i leniwy moduł PDF po pierwszym użyciu.
+
+### Testy
+- Zaktualizowano E2E Electrona do istniejącego lokalnego endpointu zdrowia i platform wieloplatformowych; usunięto oczekiwania wobec wycofanego API AI.
+
 ## [v1.6.7] - Listopad 2026
 ### Nowości: Pełna aplikacja Android (Capacitor APK & PWA), Monorepo `@saldo/core` oraz weryfikacja wydań
 - **Aplikacja mobilna (Android APK & PWA)**: samodzielny instalator `.apk` (`Saldo-1.6.7.apk`) dla systemu Android oparty o natywną powłokę Capacitor, uruchamiający 100% pełnej aplikacji Saldo (wszystkie 15 modułów, baza IndexedDB, zaawansowane wykresy, importy wyciągów z 20+ banków, reguły, zero atrap i fikcyjnych danych). Na urządzeniach z systemem iOS i w przeglądarkach aplikacja działa w pełnym trybie offline jako PWA z możliwością dodania do ekranu głównego.

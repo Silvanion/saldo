@@ -1,4 +1,5 @@
-import { Transaction } from "../types";
+import { SupportedCurrency, Transaction } from "../types";
+import { convertAmountToCurrency } from "./currencyService";
 
 export interface MonthlyDigestResult {
   totalIncome: number;
@@ -20,7 +21,8 @@ const MONTH_NAMES_LOCATIVE = [
 export function generateMonthlyDigest(
   transactions: Transaction[],
   year: number,
-  monthIdx: number
+  monthIdx: number,
+  targetCurrency: SupportedCurrency = transactions[0]?.currency || "PLN"
 ): MonthlyDigestResult {
   let prevMonthIdx = monthIdx - 1;
   let prevYear = year;
@@ -45,7 +47,7 @@ export function generateMonthlyDigest(
     
     if (txYear === year && txMonth === monthIdx) {
       transactionCount++;
-      const amount = Number(tx.amount) || 0;
+      const amount = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, targetCurrency);
       if (tx.type === "income") {
         totalIncome += amount;
       } else if (tx.type === "expense") {
@@ -55,7 +57,7 @@ export function generateMonthlyDigest(
     } else if (txYear === prevYear && txMonth === prevMonthIdx) {
       hasPrevMonthData = true;
       if (tx.type === "expense") {
-        prevTotalExpenses += (Number(tx.amount) || 0);
+        prevTotalExpenses += convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, targetCurrency);
       }
     }
   }

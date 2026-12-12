@@ -58,14 +58,12 @@ test("spakowana aplikacja startuje z fuses, ładuje UI i ma działające IPC (pr
       return {
         token: api?.apiToken,
         write: await api.writeAutoBackup(JSON.stringify({ profiles: [{ id: "p", name: "x", transactions: [] }] })),
-        api401: await fetch("/api/ai/health", { headers: { "x-ai-mode": "none" } }).then((r) => r.status),
-        apiOk: await fetch("/api/ai/health", { headers: { "x-ai-mode": "none", "x-saldo-token": api.apiToken } }).then((r) => r.status),
+        health: await fetch("/api/health").then(async (r) => ({ status: r.status, body: await r.json() })),
       };
     });
     expect(out.token).toMatch(/^[0-9a-f]{64}$/);
     expect(out.write.ok).toBe(true);
-    expect(out.api401).toBe(401);
-    expect(out.apiOk).toBe(200);
+    expect(out.health).toEqual({ status: 200, body: { status: "ok" } });
     expect(fs.readdirSync(path.join(userData, "backups"))).toHaveLength(1);
     await browser.close();
   } finally {
