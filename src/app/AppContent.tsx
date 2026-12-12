@@ -15,6 +15,8 @@ import { useIdleLock } from "../hooks/useIdleLock";
 import { useAutoBackup } from "../hooks/useAutoBackup";
 import { isVaultUnlocked } from "../services/vaultV2";
 import { validateAndMigrateState } from "../utils/stateMigration";
+import { useExchangeRates } from "../hooks/useExchangeRates";
+import { profileNeedsExchangeRates } from "../services/currencyService";
 
 export function AppContent() {
   const {
@@ -59,6 +61,11 @@ export function AppContent() {
 
   // Automatyczna kopia lokalna (tylko desktop) — hook musi być przed wczesnymi return poniżej.
   useAutoBackup(state.updatedAt, state.profiles.length);
+
+  // Kursy NBP tylko dla profili z walutami obcymi. Przeliczenia są memoizowane w widokach, więc po
+  // nadejściu nowej tabeli widoki montują się od nowa (klucz), żeby nie pokazywać starych kwot.
+  const ratesInfo = useExchangeRates(profileNeedsExchangeRates(activeProfile));
+  const ratesKey = ratesInfo.tableNo ?? "fallback";
 
   // Main Authentication Gate
   if (isGoogleLoading) {
@@ -111,17 +118,19 @@ export function AppContent() {
         onQuickAdd={() => openModal("transaction")}
       >
         {!isProfileLocked ? (
-          <AppViewRouter
-            onOpenTxModal={(tx: any) => openModal("transaction", tx?.nativeEvent ? undefined : tx)}
-            onOpenBudgetModal={() => openModal("budget")}
-            onOpenPaymentModal={(p: any) => openModal("payment", p?.nativeEvent ? undefined : p)}
-            onTriggerCalendarReminder={(p: any) => openModal("calendarReminder", p?.nativeEvent ? undefined : p)}
-            onOpenGoalModal={() => openModal("goal")}
-            onOpenGoalDepositModal={(g) => openModal("goalDeposit", g)}
-            onOpenProfileModal={() => openModal("profile")}
-            onOpenPinModal={() => openModal("pin")}
-            openModal={openModal}
-          />
+          <React.Fragment key={ratesKey}>
+            <AppViewRouter
+              onOpenTxModal={(tx: any) => openModal("transaction", tx?.nativeEvent ? undefined : tx)}
+              onOpenBudgetModal={() => openModal("budget")}
+              onOpenPaymentModal={(p: any) => openModal("payment", p?.nativeEvent ? undefined : p)}
+              onTriggerCalendarReminder={(p: any) => openModal("calendarReminder", p?.nativeEvent ? undefined : p)}
+              onOpenGoalModal={() => openModal("goal")}
+              onOpenGoalDepositModal={(g) => openModal("goalDeposit", g)}
+              onOpenProfileModal={() => openModal("profile")}
+              onOpenPinModal={() => openModal("pin")}
+              openModal={openModal}
+            />
+          </React.Fragment>
         ) : isNewerFormatProfile && activeProfile ? (
           <NewerVersionNotice profileName={activeProfile.name} onSelectOtherProfile={() => openModal("profile")} />
         ) : (

@@ -118,6 +118,40 @@ export async function getRatesWithFallback(maxAgeHours: number = 24): Promise<Ra
   }
 }
 
+/** Opis kursów, których aplikacja używa teraz do przeliczeń (do pokazania w UI). */
+export interface RatesInfo {
+  source: "nbp" | "fallback";
+  effectiveDate: string | null;
+  tableNo: string | null;
+}
+
+export function getRatesInfo(): RatesInfo {
+  const cached = getCachedRates();
+  if (cached && cached.tableNo !== "FALLBACK") {
+    return { source: "nbp", effectiveDate: cached.effectiveDate, tableNo: cached.tableNo };
+  }
+  return { source: "fallback", effectiveDate: null, tableNo: null };
+}
+
+/**
+ * Czy profil w ogóle potrzebuje przeliczania walut. Tylko wtedy aplikacja łączy się z NBP: profil
+ * prowadzony w jednej walucie (PLN) działa w pełni lokalnie, bez żadnego ruchu sieciowego.
+ */
+export function profileNeedsExchangeRates(profile: {
+  currency?: SupportedCurrency;
+  transactions?: { currency?: SupportedCurrency }[];
+  payments?: { currency?: SupportedCurrency }[];
+  goals?: { currency?: SupportedCurrency }[];
+  investments?: { currency?: SupportedCurrency }[];
+  debts?: { currency?: SupportedCurrency }[];
+} | null | undefined): boolean {
+  if (!profile) return false;
+  const base = profile.currency || "PLN";
+  if (base !== "PLN") return true;
+  const lists = [profile.transactions, profile.payments, profile.goals, profile.investments, profile.debts];
+  return lists.some((list) => (list || []).some((item) => item?.currency && item.currency !== base));
+}
+
 export function convertCurrency(
   amount: number,
   from: SupportedCurrency,

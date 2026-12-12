@@ -123,42 +123,49 @@ export function OnboardingWizard({ onComplete, onEnterDemo, onImportBackup }: On
     }
   };
 
+  // Kod PIN w onboardingu ma 4 cyfry. Cyfry kierujemy według długości PIN-u, a nie według etapu
+  // na ekranie: etap „Powtórz” pokazuje się 150 ms po 4. cyfrze, a szybko wpisane cyfry z tego okna
+  // trafiały wcześniej do PIN-u (robiąc z niego 5–6 cyfr) i profil nie powstawał.
+  const PIN_LENGTH = 4;
+
+  useEffect(() => {
+    if (pinStage !== "enter" || pin.length !== PIN_LENGTH) return;
+    const timer = setTimeout(() => setPinStage("confirm"), 150);
+    return () => clearTimeout(timer);
+  }, [pin, pinStage]);
+
   const handlePinDigit = (digit: string) => {
     setPinError(null);
-    if (pinStage === "enter") {
-      if (pin.length >= 6) return;
-      const next = pin + digit;
-      setPin(next);
-      if (next.length === 4) {
-        setTimeout(() => setPinStage("confirm"), 150);
-      }
-    } else {
-      if (pinConfirm.length >= 6) return;
-      const next = pinConfirm + digit;
-      setPinConfirm(next);
-      if (next.length === pin.length) {
-        if (next === pin) {
-          if (biometricInfo?.isSupported) {
-            setStep("biometric");
-          } else {
-            finish(pin);
-          }
+    if (pin.length < PIN_LENGTH) {
+      setPin(pin + digit);
+      return;
+    }
+    if (pinConfirm.length >= PIN_LENGTH) return;
+    const next = pinConfirm + digit;
+    setPinConfirm(next);
+    if (next.length === PIN_LENGTH) {
+      if (next === pin) {
+        setPinStage("confirm");
+        if (biometricInfo?.isSupported) {
+          setStep("biometric");
         } else {
-          setPinError("Kody PIN nie są zgodne. Spróbuj ponownie.");
-          setPin("");
-          setPinConfirm("");
-          setPinStage("enter");
+          finish(pin);
         }
+      } else {
+        setPinError("Kody PIN nie są zgodne. Spróbuj ponownie.");
+        setPin("");
+        setPinConfirm("");
+        setPinStage("enter");
       }
     }
   };
 
   const handlePinDelete = () => {
     setPinError(null);
-    if (pinStage === "enter") {
-      setPin((p) => p.slice(0, -1));
-    } else {
+    if (pinStage === "confirm" || pinConfirm.length > 0) {
       setPinConfirm((p) => p.slice(0, -1));
+    } else {
+      setPin((p) => p.slice(0, -1));
     }
   };
 

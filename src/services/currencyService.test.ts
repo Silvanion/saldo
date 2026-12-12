@@ -9,7 +9,9 @@ import {
   FALLBACK_RATES,
   RATES_CACHE_KEY,
   NBP_API_URL,
-  RatesCache
+  RatesCache,
+  getRatesInfo,
+  profileNeedsExchangeRates
 } from "./currencyService";
 
 // Polyfill localStorage for test environment
@@ -253,6 +255,35 @@ describe("currencyService", () => {
       const result = await getRatesWithFallback(24);
       expect(result.tableNo).toBe("FALLBACK");
       expect(result.rates).toEqual(FALLBACK_RATES);
+    });
+  });
+
+  describe("profileNeedsExchangeRates", () => {
+    it("nie wymaga kursów (ani sieci) dla profilu PLN bez walut obcych", () => {
+      expect(profileNeedsExchangeRates(null)).toBe(false);
+      expect(profileNeedsExchangeRates({ currency: "PLN", transactions: [{ currency: "PLN" }], payments: [] })).toBe(false);
+    });
+
+    it("wymaga kursów, gdy jakakolwiek pozycja jest w innej walucie niż profil", () => {
+      expect(profileNeedsExchangeRates({ currency: "PLN", transactions: [{ currency: "EUR" }] })).toBe(true);
+      expect(profileNeedsExchangeRates({ currency: "PLN", payments: [{ currency: "USD" }] })).toBe(true);
+      expect(profileNeedsExchangeRates({ currency: "PLN", debts: [{ currency: "CHF" }] })).toBe(true);
+    });
+
+    it("wymaga kursów dla profilu w walucie innej niż PLN", () => {
+      expect(profileNeedsExchangeRates({ currency: "EUR", transactions: [] })).toBe(true);
+    });
+  });
+
+  describe("getRatesInfo", () => {
+    it("zgłasza kursy przybliżone, gdy nie pobrano tabeli NBP", () => {
+      localStorage.removeItem(RATES_CACHE_KEY);
+      expect(getRatesInfo()).toEqual({ source: "fallback", effectiveDate: null, tableNo: null });
+    });
+
+    it("podaje datę i numer zapisanej tabeli NBP", () => {
+      saveCachedRates({ effectiveDate: "2026-12-11", fetchedAt: new Date().toISOString(), tableNo: "240/A/NBP/2026", rates: { EUR: 4.21 } });
+      expect(getRatesInfo()).toEqual({ source: "nbp", effectiveDate: "2026-12-11", tableNo: "240/A/NBP/2026" });
     });
   });
 });

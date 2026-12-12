@@ -83,6 +83,18 @@ describe('OnboardingWizard', () => {
     }));
   });
 
+  it('does not lose digits when the PIN and its confirmation are typed in one quick burst', async () => {
+    const onComplete = vi.fn().mockResolvedValue(undefined);
+    render(<OnboardingWizard onComplete={onComplete} onEnterDemo={vi.fn()} />);
+
+    fillProfileStep();
+    // Bez czekania na ekran „Powtórz kod PIN” (pokazuje się 150 ms po 4. cyfrze).
+    enterPin('13571357');
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ pin: '1357' }));
+  });
+
   it('shows an error and resets when the PIN confirmation does not match', async () => {
     render(<OnboardingWizard onComplete={vi.fn()} onEnterDemo={vi.fn()} />);
 

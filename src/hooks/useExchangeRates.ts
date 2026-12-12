@@ -1,23 +1,23 @@
 import { useEffect, useState } from "react";
-import { FALLBACK_RATES, getCachedRates, getRatesWithFallback } from "../services/currencyService";
+import { getRatesInfo, getRatesWithFallback, RatesInfo } from "../services/currencyService";
 
-// Synchronously available from the first render (cached rates, or hardcoded
-// fallback) so calculations never block on the network; refreshes once in the
-// background per app session so long-running sessions still get current rates.
-export function useExchangeRates(): Record<string, number> {
-  const [rates, setRates] = useState<Record<string, number>>(
-    () => getCachedRates()?.rates || FALLBACK_RATES
-  );
+// Przeliczenia czytają kursy synchronicznie z cache (convertAmountToCurrency), więc od pierwszego
+// renderu działają bez sieci: ostatnia tabela NBP albo kursy awaryjne. Hook dociąga tabelę NBP
+// (najwyżej raz na 24 h, getRatesWithFallback) tylko gdy `enabled` — czyli gdy profil ma operacje
+// w obcej walucie. Zwraca opis kursów; zmiana tabeli zmienia `effectiveDate`/`tableNo`.
+export function useExchangeRates(enabled: boolean): RatesInfo {
+  const [info, setInfo] = useState<RatesInfo>(() => getRatesInfo());
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
-    getRatesWithFallback().then((data) => {
-      if (!cancelled) setRates(data.rates);
+    getRatesWithFallback().then(() => {
+      if (!cancelled) setInfo(getRatesInfo());
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [enabled]);
 
-  return rates;
+  return info;
 }
