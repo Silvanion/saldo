@@ -4,17 +4,17 @@
 
 # Saldo
 
-**Prywatne finanse osobiste i domowe — 100% offline, local-first i deterministyczne (FOSS). Z aplikacją mobilną, silnikiem domenowym `@saldo/core` i zerową zależnością od modeli LLM.**
+**Prywatne finanse osobiste i domowe — local-first, działa w pełni offline i bez konta, deterministyczne (FOSS, bez AI/LLM). Desktop (macOS, Windows), Android i PWA, wspólny silnik domenowy `@saldo/core`.**
 
 [![Wydanie](https://img.shields.io/badge/wersja-v1.6.7-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
 [![Licencja](https://img.shields.io/badge/licencja-GNU%20AGPL%20v3.0-blue?style=for-the-badge)](LICENSE)
-[![Platformy](https://img.shields.io/badge/platformy-macOS%20%7C%20Windows%20%7C%20iOS%20%7C%20Android%20%7C%20PWA-7c3aed?style=for-the-badge)](https://github.com/Silvanion/saldo/releases/latest)
-[![Prywatność](https://img.shields.io/badge/architektura-local--first%20%7C%20zero--cloud-green?style=for-the-badge)](SECURITY_AUTH_PRIVACY.md)
+[![Platformy](https://img.shields.io/badge/platformy-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20PWA-7c3aed?style=for-the-badge)](https://github.com/Silvanion/saldo/releases/latest)
+[![Prywatność](https://img.shields.io/badge/architektura-local--first%20%7C%20chmura%20opcjonalna-green?style=for-the-badge)](SECURITY_AUTH_PRIVACY.md)
 [![Dostępność](https://img.shields.io/badge/dostępność-WCAG%202.1%20AA-059669?style=for-the-badge)](e2e/axe.spec.ts)
 
 <br>
 
-[Pobierz aplikację](#-pobierz-i-zainstaluj) · [Nowości w v1.6.7](#-nowości-w-wersji-167) · [Kluczowe moduły](#-przegląd-modułów-aplikacji) · [Import z banków](#-import-wyciągów-bankowych) · [Architektura](#-architektura-i-deweloperzy) · [Bezpieczeństwo](#-bezpieczeństwo-i-prywatność)
+[Pobierz aplikację](#-pobierz-i-zainstaluj) · [Nowości](#-nowości-od-wersji-167-niewydane) · [v1.6.7](#-nowości-w-wersji-167) · [Kluczowe moduły](#-przegląd-modułów-aplikacji) · [Import z banków](#-import-wyciągów-bankowych) · [Architektura](#-architektura-i-deweloperzy) · [Bezpieczeństwo](#-bezpieczeństwo-i-prywatność)
 
 <br>
 
@@ -30,34 +30,39 @@ Większość aplikacji finansowych wymaga połączenia z bankiem przez zewnętrz
 
 | Filar | Jak to działa w Saldo? |
 | :--- | :--- |
-| 🛡️ **100% Local-First & Zero-Cloud** | Twoje finanse należą wyłącznie do Ciebie. Zapisywane są lokalnie w szyfrowanej bazie IndexedDB (desktop/web) oraz SQLite WAL (mobile). Aplikacja nie wymaga konta ani internetu do pełnego działania. |
-| 📱 **Ekosystem Mobile + Desktop** | Jedno spójne doświadczenie: natywna aplikacja desktopowa (macOS, Windows), PWA oraz nowoczesna aplikacja mobilna (iOS & Android via Expo SDK 52) z natywną biometrią Face ID / Touch ID. |
+| 🛡️ **Local-First, chmura tylko na życzenie** | Twoje finanse należą wyłącznie do Ciebie. Dane są zapisywane na urządzeniu (IndexedDB + kopia w localStorage; profile z PIN-em szyfrowane AES-GCM). Aplikacja nie wymaga konta ani internetu do pełnego działania. Synchronizacja z Google (Firebase) jest opcjonalna, a build z `VITE_DISABLE_FIREBASE=true` usuwa ją całkowicie. |
+| 📱 **Desktop, Android i PWA** | Ta sama pełna aplikacja: desktop (Electron, macOS i Windows), Android (Capacitor, APK) z biometrią oraz PWA w przeglądarce (także na iPhonie/iPadzie, bez natywnej aplikacji iOS). |
 | 🧠 **Współdzielony silnik domenowy** | Pakiet `@saldo/core` gwarantuje identyczne, deterministyczne wyliczenia hipoteki, podatków B2B 2026 i budżetu 50/30/20 na każdej platformie, bez zależności od środowiska wykonawczego. |
-| ⚡ **100% Deterministyczna matematyka** | Zero czarnych skrzynek i modeli LLM. Wszystkie wyliczenia budżetowe, harmonogramy kredytowe i reguły kategoryzacji są w 100% przejrzyste, powtarzalne i działają natychmiast offline. |
+| ⚡ **100% Deterministyczna matematyka** | Zero czarnych skrzynek i modeli LLM (moduły AI usunięte w listopadzie 2026). Wszystkie wyliczenia budżetowe, harmonogramy kredytowe i reguły kategoryzacji są w 100% przejrzyste, powtarzalne i działają natychmiast offline. |
 | 🔏 **Bezpieczeństwo i Przejrzystość** | Kod w 100% otwarty (AGPL-3.0), automatyczna weryfikacja sum kontrolnych SHA-512 przy aktualizacji przez `electron-updater` i zero telemetrycznych bibliotek śledzących. |
 | 🇵🇱 **Polskie banki i Podatki B2B 2026** | Dedykowane parsery Alior Bank, Zen oraz uniwersalny parser CSV z autodetekcją przelewów wewnętrznych. Aktualny kalkulator rezerw podatkowych 2026 (ZUS, składka zdrowotna, ryczałt, liniowy, skala). |
 
 ---
 
+## 🆕 Nowości od wersji 1.6.7 (niewydane)
+
+- 🔌 **Tryb w pełni lokalny, sprawdzany testami:** zestaw e2e blokuje każde żądanie poza `localhost` i sprawdza onboarding, wszystkie widoki, zapis, szyfrowanie PIN-em i przywracanie kopii.
+- ☁️ **Firebase opcjonalny:** `VITE_DISABLE_FIREBASE=true` buduje wersję bez logowania Google („Wersja w pełni lokalna”). Usunięty `firebase-admin` i nieużywany token lokalnego API.
+- 💱 **Kursy NBP tylko wtedy, gdy są potrzebne:** pobierane wyłącznie przy pozycjach w obcej walucie lub walucie bazowej innej niż PLN, cache 24 h, data tabeli widoczna w formularzu, „Kurs przybliżony” offline. Na Androidzie przez natywny HTTP.
+- 💾 **Trwały zapis:** zmiana nie ginie przy natychmiastowym zamknięciu karty lub aplikacji (web pyta przed zamknięciem w trakcie zapisu, desktop czeka z zamknięciem okna); błędy zapisu są widoczne.
+- 🧮 **Poprawione wyliczenia:** cele oszczędnościowe liczone raz w majątku netto i runway, 50/30/20 jako % dochodu, przeliczanie walut.
+
+Pełna lista: [CHANGELOG.md](CHANGELOG.md).
+
 ## 🚀 Nowości w wersji 1.6.7
 
 - 🛡️ **Kompleksowy Audyt Bezpieczeństwa & Architektury 2026-11:**
   - **SEC-01 / SEC-05:** Blokada sesji PIN chroni przed wyciekiem jawnym tekstem do pamięci i na dysk; natychmiastowe szyfrowanie po wygaśnięciu sesji.
-  - **SEC-06:** Bezpieczne przechowywanie kluczy API (desktop: macOS Keychain; web: `sessionStorage` — klucz znika po zamknięciu karty).
-  - **UX-01:** Automatyczne, rotacyjne lokalne kopie zapasowe na pulpicie (do 30 wersji historii).
+  - **UX-01:** Automatyczne, rotacyjne lokalne kopie zapasowe na komputerze (jedna dziennie, ostatnie 7 dni).
   - **A11Y-01..04:** Pełna zgodność z normą **WCAG 2.1 AA** (kontrast, nawigacja klawiaturą, skany axe-core dla 9 widoków w obu motywach).
   - **LEGAL-01:** Kanoniczna licencja **GNU Affero General Public License v3.0** (`AGPL-3.0-only`).
-- 📱 **Monorepo i Saldo Mobile (Expo SDK 52 / React Native 0.76):**
-  - Nowa aplikacja mobilna w `packages/mobile` z obsługą iOS, Android i podglądu Web.
-  - Szybkie dodawanie wydatków (Quick Add) w 3 sekundy z haptyczną informacją zwrotną.
-  - Zabezpieczenie biometryczne (Face ID / Touch ID / BiometricPrompt) oraz szyfrowany PIN w bezpiecznej enklawie (`SecureStore`).
-  - Baza danych SQLite w trybie transakcyjnym WAL (`expo-sqlite`).
+- 📱 **Android (Capacitor):** pełna aplikacja Saldo jako instalator APK, z biometrią.
 - 🧩 **Czysty pakiet domenowy (`@saldo/core`):**
   - Wyodrębnienie czystej logiki finansowej do `packages/core` — podatki 2026, algorytmy spłaty zadłużenia (Kula śnieżna, Lawina), MortgagePro LTV oraz parsery bankowe.
 - 🇵🇱 **Aktualizacja stawek podatkowych 2026:**
   - Nowe oficjalne parametry ZUS i składki zdrowotnej dla jednoosobowych działalności gospodarczych (JDG).
 - ⚡ **Niezrównany rygor testowy:**
-  - **155 plików testowych (1435 testów jednostkowych i integracyjnych)** w aplikacji głównej + dedykowane testy domenowe `@saldo/core` i testy biometrii mobilnej (100% PASS).
+  - Testy jednostkowe i integracyjne (Vitest) oraz e2e (Playwright: dev, build produkcyjny z CSP, prawdziwy Electron) w CI.
 
 ---
 
@@ -102,8 +107,8 @@ Większość aplikacji finansowych wymaga połączenia z bankiem przez zewnętrz
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <h3>📱 Saldo Mobile (iOS / Android)</h3>
-  <p>Kieszonkowe centrum finansowe: błyskawiczne wprowadzanie paragonów z haptyką, wgląd w limity 50/30/20, podgląd rezerwy podatkowej B2B i zabezpieczenie Face ID / Touch ID.</p>
+  <h3>📱 Saldo na Androidzie</h3>
+  <p>Ta sama pełna aplikacja w telefonie: szybkie dodawanie wydatków z haptyką, limity 50/30/20, rezerwa podatkowa B2B i odblokowanie biometrią.</p>
   <img src="public/assets/help/mobile-dashboard.png" alt="Saldo Mobile" width="100%" style="border-radius: 8px;">
 </td>
 <td width="50%" valign="top">
@@ -145,7 +150,7 @@ Wszystkie oficjalne paczki instalacyjne są dostępne w sekcji **[Releases](http
 | **Windows (Winget)** | Menedżer pakietów systemu Windows | `winget install Silvanion.Saldo` |
 | **Android** | Samodzielny instalator APK (pełna wersja Saldo) | **[Saldo-1.6.7.apk](https://github.com/Silvanion/saldo/releases/download/v1.6.7/Saldo-1.6.7.apk)** |
 | **Android (Obtainium)** | Automatyczne aktualizacje wydań GitHub | [![Obtainium](https://img.shields.io/badge/Obtainium-Auto--Update-2563eb?style=flat-square&logo=android)](obtainium://add/https://github.com/Silvanion/saldo) |
-| **iOS / Web** | iPhone, iPad & Przeglądarka internetowa | Dostępna w 100% trybie offline jako aplikacja PWA (Zainstaluj na ekranie głównym) |
+| **iOS / Web** | iPhone, iPad & Przeglądarka internetowa | PWA (brak natywnej aplikacji iOS); po pierwszym uruchomieniu działa offline (Zainstaluj na ekranie głównym) |
 
 > [!TIP]
 > **Automatyczne aktualizacje na Androidzie (Obtainium):** Jeśli preferujesz instalowanie aplikacji Open Source z automatycznymi aktualizacjami w tle (jak w F-Droid), zalecamy darmową aplikację [Obtainium](https://github.com/ImranR98/Obtainium). Możesz dodać Saldo bezpośrednio linkiem: [Dodaj Saldo do Obtainium](obtainium://add/https://github.com/Silvanion/saldo) (adres repozytorium: `https://github.com/Silvanion/saldo`).
@@ -167,12 +172,12 @@ saldo/
 ├── src/                 # Aplikacja Desktop / Web / Mobile: React 19, Vite, Tailwind CSS v4, Lucide
 ├── electron/            # Główny proces Electrona, tray, auto-updater, integracja z OS
 ├── scripts/             # Narzędzia pomocnicze (aktualizacja manifestu SignPath, zrzuty ekranu)
-└── server.ts            # Wbudowany lokalny serwer Express 5 dla środowiska deweloperskiego
+└── server.ts            # Lokalny serwer Express 5 (dev i okno Electrona; w produkcji tylko statyczne pliki i /api/health)
 ```
 
 ### ⚡ Wymagania środowiskowe
 - **Node.js:** `^22.0.0` (zalecany Node 22 LTS)
-- **npm:** `^10.0.0`
+- **npm:** `>=10` (repo deklaruje `npm@11.17.0` w `packageManager`; użyj `corepack npm …`)
 
 ### 💻 Szybki start deweloperski
 
@@ -181,7 +186,7 @@ saldo/
    git clone https://github.com/Silvanion/saldo.git
    cd saldo
    npm ci
-   cp .env.example .env
+   cp .env.example .env   # opcjonalnie: VITE_DISABLE_FIREBASE=true = wersja bez Google
    ```
 
 2. **Uruchom wersję webową (Vite + Express):**
@@ -202,11 +207,13 @@ saldo/
 
 ### 🧪 Testy i jakość kodu
 
-Repozytorium utrzymuje 100% dyscyplinę testową:
+Testy uruchamiane w CI przy każdym PR:
 ```bash
 npm run lint         # Sprawdzenie typów TypeScript we wszystkich modułach (0 błędów)
-npm test -- --run    # 155 plików testowych Vitest (1435 testów jednostkowych/integracyjnych)
-npm run test:e2e     # Kompleksowe testy E2E Playwright
+npm test -- --run    # Vitest: testy jednostkowe i integracyjne
+npm run test:e2e     # Playwright na serwerze deweloperskim
+npm run build && npm run test:e2e:prod  # Playwright na buildzie produkcyjnym (CSP, offline, tryb w pełni lokalny)
+npm run test:e2e:electron               # prawdziwa aplikacja Electron (xvfb)
 npm run build        # Produkcyjny build aplikacji web i serwera
 ```
 
@@ -220,8 +227,9 @@ Szczegółowy opis polityki przetwarzania danych i architektury kryptograficznej
 - 📄 **[SIGNPATH_SETUP.md](SIGNPATH_SETUP.md)**
 
 * **Brak telemetrii komercyjnej:** Zero trackerów Google Analytics, Meta Pixel czy zewnętrznych skryptów śledzących.
-* **Kryptografia profilu:** Szyfrowanie bazy danych kluczem AES-GCM derywowanym z PIN-u za pomocą PBKDF2/Argon2.
-* **Odporność na awarie:** Transakcyjny zapis bazy SQLite (WAL) na telefonie i atomowe aktualizacje profili na komputerze.
+* **Kryptografia profilu:** Profile chronione PIN-em są szyfrowane AES-GCM kluczem wyprowadzonym z PIN-u (PBKDF2). Profile bez PIN-u są zapisywane jawnym tekstem na urządzeniu.
+* **Połączenia zewnętrzne:** tylko opcjonalna synchronizacja z Google (po zalogowaniu) i tabela kursów NBP (tylko przy obcych walutach).
+* **Odporność na awarie:** Zapis do IndexedDB czeka na zatwierdzenie transakcji, kopia w localStorage powstaje synchronicznie, a zamknięcie w trakcie zapisu jest wstrzymywane (web pyta, desktop czeka do 5 s). Zabicia procesu przez system nie da się wykluczyć.
 * **Automatyczne kopie:** Wersja desktopowa tworzy rotacyjne, lokalne backupy bazy w katalogu danych użytkownika.
 
 ---
