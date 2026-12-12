@@ -433,4 +433,58 @@ describe('SettingsView Diagnostic Loop', () => {
     fireEvent.click(accountsTabBtn);
     expect(screen.getByText('+ Dodaj konto')).toBeTruthy();
   });
+  it('warns before an "encrypted" backup that would contain profiles without PIN in plain text', () => {
+    const createObjectURL = vi.fn(() => 'blob:mock-url');
+    URL.createObjectURL = createObjectURL as any;
+    const stateWithUnprotectedProfile = {
+      profiles: [{ id: 'p1', name: 'Domowy bez PIN', kind: 'personal', currency: 'PLN', transactions: [] }],
+      activeProfileId: 'p1'
+    };
+
+    render(
+      <SettingsView
+        initialTab="all"
+        state={stateWithUnprotectedProfile as any}
+        saveState={vi.fn()}
+        profiles={stateWithUnprotectedProfile.profiles as any}
+        activeProfileId="p1"
+        onSelectProfile={vi.fn()}
+        onUpdateProfile={vi.fn()}
+        onDeleteProfile={vi.fn()}
+        onOpenProfileModal={vi.fn()}
+        onOpenPinModal={vi.fn()}
+        onExportData={vi.fn()}
+        onResetData={vi.fn()}
+        googleUser={null}
+        isGoogleLoading={false}
+        isDriveActionLoading={false}
+        gdriveFileId={null}
+        gdriveLastSynced={null}
+        isDriveAutoSyncEnabled={false}
+        onConnectGoogle={vi.fn()}
+        onDisconnectGoogle={vi.fn()}
+        onSyncToDrive={vi.fn()}
+        onLoadFromDrive={vi.fn()}
+        onToggleDriveAutoSync={vi.fn()}
+        onImportLocalData={vi.fn()}
+        theme="light"
+        onThemeChange={vi.fn()}
+        recurringRules={[]}
+        onSaveRecurringRules={vi.fn()}
+        transactionRules={[]}
+        onSaveTransactionRules={vi.fn()}
+        onSaveAccounts={vi.fn()}
+        showToast={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Eksport zaszyfrowanej kopii'));
+
+    expect(screen.getByText('Część danych nie zostanie zaszyfrowana')).toBeTruthy();
+    expect(screen.getByRole('dialog').textContent).toContain('Domowy bez PIN');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Anuluj' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(createObjectURL).not.toHaveBeenCalled();
+  });
 });

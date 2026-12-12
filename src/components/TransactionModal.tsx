@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { getRatesInfo } from "../services/currencyService";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { motion } from "motion/react";
@@ -407,6 +408,16 @@ export function TransactionModal({
                 <option value="GBP">GBP</option>
                 <option value="CHF">CHF</option>
               </select>
+              {currency !== (activeProfile?.currency || "PLN") && (() => {
+                const info = getRatesInfo();
+                return (
+                  <p className="text-[10px] text-text-muted mt-1 leading-snug" id="tx-rate-info">
+                    {info.source === "nbp" && info.effectiveDate
+                      ? `Przeliczenie po średnim kursie NBP z ${new Date(info.effectiveDate).toLocaleDateString("pl-PL")} (tabela ${info.tableNo}).`
+                      : "Kurs przybliżony: brak pobranej tabeli NBP (offline)."}
+                  </p>
+                );
+              })()}
             </div>
           </div>
 

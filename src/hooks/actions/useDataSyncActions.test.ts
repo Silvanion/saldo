@@ -158,11 +158,8 @@ describe("useDataSyncActions with ConfirmModal and showToast", () => {
       expect(mockSaveState).not.toHaveBeenCalled();
     });
 
-    it("performs reset on confirmation and shows success toast", async () => {
-      const globalFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ data: { profiles: [] } })
-      });
+    it("performs reset locally on confirmation, without any network call", async () => {
+      const globalFetch = vi.fn().mockRejectedValue(new Error("offline"));
       vi.stubGlobal("fetch", globalFetch);
 
       const { result } = getHook();
@@ -177,11 +174,12 @@ describe("useDataSyncActions with ConfirmModal and showToast", () => {
         await payload.onConfirm();
       });
 
-      expect(globalFetch).toHaveBeenCalledWith("/api/state/reset", { method: "POST" });
+      expect(globalFetch).not.toHaveBeenCalled();
       expect(mockMakeUndoBackup).toHaveBeenCalledTimes(1);
 
       const savedState = mockSaveState.mock.calls[0][0];
-      expect(savedState).toEqual({ profiles: [] });
+      expect(savedState.profiles).toEqual([]);
+      expect(savedState.activeProfileId).toBeNull();
 
       expect(mockLockProfile).toHaveBeenCalledTimes(1);
       expect(mockSetActiveView).toHaveBeenCalledWith("dashboard");
@@ -215,11 +213,6 @@ describe("useDataSyncActions with ConfirmModal and showToast", () => {
 
     it("shows error toast when saving reset state fails", async () => {
       mockSaveState.mockRejectedValue(new Error("Storage failure"));
-      const globalFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ data: { profiles: [] } })
-      });
-      vi.stubGlobal("fetch", globalFetch);
 
       const { result } = getHook();
       await act(async () => {
@@ -236,32 +229,6 @@ describe("useDataSyncActions with ConfirmModal and showToast", () => {
       expect(mockShowToast).toHaveBeenCalledWith("Nie udało się zresetować bazy danych.", "error");
       expect(mockLockProfile).not.toHaveBeenCalled();
       expect(mockSetActiveView).not.toHaveBeenCalled();
-
-      vi.unstubAllGlobals();
-    });
-
-    it("shows error toast when reset returns a non-success HTTP status", async () => {
-      const globalFetch = vi.fn().mockResolvedValue({
-        ok: false,
-        status: 500
-      });
-      vi.stubGlobal("fetch", globalFetch);
-
-      const { result } = getHook();
-      await act(async () => {
-        await result.current.handleResetData();
-      });
-
-      const confirmCall = mockOpenModal.mock.calls.find((c: any[]) => c[0] === "confirm");
-      const payload: ConfirmPayload = confirmCall[1];
-
-      await act(async () => {
-        await payload.onConfirm();
-      });
-
-      expect(mockShowToast).toHaveBeenCalledWith("Nie udało się zresetować bazy danych.", "error");
-      expect(mockMakeUndoBackup).not.toHaveBeenCalled();
-      expect(mockSaveState).not.toHaveBeenCalled();
 
       vi.unstubAllGlobals();
     });
