@@ -44,7 +44,7 @@ interface SettingsBackupSectionProps {
   onLoadFromDrive: () => Promise<void>;
   onToggleDriveAutoSync: (enabled: boolean) => void;
   onImportLocalData: (state: AppState) => void;
-  onExportData: () => void;
+  onExportData: () => void | Promise<void>;
   onResetData: () => void;
   onOpenPinModal: () => void;
   onOpenExportReports?: (tab?: "pdf" | "csv" | "backup") => void;
@@ -81,6 +81,30 @@ export function SettingsBackupSection({
   const [dragActive, setDragActive] = useState<boolean>(false);
   const [filePreview, setFilePreview] = useState<AppState | null>(null);
   const [showExportConfirm, setShowExportConfirm] = useState(false);
+  const [unencryptedProfileNames, setUnencryptedProfileNames] = useState<string[] | null>(null);
+
+  // Szyfrować da się tylko profile z PIN (klucz pochodzi z PIN-u). Profile bez PIN trafiają do
+  // „zaszyfrowanej” kopii jawnym tekstem, więc użytkownik musi to zobaczyć przed zapisem pliku.
+  const exportEncryptedBackup = async () => {
+    try {
+      const safeState = await prepareStateForRemoteSave(state);
+      const json = JSON.stringify(safeState, null, 2);
+      if (window.electronAPI) {
+        window.electronAPI.setProgressBar?.(0.5);
+        try {
+          const path = await window.electronAPI.exportData('saldo-kopia-zaszyfrowana.json', json);
+          if (path) showToast("Zapisano zaszyfrowaną kopię.", "success");
+        } finally {
+          window.electronAPI.setProgressBar?.(-1);
+        }
+      } else {
+        const blob = new Blob([json], { type: "application/json" });
+        await shareOrDownloadBlob(blob, `saldo-kopia-zaszyfrowana.json`, "Zaszyfrowana kopia Saldo");
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Nie udało się utworzyć zaszyfrowanej kopii.", "error");
+    }
+  };
 
   const targetPdfDate = selectedDate || (() => {
     if (activeProfile?.transactions && activeProfile.transactions.length > 0) {
@@ -453,21 +477,13 @@ export function SettingsBackupSection({
             <h4 className="text-sm font-bold text-text-main mb-3">Kopia zapasowa systemu</h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
-                onClick={async () => {
-                  const safeState = await prepareStateForRemoteSave(state);
-                  const json = JSON.stringify(safeState, null, 2);
-                  if (window.electronAPI) {
-                    window.electronAPI.setProgressBar?.(0.5);
-                    try {
-                      const path = await window.electronAPI.exportData('saldo-kopia-zaszyfrowana.json', json);
-                      if (path) showToast("Zapisano zaszyfrowaną kopię.", "success");
-                    } finally {
-                      window.electronAPI.setProgressBar?.(-1);
-                    }
-                  } else {
-                    const blob = new Blob([json], { type: "application/json" });
-                    await shareOrDownloadBlob(blob, `saldo-kopia-zaszyfrowana.json`, "Zaszyfrowana kopia Saldo");
+                onClick={() => {
+                  const withoutPin = state.profiles.filter((p) => !p.pinHash).map((p) => p.name);
+                  if (withoutPin.length > 0) {
+                    setUnencryptedProfileNames(withoutPin);
+                    return;
                   }
+                  void exportEncryptedBackup();
                 }}
                 className="bg-surface border border-border text-text-muted hover:border-brand/50 hover:text-brand active:scale-[0.98] transition-all py-2.5 px-3 rounded-xl text-xs font-bold shadow-xs cursor-pointer flex items-center gap-2 justify-center focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
@@ -513,8 +529,10 @@ export function SettingsBackupSection({
                 cancelLabel: "Anuluj",
                 tone: "warning",
                 onConfirm: async () => {
-                  const json = JSON.stringify(state, null, 2);
+                  // Jeden plik na jedno kliknięcie: Electron zapisuje przez okno dialogowe, pozostałe
+                  // platformy przez onExportData (wcześniej oba zapisy szły po sobie i powstawały dwa pliki).
                   if (window.electronAPI) {
+                    const json = JSON.stringify(state, null, 2);
                     window.electronAPI.setProgressBar?.(0.5);
                     try {
                       const path = await window.electronAPI.exportData('saldo-kopia-czytelna.json', json);
@@ -523,13 +541,26 @@ export function SettingsBackupSection({
                       window.electronAPI.setProgressBar?.(-1);
                     }
                   } else {
-                    const blob = new Blob([json], { type: "application/json" });
-                    await shareOrDownloadBlob(blob, `saldo-kopia-czytelna.json`, "Kopia czytelna Saldo");
-                  }
-                  if (onExportData) {
-                    onExportData();
+                    await onExportData();
                   }
                 }
+              }
+            : null
+        }
+      />
+
+      <ConfirmModal
+        isOpen={unencryptedProfileNames !== null}
+        onClose={() => setUnencryptedProfileNames(null)}
+        payload={
+          unencryptedProfileNames
+            ? {
+                title: "Część danych nie zostanie zaszyfrowana",
+                message: `Profile bez kodu PIN nie mogą zostać zaszyfrowane i trafią do pliku jawnym tekstem: ${unencryptedProfileNames.join(", ")}. Ustaw PIN w Ustawieniach → Profile, aby je zaszyfrować.`,
+                confirmLabel: "Eksportuj mimo to",
+                cancelLabel: "Anuluj",
+                tone: "warning",
+                onConfirm: exportEncryptedBackup
               }
             : null
         }
