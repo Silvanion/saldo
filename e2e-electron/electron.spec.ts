@@ -31,16 +31,14 @@ test.afterEach(() => {
   }
 });
 
-test("okno startuje, preload wystawia electronAPI z losowym tokenem API", async () => {
+test("okno startuje, preload wystawia electronAPI", async () => {
   const { app, page } = await launch();
   try {
     const info = await page.evaluate(() => ({
       platform: (window as any).electronAPI?.platform,
-      token: (window as any).electronAPI?.apiToken,
       hasBackupApi: typeof (window as any).electronAPI?.writeAutoBackup,
     }));
     expect(info.platform).toBe(process.platform);
-    expect(info.token).toMatch(/^[0-9a-f]{64}$/);
     expect(info.hasBackupApi).toBe("function");
     expect(await page.title()).toMatch(/Saldo/);
   } finally { await app.close(); }

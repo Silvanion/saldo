@@ -20,8 +20,6 @@ interface Window {
     getLoginItem?: () => Promise<boolean>;
     setLoginItem?: (openAtLogin: boolean) => Promise<boolean>;
     setProgressBar?: (progress: number) => Promise<void>;
-    /** Losowy token lokalnego API (SEC-11) — tylko aplikacja desktopowa. */
-    apiToken?: string;
     /** Automatyczna kopia lokalna (UX-01) — tylko aplikacja desktopowa. */
     writeAutoBackup?: (json: string) => Promise<{ ok: boolean; skipped?: string | null; error?: string }>;
     listAutoBackups?: () => Promise<Array<{ name: string; date: string; size: number; modifiedAt: string }>>;

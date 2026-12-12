@@ -17,6 +17,7 @@ import {
   ChevronDown
 } from "lucide-react";
 import { DriveIntegrityReport } from "../../hooks/useDriveSync";
+import { isFirebaseConfigured } from "../../firebaseConfig";
 
 export interface SettingsGoogleHubSectionProps {
   googleUser: User | null;
@@ -91,6 +92,27 @@ export function SettingsGoogleHubSection({
       setIsCheckingIntegrity(false);
     }
   };
+
+  if (!isFirebaseConfigured) {
+    return (
+      <div className="space-y-6" id="settings-google-hub">
+        <div className="bg-surface rounded-2xl border border-border/70 p-5 sm:p-6 shadow-xs" id="google-hub-disabled-notice">
+          <div className="flex items-start gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-surface-2 text-text-muted border border-border flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-lg font-bold text-text-main">Wersja w pełni lokalna</h3>
+              <p className="text-xs text-text-muted leading-relaxed">
+                Ta wersja Saldo nie łączy się z Google: nie ma logowania, kopii na Dysku Google ani przypomnień w Kalendarzu.
+                Wszystkie dane zostają na tym urządzeniu. Kopię zapasową zrobisz w sekcji „Kopie &amp; Raporty”.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6" id="settings-google-hub">

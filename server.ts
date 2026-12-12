@@ -2,7 +2,6 @@ import express, { Request, Response, NextFunction } from "express";
 import path from "path";
 import fs from "fs";
 import dotenv from "dotenv";
-import { initializeApp, getApps } from "firebase-admin/app";
 import { getConnectSrc } from "./src/server/csp";
 import helmet from "helmet";
 import cors from "cors";
@@ -12,22 +11,6 @@ import rateLimit from "express-rate-limit";
 dotenv.config();
 
 const PORT = Number(process.env.PORT ?? 3000);
-
-// Initialize Firebase Admin safely
-if (getApps().length === 0) {
-  const projectId =
-    process.env.FIREBASE_PROJECT_ID ||
-    process.env.GCLOUD_PROJECT ||
-    process.env.GCP_PROJECT ||
-    process.env.VITE_FIREBASE_PROJECT_ID ||
-    "saldoapp-70f93";
-
-  try {
-    initializeApp({ projectId });
-  } catch (err) {
-    console.warn("Failed to initialize Firebase Admin SDK:", err);
-  }
-}
 
 export async function startServer(customPort?: number) {
   const app = express();

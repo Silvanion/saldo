@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { Profile } from "../types";
+import { isFirebaseConfigured } from "../firebaseConfig";
 
 function storageKey(profileId: string): string {
   return `saldo_google_promo_dismissed_${profileId}`;
@@ -17,6 +18,7 @@ export function useGoogleSyncPromo(profile: Profile | null, googleUser: unknown)
   const [dismissed, setDismissed] = useState(() => (profile ? readDismissed(profile.id) : false));
 
   const eligible = Boolean(
+    isFirebaseConfigured &&
     profile &&
     !googleUser &&
     !dismissed &&
