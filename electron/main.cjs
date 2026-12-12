@@ -382,6 +382,21 @@ ipcMain.handle('auto-backup-write', (event, json) => {
   }
 });
 
+// --- Sekret urządzenia w sejfie systemu (SEC-02) — tylko okno główne ---
+const { createDeviceKeyStore } = require("./deviceKeyStore.cjs");
+let deviceKeyStoreInstance = null;
+const deviceKeyStore = () => {
+  if (!deviceKeyStoreInstance) {
+    deviceKeyStoreInstance = createDeviceKeyStore({ safeStorage, fs, path, dir: app.getPath('userData'), platform: process.platform });
+  }
+  return deviceKeyStoreInstance;
+};
+const DENIED = { ok: false, error: 'FORBIDDEN_SENDER' };
+ipcMain.handle('device-key-status', (event) => (isMainWindowSender(event) ? deviceKeyStore().status() : { available: false, reason: 'FORBIDDEN_SENDER', enrolled: false, pinSet: false, lockoutUntil: null }));
+ipcMain.handle('device-key-enroll', (event, opts) => (isMainWindowSender(event) ? deviceKeyStore().enroll({ pin: opts && opts.pin }) : DENIED));
+ipcMain.handle('device-key-unlock', (event, opts) => (isMainWindowSender(event) ? deviceKeyStore().unlock({ pin: opts && opts.pin }) : DENIED));
+ipcMain.handle('device-key-remove', (event) => (isMainWindowSender(event) ? deviceKeyStore().remove() : DENIED));
+
 ipcMain.handle('auto-backup-list', (event) => (isMainWindowSender(event) ? autoBackup.listBackups(autoBackupDir()) : []));
 
 ipcMain.handle('auto-backup-read', (event, name) => {
