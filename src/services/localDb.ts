@@ -158,9 +158,11 @@ export async function saveState(state: AppState): Promise<void> {
   //    w UI, więc przetrwa zamknięcie lub przeładowanie strony przed końcem zapisu do IndexedDB.
   //    loadState() bierze nowszą z dwóch kopii (po `updatedAt`).
   let lsQuotaError = false;
+  let lsSaved = false;
   if (typeof localStorage !== "undefined") {
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY_V2, JSON.stringify(state));
+      lsSaved = true;
     } catch (err: any) {
       console.warn("localStorage backup save failed:", err);
       lsQuotaError = isQuotaError(err);
@@ -181,9 +183,12 @@ export async function saveState(state: AppState): Promise<void> {
     idbQuotaError = isQuotaError(err);
   }
 
-  // 3. Quota Exceeded handling
+  // 3. Błędy muszą dotrzeć do użytkownika (nie tylko do konsoli).
   if (idbQuotaError || (!idbSaved && lsQuotaError)) {
     throw new Error("QUOTA_EXCEEDED: Przekroczono limit pamięci przeglądarki. Zwolnij miejsce na urządzeniu.");
+  }
+  if (!idbSaved && !lsSaved) {
+    throw new Error("STORAGE_FAILED: Nie udało się zapisać stanu ani w IndexedDB, ani w localStorage.");
   }
 }
 

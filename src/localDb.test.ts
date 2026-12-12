@@ -240,6 +240,24 @@ describe("PROMPT C1 — localDb & IndexedDB storage with migration & fallback", 
     expect(loaded?.activeProfileId).toBe("committed");
   });
 
+  it("saveState rejects with STORAGE_FAILED when neither IndexedDB nor localStorage could store the state", async () => {
+    const state: AppState = {
+      profiles: [], activeProfileId: null, schemaVersion: 1, updatedAt: "2026-12-12T20:00:00.000Z",
+      lastModifiedBy: "test", driveFileId: null, recurringRules: [], transactionRules: []
+    };
+    vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("SecurityError"); });
+    vi.spyOn(indexedDB, "open").mockImplementation(() => {
+      const req = {} as any;
+      setTimeout(() => { req.error = new Error("UnknownError"); req.onerror?.({ target: req }); }, 0);
+      return req;
+    });
+    try {
+      await expect(saveState(state)).rejects.toThrow("STORAGE_FAILED");
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("6. saveState throws QUOTA_EXCEEDED when quota exception occurs", async () => {
     const state: AppState = {
       profiles: [],

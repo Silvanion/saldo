@@ -344,3 +344,37 @@ test.describe("Tryb w pełni lokalny — trwałość zapisu", () => {
     await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 15_000 });
   });
 });
+
+test.describe("Tryb w pełni lokalny — zamknięcie karty w trakcie zapisu", () => {
+  test("przeglądarka pyta przed zamknięciem karty, dopóki zapis nie jest trwały", async ({ page }) => {
+    await onboardLocal(page, "Zamknięcie karty E2E");
+    // Pełny localStorage + IndexedDB odpowiadające z opóźnieniem: zapis trwa ~1,5 s.
+    await page.evaluate(() => {
+      const realSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key === "saldo-local-fallback-v2") throw new DOMException("full", "QuotaExceededError");
+        return realSetItem.call(this, key, value);
+      };
+      const realOpen = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (this: IDBFactory, ...args: [string, number?]) {
+        const fake: any = {};
+        setTimeout(() => {
+          const req = realOpen.apply(this, args);
+          req.onupgradeneeded = (e) => { fake.result = req.result; fake.onupgradeneeded?.(e); };
+          req.onsuccess = (e) => { fake.result = req.result; fake.onsuccess?.(e); };
+          req.onerror = (e) => { fake.error = req.error; fake.onerror?.(e); };
+        }, 1_500);
+        return fake as IDBOpenDBRequest;
+      };
+    });
+    await addTransaction(page, "E2E karta", "3");
+    await expect(page.locator("#header-sync-status")).toHaveAttribute("data-saving", "true");
+    const dialog = page.waitForEvent("dialog");
+    await page.close({ runBeforeUnload: true });
+    const shown = await dialog;
+    expect(shown.type()).toBe("beforeunload");
+    await shown.dismiss(); // użytkownik zostaje na stronie
+    await expect(page.locator("#header-sync-status")).toHaveAttribute("data-saving", "false", { timeout: 5_000 });
+    expect((await readStoredState(page)).idb).toContain("E2E karta");
+  });
+});

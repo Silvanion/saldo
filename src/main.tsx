@@ -20,6 +20,10 @@ import '@fontsource/jetbrains-mono/latin-ext-400.css';
 import '@fontsource/jetbrains-mono/latin-ext-500.css';
 import '@fontsource/jetbrains-mono/latin-ext-700.css';
 import './index.css';
+import { installUnloadGuard } from './services/pendingSaves';
+
+// Zamknięcie strony/okna w trakcie zapisu: web pyta „Opuścić stronę?”, Electron czeka na zapis.
+installUnloadGuard();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

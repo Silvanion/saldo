@@ -51,7 +51,7 @@
 
 ### Tryb lokalny — znane problemy
 - [x] Nagłówek pokazywał „Zsynchronizowano”, choć nic nie jest synchronizowane (teraz „Zapisano lokalnie”)
-- [x] UI aktualizował się przed zapisem (natychmiastowe przeładowanie gubiło ostatnią zmianę); kopia w localStorage jest teraz zapisywana synchronicznie, IDB czeka na commit, starszy zapis nie nadpisuje nowszego
+- [x] UI aktualizował się przed zapisem (natychmiastowe przeładowanie gubiło ostatnią zmianę); kopia w localStorage jest teraz zapisywana synchronicznie, IDB czeka na commit, starszy zapis nie nadpisuje nowszego; web pyta przed zamknięciem karty w trakcie zapisu, Electron czeka z zamknięciem okna (≤5 s), błędy zapisu widoczne dla użytkownika. Nie do zagwarantowania: zabicie procesu przez system
 - [ ] Build z `VITE_DISABLE_FIREBASE=true` nadal emituje (nieładowane) pliki `vendor-firebase`
 - [ ] Ręcznie sprawdzić pobieranie kursów NBP na Androidzie, w webie i w Electronie (CORS `api.nbp.pl` niezweryfikowany poza testami z mockiem)
 

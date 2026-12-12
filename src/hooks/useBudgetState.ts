@@ -5,6 +5,7 @@ import { AppState, Profile, RecurringRule, TransactionRule } from "../types";
 import { db } from "../firebase";
 import { decryptProfile, toEncryptedEnvelope, isNewerFormatProfile, activeKeys, prepareStateForRemoteSave, prepareStateForLocalSaveWhileLocked, estimateJsonSizeBytes, FIRESTORE_DOC_HARD_LIMIT_BYTES, FIRESTORE_DOC_WARNING_BYTES } from "../services/crypto";
 import * as localDb from "../services/localDb";
+import { trackSave } from "../services/pendingSaves";
 import { getLocalDateIso } from "../utils";
 import { validateAndMigrateState, CURRENT_SCHEMA_VERSION, pickSyncableState, createEmptyState } from "../utils/stateMigration";
 
@@ -169,45 +170,55 @@ export function useBudgetState(googleUser: User | null) {
       lastModifiedBy: userEmail
     };
 
-    // Profil chroniony PIN-em, który jest zablokowany, nie da się zaszyfrować do wysyłki.
-    // Na dysk NIGDY nie trafia wtedy jawny tekst (SEC-01): zablokowany profil zachowuje
-    // ostatnią zaszyfrowaną wersję, a gdy jej nie ma, zapis lokalny jest pomijany —
-    // zmiana zostaje w stanie Reacta i zapisze się zaszyfrowana po odblokowaniu.
-    let preparedState = stampedState;
+    // Od przygotowania (szyfrowanie) do zatwierdzenia w IndexedDB zapis jest „w toku”:
+    // nagłówek pokazuje „Zapisywanie…”, a zamknięcie strony/okna czeka (pendingSaves.ts).
+    let finishTracking: () => void = () => undefined;
+    void trackSave(new Promise<void>((resolve) => { finishTracking = resolve; }));
     let lockedProfileError: string | null = null;
-    let skipLocalWrite = false;
+    let cleanState: AppState;
     try {
-      preparedState = await prepareStateForRemoteSave(stampedState);
-    } catch (err: any) {
-      lockedProfileError = err?.message || "Odblokuj profil zabezpieczony PIN, aby zsynchronizować dane z chmurą.";
-      const persisted = await localDb.loadState().catch(() => null);
-      const local = await prepareStateForLocalSaveWhileLocked(stampedState, persisted);
-      preparedState = local.state;
-      skipLocalWrite = local.unresolved.length > 0;
-    }
-
-    if (seq !== saveSeqRef.current) return; // w międzyczasie zaczął się nowszy zapis
-
-    const cleanState = JSON.parse(JSON.stringify(preparedState));
-
-    // Bez `await` między setState a localDb.saveState: kopia w localStorage zapisuje się synchronicznie
-    // w tym samym zadaniu, zanim React pokaże zmianę.
-    setState({
-      ...guardedState,
-      updatedAt: timestamp,
-      lastModifiedBy: userEmail
-    });
-    localUpdatedAtRef.current = timestamp;
-
-    try {
-      if (!skipLocalWrite) await localDb.saveState(cleanState);
-      setApiError(prev => (prev && prev.includes("Rozważ archiwizację") ? prev : null));
-    } catch (err: any) {
-      if (err?.message?.includes("QUOTA_EXCEEDED")) {
-        setApiError("Przekroczono limit pamięci urządzenia (QuotaExceeded). Niektóre zmiany nie mogły zostać zapisane lokalnie.");
-      } else {
-        console.error("Local save failed:", err);
+      // Profil chroniony PIN-em, który jest zablokowany, nie da się zaszyfrować do wysyłki.
+      // Na dysk NIGDY nie trafia wtedy jawny tekst (SEC-01): zablokowany profil zachowuje
+      // ostatnią zaszyfrowaną wersję, a gdy jej nie ma, zapis lokalny jest pomijany —
+      // zmiana zostaje w stanie Reacta i zapisze się zaszyfrowana po odblokowaniu.
+      let preparedState = stampedState;
+      let skipLocalWrite = false;
+      try {
+        preparedState = await prepareStateForRemoteSave(stampedState);
+      } catch (err: any) {
+        lockedProfileError = err?.message || "Odblokuj profil zabezpieczony PIN, aby zsynchronizować dane z chmurą.";
+        const persisted = await localDb.loadState().catch(() => null);
+        const local = await prepareStateForLocalSaveWhileLocked(stampedState, persisted);
+        preparedState = local.state;
+        skipLocalWrite = local.unresolved.length > 0;
       }
+
+      if (seq !== saveSeqRef.current) return; // w międzyczasie zaczął się nowszy zapis
+
+      cleanState = JSON.parse(JSON.stringify(preparedState));
+
+      // Bez `await` między setState a localDb.saveState: kopia w localStorage zapisuje się synchronicznie
+      // w tym samym zadaniu, zanim React pokaże zmianę.
+      setState({
+        ...guardedState,
+        updatedAt: timestamp,
+        lastModifiedBy: userEmail
+      });
+      localUpdatedAtRef.current = timestamp;
+
+      try {
+        if (!skipLocalWrite) await localDb.saveState(cleanState);
+        setApiError(prev => (prev && prev.includes("Rozważ archiwizację") ? prev : null));
+      } catch (err: any) {
+        console.error("Local save failed:", err);
+        if (err?.message?.includes("QUOTA_EXCEEDED")) {
+          setApiError("Przekroczono limit pamięci urządzenia (QuotaExceeded). Ostatnia zmiana mogła nie zostać zapisana — zwolnij miejsce lub wyeksportuj kopię danych.");
+        } else {
+          setApiError("Nie udało się zapisać zmian na urządzeniu. Ostatnia zmiana może zniknąć po zamknięciu aplikacji — wyeksportuj kopię danych.");
+        }
+      }
+    } finally {
+      finishTracking();
     }
 
     // Zablokowany profil: dane zostają na urządzeniu, do chmury nie wypuszczamy ich jawnym tekstem.
