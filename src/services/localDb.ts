@@ -49,8 +49,10 @@ export async function saveStateToIDBOnly(state: AppState): Promise<void> {
     const tx = db.transaction(STORE_NAME, "readwrite");
     const store = tx.objectStore(STORE_NAME);
     const req = store.put(state, STATE_KEY);
-    req.onsuccess = () => resolve();
+    // Sukces żądania nie oznacza zatwierdzenia transakcji: dane są trwałe dopiero po `complete`.
     req.onerror = () => reject(req.error);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error || req.error || new Error("IndexedDB transaction aborted"));
   });
 }
 
@@ -145,61 +147,59 @@ export async function loadState(): Promise<AppState | null> {
   return null;
 }
 
+let idbWriteChain: Promise<void> = Promise.resolve();
+
 /**
- * Saves state to IndexedDB as primary store, and dual-writes to localStorage V2 as secondary backup.
+ * Zapisuje stan: najpierw synchronicznie kopia w localStorage V2, potem IndexedDB (główny magazyn).
  * Handles QuotaExceededError gracefully.
  */
 export async function saveState(state: AppState): Promise<void> {
+  // 1. Kopia w localStorage NAJPIERW i synchronicznie: trafia na dysk w tym samym zadaniu co zmiana
+  //    w UI, więc przetrwa zamknięcie lub przeładowanie strony przed końcem zapisu do IndexedDB.
+  //    loadState() bierze nowszą z dwóch kopii (po `updatedAt`).
+  let lsQuotaError = false;
+  let lsSaved = false;
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY_V2, JSON.stringify(state));
+      lsSaved = true;
+    } catch (err: any) {
+      console.warn("localStorage backup save failed:", err);
+      lsQuotaError = isQuotaError(err);
+    }
+  }
+
+  // 2. Główny magazyn: IndexedDB (czekamy na zatwierdzenie transakcji). Zapisy idą po kolei,
+  //    żeby wolniej otwarte połączenie nie zapisało starszego stanu po nowszym.
   let idbSaved = false;
   let idbQuotaError = false;
-
-  // 1. Primary store: IndexedDB
+  const write = idbWriteChain.then(() => saveStateToIDBOnly(state));
+  idbWriteChain = write.catch(() => undefined);
   try {
-    await saveStateToIDBOnly(state);
+    await write;
     idbSaved = true;
   } catch (err: any) {
     console.warn("IndexedDB save failed:", err);
-    if (
-      err &&
+    idbQuotaError = isQuotaError(err);
+  }
+
+  // 3. Błędy muszą dotrzeć do użytkownika (nie tylko do konsoli).
+  if (idbQuotaError || (!idbSaved && lsQuotaError)) {
+    throw new Error("QUOTA_EXCEEDED: Przekroczono limit pamięci przeglądarki. Zwolnij miejsce na urządzeniu.");
+  }
+  if (!idbSaved && !lsSaved) {
+    throw new Error("STORAGE_FAILED: Nie udało się zapisać stanu ani w IndexedDB, ani w localStorage.");
+  }
+}
+
+function isQuotaError(err: any): boolean {
+  return Boolean(
+    err &&
       (err.name === "QuotaExceededError" ||
         err.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
         err.code === 22 ||
         err.message?.includes("QuotaExceeded"))
-    ) {
-      idbQuotaError = true;
-    }
-  }
-
-  // 2. Dual-write backup: localStorage V2
-  let lsQuotaError = false;
-  if (typeof localStorage !== "undefined") {
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY_V2, JSON.stringify(state));
-    } catch (err: any) {
-      console.warn("localStorage backup save failed:", err);
-      if (
-        err &&
-        (err.name === "QuotaExceededError" ||
-          err.code === 22 ||
-          err.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
-          err.message?.includes("QuotaExceeded"))
-      ) {
-        lsQuotaError = true;
-      }
-    }
-  }
-
-  // 3. Quota Exceeded handling
-  if (idbQuotaError || lsQuotaError || (!idbSaved && lsQuotaError)) {
-    // If IDB failed due to quota OR if localStorage failed due to quota when IDB failed
-    if (idbQuotaError || (!idbSaved && lsQuotaError)) {
-      throw new Error("QUOTA_EXCEEDED: Przekroczono limit pamięci przeglądarki. Zwolnij miejsce na urządzeniu.");
-    }
-  }
-
-  if (!idbSaved && lsQuotaError) {
-    throw new Error("STORAGE_FAILED: Nie udało się zapisać stanu w pamięci podręcznej.");
-  }
+  );
 }
 
 async function idbRequest<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {

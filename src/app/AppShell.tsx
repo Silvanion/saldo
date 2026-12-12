@@ -1,6 +1,6 @@
 
 import { useApp } from "./providers/AppContext";
-import React, { useState, useEffect, Suspense, lazy } from "react";
+import React, { useState, useEffect, Suspense, lazy, useSyncExternalStore } from "react";
 import { Profile } from "../types";
 import { AppView } from "../uiTypes";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -12,6 +12,7 @@ import { useWindowScale } from "../services/WindowScaleManager";
 import { useMobileHardwareBack } from "../hooks/useMobileHardwareBack";
 import { useMobileStatusBar } from "../hooks/useMobileStatusBar";
 import { isFirebaseConfigured } from "../firebaseConfig";
+import { hasPendingSaves, subscribePendingSaves } from "../services/pendingSaves";
 
 const CommandPaletteModal = lazy(() => import("../components/CommandPaletteModal").then(m => ({ default: m.CommandPaletteModal })));
 import {
@@ -73,6 +74,7 @@ export function AppShell({
 
   useWindowScale();
 
+  const isSavingLocally = useSyncExternalStore(subscribePendingSaves, hasPendingSaves, () => false);
   const [showDemoBanner, setShowDemoBanner] = useState(true);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isTopUserMenuOpen, setIsTopUserMenuOpen] = useState(false);
@@ -285,11 +287,13 @@ export function AppShell({
             {/* Subtle Sync/Status Indicator Dot with Tooltip */}
             <div
               className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-md text-text-muted text-xs cursor-default select-none hover:bg-surface-2 transition-colors"
-              title={isOnline ? (isSyncing ? "Synchronizacja danych w toku..." : "System Online • Zsynchronizowano lokalnie") : "System Offline"}
+              id="header-sync-status"
+              data-saving={isSavingLocally ? "true" : "false"}
+              title={isSavingLocally ? "Zapisywanie zmian na urządzeniu…" : !googleUser ? "Dane zapisane tylko na tym urządzeniu (bez synchronizacji)" : isOnline ? (isSyncing ? "Synchronizacja danych w toku..." : "System Online • Zsynchronizowano") : "System Offline"}
             >
-              <span className={`w-2 h-2 rounded-full shrink-0 ${!isOnline ? "bg-amber-500 animate-pulse" : isSyncing ? "bg-brand animate-spin" : "bg-emerald-500 animate-pulse"}`} />
+              <span className={`w-2 h-2 rounded-full shrink-0 ${!googleUser ? "bg-emerald-500" : !isOnline ? "bg-amber-500 animate-pulse" : isSyncing ? "bg-brand animate-spin" : "bg-emerald-500 animate-pulse"}`} />
               <span className="text-[11px] font-medium hidden xl:inline">
-                {!isOnline ? "Offline" : isSyncing ? "Sync..." : "Zsynchronizowano"}
+                {isSavingLocally ? "Zapisywanie…" : !googleUser ? "Zapisano lokalnie" : !isOnline ? "Offline" : isSyncing ? "Sync..." : "Zsynchronizowano"}
               </span>
             </div>
 
