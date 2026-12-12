@@ -763,6 +763,10 @@ function checkForUpdates(manual = false) {
   });
 }
 
+const SAVE_FLUSH_TIMEOUT_MS = 5000;
+let quitRequested = false;
+let flushInProgress = false;
+
 async function createWindow(port) {
   const mainWindowState = windowStateKeeper({
     defaultWidth: 1280,
@@ -1011,6 +1015,32 @@ async function createWindow(port) {
   // Load the web app served by our embedded Express server
   mainWindow.loadURL(`http://localhost:${port}`);
 
+  // Zamknięcie okna w trakcie zapisu lokalnego (szyfrowanie + IndexedDB) mogłoby zgubić ostatnią zmianę.
+  // Wstrzymujemy zamknięcie, aż renderer potwierdzi koniec zapisów (window.__saldoFlushPendingSaves),
+  // najdłużej SAVE_FLUSH_TIMEOUT_MS, żeby zawieszony zapis nie blokował wyjścia z aplikacji.
+  const win = mainWindow;
+  let closeAfterFlush = false;
+  win.on("close", (event) => {
+    if (closeAfterFlush || win.webContents.isDestroyed() || win.webContents.isCrashed()) return;
+    event.preventDefault();
+    if (flushInProgress) return;
+    flushInProgress = true;
+    const flush = win.webContents
+      .executeJavaScript("typeof window.__saldoFlushPendingSaves === 'function' ? window.__saldoFlushPendingSaves().then(() => true) : true", true)
+      .catch((err) => {
+        log.warn("[Close] Nie udało się poczekać na zapis przed zamknięciem:", err);
+        return false;
+      });
+    const timeout = new Promise((resolve) => setTimeout(() => resolve("timeout"), SAVE_FLUSH_TIMEOUT_MS));
+    Promise.race([flush, timeout]).then((result) => {
+      if (result === "timeout") log.warn("[Close] Zapis nie zakończył się w limicie czasu — zamykam mimo to.");
+      flushInProgress = false;
+      closeAfterFlush = true;
+      if (!win.isDestroyed()) win.close();
+      if (quitRequested) app.quit();
+    });
+  });
+
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
@@ -1111,6 +1141,10 @@ app.whenReady().then(async () => {
     );
     app.quit();
   }
+});
+
+app.on("before-quit", () => {
+  quitRequested = true;
 });
 
 app.on("window-all-closed", () => {

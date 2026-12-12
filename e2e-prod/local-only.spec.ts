@@ -99,6 +99,8 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
 
   test("transakcja, płatność i cel zostają zapisane w IndexedDB i przetrwają przeładowanie", async ({ page }) => {
     await onboardLocal(page, "Trwałość E2E");
+    // Bez konta Google nagłówek nie może twierdzić, że dane są „zsynchronizowane”.
+    await expect(page.locator("#header-sync-status")).toHaveAttribute("title", /tylko na tym urządzeniu/);
     await addTransaction(page, "E2E lokalne zakupy", "123");
 
     await page.locator("#nav-payments").click();
@@ -246,7 +248,7 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
     await page.locator("#confirm-modal").getByRole("button", { name: "Zresetuj dane" }).click();
     await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 5_000 });
     expect(apiCalls).toEqual([]);
-    // Zapis do IndexedDB kończy się chwilę po zmianie ekranu (UI aktualizuje się przed zapisem).
+    // IndexedDB jest asynchroniczne: czekamy na zatwierdzenie (kopia w localStorage jest już zapisana synchronicznie).
     await expect.poll(async () => (await readStoredState(page)).idb).not.toContain("E2E do usunięcia");
     // Po przeładowaniu dane nadal są usunięte.
     await page.reload();
@@ -313,5 +315,66 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
     await expect(page.getByText(/Brak połączenia z internetem/)).toBeVisible();
     await expect(page.getByText(/VITE_FIREBASE_API_KEY/)).toHaveCount(0);
     await context.setOffline(false);
+  });
+});
+
+test.describe("Tryb w pełni lokalny — trwałość zapisu", () => {
+  // Zmiana widoczna na ekranie musi przetrwać natychmiastowe przeładowanie / zamknięcie strony.
+  // Przed poprawką UI aktualizował się przed zapisem, a kopia w localStorage powstawała dopiero po IndexedDB.
+  test("transakcja przetrwa przeładowanie zaraz po zapisie", async ({ page }) => {
+    await onboardLocal(page, "Trwałość E2E");
+    for (let i = 1; i <= 3; i++) {
+      await addTransaction(page, `E2E natychmiast ${i}`, String(10 + i));
+      await page.reload();
+      await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
+      await page.locator("#nav-transactions").click();
+      for (let j = 1; j <= i; j++) await expect(page.locator("#tx-table").getByText(`E2E natychmiast ${j}`)).toBeVisible();
+    }
+  });
+
+  test("reset danych przetrwa przeładowanie zaraz po potwierdzeniu", async ({ page }) => {
+    await onboardLocal(page, "Reset natychmiast E2E");
+    await addTransaction(page, "E2E reset natychmiast", "5");
+    await page.locator("#nav-settings").click();
+    await page.locator("#btn-settings-tab-backup").click();
+    await page.locator("#btn-reset-db-data").click();
+    await page.locator("#confirm-modal").getByRole("button", { name: "Zresetuj dane" }).click();
+    await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 5_000 });
+    await page.reload();
+    await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 15_000 });
+  });
+});
+
+test.describe("Tryb w pełni lokalny — zamknięcie karty w trakcie zapisu", () => {
+  test("przeglądarka pyta przed zamknięciem karty, dopóki zapis nie jest trwały", async ({ page }) => {
+    await onboardLocal(page, "Zamknięcie karty E2E");
+    // Pełny localStorage + IndexedDB odpowiadające z opóźnieniem: zapis trwa ~1,5 s.
+    await page.evaluate(() => {
+      const realSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key === "saldo-local-fallback-v2") throw new DOMException("full", "QuotaExceededError");
+        return realSetItem.call(this, key, value);
+      };
+      const realOpen = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (this: IDBFactory, ...args: [string, number?]) {
+        const fake: any = {};
+        setTimeout(() => {
+          const req = realOpen.apply(this, args);
+          req.onupgradeneeded = (e) => { fake.result = req.result; fake.onupgradeneeded?.(e); };
+          req.onsuccess = (e) => { fake.result = req.result; fake.onsuccess?.(e); };
+          req.onerror = (e) => { fake.error = req.error; fake.onerror?.(e); };
+        }, 1_500);
+        return fake as IDBOpenDBRequest;
+      };
+    });
+    await addTransaction(page, "E2E karta", "3");
+    await expect(page.locator("#header-sync-status")).toHaveAttribute("data-saving", "true");
+    const dialog = page.waitForEvent("dialog");
+    await page.close({ runBeforeUnload: true });
+    const shown = await dialog;
+    expect(shown.type()).toBe("beforeunload");
+    await shown.dismiss(); // użytkownik zostaje na stronie
+    await expect(page.locator("#header-sync-status")).toHaveAttribute("data-saving", "false", { timeout: 5_000 });
+    expect((await readStoredState(page)).idb).toContain("E2E karta");
   });
 });
