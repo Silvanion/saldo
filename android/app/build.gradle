@@ -1,5 +1,42 @@
 apply plugin: 'com.android.application'
 
+// Podpis wydania. Keystore i hasła NIGDY nie trafiają do repozytorium.
+// Źródła, w kolejności: zmienne środowiskowe (CI), potem właściwości Gradle
+// z ~/.gradle/gradle.properties (lokalny build na Macu). Instrukcja: docs/ANDROID_RELEASE.md.
+def saldoSigningValue = { String envName, String propName ->
+    def v = System.getenv(envName)
+    if (v == null || v.trim().isEmpty()) {
+        v = project.findProperty(propName)
+    }
+    return (v == null || v.toString().trim().isEmpty()) ? null : v.toString()
+}
+def saldoReleaseSigning = [
+    storeFile    : saldoSigningValue('SALDO_ANDROID_KEYSTORE', 'saldoAndroidKeystore'),
+    storePassword: saldoSigningValue('SALDO_ANDROID_KEYSTORE_PASSWORD', 'saldoAndroidKeystorePassword'),
+    keyAlias     : saldoSigningValue('SALDO_ANDROID_KEY_ALIAS', 'saldoAndroidKeyAlias'),
+    keyPassword  : saldoSigningValue('SALDO_ANDROID_KEY_PASSWORD', 'saldoAndroidKeyPassword'),
+]
+def saldoSigningMissing = saldoReleaseSigning.findAll { it.value == null }.collect { it.key }
+if (saldoSigningMissing.isEmpty() && !file(saldoReleaseSigning.storeFile).isFile()) {
+    saldoSigningMissing = ["storeFile (brak pliku: ${saldoReleaseSigning.storeFile})"]
+}
+saldoReleaseSigning.configured = saldoSigningMissing.isEmpty()
+
+// Build release bez klucza wydania ma się zatrzymać, a nie po cichu dać APK
+// niepodpisany albo podpisany kluczem debug. Debug i testy działają bez klucza.
+gradle.taskGraph.whenReady { graph ->
+    def releaseTasks = graph.allTasks.findAll {
+        it.project == project && it.name in ['assembleRelease', 'bundleRelease', 'packageRelease', 'packageReleaseBundle', 'signReleaseBundle', 'installRelease']
+    }
+    if (!releaseTasks.isEmpty() && !saldoReleaseSigning.configured) {
+        throw new GradleException(
+            "Brak konfiguracji podpisu wydania Androida (${saldoSigningMissing.join(', ')}). " +
+            "Ustaw SALDO_ANDROID_KEYSTORE, SALDO_ANDROID_KEYSTORE_PASSWORD, SALDO_ANDROID_KEY_ALIAS " +
+            "i SALDO_ANDROID_KEY_PASSWORD albo odpowiadające właściwości w ~/.gradle/gradle.properties. " +
+            "Zobacz docs/ANDROID_RELEASE.md. Klucz debug nie jest dopuszczalny dla wydań.")
+    }
+}
+
 android {
     namespace = "com.saldo.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,9 +53,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (saldoReleaseSigning.configured) {
+                storeFile file(saldoReleaseSigning.storeFile)
+                storePassword saldoReleaseSigning.storePassword
+                keyAlias saldoReleaseSigning.keyAlias
+                keyPassword saldoReleaseSigning.keyPassword
+            }
+        }
+    }
     buildTypes {
         release {
-            signingConfig signingConfigs.debug
+            // Nigdy signingConfigs.debug: klucz debug jest inny na każdym komputerze, więc
+            // aktualizacja podpisana nim nie zainstaluje się na poprzedniej wersji.
+            signingConfig saldoReleaseSigning.configured ? signingConfigs.release : null
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

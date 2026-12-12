@@ -1,0 +1,201 @@
+name: Android APK
+
+# Jeden workflow do budowania APK, w trzech trybach:
+#   - pull_request (zmiany w android/ lub w tym pliku): sprawdza samą konfigurację podpisu.
+#     Release bez klucza musi się zatrzymać, a z JEDNORAZOWYM kluczem wygenerowanym
+#     w tym jobie (nie kluczem wydania) musi powstać APK podpisany. Sekrety nie są używane.
+#   - workflow_dispatch: build z prawdziwym kluczem z sekretów, APK tylko jako artefakt
+#     joba (do próby przed pierwszym tagiem). Nic nie trafia do Releases.
+#   - workflow_call z release_tag (z release-desktop.yml przy tagu v*): build z prawdziwym
+#     kluczem i dołączenie Saldo-<wersja>.apk do szkicu wydania.
+# Instrukcja klucza i sekretów: docs/ANDROID_RELEASE.md.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "android/**"
+      - ".github/workflows/android-build.yml"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: "Tag wydania (np. v1.7.0), do którego dołączyć APK"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build & sign APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      MODE: ${{ github.event_name == 'pull_request' && 'test' || 'release' }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Wersja w tagu, package.json i android/app/build.gradle musi się zgadzać, a versionCode
+      # musi rosnąć z wersją (schemat MAJOR*10000 + MINOR*100 + PATCH, np. 1.6.7 -> 10607).
+      # Inaczej Android odmówi aktualizacji albo APK pokaże złą wersję.
+      - name: Check version consistency
+        shell: bash
+        run: |
+          pkg=$(node -p "require('./package.json').version")
+          name=$(sed -nE 's/^\s*versionName "([^"]+)".*/\1/p' android/app/build.gradle)
+          code=$(sed -nE 's/^\s*versionCode ([0-9]+).*/\1/p' android/app/build.gradle)
+          IFS=. read -r ma mi pa <<< "$name"
+          expected=$(( ma * 10000 + mi * 100 + pa ))
+          echo "package.json=$pkg versionName=$name versionCode=$code (oczekiwany $expected) tag=${RELEASE_TAG:-brak}"
+          fail=0
+          [ "$pkg" = "$name" ] || { echo "::error::versionName ($name) różni się od package.json ($pkg)"; fail=1; }
+          [ "$code" = "$expected" ] || { echo "::error::versionCode ($code) nie odpowiada versionName $name (oczekiwany $expected)"; fail=1; }
+          if [ -n "$RELEASE_TAG" ] && [ "$RELEASE_TAG" != "v$name" ]; then
+            echo "::error::Tag $RELEASE_TAG nie odpowiada versionName v$name"; fail=1
+          fi
+          exit $fail
+
+      - name: Export version
+        shell: bash
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web assets and sync Capacitor
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: "Test: release without a key must fail"
+        if: env.MODE == 'test'
+        shell: bash
+        working-directory: android
+        run: |
+          unset SALDO_ANDROID_KEYSTORE SALDO_ANDROID_KEYSTORE_PASSWORD SALDO_ANDROID_KEY_ALIAS SALDO_ANDROID_KEY_PASSWORD
+          if ./gradlew assembleRelease --no-daemon > ../no-key.log 2>&1; then
+            echo "::error::assembleRelease bez klucza zakończył się sukcesem, a powinien się zatrzymać"
+            exit 1
+          fi
+          grep -q "Brak konfiguracji podpisu wydania Androida" ../no-key.log || {
+            echo "::error::assembleRelease nie powiódł się, ale z innego powodu niż brak klucza:"
+            tail -50 ../no-key.log
+            exit 1
+          }
+          echo "OK: build release bez klucza zatrzymany z czytelnym komunikatem."
+
+      # Jednorazowy klucz tylko do sprawdzenia, że konfiguracja podpisu działa. Ginie z runnerem
+      # i nigdy nie podpisuje niczego, co trafia do użytkowników.
+      - name: "Test: generate a throwaway signing key"
+        if: env.MODE == 'test'
+        shell: bash
+        run: |
+          pass=$(openssl rand -hex 24)
+          echo "::add-mask::$pass"
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/throwaway.jks" -alias saldo-ci-test \
+            -keyalg RSA -keysize 4096 -validity 1 -storepass "$pass" -keypass "$pass" \
+            -dname "CN=Saldo CI throwaway key" > /dev/null
+          {
+            echo "SALDO_ANDROID_KEYSTORE=$RUNNER_TEMP/throwaway.jks"
+            echo "SALDO_ANDROID_KEYSTORE_PASSWORD=$pass"
+            echo "SALDO_ANDROID_KEY_ALIAS=saldo-ci-test"
+            echo "SALDO_ANDROID_KEY_PASSWORD=$pass"
+          } >> "$GITHUB_ENV"
+
+      - name: Decode release keystore from secrets
+        if: env.MODE == 'release'
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KEYSTORE_B64" ] || missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -n "$STORE_PASS" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing ANDROID_KEY_ALIAS"
+          [ -n "$KEY_PASS" ] || missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Brak sekretów:$missing. APK nie zostanie zbudowany (zobacz docs/ANDROID_RELEASE.md)."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/saldo-release.jks"
+          chmod 600 "$RUNNER_TEMP/saldo-release.jks"
+          {
+            echo "SALDO_ANDROID_KEYSTORE=$RUNNER_TEMP/saldo-release.jks"
+            echo "SALDO_ANDROID_KEYSTORE_PASSWORD=$STORE_PASS"
+            echo "SALDO_ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "SALDO_ANDROID_KEY_PASSWORD=$KEY_PASS"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      # Zatrzymaj wydanie, jeśli APK jest podpisany kluczem debug albo innym kluczem niż
+      # oczekiwany. ANDROID_CERT_SHA256 to zmienna repozytorium (nie sekret: odcisk certyfikatu
+      # jest publiczny), np. "AB:CD:...". Bez niej sprawdzany jest tylko brak klucza debug.
+      - name: Verify APK signature
+        shell: bash
+        env:
+          EXPECTED_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          [ -f "$apk" ] || { echo "::error::Nie ma $apk"; ls -R android/app/build/outputs/apk || true; exit 1; }
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --verbose --print-certs "$apk" | tee apksigner.txt
+          if grep -qi "CN=Android Debug" apksigner.txt; then
+            echo "::error::APK podpisany kluczem debug"; exit 1
+          fi
+          actual=$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)$/\1/p' apksigner.txt | tr 'a-f' 'A-F')
+          echo "SHA-256 certyfikatu: $actual"
+          if [ "$MODE" = "release" ] && [ -n "$EXPECTED_SHA256" ]; then
+            expected=$(printf '%s' "$EXPECTED_SHA256" | tr -d ': ' | tr 'a-f' 'A-F')
+            [ "$actual" = "$expected" ] || {
+              echo "::error::Certyfikat APK ($actual) różni się od ANDROID_CERT_SHA256 ($expected)"; exit 1; }
+            echo "OK: certyfikat zgodny z ANDROID_CERT_SHA256."
+          elif [ "$MODE" = "release" ]; then
+            echo "::warning::Zmienna ANDROID_CERT_SHA256 nie jest ustawiona; nie sprawdzono, czy to właściwy klucz wydania."
+          fi
+          mkdir -p out
+          cp "$apk" "out/Saldo-${VERSION}.apk"
+
+      - name: Remove keystore from runner
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/saldo-release.jks" "$RUNNER_TEMP/throwaway.jks"
+
+      - name: Upload APK as workflow artifact
+        if: env.MODE == 'release' && env.RELEASE_TAG == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: Saldo-${{ env.VERSION }}-apk
+          path: out/Saldo-${{ env.VERSION }}.apk
+          retention-days: 7
+
+      - name: Upload APK to GitHub Release
+        if: env.MODE == 'release' && env.RELEASE_TAG != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$RELEASE_TAG" "out/Saldo-${VERSION}.apk" \
+            --repo "${{ github.repository }}" --clobber
