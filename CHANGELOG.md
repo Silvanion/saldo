@@ -23,6 +23,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - `firebase-admin`, martwy middleware tokenu lokalnego API (`SALDO_API_TOKEN`, IPC `get-api-token`, `apiToken` w preload) (#33).
 
 ### Bezpieczeństwo
+- Szyfrowanie danych kluczem z sejfu systemu (SEC-02): keyring v2 ze slotem urządzenia (Keychain/DPAPI/Keystore przez Electron `safeStorage`), na desktopie bramka odblokowania i migracja z kopią przed szyfrowaniem. Za flagą `VITE_DEVICE_VAULT`, domyślnie wyłączone do czasu testów na prawdziwym sprzęcie (#38, #39).
 - Zawężono `connect-src` do wymaganych usług Google/Firebase; usunięto wildcard `*.googleapis.com`, który niepotrzebnie dopuszczał Gemini API. CSP blokuje endpointy OpenAI, Anthropic, Gemini i Ollama.
 
 ### Poprawki
