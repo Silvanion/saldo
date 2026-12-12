@@ -48,13 +48,10 @@ export function useDataSyncActions({
       tone: "danger",
       onConfirm: async () => {
         try {
-          const res = await fetch("/api/state/reset", { method: "POST" });
-          if (!res.ok) {
-            throw new Error(`Reset request failed with status ${res.status}`);
-          }
-          const result = await res.json();
+          // Reset jest czysto lokalny: nie może zależeć od serwera Express, którego nie ma na Androidzie,
+          // w hostingu statycznym ani w PWA offline. Bez profili aplikacja wraca do ekranu powitalnego.
           makeUndoBackup();
-          await saveState(result.data || createEmptyState());
+          await saveState({ ...createEmptyState(), profiles: [], activeProfileId: null });
           lockProfile();
           setActiveView("dashboard");
           showToast("Baza danych została zresetowana do ustawień początkowych.", "success");
