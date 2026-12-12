@@ -55,6 +55,8 @@ async function addTransaction(page: Page, name: string, amount: string, currency
   await expect(page.locator("#tx-table").getByText(name)).toBeVisible();
 }
 
+const EXPORT_PASSWORD = "haslo-eksportu-e2e-123";
+
 async function readStoredState(page: Page): Promise<{ idb: string; ls: string }> {
   return page.evaluate(
     () =>
@@ -140,11 +142,14 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     expect(stored.idb).not.toContain("E2E tajna transakcja");
     expect(stored.ls).not.toContain("E2E tajna transakcja");
 
-    // Zaszyfrowana kopia profilu z PIN: bez ostrzeżenia i bez jawnego tekstu.
+    // Zaszyfrowana kopia: osobne hasło eksportu, bez jawnego tekstu.
     await page.locator("#nav-settings").click();
     await page.locator("#btn-settings-tab-backup").click();
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Eksport zaszyfrowanej kopii" }).click();
+    await page.getByLabel("Hasło", { exact: true }).fill(EXPORT_PASSWORD);
+    await page.getByLabel("Powtórz hasło").fill(EXPORT_PASSWORD);
+    await page.getByRole("button", { name: "Zaszyfruj i zapisz" }).click();
     const download = await downloadPromise;
     const encryptedPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "saldo-e2e-")), "zaszyfrowana.json");
     await download.saveAs(encryptedPath);
@@ -267,28 +272,39 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
     expect(downloads).toHaveLength(1);
   });
 
-  test("„Eksport zaszyfrowanej kopii” profilu bez PIN najpierw ostrzega, że dane będą jawne", async ({ page }) => {
+  test("zaszyfrowana kopia profilu bez PIN-u: hasło eksportu, zero jawnego tekstu, przywrócenie na nowym urządzeniu", async ({ page, browser }, testInfo) => {
     await onboardLocal(page, "Szyfr E2E");
     await addTransaction(page, "E2E jawny tekst", "13");
     await page.locator("#nav-settings").click();
     await page.locator("#btn-settings-tab-backup").click();
-    const downloads: string[] = [];
-    page.on("download", (d) => downloads.push(d.suggestedFilename()));
 
-    await page.getByRole("button", { name: "Eksport zaszyfrowanej kopii" }).click();
-    const dialog = page.locator("#confirm-modal");
-    await expect(dialog).toContainText("Część danych nie zostanie zaszyfrowana");
-    await expect(dialog).toContainText("Szyfr E2E");
-    await dialog.getByRole("button", { name: "Anuluj" }).click();
-    await page.waitForTimeout(500);
-    expect(downloads).toEqual([]);
-
-    // Świadoma zgoda: plik powstaje (jawny, bo profil nie ma PIN-u).
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Eksport zaszyfrowanej kopii" }).click();
-    await page.locator("#confirm-modal").getByRole("button", { name: "Eksportuj mimo to" }).click();
+    await page.getByLabel("Hasło", { exact: true }).fill(EXPORT_PASSWORD);
+    await page.getByLabel("Powtórz hasło").fill(EXPORT_PASSWORD);
+    await page.getByRole("button", { name: "Zaszyfruj i zapisz" }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe("saldo-kopia-zaszyfrowana.json");
+    const backupPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "saldo-e2e-")), "szyfr.json");
+    await download.saveAs(backupPath);
+    const content = fs.readFileSync(backupPath, "utf8");
+    expect(content).not.toContain("E2E jawny tekst");
+    expect(content).not.toContain("Szyfr E2E");
+
+    const fresh = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+    const freshPage = await fresh.newPage();
+    await freshPage.goto("/");
+    await expect(freshPage.locator("#btn-onboarding-start")).toBeVisible({ timeout: 15_000 });
+    await freshPage.locator("#onboarding-backup-input").setInputFiles(backupPath);
+    await freshPage.getByLabel("Hasło", { exact: true }).fill(EXPORT_PASSWORD + "x");
+    await freshPage.getByRole("button", { name: "Otwórz kopię" }).click();
+    await expect(freshPage.getByRole("alert")).toContainText("Nieprawidłowe hasło");
+    await freshPage.getByLabel("Hasło", { exact: true }).fill(EXPORT_PASSWORD);
+    await freshPage.getByRole("button", { name: "Otwórz kopię" }).click();
+    await expect(freshPage.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
+    await freshPage.locator("#nav-transactions").click();
+    await expect(freshPage.locator("#tx-table").getByText("E2E jawny tekst")).toBeVisible();
+    await fresh.close();
   });
 
   test("szybkie wpisanie PIN w onboardingu nie gubi cyfr", async ({ page }) => {

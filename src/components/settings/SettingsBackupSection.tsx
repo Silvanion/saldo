@@ -21,8 +21,8 @@ import {
 } from "lucide-react";
 import { AppState, Profile } from "../../types";
 import { generateCsvContent, downloadFile, shareOrDownloadBlob, getMonthName } from "../../utils";
-import { prepareStateForRemoteSave } from "../../services/crypto";
-import { isVaultMode } from "../../services/masterKey";
+import { encryptExport, decryptExport, isEncryptedExport, type EncryptedExport } from "../../services/exportCrypto";
+import { ExportPasswordModal } from "./ExportPasswordModal";
 import { ConfirmModal } from "../ConfirmModal";
 import { AutoBackupCard } from "./AutoBackupCard";
 
@@ -82,28 +82,24 @@ export function SettingsBackupSection({
   const [dragActive, setDragActive] = useState<boolean>(false);
   const [filePreview, setFilePreview] = useState<AppState | null>(null);
   const [showExportConfirm, setShowExportConfirm] = useState(false);
-  const [unencryptedProfileNames, setUnencryptedProfileNames] = useState<string[] | null>(null);
+  const [passwordModal, setPasswordModal] = useState<{ mode: "export" } | { mode: "import"; file: EncryptedExport } | null>(null);
 
-  // Szyfrować da się tylko profile z PIN (klucz pochodzi z PIN-u). Profile bez PIN trafiają do
-  // „zaszyfrowanej” kopii jawnym tekstem, więc użytkownik musi to zobaczyć przed zapisem pliku.
-  const exportEncryptedBackup = async () => {
-    try {
-      const safeState = await prepareStateForRemoteSave(state);
-      const json = JSON.stringify(safeState, null, 2);
-      if (window.electronAPI) {
-        window.electronAPI.setProgressBar?.(0.5);
-        try {
-          const path = await window.electronAPI.exportData('saldo-kopia-zaszyfrowana.json', json);
-          if (path) showToast("Zapisano zaszyfrowaną kopię.", "success");
-        } finally {
-          window.electronAPI.setProgressBar?.(-1);
-        }
-      } else {
-        const blob = new Blob([json], { type: "application/json" });
-        await shareOrDownloadBlob(blob, `saldo-kopia-zaszyfrowana.json`, "Zaszyfrowana kopia Saldo");
+  // Cały stan szyfrowany osobnym hasłem eksportu (SEC-02 etap C). Wcześniej profile bez PIN-u trafiały
+  // do „zaszyfrowanej” kopii jawnie, a profile z PIN-em były chronione tylko 4-cyfrowym kodem.
+  // Błędy (za krótkie hasło, zablokowany profil) wracają do okna hasła.
+  const exportEncryptedBackup = async (password: string) => {
+    const json = await encryptExport(state, password);
+    if (window.electronAPI) {
+      window.electronAPI.setProgressBar?.(0.5);
+      try {
+        const path = await window.electronAPI.exportData('saldo-kopia-zaszyfrowana.json', json);
+        if (path) showToast("Zapisano zaszyfrowaną kopię.", "success");
+      } finally {
+        window.electronAPI.setProgressBar?.(-1);
       }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "Nie udało się utworzyć zaszyfrowanej kopii.", "error");
+    } else {
+      const blob = new Blob([json], { type: "application/json" });
+      await shareOrDownloadBlob(blob, `saldo-kopia-zaszyfrowana.json`, "Zaszyfrowana kopia Saldo");
     }
   };
 
@@ -159,7 +155,9 @@ export function SettingsBackupSection({
   const processJsonString = (text: string) => {
     try {
       const parsed = JSON.parse(text);
-      if (parsed && Array.isArray(parsed.profiles)) {
+      if (isEncryptedExport(parsed)) {
+        setPasswordModal({ mode: "import", file: parsed });
+      } else if (parsed && Array.isArray(parsed.profiles)) {
         setFilePreview(parsed);
       } else {
         showToast("Plik JSON nie zawiera prawidłowej bazy danych aplikacji Saldo.", "error");
@@ -478,15 +476,7 @@ export function SettingsBackupSection({
             <h4 className="text-sm font-bold text-text-main mb-3">Kopia zapasowa systemu</h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
-                onClick={() => {
-                  // W trybie skarbca urządzenia profile bez PIN-u też są szyfrowane (kluczem z sejfu systemu).
-                  const withoutPin = isVaultMode() ? [] : state.profiles.filter((p) => !p.pinHash).map((p) => p.name);
-                  if (withoutPin.length > 0) {
-                    setUnencryptedProfileNames(withoutPin);
-                    return;
-                  }
-                  void exportEncryptedBackup();
-                }}
+                onClick={() => setPasswordModal({ mode: "export" })}
                 className="bg-surface border border-border text-text-muted hover:border-brand/50 hover:text-brand active:scale-[0.98] transition-all py-2.5 px-3 rounded-xl text-xs font-bold shadow-xs cursor-pointer flex items-center gap-2 justify-center focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 <Lock className="w-4 h-4 text-brand" />
@@ -551,22 +541,19 @@ export function SettingsBackupSection({
         }
       />
 
-      <ConfirmModal
-        isOpen={unencryptedProfileNames !== null}
-        onClose={() => setUnencryptedProfileNames(null)}
-        payload={
-          unencryptedProfileNames
-            ? {
-                title: "Część danych nie zostanie zaszyfrowana",
-                message: `Profile bez kodu PIN nie mogą zostać zaszyfrowane i trafią do pliku jawnym tekstem: ${unencryptedProfileNames.join(", ")}. Ustaw PIN w Ustawieniach → Profile, aby je zaszyfrować.`,
-                confirmLabel: "Eksportuj mimo to",
-                cancelLabel: "Anuluj",
-                tone: "warning",
-                onConfirm: exportEncryptedBackup
-              }
-            : null
-        }
-      />
+      {passwordModal && (
+        <ExportPasswordModal
+          mode={passwordModal.mode}
+          onClose={() => setPasswordModal(null)}
+          onSubmit={async (password) => {
+            if (passwordModal.mode === "export") {
+              await exportEncryptedBackup(password);
+            } else {
+              setFilePreview(await decryptExport(passwordModal.file, password));
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
