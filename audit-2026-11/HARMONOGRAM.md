@@ -9,7 +9,7 @@ Legenda: ✅ zrobione · 🟡 w toku / częściowo · ⏳ czeka na decyzję · �
 | Temat | Decyzja |
 |---|---|
 | Licencja | AGPL-3.0-only |
-| Model kluczy (SEC-02) | hasło główne dla wszystkiego, obowiązkowe, z kluczem odzyskiwania (`DESIGN-HASLO-GLOWNE.md`) |
+| Model kluczy (SEC-02) | ~~hasło główne dla wszystkiego, obowiązkowe~~ → **zmiana 2026-12-12:** losowy DEK w sejfie systemu (safeStorage / Android Keystore) + **obowiązkowy klucz odzyskiwania**; hasło główne opcjonalne (wymagane na web i do synchronizacji). Patrz `DESIGN-HASLO-GLOWNE.md` |
 | Wersja web | w pełni wspierana (priorytet bezpieczeństwa i wydajności web) |
 | Zgłoszenia (SEC-10) | GitHub Issues |
 | Biometria na Windows (SEC-07) | ukryta do czasu prawdziwego Windows Hello |
@@ -61,7 +61,8 @@ Legenda: ✅ zrobione · 🟡 w toku / częściowo · ⏳ czeka na decyzję · �
 | 1 moduł kryptograficzny | ✅ |
 | 2a wersja rozpoznająca v2 (1.6.7) | ✅ gotowe do wydania |
 | 2b warstwa danych (keyring, sesja, szyfrowanie profili) | ✅ niepodpięta |
-| 2c podpięcie + UI | ⏳ czeka na decyzje (synchronizacja v2, kolejność wydań) |
+| 2-dev slot urządzenia (sejf systemu) | ✅ PR A: `cryptoV2` (wrapDev, hasło opcjonalne), `electron/deviceKeyStore.cjs` (safeStorage, odrzuca `basic_text`, licznik prób PIN w procesie głównym), `deviceKey.ts` (Electron/Android), `vaultV2` — za flagą `VITE_DEVICE_VAULT`, **niepodpięte**; DPAPI/Keychain/Keystore nie sprawdzone na prawdziwym sprzęcie |
+| 2c podpięcie + UI | ⬜ PR B (zapis przez DEK, ekrany, migracja z kopią) |
 | 3 migracja / 4 szybkie odblokowanie / 5 chmura | ⬜ |
 
 ## Następne (kolejność)
