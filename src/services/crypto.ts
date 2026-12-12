@@ -1,5 +1,7 @@
 import { Profile, AppState } from "../types";
 import { detectPayloadVersion } from "./cryptoV2";
+import { isVaultMode } from "./masterKey";
+import { sealProfileVerified } from "./vaultV2";
 
 export const activeKeys: Record<string, CryptoKey> = {};
 
@@ -213,6 +215,16 @@ function hasSensitiveProfileData(profile: Profile): boolean {
  * - zablokowany profil bez takiej wersji → trafia do `unresolved`; wołający
  *   musi wtedy pominąć zapis lokalny (zmiana zostaje w pamięci do odblokowania).
  */
+/**
+ * Profil bez PIN-u w postaci do zapisu. Poza trybem skarbca — bez zmian (jak dotąd).
+ * W trybie skarbca urządzenia — szyfrowany DEK-iem (v2) z weryfikacją odczytem zwrotnym;
+ * nieotwarta koperta v2 zostaje nietknięta (nigdy nie szyfrujemy jej pustych pól).
+ */
+async function storageFormOfUnprotected(profile: Profile): Promise<Profile> {
+  if (!isVaultMode() || isNewerFormatProfile(profile)) return profile;
+  return sealProfileVerified(profile);
+}
+
 export async function prepareStateForLocalSaveWhileLocked(
   state: AppState,
   persisted: AppState | null
@@ -220,7 +232,7 @@ export async function prepareStateForLocalSaveWhileLocked(
   const unresolved: string[] = [];
   const profiles = await Promise.all(
     state.profiles.map(async (profile) => {
-      if (!profile.pinHash) return profile;
+      if (!profile.pinHash) return storageFormOfUnprotected(profile);
       const key = activeKeys[profile.id];
       if (key) return encryptProfile(profile, key);
       if (!hasSensitiveProfileData(profile)) return profile;
@@ -237,7 +249,7 @@ export async function prepareStateForRemoteSave(state: AppState): Promise<AppSta
   const updatedProfiles = await Promise.all(
     state.profiles.map(async (profile) => {
       if (!profile.pinHash) {
-        return profile;
+        return storageFormOfUnprotected(profile);
       }
       const key = activeKeys[profile.id];
       if (key) {

@@ -92,6 +92,47 @@ export async function decryptProfileV2(profile: Profile): Promise<Profile> {
   return opened as unknown as Profile;
 }
 
+/** Dane profilu w postaci porównywalnej (brakujące pola = puste wartości domyślne). */
+export const profileDataSnapshot = (profile: Profile): string => {
+  const data: Record<string, unknown> = {};
+  for (const field of DATA_FIELDS) data[field] = (profile as unknown as Record<string, unknown>)[field] ?? EMPTY_DATA[field];
+  return JSON.stringify(data);
+};
+
+/**
+ * Szyfruje profil v2 i od razu sprawdza odczytem zwrotnym, że szyfrogram odtwarza te same dane.
+ * Rzuca wyjątek zamiast zwrócić coś, czego nie da się odczytać — zapis się wtedy nie odbędzie.
+ */
+export async function sealProfileVerified(profile: Profile): Promise<Profile> {
+  const sealed = await encryptProfileV2(profile);
+  const reopened = await decryptProfileV2(sealed);
+  if (profileDataSnapshot(reopened) !== profileDataSnapshot(profile)) {
+    throw new Error("VAULT_VERIFY_FAILED: zaszyfrowane dane nie zgadzają się z oryginałem — zapis przerwany.");
+  }
+  return sealed;
+}
+
+/**
+ * Otwiera zapisany stan: profile v2 (koperty) odszyfrowuje DEK-iem sesji i usuwa z nich payload,
+ * żeby w pamięci były zwykłymi profilami. Profil, którego nie da się odszyfrować, zostaje kopertą
+ * (aplikacja traktuje go jak tylko do odczytu i nigdy nie nadpisze go pustymi danymi).
+ */
+export async function openVaultState<T extends { profiles: Profile[] }>(state: T): Promise<{ state: T; failed: string[] }> {
+  const failed: string[] = [];
+  const profiles = await Promise.all(state.profiles.map(async (p) => {
+    if (p.cryptoVersion !== 2 || !p.encryptedPayload || !hasMasterKey()) return p;
+    try {
+      const opened = await decryptProfileV2(p);
+      const { encryptedPayload: _payload, ...rest } = opened;
+      return rest as Profile;
+    } catch {
+      failed.push(p.id);
+      return p;
+    }
+  }));
+  return { state: { ...state, profiles }, failed };
+}
+
 /** Odszyfrowuje wyłącznie profile v2; pozostałe (PIN v1 / bez ochrony) zwraca bez zmian (to samo odwołanie). */
 export async function decryptAllV2Profiles(profiles: Profile[]): Promise<Profile[]> {
   return Promise.all(profiles.map((p) => (p.cryptoVersion === 2 ? decryptProfileV2(p) : p)));
@@ -122,17 +163,42 @@ export class DeviceVaultError extends Error {
  * (pokazać JEDEN raz i wymusić potwierdzenie zapisu, zanim cokolwiek zostanie zaszyfrowane).
  */
 export async function createDeviceVault(store: DeviceKeyStore, opts: { pin?: string } = {}): Promise<{ recoveryKey: string }> {
+  const prepared = await prepareDeviceVault(store, opts);
+  await prepared.commit();
+  return { recoveryKey: prepared.recoveryKey };
+}
+
+/**
+ * Dwuetapowe tworzenie skarbca dla UI: najpierw klucz odzyskiwania do pokazania, a keyring trafia
+ * na dysk dopiero w `commit()` — po tym, jak użytkownik potwierdzi zapisanie klucza. Zamknięcie
+ * aplikacji przed potwierdzeniem nie zostawia skarbca z kluczem, którego nikt nie zna.
+ */
+export async function prepareDeviceVault(
+  store: DeviceKeyStore,
+  opts: { pin?: string } = {}
+): Promise<{ recoveryKey: string; commit: () => Promise<void> }> {
   if (await vaultExists()) throw new Error("Skarbiec już istnieje.");
   const enrolled = await store.enroll(opts);
   if (!enrolled.ok || !enrolled.secret) throw new DeviceVaultError(enrolled.error ?? "FAILED");
+  let created: Awaited<ReturnType<typeof createDeviceKeyring>>;
   try {
-    const { keyring, dek, recoveryKey } = await createDeviceKeyring(enrolled.secret);
-    await saveKeyringLocal(keyring);
-    setMasterKey(dek);
-    return { recoveryKey };
+    created = await createDeviceKeyring(enrolled.secret);
   } finally {
     enrolled.secret.fill(0);
   }
+  return {
+    recoveryKey: created.recoveryKey,
+    commit: async () => {
+      if (await vaultExists()) throw new Error("Skarbiec już istnieje.");
+      await saveKeyringLocal(created.keyring);
+      setMasterKey(created.dek);
+    }
+  };
+}
+
+/** Sejf systemu niedostępny (np. Linux bez keyringa): odblokowanie kluczem odzyskiwania tylko na tę sesję. */
+export async function unlockVaultWithRecoveryOnly(recoveryKey: string): Promise<void> {
+  setMasterKey(await unlockWithRecoveryKey(await requireKeyring(), recoveryKey));
 }
 
 /** Codzienne odblokowanie: sekret z sejfu systemu (opcjonalnie po PIN-ie sprawdzanym w procesie głównym). */

@@ -64,4 +64,24 @@ function readBackup(dir, name) {
   return fs.readFileSync(path.join(dir, name), "utf8");
 }
 
-module.exports = { NAME_RE, KEEP_DAYS, MAX_BACKUP_BYTES, backupFileName, writeDailyBackup, listBackups, readBackup };
+// Kopia przed włączeniem szyfrowania kluczem z sejfu systemu (SEC-02). Nie podlega rotacji (inna nazwa
+// niż kopie dzienne) i nigdy nie jest nadpisywana: pierwsza kopia sprzed migracji jest tą właściwą.
+// Zawiera dane w dotychczasowej postaci (profile bez PIN-u jawnie) — użytkownik usuwa ją sam po sprawdzeniu.
+const PRE_MIGRATION_RE = /^saldo-przed-szyfrowaniem-(\d{4}-\d{2}-\d{2})\.json$/;
+
+function writePreMigrationBackup(dir, json, now = new Date()) {
+  assertValidState(json);
+  fs.mkdirSync(dir, { recursive: true });
+  const existing = (() => { try { return fs.readdirSync(dir).filter((n) => PRE_MIGRATION_RE.test(n)); } catch { return []; } })();
+  if (existing.length > 0) return { file: path.join(dir, existing.sort()[0]), skipped: "exists" };
+  const name = `saldo-przed-szyfrowaniem-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+  const file = path.join(dir, name);
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, json, { encoding: "utf8", mode: 0o600 });
+  fs.renameSync(tmp, file);
+  // Odczyt zwrotny: migracja może ruszyć dopiero, gdy kopia na pewno jest na dysku w całości.
+  if (fs.readFileSync(file, "utf8") !== json) throw new Error("Kopia przed migracją nie zapisała się poprawnie.");
+  return { file, skipped: null };
+}
+
+module.exports = { NAME_RE, PRE_MIGRATION_RE, KEEP_DAYS, MAX_BACKUP_BYTES, backupFileName, writeDailyBackup, writePreMigrationBackup, listBackups, readBackup };

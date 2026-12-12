@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import { convertUnlockedPinProfile } from "../services/deviceVaultMigration";
 import { Profile, AppState } from "../types";
 import { hashPin } from "../utils";
 import { deriveKeyFromPin, activeKeys, decryptProfile, encryptProfile, generateRandomSalt, isNewerFormatProfile } from "../services/crypto";
@@ -114,6 +115,8 @@ export function useProfileSecurity({
               throw new Error("Nie udało się odszyfrować danych profilu. Sprawdź kod PIN lub spójność danych.");
             }
           }
+          // Tryb skarbca urządzenia: PIN v1 zostaje zdjęty, profil zapisze się zaszyfrowany DEK-iem (SEC-02).
+          decrypted = convertUnlockedPinProfile(decrypted);
           const updatedProfiles = state.profiles.map(p => p.id === activeProfile.id ? decrypted : p);
 
           // Await tak samo jak w handleSetProfilePin: caller (onUnlock) czeka na ten
@@ -215,6 +218,7 @@ export function useProfileSecurity({
         if (profile.encryptedPayload) {
           decrypted = await decryptProfile(profile, key);
         }
+        decrypted = convertUnlockedPinProfile(decrypted); // tryb skarbca urządzenia (SEC-02)
         const updatedProfiles = state.profiles.map(p => p.id === profile.id ? decrypted : p);
         await saveState({ ...state, profiles: updatedProfiles, activeProfileId: profile.id }, true);
         unlockProfile(profile.id);

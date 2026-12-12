@@ -29,6 +29,8 @@ interface Window {
     saveBiometricsPin?: (profileId: string, pin: string) => Promise<{ success: boolean; error?: string }>;
     promptBiometricsUnlock?: (profileId: string, promptReason?: string) => Promise<{ success: boolean; pin?: string; error?: string }>;
     removeBiometricsPin?: (profileId: string) => Promise<{ success: boolean; error?: string }>;
+    /** Kopia stanu sprzed włączenia szyfrowania (SEC-02), bez rotacji i bez nadpisywania. */
+    writePreMigrationBackup?: (json: string) => Promise<{ ok: boolean; skipped?: string | null; error?: string }>;
     /** Sekret urządzenia w sejfie systemu (SEC-02). Zwracany sekret to base64 z 32 bajtów. */
     deviceKeyStatus?: () => Promise<{ available: boolean; reason?: string; backend?: string; enrolled: boolean; unreadable?: boolean; pinSet: boolean; lockoutUntil: number | null }>;
     deviceKeyEnroll?: (opts?: { pin?: string }) => Promise<{ ok: boolean; secret?: string; error?: string }>;

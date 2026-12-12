@@ -9,6 +9,14 @@ Właściciel wybrał: **losowy DEK w sejfie systemu + obowiązkowy klucz odzyski
 * Web/PWA: brak sejfu → hasło główne albo uczciwy komunikat „niezaszyfrowane”.
 * Nowe urządzenie / reinstalacja: `recoverVaultOnThisDevice` (klucz odzyskiwania lub hasło) wiąże skarbiec z nowym sekretem; zły klucz nie kasuje działającego sekretu.
 
+### Etap B (desktop) — jak działa
+* `App` → `DeviceVaultGate` → `AppProvider`: aplikacja montuje się dopiero z DEK-iem w pamięci (`setVaultMode(true)`).
+* Zapis: `prepareStateForRemoteSave`/`prepareStateForLocalSaveWhileLocked` szyfrują każdy profil bez PIN-u (`sealProfileVerified`, z odczytem zwrotnym); nieotwarta koperta v2 nigdy nie jest szyfrowana ponownie (ochrona przed nadpisaniem pustymi danymi).
+* Odczyt: `useBudgetState` w trybie skarbca nie czyta synchronicznie localStorage, tylko `loadState` + `openVaultState`.
+* Migracja: kopia → szyfrowanie → zapis → ponowny odczyt z dysku i porównanie; idempotentna, uruchamiana po każdym odblokowaniu (dokończy przerwaną).
+* Kopia `saldo-przed-szyfrowaniem-RRRR-MM-DD.json` w folderze kopii: postać sprzed migracji (profile bez PIN-u jawnie), bez rotacji, użytkownik usuwa ją sam.
+* Firebase i Dysk Google są w trybie skarbca wyłączone; konto z włączoną synchronizacją nie dostaje propozycji szyfrowania.
+
 ## Stan
 **Faza 1 — zrobiona:** `src/services/cryptoV2.ts` + 18 testów (czysty moduł; format v1 bez zmian).
 **Faza 2a — zrobiona (do wydania jako 1.6.7):** ta wersja rozpoznaje profile v2: odmawia ich odszyfrowania PIN-em, traktuje je jak zablokowane, `saveState` sprowadza je do „koperty” (zero danych jawnych), UI pokazuje „zaktualizuj aplikację” (`NewerVersionNotice`).
