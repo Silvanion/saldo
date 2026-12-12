@@ -14,7 +14,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 ### Poprawki
 - **Utrata ostatniej zmiany przy szybkim zamknięciu:** transakcja lub reset danych znikały po natychmiastowym przeładowaniu (powtarzalnie). Kopia w localStorage zapisuje się teraz synchronicznie, IndexedDB czeka na zatwierdzenie transakcji, starszy zapis nie nadpisuje nowszego; przeglądarka pyta przed zamknięciem karty w trakcie zapisu, a desktop wstrzymuje zamknięcie okna do końca zapisu (maks. 5 s); błędy zapisu są pokazywane użytkownikowi (#36).
 - Reset danych działa bez serwera (Android, hosting statyczny, PWA offline); usunięty endpoint `/api/state/reset` (#32).
-- Eksport czytelnych danych pobiera jeden plik zamiast dwóch; „Eksport zaszyfrowanej kopii” ostrzega, gdy profile bez PIN-u zostaną zapisane jawnie (#32).
+- Eksport czytelnych danych pobiera jeden plik zamiast dwóch; „Eksport zaszyfrowanej kopii” ostrzega, gdy profile bez PIN-u zostaną zapisane jawnie (#32; od #40 zastąpione eksportem z osobnym hasłem).
 - Onboarding: PIN ma 4 cyfry i nie gubi szybko wpisywanych cyfr (#32).
 - „Połącz z Google” bez internetu pokazuje komunikat o braku sieci zamiast o kluczu API; nieudana inicjalizacja może być ponowiona (#32).
 - Cele oszczędnościowe nie są już liczone podwójnie w majątku netto i runway; runway i symulator poduszki = saldo + inwestycje-poduszka; 50/30/20 jako % dochodu (#31).
@@ -23,6 +23,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - `firebase-admin`, martwy middleware tokenu lokalnego API (`SALDO_API_TOKEN`, IPC `get-api-token`, `apiToken` w preload) (#33).
 
 ### Bezpieczeństwo
+- **Zaszyfrowany eksport z osobnym hasłem:** cały stan (wszystkie profile) szyfrowany jednym hasłem eksportu (min. 12 znaków, PBKDF2-SHA256 600 000 iteracji, AES-GCM-256). Wcześniej profile bez PIN-u trafiały do „zaszyfrowanego” eksportu jawnie, a profile z PIN-em chronił tylko 4-cyfrowy kod. Zablokowany profil blokuje eksport; okno hasła przy imporcie w Ustawieniach i na ekranie powitalnym; stare kopie nadal się wczytują (#40).
+- **Android:** `allowBackup=false` i reguły `data_extraction_rules`; dane aplikacji nie trafiają do kopii Google ani do transferu na nowe urządzenie (#40).
+- Szyfrowanie danych kluczem z sejfu systemu (SEC-02): keyring v2 ze slotem urządzenia (Keychain/DPAPI/Keystore przez Electron `safeStorage`), na desktopie bramka odblokowania i migracja z kopią przed szyfrowaniem. Za flagą `VITE_DEVICE_VAULT`, domyślnie wyłączone do czasu testów na prawdziwym sprzęcie (#38, #39).
 - Zawężono `connect-src` do wymaganych usług Google/Firebase; usunięto wildcard `*.googleapis.com`, który niepotrzebnie dopuszczał Gemini API. CSP blokuje endpointy OpenAI, Anthropic, Gemini i Ollama.
 
 ### Poprawki
