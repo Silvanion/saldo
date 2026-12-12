@@ -143,6 +143,22 @@ describe("financialStory service", () => {
     expect(story.shareableSummaryText).toContain("#SaldoWrapped");
   });
 
+  it("reports goal progress in the profile currency", () => {
+    const profile: Profile = {
+      ...mockProfile,
+      goals: [{ id: "eur-goal", name: "Cel EUR", target: 200, saved: 100, targetDate: "2026-12-31", currency: "EUR" }],
+    };
+
+    const story = generateFinancialStory(profile, 2026, 8);
+    const wealthSlide = story.slides.find((slide) => slide.type === "wealth");
+
+    expect(wealthSlide?.type).toBe("wealth");
+    if (wealthSlide?.type === "wealth") {
+      expect(wealthSlide.goalsProgress[0].current).toBe(425);
+      expect(wealthSlide.goalsProgress[0].target).toBe(850);
+    }
+  });
+
   it("handles empty month gracefully without errors", () => {
     const emptyProfile: Profile = {
       id: "p2",

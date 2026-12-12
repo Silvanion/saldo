@@ -19,6 +19,8 @@ describe("CSP connect-src", () => {
   it("zawiera dozwolone usługi zewnętrzne i nie zawiera usuniętych hostów AI", () => {
     const list = getConnectSrc(false);
     expect(list).toContain("https://api.nbp.pl");
+    expect(list).toContain("https://www.googleapis.com");
+    expect(list).not.toContain("https://*.googleapis.com");
     for (const host of ["https://api.anthropic.com", "http://localhost:11434", "http://127.0.0.1:11434"]) {
       expect(list).not.toContain(host);
     }

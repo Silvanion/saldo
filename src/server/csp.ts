@@ -2,13 +2,13 @@
  * Jedno źródło prawdy dla listy hostów w CSP `connect-src`.
  * Używane przez server.ts (helmet) i pilnowane testem względem firebase.json
  * (src/server/csp.test.ts) — wcześniej obie kopie rozjechały się, a CSP wyłączony
- * w trybie dev ukrywał brakujące hosty (np. api.anthropic.com).
+ * w trybie dev ukrywał brakujące hosty (np. nieużywane endpointy AI).
  */
 export function getConnectSrc(isElectron: boolean): string[] {
   return [
     "'self'",
     "https://apis.google.com",
-    "https://*.googleapis.com",
+    "https://www.googleapis.com",
     "https://securetoken.googleapis.com",
     "https://firestore.googleapis.com",
     "https://identitytoolkit.googleapis.com",

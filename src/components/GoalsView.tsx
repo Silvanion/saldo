@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Profile, Goal, Investment } from "../types";
 import { formatDate } from "../utils";
 import { formatMoney, parseAmountInput } from "../utils/format";
-import { calculateNetWorth } from "../services/budgetCalculations";
+import { calculateNetWorthSummary } from "../services/netWorthCalculations";
 import { NetWorthHeroCard } from "./wealth/NetWorthHeroCard";
 import { Plus, Trash2, ArrowLeftRight, Target, TrendingUp, Trophy } from "lucide-react";
 
@@ -25,7 +25,7 @@ export function GoalsView({
   const [invAmount, setInvAmount] = useState("");
   const [invType, setInvType] = useState("Poduszka finansowa");
 
-  const netWorthData = calculateNetWorth(profile);
+  const netWorthData = calculateNetWorthSummary(profile);
 
   const handleInvSubmit = (e: React.FormEvent) => {
     e.preventDefault();

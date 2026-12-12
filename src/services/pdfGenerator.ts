@@ -275,7 +275,7 @@ export function generateReportPdf(
 
   // --- SEKCJA ANALITYCZNA A: WZORZEC BUDŻETOWY 50/30/20 ---
   const selectedDate = new Date(year, monthIndex, 15);
-  const breakdown503020 = calculate503020(profile.transactions, selectedDate);
+  const breakdown503020 = calculate503020(profile.transactions, selectedDate, profile.currency);
   const hasExpenseData = expenseTotal > 0;
   const cardGap = 4;
 
@@ -341,7 +341,7 @@ export function generateReportPdf(
   } // end: hasExpenseData (50/30/20)
 
   // --- SEKCJA ANALITYCZNA B: TRENDY WIELOMIESIECZNE & STEROWNIKI ---
-  const rollingTrends = calculateRollingTrends(profile.transactions, selectedDate);
+  const rollingTrends = calculateRollingTrends(profile.transactions, selectedDate, profile.currency);
   const hasTrendData = rollingTrends.avg3MonthExpense > 0 || rollingTrends.lastMonthExpense > 0;
 
   if (hasTrendData) {

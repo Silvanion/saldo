@@ -9,6 +9,6 @@ test("brak naruszeń CSP w głównych widokach i oknach", async ({ page }) => {
   await setupApp(page);
   for (const view of ["dashboard","transactions","payments","budget","goals","analysis","debts","settings","help"] as const) { await navigateToView(page, view); await page.waitForTimeout(300); }
   await page.locator("#btn-open-command-palette").click(); await page.waitForTimeout(300); await page.keyboard.press("Escape");
-  await page.locator("#btn-open-ai-chat").click(); await page.waitForTimeout(300); await page.keyboard.press("Escape");
+  await page.locator("#btn-open-financial-advisor").click(); await page.waitForTimeout(300); await page.keyboard.press("Escape");
   expect(v).toEqual([]);
 });

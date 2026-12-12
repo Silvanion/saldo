@@ -21,13 +21,9 @@ test.describe("CSP na buildzie produkcyjnym", () => {
     expect(await page.evaluate(() => document.fonts.check("400 16px 'IBM Plex Sans'", "ąćęłńóśźż"))).toBe(true);
   });
 
-  // Połączenia, które aplikacja wykonuje z renderera. Sieć może być niedostępna —
-  // liczy się wyłącznie to, że CSP ich nie blokuje.
+  // Integracje używane przez aplikację nie są funkcjami AI.
   const allowed = [
-    "https://api.anthropic.com/v1/messages",
-    "https://generativelanguage.googleapis.com/v1beta/models/x:generateContent",
     "https://api.nbp.pl/api/exchangerates/tables/A/?format=json",
-    "http://localhost:11434/api/tags",
   ];
   for (const url of allowed) {
     test(`CSP zezwala na ${new URL(url).host}`, async ({ page }) => {
@@ -37,6 +33,23 @@ test.describe("CSP na buildzie produkcyjnym", () => {
       await page.evaluate((u) => fetch(u, { method: "POST", body: "{}" }).catch(() => undefined), url);
       await page.waitForTimeout(200);
       expect(violations).toEqual([]);
+    });
+  }
+
+  const blockedAiProviders = [
+    "https://api.openai.com/v1/chat/completions",
+    "https://api.anthropic.com/v1/messages",
+    "https://generativelanguage.googleapis.com/v1beta/models/x:generateContent",
+    "http://localhost:11434/api/tags",
+  ];
+  for (const url of blockedAiProviders) {
+    test(`CSP blokuje nieużywany endpoint AI ${new URL(url).host}`, async ({ page }) => {
+      const violations: string[] = [];
+      page.on("console", (m) => { if (isCspViolation(m.text())) violations.push(m.text()); });
+      await page.goto("/");
+      await page.evaluate((u) => fetch(u, { method: "POST", body: "{}" }).catch(() => undefined), url);
+      await page.waitForTimeout(200);
+      expect(violations.length).toBeGreaterThan(0);
     });
   }
 
