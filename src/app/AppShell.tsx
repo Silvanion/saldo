@@ -285,11 +285,12 @@ export function AppShell({
             {/* Subtle Sync/Status Indicator Dot with Tooltip */}
             <div
               className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-md text-text-muted text-xs cursor-default select-none hover:bg-surface-2 transition-colors"
-              title={isOnline ? (isSyncing ? "Synchronizacja danych w toku..." : "System Online • Zsynchronizowano lokalnie") : "System Offline"}
+              id="header-sync-status"
+              title={!googleUser ? "Dane zapisane tylko na tym urządzeniu (bez synchronizacji)" : isOnline ? (isSyncing ? "Synchronizacja danych w toku..." : "System Online • Zsynchronizowano") : "System Offline"}
             >
-              <span className={`w-2 h-2 rounded-full shrink-0 ${!isOnline ? "bg-amber-500 animate-pulse" : isSyncing ? "bg-brand animate-spin" : "bg-emerald-500 animate-pulse"}`} />
+              <span className={`w-2 h-2 rounded-full shrink-0 ${!googleUser ? "bg-emerald-500" : !isOnline ? "bg-amber-500 animate-pulse" : isSyncing ? "bg-brand animate-spin" : "bg-emerald-500 animate-pulse"}`} />
               <span className="text-[11px] font-medium hidden xl:inline">
-                {!isOnline ? "Offline" : isSyncing ? "Sync..." : "Zsynchronizowano"}
+                {!googleUser ? "Zapisano lokalnie" : !isOnline ? "Offline" : isSyncing ? "Sync..." : "Zsynchronizowano"}
               </span>
             </div>
 

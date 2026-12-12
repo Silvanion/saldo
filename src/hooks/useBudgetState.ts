@@ -51,6 +51,9 @@ export function useBudgetState(googleUser: User | null) {
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const uploadTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const latestSaveDataRef = useRef<unknown>(null);
+  // Numer ostatnio rozpoczętego zapisu: starszy zapis, który skończy szyfrowanie później niż nowszy,
+  // nie może nadpisać nowszego stanu (ani w UI, ani na dysku).
+  const saveSeqRef = useRef(0);
 
   // Load from IndexedDB on mount with race-condition protection
   useEffect(() => {
@@ -148,6 +151,7 @@ export function useBudgetState(googleUser: User | null) {
 
   // Save state to Firestore, local server or local storage / IDB
   const saveState = useCallback(async (newState: AppState, localOnly = false) => {
+    const seq = ++saveSeqRef.current;
     const timestamp = new Date().toISOString();
     const userEmail = googleUser?.email || "lokalny";
 
@@ -182,8 +186,12 @@ export function useBudgetState(googleUser: User | null) {
       skipLocalWrite = local.unresolved.length > 0;
     }
 
+    if (seq !== saveSeqRef.current) return; // w międzyczasie zaczął się nowszy zapis
+
     const cleanState = JSON.parse(JSON.stringify(preparedState));
 
+    // Bez `await` między setState a localDb.saveState: kopia w localStorage zapisuje się synchronicznie
+    // w tym samym zadaniu, zanim React pokaże zmianę.
     setState({
       ...guardedState,
       updatedAt: timestamp,

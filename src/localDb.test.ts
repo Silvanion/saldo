@@ -204,6 +204,42 @@ describe("PROMPT C1 — localDb & IndexedDB storage with migration & fallback", 
     expect(localStorage.getItem(LOCAL_STORAGE_KEY_V2)).toBeNull();
   });
 
+  it("saveState writes the localStorage copy synchronously, before IndexedDB finishes (survives an immediate page close)", async () => {
+    const state: AppState = {
+      profiles: [],
+      activeProfileId: null,
+      schemaVersion: 1,
+      updatedAt: "2026-12-12T19:30:00.000Z",
+      lastModifiedBy: "test",
+      driveFileId: null,
+      recurringRules: [],
+      transactionRules: []
+    };
+
+    const pending = saveState(state);
+    // Nic jeszcze nie było awaitowane: kopia musi już być w localStorage.
+    expect(JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY_V2)!).updatedAt).toBe("2026-12-12T19:30:00.000Z");
+    await pending;
+  });
+
+  it("saveState resolves only after the IndexedDB transaction has committed", async () => {
+    const state: AppState = {
+      profiles: [],
+      activeProfileId: "committed",
+      schemaVersion: 1,
+      updatedAt: "2026-12-12T19:31:00.000Z",
+      lastModifiedBy: "test",
+      driveFileId: null,
+      recurringRules: [],
+      transactionRules: []
+    };
+
+    await saveState(state);
+    localStorage.clear(); // odczyt wyłącznie z IndexedDB, osobnym połączeniem
+    const loaded = await loadState();
+    expect(loaded?.activeProfileId).toBe("committed");
+  });
+
   it("6. saveState throws QUOTA_EXCEEDED when quota exception occurs", async () => {
     const state: AppState = {
       profiles: [],

@@ -50,8 +50,8 @@
 - [ ] **Multi-account:** Wsparcie dla wielu kont Google (osobiste/służbowe)
 
 ### Tryb lokalny — znane problemy
-- [ ] Nagłówek pokazuje „Zsynchronizowano”, choć nic nie jest synchronizowane
-- [ ] UI aktualizuje się przed zapisem do IndexedDB (natychmiastowe zamknięcie może zgubić ostatnią zmianę)
+- [x] Nagłówek pokazywał „Zsynchronizowano”, choć nic nie jest synchronizowane (teraz „Zapisano lokalnie”)
+- [x] UI aktualizował się przed zapisem (natychmiastowe przeładowanie gubiło ostatnią zmianę); kopia w localStorage jest teraz zapisywana synchronicznie, IDB czeka na commit, starszy zapis nie nadpisuje nowszego
 - [ ] Build z `VITE_DISABLE_FIREBASE=true` nadal emituje (nieładowane) pliki `vendor-firebase`
 - [ ] Ręcznie sprawdzić pobieranie kursów NBP na Androidzie, w webie i w Electronie (CORS `api.nbp.pl` niezweryfikowany poza testami z mockiem)
 
