@@ -83,6 +83,9 @@ async function ensureFirebaseReady(): Promise<boolean> {
         console.warn("Nie udało się zainicjalizować modułu Firebase:", error);
         authMod = null;
         firestoreMod = null;
+        // Najczęstsza przyczyna to brak sieci (paczka Firebase nie jest w precache). Bez wyzerowania
+        // każda kolejna próba do przeładowania strony zwracałaby ten sam zapamiętany błąd.
+        initPromise = null;
         return false;
       }
     })();
@@ -243,7 +246,14 @@ export const requestGoogleCalendarAccess = async (): Promise<{ user: User; acces
 const requestGoogleAccess = async (kind: GoogleScopeSet, scopes: string[]): Promise<{ user: User; accessToken: string } | null> => {
   const ready = await ensureFirebaseReady();
   if (!ready || !authMod) {
-    throw new Error("Logowanie Firebase jest niedostępne (brak poprawnego VITE_FIREBASE_API_KEY).");
+    if (!isValidApiKey) {
+      throw new Error("Logowanie Firebase jest niedostępne (brak poprawnego VITE_FIREBASE_API_KEY).");
+    }
+    throw new Error(
+      typeof navigator !== "undefined" && navigator.onLine === false
+        ? "Brak połączenia z internetem. Połącz się z siecią i spróbuj ponownie — dane lokalne działają bez zmian."
+        : "Nie udało się wczytać logowania Google. Sprawdź połączenie z internetem i spróbuj ponownie."
+    );
   }
   try {
     isSigningIn = true;
