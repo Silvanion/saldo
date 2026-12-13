@@ -5,6 +5,7 @@ import { AvatarPicker } from "../components/avatar/AvatarPicker";
 import { DEFAULT_AVATAR_ICON, DEFAULT_AVATAR_COLOR, type AvatarIconId, type AvatarColorId } from "../constants/avatars";
 import { BiometricService, type BiometricPlatformInfo } from "../services/BiometricService";
 import type { SupportedCurrency } from "../types";
+import { backupFileAccept } from "../utils/nativeFileSave";
 
 interface OnboardingWizardProps {
   onComplete: (data: {
@@ -222,7 +223,7 @@ export function OnboardingWizard({ onComplete, onEnterDemo, onImportBackup }: On
                     </label>
                     <input
                       type="file"
-                      accept=".json,application/json"
+                      accept={backupFileAccept(".json,application/json")}
                       id="onboarding-backup-input"
                       className="sr-only"
                       onChange={(e) => {

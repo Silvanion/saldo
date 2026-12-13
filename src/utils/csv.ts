@@ -1,6 +1,7 @@
 import { Transaction, Profile, DebtItem } from "../types";
 import { expenseCategories } from "./categories";
 import { getMonthName } from "./date";
+import { isNativeApp, saveBlobNative, type SaveFileResult } from "./nativeFileSave";
 
 export function generateCsvContent(transactions: Transaction[]): string {
   // UTF-8 BOM
@@ -172,6 +173,11 @@ function escapeCsvValue(val: string): string {
 export function downloadFile(content: string, filename: string, type: string) {
   if (typeof document === "undefined") return;
   const blob = new Blob([content], { type });
+  if (isNativeApp()) {
+    // Android: <a download> z blob: nic nie zapisuje w WebView, plik idzie do Documents/Saldo.
+    void saveBlobNative(blob, filename, filename).catch((err) => console.error("Zapis pliku nie powiódł się:", err));
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -186,7 +192,11 @@ export async function shareOrDownloadBlob(
   blob: Blob,
   filename: string,
   title: string
-): Promise<{ shared: boolean }> {
+): Promise<SaveFileResult> {
+  if (isNativeApp()) {
+    return saveBlobNative(blob, filename, title);
+  }
+
   if (typeof navigator !== "undefined" && navigator.share && navigator.canShare) {
     try {
       const file = new File([blob], filename, { type: blob.type || "application/octet-stream" });
@@ -200,7 +210,7 @@ export async function shareOrDownloadBlob(
       }
     } catch (err: any) {
       if (err.name === "AbortError") {
-        return { shared: false };
+        return { shared: false, cancelled: true };
       }
     }
   }

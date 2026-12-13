@@ -20,7 +20,7 @@ import {
   Database
 } from "lucide-react";
 import { AppState, Profile } from "../../types";
-import { generateCsvContent, downloadFile, shareOrDownloadBlob, getMonthName } from "../../utils";
+import { generateCsvContent, downloadFile, shareOrDownloadBlob, getMonthName, backupFileAccept } from "../../utils";
 import { encryptExport, decryptExport, isEncryptedExport, type EncryptedExport } from "../../services/exportCrypto";
 import { ExportPasswordModal } from "./ExportPasswordModal";
 import { ConfirmModal } from "../ConfirmModal";
@@ -99,7 +99,8 @@ export function SettingsBackupSection({
       }
     } else {
       const blob = new Blob([json], { type: "application/json" });
-      await shareOrDownloadBlob(blob, `saldo-kopia-zaszyfrowana.json`, "Zaszyfrowana kopia Saldo");
+      const result = await shareOrDownloadBlob(blob, `saldo-kopia-zaszyfrowana.json`, "Zaszyfrowana kopia Saldo");
+      if (result.savedTo) showToast(`Zapisano zaszyfrowaną kopię: ${result.savedTo}`, "success");
     }
   };
 
@@ -168,7 +169,7 @@ export function SettingsBackupSection({
   };
 
   const processFile = (file: File) => {
-    if (!file.name.endsWith(".json")) {
+    if (!file.name.toLowerCase().endsWith(".json")) {
       showToast("Proszę wybrać plik w formacie JSON (.json).", "error");
       return;
     }
@@ -271,7 +272,7 @@ export function SettingsBackupSection({
             <input
               id="local-backup-file-input"
               type="file"
-              accept=".json"
+              accept={backupFileAccept(".json")}
               className="hidden"
               onChange={handleFileChange}
             />

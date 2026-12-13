@@ -27,7 +27,8 @@ import {
   generateBudgetCsvContent,
   generateDebtsCsvContent,
   downloadFile,
-  shareOrDownloadBlob
+  shareOrDownloadBlob,
+  isNativeApp
 } from "../../utils";
 
 export interface ExportReportsModalProps {
@@ -191,7 +192,11 @@ export function ExportReportsModal({
 
       if (blob instanceof Blob) {
         const result = await shareOrDownloadBlob(blob, filename, title);
-        if (result.shared) {
+        if (result.cancelled) {
+          // okno udostępniania zamknięte: plik nigdzie nie trafił
+        } else if (result.savedTo) {
+          showToast?.(`Zapisano raport: ${result.savedTo}`, "success");
+        } else if (result.shared) {
           showToast?.("Raport został pomyślnie udostępniony", "success");
         } else {
           showToast?.("Raport został pobrany na dysk", "success");
@@ -261,9 +266,14 @@ export function ExportReportsModal({
         title = `Zobowiązania Saldo (${debts.length})`;
       }
 
-      if (shouldShare) {
+      // Android: zwykłe pobieranie (<a download>) nie działa w WebView, więc zawsze przez zapis natywny.
+      if (shouldShare || isNativeApp()) {
         const result = await shareOrDownloadBlob(blob, filename, title);
-        if (result.shared) {
+        if (result.cancelled) {
+          // okno udostępniania zamknięte: plik nigdzie nie trafił
+        } else if (result.savedTo) {
+          showToast?.(`Zapisano arkusz: ${result.savedTo}`, "success");
+        } else if (result.shared) {
           showToast?.("Arkusz Excel został pomyślnie udostępniony", "success");
         } else {
           showToast?.("Arkusz Excel został pobrany", "success");
@@ -842,7 +852,11 @@ export function ExportReportsModal({
                           const blob = new Blob([stateJson], { type: "application/json" });
                           const filename = `saldo-profil-${activeProfile.name || "backup"}-${new Date().toISOString().slice(0, 10)}.json`;
                           const res = await shareOrDownloadBlob(blob, filename, `Kopia profilu Saldo: ${activeProfile.name}`);
-                          if (res.shared) {
+                          if (res.cancelled) {
+                            // okno udostępniania zamknięte: plik nigdzie nie trafił
+                          } else if (res.savedTo) {
+                            showToast?.(`Zapisano kopię profilu: ${res.savedTo}`, "success");
+                          } else if (res.shared) {
                             showToast?.("Kopia została pomyślnie udostępniona", "success");
                           } else {
                             showToast?.("Kopia została pobrana na dysk", "success");
