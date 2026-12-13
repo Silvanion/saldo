@@ -4,6 +4,7 @@ import { AppState, Profile, Transaction, Payment, Goal, Investment, RecurringRul
 import { autoCategorizeTransaction, hashPin, getLocalDateIso } from "../utils";
 import { applyGoalTransferToProfile } from "../services/goalTransfers";
 import { applySmartRulesToTransactions } from "../services/smartRules";
+import { applyRecurringRules } from "../services/recurringEngine";
 import { useTransactionActions } from "./actions/useTransactionActions";
 import { useDataSyncActions } from "./actions/useDataSyncActions";
 import { generateEntityId } from "../utils/id";
@@ -163,6 +164,27 @@ export function useAppActions({
   const handleSaveRecurringRules = useCallback(
     (newRules: RecurringRule[]) => {
       updateActiveProfile(() => ({ recurringRules: newRules }));
+    },
+    [updateActiveProfile]
+  );
+
+  // Dopisuje transakcje z aktywnych reguł cyklicznych, których termin minął, bez nadrabiania wstecz
+  // (terminy sprzed pierwszego uruchomienia reguły są tylko przesuwane). Identyfikatory transakcji są
+  // deterministyczne (reguła + data), więc ponowne wywołanie niczego nie dubluje.
+  const handleApplyDueRecurringRules = useCallback(
+    (todayStr: string = getLocalDateIso()) => {
+      updateActiveProfile((p) => {
+        const rules = p.recurringRules || [];
+        if (!rules.some((r) => r.isActive)) return {};
+        const result = applyRecurringRules(rules, p.transactions || [], todayStr, { noBackfill: true });
+        if (!result.hasChanges) return {};
+        return {
+          recurringRules: result.updatedRules,
+          ...(result.generatedTransactions.length > 0
+            ? { transactions: [...result.generatedTransactions, ...(p.transactions || [])] }
+            : {})
+        };
+      });
     },
     [updateActiveProfile]
   );
@@ -599,6 +621,7 @@ export function useAppActions({
     handleSaveBudgets,
     handleSaveAccounts,
     handleSaveRecurringRules,
+    handleApplyDueRecurringRules,
     handleSaveTransactionRules,
     handleSaveSmartRules,
     handleAddSmartRule,

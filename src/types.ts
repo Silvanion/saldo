@@ -82,6 +82,8 @@ export interface RecurringRule {
   frequency: "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly";
   nextDueDate: string;
   lastGeneratedDate?: string;
+  /** Od tego dnia reguła dopisuje transakcje; terminy wcześniejsze są pomijane (bez nadrabiania wstecz). */
+  generationStartDate?: string;
   tags?: string[];
   isActive: boolean;
   paidBy?: "me" | "partner" | "joint";
