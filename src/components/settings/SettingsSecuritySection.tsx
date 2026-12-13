@@ -11,6 +11,7 @@ import { AppState, Profile } from "../../types";
 import { hashPin } from "../../utils";
 import { clearState } from "../../services/localDb";
 import { activeKeys } from "../../services/crypto";
+import { isVaultMode } from "../../services/masterKey";
 import { ConfirmModal } from "../ConfirmModal";
 import { BiometricService, BiometricHardwareStatus } from "../../services/BiometricService";
 import { VaultV2Card } from "./VaultV2Card";
@@ -124,7 +125,25 @@ export function SettingsSecuritySection({
   return (
     <div className="space-y-6">
       {/* SECTION: PIN SECURITY */}
-      {showPinCard && activeProfile && (
+      {showPinCard && activeProfile && isVaultMode() && (
+        <div className="bg-surface rounded-xl border border-border/70 shadow-xs p-5 sm:p-6" id="settings-device-vault-card">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0 shadow-xs">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-text-main">Dane zaszyfrowane na tym komputerze</h3>
+              <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+                Wszystkie profile są zaszyfrowane kluczem trzymanym w sejfie systemu. Aplikację odblokowuje PIN
+                ustawiony przy pierwszym uruchomieniu (jeśli go ustawiłeś), a na nowym komputerze klucz odzyskiwania.
+                Osobny PIN profilu nie jest tu potrzebny.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPinCard && activeProfile && !isVaultMode() && (
         <div className="bg-surface rounded-xl border border-border/70 shadow-xs p-5 sm:p-6" id="settings-pin-card">
           <div className="flex items-center gap-3 mb-4 pb-4 border-b border-border/40">
             <div className="w-10 h-10 rounded-xl bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0 shadow-xs">

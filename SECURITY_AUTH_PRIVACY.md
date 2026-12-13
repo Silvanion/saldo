@@ -27,9 +27,9 @@ Dokument opisuje, jak Saldo chroni dane na urządzeniu, i czego ta ochrona nie g
 
 Dokument opisuje to, co działa; poniżej to, czego **nie** gwarantuje:
 
-- **Siła klucza = siła PIN-u.** Klucz AES wynika z PBKDF2-SHA256 ×100 000 nad PIN-em o 4–8 cyfrach. Przy dostępie do zaszyfrowanych danych (pliki aplikacji, kopia) PIN można odgadnąć offline: zmierzone ok. 21 ms na próbę na jednym rdzeniu, czyli minuty (4 cyfry) do godzin (6 cyfr). Zmiana modelu kluczy jest w planie (SEC-02).
-- **Profile bez PIN nie są szyfrowane** na urządzeniu (PRIV-01).
+- **Siła klucza = siła PIN-u (tryb bez skarbca: Android, przeglądarka, Linux bez keyringa).** Klucz AES wynika z PBKDF2-SHA256 ×100 000 nad PIN-em. Przy dostępie do zaszyfrowanych danych (pliki aplikacji, kopia) PIN można odgadnąć offline: zmierzone ok. 21 ms na próbę na jednym rdzeniu, czyli minuty (4 cyfry) do godzin (6 cyfr). Nowe PIN-y mają co najmniej 6 cyfr, stare 4-cyfrowe nadal działają. Na desktopie ze skarbcem klucz danych jest losowy i trzymany w sejfie systemu, więc PIN nie jest kluczem, tylko bramką (limit prób w procesie głównym).
+- **Profile bez PIN nie są szyfrowane** na Androidzie, w przeglądarce i na Linuksie bez keyringa (PRIV-01). Na desktopie ze skarbcem szyfrowane są wszystkie profile.
 - **Windows:** odblokowanie biometryczne nie wyświetla monitu Windows Hello — PIN jest odszyfrowywany przez DPAPI po zalogowaniu na konto systemowe (SEC-07).
-- **Automatyczna kopia lokalna** (desktop) leży w folderze danych aplikacji w takiej postaci jak baza: profile z PIN-em są zaszyfrowane, profile bez PIN-u nie. Kopia nie jest dodatkowo szyfrowana (to zmieni hasło główne).
+- **Automatyczna kopia lokalna** (desktop) leży w folderze danych aplikacji w takiej postaci jak baza: w trybie skarbca w całości zaszyfrowana. Jawne kopie sprzed włączenia skarbca są usuwane po 3 dniach (gdy istnieje kopia zaszyfrowana); usunięcie pliku nie nadpisuje bloków na SSD.
 - **Brak podpisu kodu** na Windows i notaryzacji na macOS: integralność aktualizacji opiera się na koncie GitHub projektu.
 - Passkeys/WebAuthn jako metoda odblokowania **nie są zaimplementowane** (wykrywana jest tylko dostępność autentykatora).

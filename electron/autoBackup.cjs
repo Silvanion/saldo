@@ -1,6 +1,6 @@
 // Automatyczna lokalna kopia zapasowa (UX-01): jeden plik na dzień, ostatnie 7 dni, zapis atomowy.
-// Treść to stan w takiej postaci, w jakiej leży w bazie lokalnej (profile z PIN-em zaszyfrowane) —
-// ta sama ochrona co dane w aplikacji, bez dodatkowego szyfrowania.
+// Treść to stan w takiej postaci, w jakiej leży w bazie lokalnej — w trybie skarbca wszystkie profile są
+// zaszyfrowane, więc kopia ma tę samą ochronę co dane w aplikacji.
 const fs = require("fs");
 const path = require("path");
 
@@ -66,7 +66,8 @@ function readBackup(dir, name) {
 
 // Kopia przed włączeniem szyfrowania kluczem z sejfu systemu (SEC-02). Nie podlega rotacji (inna nazwa
 // niż kopie dzienne) i nigdy nie jest nadpisywana: pierwsza kopia sprzed migracji jest tą właściwą.
-// Zawiera dane w dotychczasowej postaci (profile bez PIN-u jawnie) — użytkownik usuwa ją sam po sprawdzeniu.
+// Zawiera dane w dotychczasowej postaci (profile bez PIN-u jawnie); purgePlaintextBackups usuwa ją po 3 dniach,
+// gdy istnieje już zaszyfrowana kopia dzienna.
 const PRE_MIGRATION_RE = /^saldo-przed-szyfrowaniem-(\d{4}-\d{2}-\d{2})\.json$/;
 
 function writePreMigrationBackup(dir, json, now = new Date()) {
@@ -84,4 +85,46 @@ function writePreMigrationBackup(dir, json, now = new Date()) {
   return { file, skipped: null };
 }
 
-module.exports = { NAME_RE, PRE_MIGRATION_RE, KEEP_DAYS, MAX_BACKUP_BYTES, backupFileName, writeDailyBackup, writePreMigrationBackup, listBackups, readBackup };
+// --- Sprzątanie jawnych kopii po włączeniu skarbca (SEC-02, decyzja z 13.12.2026: „kopie też szyfrowane”) ---
+// Plik „ma jawne dane”, jeśli którykolwiek profil nie ma zaszyfrowanej treści (encryptedPayload).
+// Plik, którego nie da się przeczytać jako stanu aplikacji, zostawiamy: nie wiemy, co to jest.
+const PLAINTEXT_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
+
+function classifyBackup(file) {
+  let parsed;
+  try { parsed = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return "unknown"; }
+  if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.profiles)) return "unknown";
+  if (parsed.profiles.length === 0) return "empty";
+  const plain = parsed.profiles.some((p) => !p || typeof p.encryptedPayload !== "string" || p.encryptedPayload.length === 0);
+  return plain ? "plaintext" : "encrypted";
+}
+
+/**
+ * Usuwa kopie z jawnymi danymi: kopię sprzed szyfrowania i dawne kopie dzienne. Warunki bezpieczeństwa:
+ *  - istnieje co najmniej jedna ZASZYFROWANA kopia dzienna (inaczej nie ma czym zastąpić jawnej),
+ *  - plik jest starszy niż okres ochronny (3 dni), żeby po migracji był czas na sprawdzenie danych.
+ * Zwykłe usunięcie pliku nie nadpisuje bloków na dysku (SSD), więc to ogranicza ryzyko, a nie gwarantuje
+ * zniknięcia danych z nośnika.
+ */
+function purgePlaintextBackups(dir, now = new Date(), graceMs = PLAINTEXT_GRACE_MS) {
+  let names;
+  try { names = fs.readdirSync(dir); } catch { return { removed: [], kept: [], reason: "no-dir" }; }
+  const daily = names.filter((n) => NAME_RE.test(n));
+  const hasEncryptedDaily = daily.some((n) => classifyBackup(path.join(dir, n)) === "encrypted");
+  if (!hasEncryptedDaily) return { removed: [], kept: [], reason: "no-encrypted-backup" };
+  const candidates = names.filter((n) => NAME_RE.test(n) || PRE_MIGRATION_RE.test(n));
+  const removed = [];
+  const kept = [];
+  for (const name of candidates) {
+    const file = path.join(dir, name);
+    if (classifyBackup(file) !== "plaintext") continue;
+    let mtime;
+    try { mtime = fs.statSync(file).mtimeMs; } catch { continue; }
+    if (now.getTime() - mtime < graceMs) { kept.push(name); continue; }
+    fs.rmSync(file, { force: true });
+    removed.push(name);
+  }
+  return { removed, kept, reason: null };
+}
+
+module.exports = { NAME_RE, PRE_MIGRATION_RE, KEEP_DAYS, MAX_BACKUP_BYTES, PLAINTEXT_GRACE_MS, backupFileName, writeDailyBackup, writePreMigrationBackup, listBackups, readBackup, classifyBackup, purgePlaintextBackups };

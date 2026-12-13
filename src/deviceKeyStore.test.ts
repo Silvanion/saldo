@@ -51,28 +51,28 @@ describe("deviceKeyStore (sekret urządzenia, proces główny Electrona)", () =>
 
   it("PIN: dobry wydaje sekret, zły nie; PIN nie leży jawnie", () => {
     const store = make();
-    const { secret } = store.enroll({ pin: "4821" });
-    expect(store.unlock({ pin: "0000" })).toMatchObject({ ok: false, error: "INVALID_PIN", failed: 1 });
+    const { secret } = store.enroll({ pin: "482193" });
+    expect(store.unlock({ pin: "000000" })).toMatchObject({ ok: false, error: "INVALID_PIN", failed: 1 });
     expect(store.unlock({})).toMatchObject({ ok: false, error: "INVALID_PIN" });
-    expect(store.unlock({ pin: "4821" })).toEqual({ ok: true, secret });
+    expect(store.unlock({ pin: "482193" })).toEqual({ ok: true, secret });
     const plain = fakeSafeStorage().decryptString(fs.readFileSync(store.filePath));
-    expect(plain).not.toContain("4821");
+    expect(plain).not.toContain("482193");
   });
 
   it("limit prób: po 5 błędach blokada rośnie i obowiązuje także dla dobrego PIN-u; licznik przetrwa restart", () => {
     let store = make();
-    store.enroll({ pin: "4821" });
-    for (let i = 1; i < FREE_ATTEMPTS; i++) expect(store.unlock({ pin: "1111" }).lockoutUntil).toBeNull();
-    const fifth = store.unlock({ pin: "1111" });
+    store.enroll({ pin: "482193" });
+    for (let i = 1; i < FREE_ATTEMPTS; i++) expect(store.unlock({ pin: "111111" }).lockoutUntil).toBeNull();
+    const fifth = store.unlock({ pin: "111111" });
     expect(fifth.lockoutUntil).toBe(clock + lockoutMsFor(FREE_ATTEMPTS));
     store = make(); // „restart aplikacji”
-    expect(store.unlock({ pin: "4821" })).toMatchObject({ ok: false, error: "LOCKED" });
+    expect(store.unlock({ pin: "482193" })).toMatchObject({ ok: false, error: "LOCKED" });
     clock = fifth.lockoutUntil + 1;
-    expect(store.unlock({ pin: "1111" }).lockoutUntil).toBe(clock + lockoutMsFor(FREE_ATTEMPTS + 1));
+    expect(store.unlock({ pin: "111111" }).lockoutUntil).toBe(clock + lockoutMsFor(FREE_ATTEMPTS + 1));
     clock += lockoutMsFor(FREE_ATTEMPTS + 1) + 1;
-    expect(store.unlock({ pin: "4821" }).ok).toBe(true);
+    expect(store.unlock({ pin: "482193" }).ok).toBe(true);
     expect(store.status().lockoutUntil).toBeNull();
-    expect(store.unlock({ pin: "1111" }).lockoutUntil).toBeNull(); // po sukcesie licznik od zera
+    expect(store.unlock({ pin: "111111" }).lockoutUntil).toBeNull(); // po sukcesie licznik od zera
   });
 
   it("blokada rośnie wykładniczo do 1 h", () => {
@@ -84,6 +84,11 @@ describe("deviceKeyStore (sekret urządzenia, proces główny Electrona)", () =>
   it("nieprawidłowy format PIN-u przy enroll jest odrzucany", () => {
     expect(make().enroll({ pin: "12a4" })).toMatchObject({ ok: false, error: "INVALID_PIN_FORMAT" });
     expect(make().enroll({ pin: "123" })).toMatchObject({ ok: false, error: "INVALID_PIN_FORMAT" });
+    // Nowy PIN ma co najmniej 6 cyfr (polityka z 13.12.2026).
+    expect(make().enroll({ pin: "4821" })).toMatchObject({ ok: false, error: "INVALID_PIN_FORMAT" });
+    expect(make().enroll({ pin: "48219" })).toMatchObject({ ok: false, error: "INVALID_PIN_FORMAT" });
+    expect(make().enroll({ pin: "1234567890123" })).toMatchObject({ ok: false, error: "INVALID_PIN_FORMAT" });
+    expect(make().enroll({ pin: "482193" }).ok).toBe(true);
   });
 
   it("plik z innej maszyny (nie do odszyfrowania) = brak sekretu, nie wyjątek", () => {

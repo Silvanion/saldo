@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import { Profile } from "../types";
 import { expenseCategories, incomeCategories, budgetCategories, iconByCategory, getLocalDateIso, parseAmountInput } from "../utils";
 import { checkDuplicate } from "../services/duplicateDetector";
+import { isValidNewProfilePin, PROFILE_PIN_HINT, PROFILE_PIN_MIN, PROFILE_PIN_MAX } from "../services/pinPolicy";
 
 export * from "./TransactionModal";
 
@@ -378,7 +379,7 @@ export function PinModal({ isOpen, onClose, onSave, onExportData }: PinModalProp
     e.preventDefault();
     if (isSubmitting) return;
     if (!hasAcceptedWarning) return;
-    if (!/^\d{4,8}$/.test(pin)) return;
+    if (!isValidNewProfilePin(pin)) return;
     setIsSubmitting(true);
     // Musi czekać na zaszyfrowany zapis PRZED zamknięciem modala — inaczej użytkownik
     // widzi "sukces" (modal znika) i może np. odświeżyć stronę, zanim PIN faktycznie
@@ -449,13 +450,15 @@ export function PinModal({ isOpen, onClose, onSave, onExportData }: PinModalProp
 
           <form id="pin-modal-form" onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-text-muted mb-1 truncate" title="Kod PIN (4-8 cyfr)">Kod PIN (4-8 cyfr)</label>
+              <label className="block text-xs font-medium text-text-muted mb-1 truncate" title={`Kod PIN (${PROFILE_PIN_HINT})`}>Kod PIN ({PROFILE_PIN_HINT})</label>
               <input
                 required
                 type="password"
                 inputMode="numeric"
-                pattern="[0-9]{4,8}"
-                placeholder="np. 1234"
+                pattern={`[0-9]{${PROFILE_PIN_MIN},${PROFILE_PIN_MAX}}`}
+                minLength={PROFILE_PIN_MIN}
+                maxLength={PROFILE_PIN_MAX}
+                placeholder="np. 482915"
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
                 className="w-full rounded-xl border border-border p-3 text-center text-xl tracking-widest focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors"
@@ -480,7 +483,7 @@ export function PinModal({ isOpen, onClose, onSave, onExportData }: PinModalProp
           <button
             type="submit"
             form="pin-modal-form"
-            disabled={isSubmitting || !hasAcceptedWarning || !/^\d{4,8}$/.test(pin)}
+            disabled={isSubmitting || !hasAcceptedWarning || !isValidNewProfilePin(pin)}
             className="w-full rounded-xl bg-brand py-3 text-sm font-bold text-text-inverse shadow-lg hover:bg-brand-hover active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
             id="btn-pin-submit"
           >

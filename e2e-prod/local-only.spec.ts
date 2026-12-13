@@ -132,7 +132,7 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
   });
 
   test("profil z PIN z onboardingu: dane na dysku są zaszyfrowane, po przeładowaniu wymagany PIN", async ({ page }) => {
-    await onboardLocal(page, "PIN E2E", { pin: "1357" });
+    await onboardLocal(page, "PIN E2E", { pin: "135792" });
     await addTransaction(page, "E2E tajna transakcja", "77");
 
     const stored = await readStoredState(page);
@@ -154,7 +154,7 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
 
     await page.reload();
     await expect(page.locator("#unlock-modal")).toBeVisible({ timeout: 15_000 });
-    await page.locator("#input-unlock-pin").fill("1357");
+    await page.locator("#input-unlock-pin").fill("135792");
     await page.locator("#btn-unlock-submit").click();
     await expect(page.locator("#unlock-modal")).not.toBeVisible();
     await page.locator("#nav-transactions").click();
@@ -327,9 +327,9 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
     await page.locator("#input-onboarding-name").fill("Szybki PIN E2E");
     await page.locator("#btn-onboarding-profile-next").click();
     await expect(page.locator("#btn-onboarding-skip-pin")).toBeVisible();
-    // Osiem stuknięć jedno po drugim, bez czekania na ekran „Powtórz kod PIN” (pojawia się 150 ms po 4. cyfrze).
+    // Dwanaście stuknięć jedno po drugim, bez czekania na ekran „Powtórz kod PIN” (pojawia się 150 ms po 6. cyfrze).
     const wizard = page.locator("#onboarding-wizard");
-    for (const digit of "13571357") await wizard.getByRole("button", { name: digit, exact: true }).click();
+    for (const digit of "135792135792") await wizard.getByRole("button", { name: digit, exact: true }).click();
     await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 5_000 });
   });
 });

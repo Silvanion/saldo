@@ -816,7 +816,7 @@ export const helpSectionsData: HelpSectionData[] = [
             <p className="text-text-muted">Oznaczaj kto płacił (Ja / Partner) i jak dzielić koszt (50/50, Tylko Ja, Tylko Partner). Widget na pulpicie sam wylicza bilans zwrotów.</p>
           </div>
           <div className="p-3.5 bg-surface border border-border rounded-xl space-y-1 shadow-xs">
-            <span className="font-bold text-text-main block">🔒 4-cyfrowy kod PIN</span>
+            <span className="font-bold text-text-main block">🔒 Kod PIN profilu (6–8 cyfr)</span>
             <p className="text-text-muted">Zabezpiecz wybrany profil prywatnym kodem PIN. Przełączenie na ten profil będzie wymagać poprawnej autoryzacji.</p>
           </div>
         </div>

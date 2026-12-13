@@ -6,6 +6,7 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import { OnboardingWizard } from './OnboardingWizard';
 import { BiometricService } from '../services/BiometricService';
 import React from 'react';
+import { setVaultMode } from '../services/masterKey';
 
 vi.mock('../services/BiometricService', () => ({
   BiometricService: {
@@ -62,21 +63,35 @@ describe('OnboardingWizard', () => {
     expect(onImportBackup).toHaveBeenCalledWith(file);
   });
 
+  it('in device-vault mode skips the profile PIN step (the vault already protects the data)', async () => {
+    setVaultMode(true);
+    try {
+      const onComplete = vi.fn().mockResolvedValue(undefined);
+      render(<OnboardingWizard onComplete={onComplete} onEnterDemo={vi.fn()} />);
+      fillProfileStep();
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+      expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ pin: '' }));
+      expect(screen.queryByText('Ustaw kod PIN')).toBeNull();
+    } finally {
+      setVaultMode(false);
+    }
+  });
+
   it('completes the full flow with a matching PIN and calls onComplete with the right payload', async () => {
     const onComplete = vi.fn().mockResolvedValue(undefined);
     render(<OnboardingWizard onComplete={onComplete} onEnterDemo={vi.fn()} />);
 
     fillProfileStep();
-    enterPin('1234');
+    enterPin('123456');
     await waitFor(() => expect(screen.getByText('Powtórz kod PIN')).toBeTruthy());
-    enterPin('1234');
+    enterPin('123456');
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
     expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({
       name: 'Mój Budżet',
       kind: 'personal',
       partnerName: '',
-      pin: '1234',
+      pin: '123456',
       avatar: 'wallet',
       color: 'brand',
       currency: 'PLN',
@@ -88,20 +103,20 @@ describe('OnboardingWizard', () => {
     render(<OnboardingWizard onComplete={onComplete} onEnterDemo={vi.fn()} />);
 
     fillProfileStep();
-    // Bez czekania na ekran „Powtórz kod PIN” (pokazuje się 150 ms po 4. cyfrze).
-    enterPin('13571357');
+    // Bez czekania na ekran „Powtórz kod PIN” (pokazuje się 150 ms po 6. cyfrze).
+    enterPin('135792135792');
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
-    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ pin: '1357' }));
+    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ pin: '135792' }));
   });
 
   it('shows an error and resets when the PIN confirmation does not match', async () => {
     render(<OnboardingWizard onComplete={vi.fn()} onEnterDemo={vi.fn()} />);
 
     fillProfileStep();
-    enterPin('1234');
+    enterPin('123456');
     await waitFor(() => expect(screen.getByText('Powtórz kod PIN')).toBeTruthy());
-    enterPin('5678');
+    enterPin('567890');
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     expect(screen.getByText('Ustaw kod PIN')).toBeTruthy();
@@ -130,16 +145,16 @@ describe('OnboardingWizard', () => {
 
     fillProfileStep();
     await waitFor(() => expect(BiometricService.checkHardwareStatus).toHaveBeenCalled());
-    enterPin('1234');
+    enterPin('123456');
     await waitFor(() => expect(screen.getByText('Powtórz kod PIN')).toBeTruthy());
-    enterPin('1234');
+    enterPin('123456');
 
     await waitFor(() => expect(screen.getByText('Włączyć Touch ID?')).toBeTruthy());
     fireEvent.click(screen.getByText('Włącz Touch ID'));
 
-    await waitFor(() => expect(BiometricService.enrollBiometrics).toHaveBeenCalledWith(expect.any(String), '1234'));
+    await waitFor(() => expect(BiometricService.enrollBiometrics).toHaveBeenCalledWith(expect.any(String), '123456'));
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
-    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ pin: '1234' }));
+    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ pin: '123456' }));
   });
 
   it('persists the profile exactly once when biometric enrollment fails and the user then clicks skip', async () => {
@@ -154,9 +169,9 @@ describe('OnboardingWizard', () => {
 
     fillProfileStep();
     await waitFor(() => expect(BiometricService.checkHardwareStatus).toHaveBeenCalled());
-    enterPin('1234');
+    enterPin('123456');
     await waitFor(() => expect(screen.getByText('Powtórz kod PIN')).toBeTruthy());
-    enterPin('1234');
+    enterPin('123456');
 
     await waitFor(() => expect(screen.getByText('Włączyć Touch ID?')).toBeTruthy());
     fireEvent.click(screen.getByText('Włącz Touch ID'));
@@ -186,15 +201,15 @@ describe('OnboardingWizard', () => {
 
     fillProfileStep();
     await waitFor(() => expect(BiometricService.checkHardwareStatus).toHaveBeenCalled());
-    enterPin('1234');
+    enterPin('123456');
     await waitFor(() => expect(screen.getByText('Powtórz kod PIN')).toBeTruthy());
-    enterPin('1234');
+    enterPin('123456');
 
     await waitFor(() => expect(screen.getByText('Pomiń, zostanę przy PIN-ie')).toBeTruthy());
     fireEvent.click(screen.getByText('Pomiń, zostanę przy PIN-ie'));
 
     expect(BiometricService.enrollBiometrics).not.toHaveBeenCalled();
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
-    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ pin: '1234' }));
+    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ pin: '123456' }));
   });
 });

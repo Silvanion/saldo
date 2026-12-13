@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import "fake-indexeddb/auto";
-import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import React from "react";
 import { DeviceVaultGate } from "./DeviceVaultGate";
@@ -99,15 +99,15 @@ describe("DeviceVaultGate", () => {
   it("kolejne uruchomienie z PIN-em, potem nowy komputer i odzyskanie kluczem", async () => {
     await seed();
     const store = fakeStore();
-    const key = await setupVault(store, [], "4821");
+    const key = await setupVault(store, [], "482193");
     cleanup(); lockVault(); setVaultMode(false);
 
     render(<DeviceVaultGate enabledOverride storeOverride={store}><App /></DeviceVaultGate>);
     await screen.findByText("Odblokuj Saldo");
-    fireEvent.change(screen.getByLabelText("PIN"), { target: { value: "0000" } });
+    fireEvent.change(screen.getByLabelText("PIN"), { target: { value: "000000" } });
     fireEvent.click(screen.getByText("Odblokuj"));
     await screen.findByText("Nieprawidłowy PIN.");
-    fireEvent.change(screen.getByLabelText("PIN"), { target: { value: "4821" } });
+    fireEvent.change(screen.getByLabelText("PIN"), { target: { value: "482193" } });
     fireEvent.click(screen.getByText("Odblokuj"));
     await screen.findByText("APLIKACJA");
     cleanup(); lockVault(); setVaultMode(false);
@@ -140,15 +140,49 @@ describe("DeviceVaultGate", () => {
     expect(JSON.stringify(await localDb.loadState())).toContain("TAJNE");
   });
 
+  it("szyfrowania nie da się pominąć, a nowy PIN skarbca ma co najmniej 6 cyfr", async () => {
+    await seed();
+    render(<DeviceVaultGate enabledOverride storeOverride={fakeStore()}><App /></DeviceVaultGate>);
+    await screen.findByText("Zaszyfruj dane na tym komputerze");
+    expect(screen.queryByText("Nie teraz")).toBeNull();
+    fireEvent.change(screen.getByLabelText(/PIN do odblokowania/), { target: { value: "4821" } });
+    fireEvent.change(screen.getByLabelText("Powtórz PIN"), { target: { value: "4821" } });
+    fireEvent.click(screen.getByText("Dalej"));
+    await screen.findByText("PIN to 6–12 cyfr.");
+    expect(screen.queryByTestId("recovery-key")).toBeNull();
+  });
+
+  it("jawne kopie sprząta dopiero kolejne otwarcie skarbca, nie to, które szyfruje dane", async () => {
+    await seed();
+    const store = fakeStore();
+    const purge = vi.fn(async () => ({ ok: true }));
+    render(<DeviceVaultGate enabledOverride storeOverride={store} writeBackupOverride={async () => ({ ok: true })} purgePlaintextBackupsOverride={purge}><App /></DeviceVaultGate>);
+    await screen.findByText("Zaszyfruj dane na tym komputerze");
+    fireEvent.click(screen.getByText("Dalej"));
+    const key = (await screen.findByTestId("recovery-key")).textContent!;
+    fireEvent.click(screen.getByLabelText(/Zapisałem klucz/));
+    fireEvent.change(screen.getByLabelText(/drugą grupę/), { target: { value: key.split("-")[1] } });
+    fireEvent.click(screen.getByText("Zaszyfruj dane"));
+    await screen.findByText("APLIKACJA");
+    expect(purge).not.toHaveBeenCalled();
+    cleanup(); lockVault(); setVaultMode(false);
+
+    render(<DeviceVaultGate enabledOverride storeOverride={store} purgePlaintextBackupsOverride={purge}><App /></DeviceVaultGate>);
+    await screen.findByText("APLIKACJA");
+    expect(purge).toHaveBeenCalledTimes(1);
+  });
+
   it("przerwana migracja dokańcza się przy następnym odblokowaniu", async () => {
     await seed();
     const store = fakeStore();
     await createDeviceVault(store); // skarbiec jest, dane jeszcze jawne (np. awaria w trakcie)
     lockVault();
     const backups: string[] = [];
-    render(<DeviceVaultGate enabledOverride storeOverride={store} writeBackupOverride={async (j) => { backups.push(j); return { ok: true }; }}><App /></DeviceVaultGate>);
+    const purge = vi.fn(async () => ({ ok: true }));
+    render(<DeviceVaultGate enabledOverride storeOverride={store} writeBackupOverride={async (j) => { backups.push(j); return { ok: true }; }} purgePlaintextBackupsOverride={purge}><App /></DeviceVaultGate>);
     await screen.findByText("APLIKACJA");
     expect(backups).toHaveLength(1);
+    expect(purge).not.toHaveBeenCalled(); // w tej sesji powstała świeża jawna kopia — nie sprzątamy
     expect(JSON.stringify(await localDb.loadState())).not.toContain("TAJNE");
   });
 });

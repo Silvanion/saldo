@@ -15,6 +15,10 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Przy starcie aplikacja usuwa pozostałości po starszych wersjach: sesję logowania Firebase (z tokenem odświeżania) w `localStorage`, `sessionStorage` i IndexedDB oraz znaczniki synchronizacji.
 - CSP: `connect-src` bez hostów Google/Firebase (web: tylko `'self'` i `api.nbp.pl`), `script-src 'self'`, `frame-src 'none'`, `img-src` bez `googleusercontent.com`, `Cross-Origin-Opener-Policy: same-origin`.
 - Aplikacja desktopowa nie otwiera już żadnych okien pop-up (wcześniej dopuszczała okna logowania Google i `about:blank`).
+- **Desktop: szyfrowanie wszystkich danych jest teraz domyślne i obowiązkowe.** Przy pierwszym uruchomieniu aplikacja tworzy klucz w sejfie systemu (Keychain/DPAPI/libsecret), pokazuje klucz odzyskiwania do zapisania i szyfruje wszystkie profile, także te bez PIN-u. Nie ma już przycisku „Nie teraz”. Wyjątek: Linux bez keyringa (backend `basic_text`), gdzie zostaje dotychczasowy tryb. Build z `VITE_DEVICE_VAULT=false` wyłącza skarbiec.
+- **Nowe kody PIN mają co najmniej 6 cyfr** (PIN profilu 6–8, PIN odblokowania skarbca 6–12). Istniejące 4-cyfrowe PIN-y nadal otwierają profil. Na komputerze ze skarbcem nie ustawia się osobnego PIN-u profilu (chroni go skarbiec).
+- Ekran wyboru profilu nie sprawdza już PIN-u automatycznie po 4. cyfrze (przy dłuższym PIN-ie każda taka próba liczyła się jako błędna i przybliżała blokadę); PIN zatwierdza się przyciskiem.
+- **Jawne kopie zapasowe są sprzątane:** po włączeniu skarbca kopia „saldo-przed-szyfrowaniem” i dawne kopie dzienne z jawnymi danymi są usuwane przy kolejnym uruchomieniu, gdy mają co najmniej 3 dni i istnieje już zaszyfrowana kopia dzienna. Zwykłe usunięcie pliku nie nadpisuje danych na dysku SSD.
 
 ## [v1.7.0] - Grudzień 2026
 Pierwsze wydanie bez modułów AI. **Android:** APK 1.7.0 jest podpisany nowym kluczem wydania, więc nie zainstaluje się jako aktualizacja 1.6.7 (patrz „Bezpieczeństwo” i docs/ANDROID_RELEASE.md).

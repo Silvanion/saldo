@@ -1,9 +1,9 @@
 /**
- * Bramka skarbca urządzenia (SEC-02, etap B, tylko aplikacja desktopowa, za flagą VITE_DEVICE_VAULT).
+ * Bramka skarbca urządzenia (SEC-02, tylko aplikacja desktopowa; domyślnie włączona od 13.12.2026).
  *
  * Renderuje aplikację dopiero, gdy klucz danych (DEK) jest w pamięci, więc useBudgetState startuje już
- * w trybie skarbca. Bez flagi albo bez sejfu systemu przepuszcza aplikację bez zmian (dotychczasowy
- * tryb PIN v1).
+ * w trybie skarbca. Szyfrowania nie da się pominąć. Bez sejfu systemu (np. Linux bez keyringa) albo
+ * z VITE_DEVICE_VAULT=false przepuszcza aplikację bez zmian (dotychczasowy tryb PIN v1).
  */
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DEVICE_VAULT_ENABLED, getDeviceKeyStore, type DeviceKeyStore } from "../../services/deviceKey";
@@ -14,8 +14,7 @@ import {
 import { setVaultMode } from "../../services/masterKey";
 import { migrateLocalStateToVault, type WriteBackup } from "../../services/deviceVaultMigration";
 import { loadState } from "../../services/localDb";
-
-const SKIP_KEY = "saldo-device-vault-skip-session";
+import { isValidNewVaultPin, VAULT_PIN_HINT } from "../../services/pinPolicy";
 
 type Phase =
   | { kind: "checking" }
@@ -34,6 +33,8 @@ export interface DeviceVaultGateProps {
   storeOverride?: DeviceKeyStore | null;
   writeBackupOverride?: WriteBackup;
   enabledOverride?: boolean;
+  /** Testy: atrapa sprzątania jawnych kopii. */
+  purgePlaintextBackupsOverride?: () => Promise<unknown>;
 }
 
 const card = "w-full max-w-md bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-4";
@@ -41,10 +42,15 @@ const primary = "w-full px-4 py-2.5 rounded-xl bg-brand text-text-inverse font-b
 const secondary = "w-full px-4 py-2.5 rounded-xl border border-border text-text-muted text-sm hover:text-text-main cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring";
 const input = "w-full px-3 py-2 rounded-xl border border-border bg-bg-base text-text-main font-mono focus-visible:ring-2 focus-visible:ring-focus-ring";
 
-export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, enabledOverride }: DeviceVaultGateProps) {
+export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, enabledOverride, purgePlaintextBackupsOverride }: DeviceVaultGateProps) {
   const enabled = enabledOverride ?? DEVICE_VAULT_ENABLED;
-  const storeRef = useRef<DeviceKeyStore | null>(null);
-  const [phase, setPhase] = useState<Phase>({ kind: enabled ? "checking" : "pass" });
+  // Sejf wybieramy synchronicznie: web i Android (jeszcze bez skarbca) od razu dostają aplikację,
+  // bez mignięcia ekranu „Sprawdzanie zabezpieczeń…”.
+  const [initialStore] = useState<DeviceKeyStore | null>(() => (enabled ? (storeOverride !== undefined ? storeOverride : getDeviceKeyStore()) : null));
+  const storeRef = useRef<DeviceKeyStore | null>(initialStore);
+  // Etap B: tylko desktop. Android dołączy po sprawdzeniu wtyczki na urządzeniu.
+  const vaultApplies = enabled && initialStore?.kind === "electron";
+  const [phase, setPhase] = useState<Phase>({ kind: vaultApplies ? "checking" : "pass" });
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
   const [confirmGroup, setConfirmGroup] = useState("");
@@ -63,44 +69,49 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
    * Po odblokowaniu: tryb skarbca i dokończenie migracji (idempotentne — po przerwanej migracji
    * albo po zdjęciu PIN-u zostają profile do zaszyfrowania; bez nich nic się nie zapisuje).
    */
-  const openApp = useCallback(async () => {
+  const openApp = useCallback(async (opts: { existingVault: boolean }) => {
     setVaultMode(true);
+    let result;
     try {
-      await migrateLocalStateToVault(writeBackup);
+      result = await migrateLocalStateToVault(writeBackup);
     } catch (err: any) {
       setVaultMode(false);
       setPhase({ kind: "error", message: String(err?.message || err) });
       return;
     }
+    // Jawne kopie (sprzed szyfrowania i dawne kopie dzienne) sprzątamy dopiero przy KOLEJNYM otwarciu
+    // skarbca, gdy w tej sesji nic nie trzeba było migrować. Proces główny usuwa tylko pliki z jawnymi
+    // profilami, starsze niż okres ochronny, i tylko jeśli istnieje już zaszyfrowana kopia dzienna.
+    if (opts.existingVault && result.migrated === 0) {
+      const purge = purgePlaintextBackupsOverride ?? window.electronAPI?.purgePlaintextBackups;
+      if (purge) void purge().catch(() => { /* sprzątanie nie może blokować startu */ });
+    }
     setPhase({ kind: "open" });
-  }, [writeBackup]);
+  }, [writeBackup, purgePlaintextBackupsOverride]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!vaultApplies) return;
     let cancelled = false;
     (async () => {
-      const store = storeOverride !== undefined ? storeOverride : getDeviceKeyStore();
-      storeRef.current = store;
-      // Etap B: tylko desktop. Android dołączy po sprawdzeniu wtyczki na urządzeniu.
-      if (!store || store.kind !== "electron") { if (!cancelled) setPhase({ kind: "pass" }); return; }
+      const store = storeRef.current!;
       const [exists, status] = await Promise.all([vaultExists(), store.status()]);
       if (cancelled) return;
       if (!exists) {
-        const skipped = (() => { try { return sessionStorage.getItem(SKIP_KEY) === "1"; } catch { return false; } })();
-        setPhase({ kind: status.available && !skipped ? "setup" : "pass" });
+        // Bez sejfu systemu (np. Linux bez keyringa) nie ma czym chronić klucza: zostaje tryb PIN v1.
+        setPhase({ kind: status.available ? "setup" : "pass" });
         return;
       }
       if (!status.available || !status.enrolled) { setPhase({ kind: "recover", deviceAvailable: status.available }); return; }
       if (status.pinSet) { setPhase({ kind: "unlock", lockoutUntil: status.lockoutUntil }); return; }
       try {
         await unlockVaultWithDevice(store);
-        if (!cancelled) await openApp();
+        if (!cancelled) await openApp({ existingVault: true });
       } catch {
         if (!cancelled) setPhase({ kind: "recover", deviceAvailable: true });
       }
     })().catch((err) => { if (!cancelled) setPhase({ kind: "error", message: String(err?.message || err) }); });
     return () => { cancelled = true; };
-  }, [enabled, storeOverride, openApp]);
+  }, [vaultApplies, openApp]);
 
   if (phase.kind === "pass" || phase.kind === "open") return <>{children}</>;
 
@@ -126,7 +137,8 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
   if (phase.kind === "setup") {
     const start = async () => {
       setError(null);
-      if (pin && (!/^[0-9]{4,12}$/.test(pin) || pin !== pin2)) { setError(pin !== pin2 ? "PIN-y się różnią." : "PIN to 4–12 cyfr."); return; }
+      if (pin && !isValidNewVaultPin(pin)) { setError(`PIN to ${VAULT_PIN_HINT}.`); return; }
+      if (pin && pin !== pin2) { setError("PIN-y się różnią."); return; }
       try {
         const prepared = await prepareDeviceVault(storeRef.current!, pin ? { pin } : {});
         setPin(""); setPin2("");
@@ -138,11 +150,11 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     return wrap(<>
       <h1 id="vault-title" className="text-lg font-bold">Zaszyfruj dane na tym komputerze</h1>
       <p className="text-sm text-text-muted">
-        Dane zostaną zaszyfrowane kluczem trzymanym w sejfie systemu. Skopiowanie samych plików aplikacji
+        Saldo szyfruje wszystkie dane kluczem trzymanym w sejfie systemu. Skopiowanie samych plików aplikacji
         na inny komputer nic nie da. Dostaniesz też klucz odzyskiwania: bez niego po reinstalacji systemu lub
         zmianie komputera danych nie da się odczytać.
       </p>
-      <label className="block text-xs font-medium text-text-muted">PIN do odblokowania (opcjonalny, 4–12 cyfr)
+      <label className="block text-xs font-medium text-text-muted">PIN do odblokowania (opcjonalny, {VAULT_PIN_HINT})
         <input className={input} type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
       </label>
       {pin && <label className="block text-xs font-medium text-text-muted">Powtórz PIN
@@ -150,7 +162,6 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       </label>}
       {errorLine}
       <button className={primary} onClick={start}>Dalej</button>
-      <button className={secondary} onClick={() => { try { sessionStorage.setItem(SKIP_KEY, "1"); } catch { /* */ } setPhase({ kind: "pass" }); }}>Nie teraz</button>
     </>);
   }
 
@@ -173,7 +184,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
         setPhase({ kind: "error", message: String(err?.message || err) });
         return;
       }
-      await openApp();
+      await openApp({ existingVault: false });
     };
     return wrap(<>
       <h1 id="vault-title" className="text-lg font-bold">Zapisz klucz odzyskiwania</h1>
@@ -195,7 +206,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       try {
         await unlockVaultWithDevice(storeRef.current!, { pin });
         setPin("");
-        await openApp();
+        await openApp({ existingVault: true });
       } catch (err: any) {
         setPin("");
         if (err instanceof DeviceVaultError) {
@@ -226,7 +237,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       if (phase.deviceAvailable) await recoverVaultOnThisDevice(storeRef.current!, { recoveryKey: recoveryInput });
       else await unlockVaultWithRecoveryOnly(recoveryInput);
       setRecoveryInput("");
-      await openApp();
+      await openApp({ existingVault: true });
     } catch (err: any) {
       setError(err?.code === "INVALID_RECOVERY_KEY" ? "Nieprawidłowy klucz odzyskiwania." : String(err?.message || err));
     }

@@ -119,7 +119,7 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 - 🔑 **Zaszyfrowany eksport z osobnym hasłem:** „Eksport zaszyfrowanej kopii” szyfruje całą bazę, wszystkie profile, jednym hasłem eksportu (co najmniej 12 znaków, PBKDF2-SHA256 600 000 iteracji, AES-GCM). Wcześniej profile bez PIN-u trafiały do tego pliku jawnie. Plik otworzysz na dowolnym urządzeniu, znając hasło. Starsze kopie nadal da się wczytać.
 - 📱 **Android:** eksport kopii, CSV, Excela i PDF zapisuje plik w `Documents/Saldo` (w 1.6.7 plik nie powstawał), dane aplikacji są wyłączone z kopii Google, a APK jest podpisany stałym kluczem wydania i budowany w CI.
 - 📊 Eksport do Excela, obsługa CHF i przywracanie kopii na ekranie powitalnym.
-- 🔐 **W przygotowaniu: szyfrowanie wszystkich danych kluczem z sejfu systemu** (Keychain, DPAPI, Android Keystore) z obowiązkowym kluczem odzyskiwania. Kod dla desktopu jest w repozytorium, ale **domyślnie wyłączony** (flaga `VITE_DEVICE_VAULT`) do czasu ręcznych testów na Windows i macOS. Obecnie szyfrowane są tylko profile z PIN-em.
+- 🔐 **Aplikacja desktopowa szyfruje wszystkie dane** kluczem z sejfu systemu (Keychain na macOS, DPAPI na Windows, libsecret na Linuksie) z obowiązkowym kluczem odzyskiwania; opcjonalny PIN odblokowania ma 6–12 cyfr. Linux bez keyringa (backend `basic_text`) zostaje przy dotychczasowym trybie (szyfrowane tylko profile z PIN-em). Android i wersja przeglądarkowa: szyfrowane są profile z PIN-em (nowy PIN: 6–8 cyfr); pełne szyfrowanie jest w planie.
 
 Pełna lista: [CHANGELOG.md](CHANGELOG.md).
 

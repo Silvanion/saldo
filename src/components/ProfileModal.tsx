@@ -6,6 +6,8 @@ import { DelayedTooltip } from "./dashboard/DelayedTooltip";
 import { X } from "lucide-react";
 import { AvatarPicker } from "./avatar/AvatarPicker";
 import { DEFAULT_AVATAR_ICON, DEFAULT_AVATAR_COLOR, type AvatarIconId, type AvatarColorId } from "../constants/avatars";
+import { isValidNewProfilePin, PROFILE_PIN_HINT, PROFILE_PIN_MIN, PROFILE_PIN_MAX } from "../services/pinPolicy";
+import { isVaultMode } from "../services/masterKey";
 
 export interface ProfileModalProps {
   isOpen: boolean;
@@ -40,6 +42,10 @@ export function ProfileModal({ isOpen, onClose, onSave, showToast }: ProfileModa
     if (!name.trim()) return;
     if (kind === "shared" && !partnerName.trim()) {
       showToast("Proszę podać imię partnera dla profilu wspólnego.", "error");
+      return;
+    }
+    if (pin && !isValidNewProfilePin(pin)) {
+      showToast(`Kod PIN musi mieć ${PROFILE_PIN_HINT}.`, "error");
       return;
     }
     setIsSubmitting(true);
@@ -131,26 +137,26 @@ export function ProfileModal({ isOpen, onClose, onSave, showToast }: ProfileModa
             </div>
           )}
 
-          <div>
+          {!isVaultMode() && <div>
             <label className="block text-xs font-medium text-text-muted mb-1" htmlFor="input-profile-pin">Opcjonalny kod PIN (do blokady profilu)</label>
             <input
               type="password"
               inputMode="numeric"
-              pattern="[0-9]{4,8}"
-              minLength={4}
-              maxLength={8}
-              placeholder="Wpisz 4 do 8 cyfr"
+              pattern={`[0-9]{${PROFILE_PIN_MIN},${PROFILE_PIN_MAX}}`}
+              minLength={PROFILE_PIN_MIN}
+              maxLength={PROFILE_PIN_MAX}
+              placeholder={`Wpisz ${PROFILE_PIN_HINT}`}
               value={pin}
               onChange={(e) => setPin(e.target.value)}
               className="w-full rounded-xl border border-border p-2.5 bg-surface text-text-main focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors"
               id="input-profile-pin"
             />
             <p className="text-xs font-medium text-text-muted mt-1">Pozostaw puste, aby nie nakładać blokady.</p>
-          </div>
+          </div>}
 
           <div className="rounded-xl bg-surface-2 p-4">
             <p className="text-xs text-text-main leading-relaxed">
-              <strong>Jak to działa:</strong> Profil wspólny pozostaje w Twoim koncie — to Ty nim zarządzasz. Służy do oznaczania, kto zapłacił za co (Ty / Partner / Wspólnie) i automatycznego wyliczania salda rozliczeń między Wami. Partner nie loguje się osobno i nie ma własnego dostępu do aplikacji — jeśli chcecie razem edytować dane z osobnych urządzeń, musicie korzystać z tego samego konta logowania.
+              <strong>Jak to działa:</strong> Profil wspólny pozostaje w Twoim koncie — to Ty nim zarządzasz. Służy do oznaczania, kto zapłacił za co (Ty / Partner / Wspólnie) i automatycznego wyliczania salda rozliczeń między Wami. Partner nie ma osobnego dostępu do aplikacji: dane są tylko na tym urządzeniu, w Twoim profilu.
             </p>
           </div>
 

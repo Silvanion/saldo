@@ -31,6 +31,12 @@ function hashPin(pin, saltB64) {
   return crypto.scryptSync(String(pin).normalize("NFKC"), Buffer.from(saltB64, "base64"), 32, SCRYPT).toString("base64");
 }
 
+// Nowy PIN skarbca: 6–12 cyfr (polityka z 13.12.2026). Odblokowanie przyjmuje też 4–5 cyfr,
+// bo skarbce założone wcześniej (za flagą testową) mogły dostać krótszy PIN.
+function isValidNewPin(pin) {
+  return typeof pin === "string" && /^[0-9]{6,12}$/.test(pin);
+}
+
 function isValidPin(pin) {
   return typeof pin === "string" && /^[0-9]{4,12}$/.test(pin);
 }
@@ -91,7 +97,7 @@ function createDeviceKeyStore({ safeStorage, fs, path, dir, platform, now = () =
   function enroll({ pin } = {}) {
     const avail = availability();
     if (!avail.available) return { ok: false, error: avail.reason };
-    if (pin !== undefined && pin !== null && !isValidPin(pin)) return { ok: false, error: "INVALID_PIN_FORMAT" };
+    if (pin !== undefined && pin !== null && !isValidNewPin(pin)) return { ok: false, error: "INVALID_PIN_FORMAT" };
     const secret = crypto.randomBytes(SECRET_BYTES).toString("base64");
     let pinRecord = null;
     if (pin) {

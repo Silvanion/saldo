@@ -397,6 +397,18 @@ ipcMain.handle('auto-backup-write-premigration', (event, json) => {
   }
 });
 
+ipcMain.handle('auto-backup-purge-plaintext', (event) => {
+  if (!isMainWindowSender(event)) return { ok: false, error: 'Niedozwolony nadawca.' };
+  try {
+    const result = autoBackup.purgePlaintextBackups(autoBackupDir());
+    if (result.removed.length > 0) log.info('[AutoBackup] Usunięto jawne kopie:', result.removed.join(', '));
+    return { ok: true, ...result };
+  } catch (err) {
+    log.warn('[AutoBackup] Sprzątanie jawnych kopii nie powiodło się:', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
 ipcMain.handle('auto-backup-list', (event) => (isMainWindowSender(event) ? autoBackup.listBackups(autoBackupDir()) : []));
 
 ipcMain.handle('auto-backup-read', (event, name) => {
