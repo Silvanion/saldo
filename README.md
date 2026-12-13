@@ -165,6 +165,7 @@ Aplikacja na Androida to ta sama aplikacja webowa uruchomiona w natywnej powłoc
 - **Aktualizacje:** APK nie aktualizuje się sam. Możesz śledzić wydania w [Obtainium](https://github.com/ImranR98/Obtainium), dodając adres `https://github.com/Silvanion/saldo`.
 - **Kopia systemu Android:** od następnego wydania dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.
 - **Ograniczenia:** logowanie kontem Google (opcjonalna synchronizacja) nie było sprawdzane w aplikacji na Androida.
+- **Zmiana klucza podpisu po 1.6.7:** APK 1.6.7 był podpisany kluczem deweloperskim (debug). Od następnego wydania APK jest podpisywany stałym kluczem wydania i budowany w CI. Tej wersji **nie da się zainstalować jako aktualizacji 1.6.7**: trzeba odinstalować 1.6.7, co usuwa dane aplikacji. Przed odinstalowaniem wyeksportuj dane i sprawdź, że plik kopii faktycznie powstał. Szczegóły i ograniczenia eksportu w 1.6.7: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md#przejście-z-wersji-167-klucz-debug).
 
 ---
 
@@ -218,7 +219,7 @@ cp .env.example .env      # opcjonalnie; VITE_DISABLE_FIREBASE=true = wersja bez
 
 npm run dev               # wersja webowa: http://localhost:3000
 npm run dev:desktop       # build + aplikacja Electron
-npm run build:android     # APK; wymaga JDK 21 i Android SDK (JAVA_HOME, ANDROID_HOME)
+npm run build:android     # APK; JDK 21, Android SDK i klucz wydania (docs/ANDROID_RELEASE.md)
 ```
 
 **Testy uruchamiane w CI:**
