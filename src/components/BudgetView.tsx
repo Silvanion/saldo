@@ -2,6 +2,8 @@ import React, { useMemo, memo } from "react";
 import { Profile } from "../types";
 import { iconByCategory, budgetCategories, formatDate } from "../utils";
 import { formatMoney } from "../utils/format";
+import { convertAmountToCurrency } from "../services/currencyService";
+import { classifyBudgetUsage } from "../services/budgetCalculations";
 import { SlidersHorizontal, AlertCircle, AlertTriangle } from "lucide-react";
 
 interface BudgetViewProps {
@@ -26,10 +28,10 @@ export const BudgetView = memo(function BudgetView({ profile, selectedDate, onOp
   const categorySpentMap = useMemo(() => {
     const map: Record<string, number> = {};
     thisMonthExpenses.forEach((t) => {
-      map[t.category] = (map[t.category] || 0) + t.amount;
+      map[t.category] = (map[t.category] || 0) + convertAmountToCurrency(Number(t.amount) || 0, t.currency, profile.currency);
     });
     return map;
-  }, [thisMonthExpenses]);
+  }, [thisMonthExpenses, profile.currency]);
 
   const categorySpent = (categoryName: string) => {
     return categorySpentMap[categoryName] || 0;
@@ -116,9 +118,12 @@ export const BudgetView = memo(function BudgetView({ profile, selectedDate, onOp
           const spent = categorySpent(category);
           const limit = profile.budgets[category] || 0;
           const ratio = limit > 0 ? spent / limit : 0;
-          const percent = limit > 0 ? Math.min(100, Math.round(ratio * 100)) : 0;
-          const isOver = limit > 0 && ratio >= 1;
-          const isClose = limit > 0 && ratio >= 0.8 && ratio < 1;
+          const percent = limit > 0 ? Math.round(ratio * 100) : 0;
+          const barPercent = Math.min(100, percent);
+          const usage = classifyBudgetUsage(spent, limit);
+          const isOver = usage === "exceeded";
+          const isClose = usage === "warning";
+          const isExactlyUsed = isClose && Math.round(spent * 100) === Math.round(limit * 100);
 
           // Transactions in this category
           const catTransactions = thisMonthExpenses.filter((t) => t.category === category);
@@ -157,9 +162,9 @@ export const BudgetView = memo(function BudgetView({ profile, selectedDate, onOp
                 </div>
 
                 {/* Progress bar */}
-                <div className="w-full bg-surface-2 h-2 rounded-full overflow-hidden mt-3.5 border border-border/50" role="progressbar" aria-label={`Wykorzystanie limitu: ${category}`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+                <div className="w-full bg-surface-2 h-2 rounded-full overflow-hidden mt-3.5 border border-border/50" role="progressbar" aria-label={`Wykorzystanie limitu: ${category}`} aria-valuenow={barPercent} aria-valuemin={0} aria-valuemax={100}>
                   <div
-                    style={{ width: `${limit > 0 ? percent : 0}%` }}
+                    style={{ width: `${limit > 0 ? barPercent : 0}%` }}
                     className={`h-full rounded-full transition-all duration-500 ${
                       isOver ? "bg-danger" : isClose ? "bg-warning" : "bg-brand"
                     }`}
@@ -183,7 +188,11 @@ export const BudgetView = memo(function BudgetView({ profile, selectedDate, onOp
                   >
                     <AlertTriangle className="w-4 h-4 shrink-0 text-warning" />
                     <p className="truncate min-w-0">
-                      Blisko limitu. Pozostało <span className="tabular-nums font-bold">{formatMoney(limit - spent, profile.currency || 'PLN')}</span>.
+                      {isExactlyUsed ? (
+                        "Limit wykorzystany w całości."
+                      ) : (
+                        <>Blisko limitu. Pozostało <span className="tabular-nums font-bold">{formatMoney(limit - spent, profile.currency || 'PLN')}</span>.</>
+                      )}
                     </p>
                   </div>
                 ) : limit > 0 ? (
@@ -229,8 +238,8 @@ export const BudgetView = memo(function BudgetView({ profile, selectedDate, onOp
                             {formatDate(t.isoDate)}
                           </span>
                         </div>
-                        <span className="font-semibold text-text-main tabular-nums shrink-0 whitespace-nowrap" title={formatMoney(t.amount, profile.currency || 'PLN')}>
-                          {formatMoney(t.amount, profile.currency || 'PLN')}
+                        <span className="font-semibold text-text-main tabular-nums shrink-0 whitespace-nowrap" title={formatMoney(t.amount, t.currency || profile.currency || 'PLN')}>
+                          {formatMoney(t.amount, t.currency || profile.currency || 'PLN')}
                         </span>
                       </div>
                     ))}

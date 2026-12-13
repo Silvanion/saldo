@@ -1,13 +1,21 @@
-import { Profile } from "../types";
-import { roundCurrency } from "../utils";
+import { Profile, DebtItem as PortfolioDebt } from "../types";
+import { roundCurrency, getLocalDateIso } from "../utils";
+import { convertAmountToCurrency } from "./currencyService";
+import { calculatePortfolioPayoffStrategies } from "./debtCalculations";
 
+/**
+ * Pozycja planu spłaty w Analizie. Źródłem są wyłącznie aktywne kredyty z modułu „Kredyty i Hipoteka”
+ * (profile.debts). Rachunki do opłacenia (czynsz, ubezpieczenie) nie są długiem, a przyznany, ale
+ * niewykorzystany limit na koncie nie jest zadłużeniem — wcześniejsza wersja liczyła oba, przez co
+ * symulator pokazywał np. 12 660 zł zamiast 390 300 zł widocznych w module kredytów.
+ */
 export interface DebtItem {
   id: string;
   name: string;
   amount: number;
-  type: "payment" | "credit_limit";
-  category?: string;
-  dueDate?: string;
+  type: "debt";
+  monthlyPayment: number;
+  interestRate: number;
 }
 
 export interface DebtPayoffSummary {
@@ -22,11 +30,51 @@ export interface DebtPayoffSummary {
   baselineMonths: number | null;
   acceleratedMonths: number | null;
   monthsSaved: number;
-  snowballQueue: { id: string; name: string; amount: number; type: "payment" | "credit_limit" }[];
+  interestSaved: number;
+  snowballQueue: { id: string; name: string; amount: number; type: "debt" }[];
   isDebtFree: boolean;
   isLowData: boolean;
   strategy: "snowball";
   strategyLabel: string;
+}
+
+const STRATEGY_LABEL = "Kula śnieżna (Snowball)";
+
+function emptySummary(extraPayment: number, monthlyAvailableSurplus = 0): DebtPayoffSummary {
+  return {
+    totalDebt: 0,
+    totalDebtLikeAmount: 0,
+    debtItemsCount: 0,
+    debtItems: [],
+    monthlyAvailableSurplus,
+    extraPayment,
+    baselineMonthlyPayment: 0,
+    acceleratedMonthlyPayment: extraPayment,
+    baselineMonths: 0,
+    acceleratedMonths: 0,
+    monthsSaved: 0,
+    interestSaved: 0,
+    snowballQueue: [],
+    isDebtFree: true,
+    isLowData: true,
+    strategy: "snowball",
+    strategyLabel: STRATEGY_LABEL,
+  };
+}
+
+/** Nadwyżka bieżącego miesiąca (przychody − wydatki) w walucie profilu, nie mniej niż 0. */
+function monthlySurplus(profile: Profile, selectedDate: Date): number {
+  const prefix = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}`;
+  let income = 0;
+  let expense = 0;
+  for (const t of profile.transactions || []) {
+    if (!t.isoDate || !t.isoDate.startsWith(prefix)) continue;
+    const amount = convertAmountToCurrency(Number(t.amount) || 0, t.currency, profile.currency);
+    if (!(amount > 0)) continue;
+    if (t.type === "income") income += amount;
+    else if (t.type === "expense") expense += amount;
+  }
+  return roundCurrency(Math.max(0, income - expense));
 }
 
 export function getDebtPayoffSummary(
@@ -36,119 +84,62 @@ export function getDebtPayoffSummary(
     extraPayment?: number;
   }
 ): DebtPayoffSummary {
-  const extraPayment = Math.max(0, options?.extraPayment || 0);
+  const extraPayment = Math.max(0, Number(options?.extraPayment) || 0);
   const selectedDate = options?.selectedDate || new Date();
 
-  if (!profile) {
-    return {
-      totalDebt: 0,
-      totalDebtLikeAmount: 0,
-      debtItemsCount: 0,
-      debtItems: [],
-      monthlyAvailableSurplus: 0,
-      extraPayment,
-      baselineMonthlyPayment: 300,
-      acceleratedMonthlyPayment: 300 + extraPayment,
-      baselineMonths: 0,
-      acceleratedMonths: 0,
-      monthsSaved: 0,
-      snowballQueue: [],
-      isDebtFree: true,
-      isLowData: true,
-      strategy: "snowball",
-      strategyLabel: "Kula śnieżna (Snowball)",
-    };
-  }
+  if (!profile) return emptySummary(extraPayment);
 
-  const currentYear = selectedDate.getFullYear();
-  const currentMonthIdx = selectedDate.getMonth();
+  const surplus = monthlySurplus(profile, selectedDate);
 
-  const debtItems: DebtItem[] = [];
-
-  const payments = Array.isArray(profile.payments) ? profile.payments : [];
-  for (const p of payments) {
-    if (p.status !== "Opłacono" && typeof p.amount === "number" && p.amount > 0) {
-      debtItems.push({
-        id: p.id,
-        name: p.name || "Zobowiązanie",
-        amount: roundCurrency(p.amount),
-        type: "payment",
-        category: p.category,
-        dueDate: p.dueDate,
-      });
-    }
-  }
-
-  const accounts = Array.isArray(profile.accounts) ? profile.accounts : [];
-  for (const acc of accounts) {
-    if (acc.hasCreditLimit && Number(acc.creditLimit) > 0) {
-      debtItems.push({
-        id: acc.id,
-        name: `${acc.name} (Limit kredytowy)`,
-        amount: roundCurrency(Number(acc.creditLimit)),
-        type: "credit_limit",
-      });
-    }
-  }
-
-  const totalDebt = roundCurrency(debtItems.reduce((sum, item) => sum + item.amount, 0));
-  const isDebtFree = totalDebt <= 0;
-  const isLowData = debtItems.length === 0;
-
-  const snowballQueue = [...debtItems]
-    .sort((a, b) => a.amount - b.amount)
-    .map((item) => ({
-      id: item.id,
-      name: item.name,
-      amount: item.amount,
-      type: item.type,
+  // Kredyty w walucie profilu, żeby saldo EUR nie sumowało się „1:1” z PLN.
+  const activeDebts: PortfolioDebt[] = (Array.isArray(profile.debts) ? profile.debts : [])
+    .filter((d) => d && d.status !== "closed" && (Number(d.balance) || 0) > 0)
+    .map((d) => ({
+      ...d,
+      balance: convertAmountToCurrency(Number(d.balance) || 0, d.currency, profile.currency),
+      monthlyPayment: convertAmountToCurrency(Number(d.monthlyPayment) || 0, d.currency, profile.currency),
+      currency: profile.currency,
     }));
 
-  const thisMonthTransactions = (profile.transactions || []).filter((t) => {
-    if (!t.isoDate) return false;
-    const d = new Date(`${t.isoDate}T12:00:00`);
-    return d.getFullYear() === currentYear && d.getMonth() === currentMonthIdx;
-  });
+  if (activeDebts.length === 0) return emptySummary(extraPayment, surplus);
 
-  const thisMonthIncome = thisMonthTransactions
-    .filter((t) => t.type === "income" && typeof t.amount === "number" && t.amount > 0)
-    .reduce((sum, t) => sum + t.amount, 0);
+  const startDate = getLocalDateIso(selectedDate);
+  const strategies = calculatePortfolioPayoffStrategies(activeDebts, extraPayment, startDate);
+  const baseline = strategies.baseline;
+  const snowball = strategies.snowball;
 
-  const thisMonthExpense = thisMonthTransactions
-    .filter((t) => t.type === "expense" && typeof t.amount === "number" && t.amount > 0)
-    .reduce((sum, t) => sum + t.amount, 0);
+  const debtItems: DebtItem[] = activeDebts.map((d) => ({
+    id: d.id,
+    name: d.name || "Kredyt",
+    amount: roundCurrency(d.balance),
+    type: "debt",
+    monthlyPayment: roundCurrency(d.monthlyPayment),
+    interestRate: Number(d.interestRate) || 0,
+  }));
 
-  const monthlyAvailableSurplus = roundCurrency(Math.max(0, thisMonthIncome - thisMonthExpense));
-  const baselineMonthlyPayment = monthlyAvailableSurplus > 0 ? monthlyAvailableSurplus : 300;
-  const acceleratedMonthlyPayment = baselineMonthlyPayment + extraPayment;
-
-  const baselineMonths = totalDebt > 0
-    ? Math.ceil(totalDebt / baselineMonthlyPayment)
-    : 0;
-
-  const acceleratedMonths = totalDebt > 0
-    ? Math.ceil(totalDebt / acceleratedMonthlyPayment)
-    : 0;
-
-  const monthsSaved = Math.max(0, baselineMonths - acceleratedMonths);
+  const totalDebt = roundCurrency(debtItems.reduce((sum, item) => sum + item.amount, 0));
+  const snowballQueue = [...debtItems]
+    .sort((a, b) => a.amount - b.amount)
+    .map((item) => ({ id: item.id, name: item.name, amount: item.amount, type: item.type }));
 
   return {
     totalDebt,
     totalDebtLikeAmount: totalDebt,
     debtItemsCount: debtItems.length,
     debtItems,
-    monthlyAvailableSurplus,
+    monthlyAvailableSurplus: surplus,
     extraPayment,
-    baselineMonthlyPayment,
-    acceleratedMonthlyPayment,
-    baselineMonths,
-    acceleratedMonths,
-    monthsSaved,
+    baselineMonthlyPayment: roundCurrency(baseline.totalMonthlyCommitment),
+    acceleratedMonthlyPayment: roundCurrency(snowball.totalMonthlyCommitment),
+    baselineMonths: baseline.totalMonths,
+    acceleratedMonths: snowball.totalMonths,
+    monthsSaved: Math.max(0, baseline.totalMonths - snowball.totalMonths),
+    interestSaved: roundCurrency(Math.max(0, baseline.totalInterestPaid - snowball.totalInterestPaid)),
     snowballQueue,
-    isDebtFree,
-    isLowData,
+    isDebtFree: false,
+    isLowData: false,
     strategy: "snowball",
-    strategyLabel: "Kula śnieżna (Snowball)",
+    strategyLabel: STRATEGY_LABEL,
   };
 }
 
