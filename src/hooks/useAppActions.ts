@@ -11,6 +11,8 @@ import { generateEntityId } from "../utils/id";
 interface UseAppActionsProps {
   state: AppState;
   saveState: (newState: AppState) => Promise<void>;
+  /** Najnowszy stan przekazany do zapisu (może wyprzedzać `state` o jeden render). */
+  getLatestState?: () => AppState;
   activeProfile: Profile | null;
   makeUndoBackup: () => void;
   unlockProfile: (profileId: string) => void;
@@ -24,6 +26,7 @@ interface UseAppActionsProps {
 export function useAppActions({
   state,
   saveState,
+  getLatestState,
   activeProfile,
   makeUndoBackup,
   unlockProfile,
@@ -52,8 +55,9 @@ export function useAppActions({
   const updateActiveProfile = useCallback(
     (updater: (profile: Profile) => Partial<Profile>) => {
       if (!activeProfile) return;
+      const base = getLatestState ? getLatestState() : state;
       let hasChanges = false;
-      const updatedProfiles = state.profiles.map((p) => {
+      const updatedProfiles = base.profiles.map((p) => {
         if (p.id === activeProfile.id) {
           const patch = updater(p);
           const keys = Object.keys(patch) as (keyof Profile)[];
@@ -77,10 +81,10 @@ export function useAppActions({
       });
 
       if (hasChanges) {
-        persistState({ ...state, profiles: updatedProfiles });
+        persistState({ ...base, profiles: updatedProfiles });
       }
     },
-    [activeProfile, state, persistState]
+    [activeProfile, state, getLatestState, persistState]
   );
 
 
