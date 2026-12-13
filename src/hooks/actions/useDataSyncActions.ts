@@ -37,8 +37,9 @@ export function useDataSyncActions({
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const filename = `saldo-kopia-zapasowa-${getLocalDateIso()}.json`;
     const title = `Kopia zapasowa Saldo ${getLocalDateIso()}`;
-    await shareOrDownloadBlob(blob, filename, title);
-  }, [state]);
+    const result = await shareOrDownloadBlob(blob, filename, title);
+    if (result.savedTo) showToast(`Zapisano kopię: ${result.savedTo}`, "success");
+  }, [state, showToast]);
 
   const handleResetData = useCallback(async () => {
     openModal("confirm", {
