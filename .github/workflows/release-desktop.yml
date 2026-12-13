@@ -153,3 +153,16 @@ jobs:
           gh release upload "${{ github.ref_name }}" \
             dist-electron/*.exe dist-electron/*.blockmap dist-electron/latest.yml \
             --repo "${{ github.repository }}" --clobber
+
+  # APK budowany i podpisywany kluczem wydania z sekretów (docs/ANDROID_RELEASE.md).
+  # Po macOS, bo to ten job tworzy szkic wydania, do którego dołączany jest APK.
+  # Brak sekretów zatrzymuje tylko ten job; pliki desktopowe są już wtedy w wydaniu.
+  release-android:
+    name: Build & Publish (android)
+    needs: release-macos
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-build.yml
+    with:
+      release_tag: ${{ github.ref_name }}
+    secrets: inherit

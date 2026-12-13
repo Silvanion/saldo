@@ -33,3 +33,8 @@ scripts/benchmark_results.json
 *.apk
 
 
+
+# Klucze podpisu Androida — nigdy w repozytorium (docs/ANDROID_RELEASE.md)
+*.jks
+*.keystore
+keystore.properties
