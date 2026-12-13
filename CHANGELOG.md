@@ -6,7 +6,13 @@ Wewnątrz aplikacji, treść "Co nowego" jest generowana z pliku `src/content/ch
 Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
+
+## [v1.7.0] - Grudzień 2026
+Pierwsze wydanie bez modułów AI. **Android:** APK 1.7.0 jest podpisany nowym kluczem wydania, więc nie zainstaluje się jako aktualizacja 1.6.7 (patrz „Bezpieczeństwo” i docs/ANDROID_RELEASE.md).
+
 ### Nowości
+- **Bez AI, w pełni deterministycznie:** usunięte wszystkie moduły AI/LLM (doradca AI, kategoryzacja i skan PDF przez model, Ollama). Zastępują je reguły: słownik polskich i europejskich kontrahentów z uczeniem się kategorii z historii, „Dopasuj kategorie” w podglądzie importu, parser faktur, rachunków i e-maili w oknie płatności, gotowy polski zestaw reguł automatyzacji oraz „Doradca Finansowy” (plany i diagnostyka oparte na regułach) w nagłówku i palecie poleceń.
+- Eksport do Excela (`.xlsx`) w sekcji kopii zapasowej, obsługa franka szwajcarskiego (CHF) i przywracanie kopii już na ekranie powitalnym.
 - **Wersja w pełni lokalna:** build z `VITE_DISABLE_FIREBASE=true` nie ma logowania Google ani synchronizacji; Ustawienia pokazują „Wersja w pełni lokalna”. Domyślny build zachowuje opcjonalną synchronizację (#33).
 - **Kursy NBP tylko przy obcych walutach:** pobierane, gdy profil ma pozycje w obcej walucie lub walutę bazową inną niż PLN; cache 24 h; formularz transakcji pokazuje datę tabeli NBP, a offline „Kurs przybliżony”. Pomoc uczciwie opisuje, że to kurs bieżący, nie z dnia operacji (#32). Na Androidzie zapytanie idzie przez natywny HTTP Capacitora, bez zależności od CORS (#35).
 - Nagłówek pokazuje „Zapisywanie…” w trakcie zapisu i „Zapisano lokalnie” bez konta Google (zamiast mylącego „Zsynchronizowano”) (#36).
@@ -19,8 +25,11 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Onboarding: PIN ma 4 cyfry i nie gubi szybko wpisywanych cyfr (#32).
 - „Połącz z Google” bez internetu pokazuje komunikat o braku sieci zamiast o kluczu API; nieudana inicjalizacja może być ponowiona (#32).
 - Cele oszczędnościowe nie są już liczone podwójnie w majątku netto i runway; runway i symulator poduszki = saldo + inwestycje-poduszka; 50/30/20 jako % dochodu (#31).
+- Naprawiono przeliczanie walut oraz spójność kalkulatorów budżetu, prognozy przepływów, majątku netto, rezerw celów, kondycji finansowej, podatków i subskrypcji.
+- Zweryfikowano pracę offline po pierwszym cache PWA: onboarding, główne widoki, zapis transakcji z odtworzeniem po przeładowaniu i leniwy moduł PDF po pierwszym użyciu.
 
 ### Usunięte
+- Moduły AI/LLM wraz z ustawieniami kluczy API i integracją Ollama.
 - `firebase-admin`, martwy middleware tokenu lokalnego API (`SALDO_API_TOKEN`, IPC `get-api-token`, `apiToken` w preload) (#33).
 
 ### Bezpieczeństwo
@@ -30,9 +39,11 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Szyfrowanie danych kluczem z sejfu systemu (SEC-02): keyring v2 ze slotem urządzenia (Keychain/DPAPI/Keystore przez Electron `safeStorage`), na desktopie bramka odblokowania i migracja z kopią przed szyfrowaniem. Za flagą `VITE_DEVICE_VAULT`, domyślnie wyłączone do czasu testów na prawdziwym sprzęcie (#38, #39).
 - Zawężono `connect-src` do wymaganych usług Google/Firebase; usunięto wildcard `*.googleapis.com`, który niepotrzebnie dopuszczał Gemini API. CSP blokuje endpointy OpenAI, Anthropic, Gemini i Ollama.
 
-### Poprawki
-- Naprawiono przeliczanie walut oraz spójność kalkulatorów budżetu, prognozy przepływów, majątku netto, rezerw celów, kondycji finansowej, podatków i subskrypcji.
-- Zweryfikowano pracę offline po pierwszym cache PWA: onboarding, główne widoki, zapis transakcji z odtworzeniem po przeładowaniu i leniwy moduł PDF po pierwszym użyciu.
+### Zależności
+- Aktualizacje minor/patch (grupa dependabota, #34): m.in. `pdfjs-dist` 6.5, `recharts` 3.11, `papaparse` 5.7, `esbuild` 0.28, `tailwindcss` 4.3.5, `@playwright/test` 1.65.
+
+### Dokumentacja
+- README zgodne ze stanem aplikacji, nowe zrzuty ekranu na fikcyjnych danych, instrukcja wydania Androida `docs/ANDROID_RELEASE.md` (#37, #41, #42).
 
 ### Testy
 - Nowy zestaw `e2e-prod/local-only.spec.ts`: tryb w pełni lokalny na buildzie produkcyjnym z blokadą każdego żądania poza `localhost` (onboarding, widoki, trwałość, PIN, kopie, NBP, zamknięcie karty w trakcie zapisu) (#32, #36).
