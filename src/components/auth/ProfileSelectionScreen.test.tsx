@@ -5,6 +5,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { ProfileSelectionScreen } from './ProfileSelectionScreen';
 import { BiometricService } from '../../services/BiometricService';
+import { AuthService } from '../../services/authService';
 import { Profile } from '../../types';
 import React from 'react';
 
@@ -62,6 +63,29 @@ describe('ProfileSelectionScreen', () => {
     fireEvent.click(screen.getByText('Test Profile'));
     await waitFor(() => expect(screen.getByText('Wprowadź kod PIN lub użyj biometrii')).toBeTruthy());
     expect(BiometricService.promptUnlock).not.toHaveBeenCalled();
+  });
+
+  it('does not auto-submit after 4 digits (a 6-digit PIN would burn an attempt); submits on "Zatwierdź PIN"', async () => {
+    const verify = vi.spyOn(AuthService, 'verifyPin').mockResolvedValue({ isValid: true } as any);
+    const onUnlockSuccess = vi.fn();
+    const profile = makeProfile({ pinHash: 'somehash', salt: 'somesalt' });
+    render(
+      <ProfileSelectionScreen
+        profiles={[profile]}
+        onUnlockSuccess={onUnlockSuccess}
+        onStartOnboarding={vi.fn()}
+        onEnterDemo={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByText('Test Profile'));
+    await waitFor(() => expect(screen.getByText('Wprowadź kod PIN lub użyj biometrii')).toBeTruthy());
+    for (const d of '4821') fireEvent.click(screen.getByRole('button', { name: d }));
+    expect(verify).not.toHaveBeenCalled();
+    for (const d of '93') fireEvent.click(screen.getByRole('button', { name: d }));
+    fireEvent.click(screen.getByText('Zatwierdź PIN'));
+    await waitFor(() => expect(verify).toHaveBeenCalledWith('482193', expect.anything()));
+    await waitFor(() => expect(onUnlockSuccess).toHaveBeenCalled());
+    verify.mockRestore();
   });
 
   it('auto-triggers the real BiometricService.promptUnlock and forwards the recovered PIN when biometrics are enrolled', async () => {

@@ -76,7 +76,6 @@ describe("useProfileSecurity - lockSession (SEC-05)", () => {
     expect(saved.profiles[0].transactions).toEqual([]);
     expect(saved.profiles[0].encryptedPayload).toBeTruthy();
     expect(JSON.stringify(saved)).not.toContain("TAJNE");
-    expect(saveState.mock.calls[0][1]).toBe(true); // tylko lokalnie
   });
 
   it("blokada systemowa (onSystemLock) też kasuje klucz", async () => {

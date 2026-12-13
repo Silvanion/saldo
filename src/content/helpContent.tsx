@@ -50,7 +50,7 @@ export const helpCategories = [
   "Budżety i Limity",
   "Cele i Inwestycje",
   "Profile i PIN",
-  "Kopia i Chmura",
+  "Kopie zapasowe",
   "Automatyzacja lokalna"
 ];
 
@@ -65,7 +65,7 @@ export interface QuickSummaryCardData {
 export const quickSummaryCards: QuickSummaryCardData[] = [
   {
     title: "Prywatność i Szyfrowanie",
-    description: "Swoje dane przechowujesz lokalnie lub na własnym koncie Google Drive z 4-cyfrowym kodem PIN.",
+    description: "Dane zostają na Twoim urządzeniu, bez konta i bez chmury. Profil możesz zabezpieczyć kodem PIN.",
     icon: <ShieldCheck className="w-5 h-5 text-brand" />,
     wrapperClass: "bg-surface border border-border/70 p-4 rounded-xl flex items-start gap-3 shadow-xs",
     iconClass: "p-2 bg-brand-subtle text-brand border border-brand/20 rounded-xl shrink-0"
@@ -816,7 +816,7 @@ export const helpSectionsData: HelpSectionData[] = [
             <p className="text-text-muted">Oznaczaj kto płacił (Ja / Partner) i jak dzielić koszt (50/50, Tylko Ja, Tylko Partner). Widget na pulpicie sam wylicza bilans zwrotów.</p>
           </div>
           <div className="p-3.5 bg-surface border border-border rounded-xl space-y-1 shadow-xs">
-            <span className="font-bold text-text-main block">🔒 4-cyfrowy kod PIN</span>
+            <span className="font-bold text-text-main block">🔒 Kod PIN profilu (6–8 cyfr)</span>
             <p className="text-text-muted">Zabezpiecz wybrany profil prywatnym kodem PIN. Przełączenie na ten profil będzie wymagać poprawnej autoryzacji.</p>
           </div>
         </div>
@@ -825,29 +825,22 @@ export const helpSectionsData: HelpSectionData[] = [
   },
   {
     id: "backup",
-    cat: "Kopia i Chmura",
-    title: "Lokalne kopie bezpieczeństwa i integracja z Dyskiem Google",
+    cat: "Kopie zapasowe",
+    title: "Lokalne kopie bezpieczeństwa",
     icon: <Database className="w-5 h-5" />,
-    keywords: ["kopia", "backup", "dysk", "google", "drive", "chmura", "auto-sync", "json", "pdf", "eksport", "import"],
+    keywords: ["kopia", "backup", "dysk", "google", "drive", "chmura", "json", "pdf", "eksport", "import"],
     content: (
       <div className="space-y-4 text-sm text-text-muted">
         <p className="leading-relaxed">
-          Twoje dane finansowe należą wyłącznie do Ciebie. Saldo nie korzysta z własnych zewnętrznych serwerów bazy danych — zamiast tego zapisuje stan w przeglądarce (IndexedDB) oraz na Twoim prywatnym Dysku Google:
+          Twoje dane finansowe należą wyłącznie do Ciebie. Saldo nie ma serwerów, konta ani synchronizacji w chmurze — zapisuje stan tylko na tym urządzeniu (IndexedDB). Kopię robisz sam:
         </p>
 
         <ul className="list-disc pl-5 space-y-2 text-xs">
           <li><strong>Lokalny plik JSON:</strong> Pobierz zaszyfrowaną lub jawną kopię zapasową w dowolnym momencie.</li>
-          <li><strong>Google Drive Auto-Sync:</strong> Bezpieczna synchronizacja z plikiem <code className="bg-surface px-1 py-0.5 rounded border border-border">saldo_budget.json</code> w prywatnym katalogu Twojego Dysku Google.</li>
+          <li><strong>Przeniesienie na inne urządzenie:</strong> wyeksportuj kopię zaszyfrowaną hasłem i wczytaj ją na nowym urządzeniu. Plik <code className="bg-surface px-1 py-0.5 rounded border border-border">saldo_budget.json</code> z Dysku Google (ze starszych wersji) wczytasz tym samym importem.</li>
           <li><strong>Raporty PDF i CSV:</strong> Eksportuj comiesięczne estetyczne zestawienia gotowe do druku lub analizy w Excelu.</li>
         </ul>
 
-        <Screenshot
-          title="Ustawienia Saldo — Centrum Usług Google"
-          badge="Zrzut ekranu aplikacji"
-          src="/assets/help/12-settings.png"
-          alt="Widok Ustawień z Centrum Usług Google i informacją o architekturze Local-First"
-          caption="Sekcja 'Centrum Usług Google' wyjaśnia model Local-First: Twoje finanse są Twoje, a połączenie z Google jedynie synchronizuje dane między urządzeniami przez Twój prywatny Dysk."
-        />
       </div>
     )
   },
@@ -1009,7 +1002,7 @@ export const helpSectionsData: HelpSectionData[] = [
   },
   {
     id: "doctor-saldo-auditor",
-    cat: "Kopia i Chmura",
+    cat: "Kopie zapasowe",
     title: "Doktor Saldo — Autonomiczny Audytor Bazy i Samonaprawa (Self-Healing)",
     icon: <Database className="w-5 h-5" />,
     badge: "Autoprotection & Undo",
@@ -1082,7 +1075,7 @@ export const faqData: FaqEntry[] = [
   },
   {
     question: "Czy moje dane trafiają na serwery twórców aplikacji?",
-    answer: "Nie. Saldo działa w architekturze Local-First. Twoje finanse są zapisywane wyłącznie na Twoim urządzeniu w bezpiecznej pamięci przeglądarki lub na Twoim osobistym koncie Google Drive."
+    answer: "Nie. Saldo działa w architekturze Local-First. Twoje finanse są zapisywane wyłącznie na Twoim urządzeniu. Saldo nie ma konta ani synchronizacji w chmurze i nie wysyła Twoich danych nigdzie poza tabelą kursów NBP (pobieraną tylko przy walutach obcych)."
   },
   {
     question: "Jak działa rozliczanie wydatków z partnerem w profilu wspólnym?",
@@ -1090,7 +1083,7 @@ export const faqData: FaqEntry[] = [
   },
   {
     question: "Co się stanie, gdy zapomnę kodu PIN?",
-    answer: "Kod PIN zabezpiecza dostęp do wybranego profilu. Możesz zresetować zapomniany PIN w Ustawieniach lub przywrócić niezabezpieczoną kopię zapasową z pliku JSON lub Google Drive."
+    answer: "Kod PIN zabezpiecza dostęp do wybranego profilu. Możesz zresetować zapomniany PIN w Ustawieniach lub przywrócić kopię zapasową z pliku JSON."
   },
   {
     question: "Czym różni się strategia Lawina od Kuli Śnieżnej przy spłacie długów?",
@@ -1122,7 +1115,7 @@ export const faqData: FaqEntry[] = [
   },
   {
     question: "Gdzie są przechowywane moje dane finansowe?",
-    answer: "Twoje dane są przechowywane w 100% lokalnie w bezpiecznej bazie IndexedDB Twojej przeglądarki lub urządzenia. Jeśli włączysz szyfrowaną synchronizację w chmurze, dane są zabezpieczone silnym algorytmem AES-GCM z kluczem wyprowadzonym za pomocą PBKDF2 — nikt poza Tobą nie ma dostępu do Twoich finansów."
+    answer: "Twoje dane są przechowywane w 100% lokalnie w bazie IndexedDB Twojej przeglądarki lub urządzenia. Profile z kodem PIN są szyfrowane algorytmem AES-GCM z kluczem wyprowadzonym z PIN-u (PBKDF2). Saldo nie ma kopii w chmurze, więc rób regularnie eksport."
   },
   {
     question: "Dlaczego mój profil ma status Kondycji 'Brak wystarczających danych'?",

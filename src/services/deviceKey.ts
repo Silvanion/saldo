@@ -7,12 +7,13 @@
  * - Web/PWA: brak sejfu systemu → `null`. Klucz „nieeksportowalny” w IndexedDB leżałby na dysku razem z danymi,
  *   więc nie udajemy, że to ochrona.
  *
- * Całość jest za flagą DEVICE_VAULT_ENABLED i nie jest jeszcze podpięta do zapisu stanu.
+ * Od 13.12.2026 skarbiec jest domyślnie WŁĄCZONY (decyzja: szyfrowanie zawsze, klucz w sejfie systemu).
+ * VITE_DEVICE_VAULT=false wyłącza go w buildzie (np. do testów e2e albo awaryjnego wydania).
  */
 import { Capacitor } from "@capacitor/core";
 
-/** Flaga funkcji: dopóki false, aplikacja działa jak dotąd (PIN v1). */
-export const DEVICE_VAULT_ENABLED = import.meta.env.VITE_DEVICE_VAULT === "true";
+/** Skarbiec urządzenia: domyślnie włączony; tylko jawne VITE_DEVICE_VAULT=false wraca do trybu PIN v1. */
+export const DEVICE_VAULT_ENABLED = import.meta.env.VITE_DEVICE_VAULT !== "false";
 
 export type DeviceKeyError =
   | "UNAVAILABLE" | "WEAK_BACKEND" | "NOT_ENROLLED" | "UNREADABLE" | "INVALID_PIN" | "LOCKED" | "INVALID_PIN_FORMAT" | "FAILED";

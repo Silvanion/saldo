@@ -47,11 +47,6 @@ describe("useAppActions - handleUpdatePayment", () => {
         unlockProfile: vi.fn(),
         lockProfile: vi.fn(),
         setActiveView: vi.fn(),
-        connectGoogle: vi.fn(),
-        disconnectGoogle: vi.fn(),
-        toggleAutoSync: vi.fn(),
-        backupToDriveManual: vi.fn(),
-        restoreFromDriveManual: vi.fn(),
         setApiError: vi.fn(),
         showToast: vi.fn(),
         openModal: vi.fn()
@@ -97,11 +92,6 @@ describe("useAppActions - handleUpdatePayment", () => {
         unlockProfile: vi.fn(),
         lockProfile: vi.fn(),
         setActiveView: vi.fn(),
-        connectGoogle: vi.fn(),
-        disconnectGoogle: vi.fn(),
-        toggleAutoSync: vi.fn(),
-        backupToDriveManual: vi.fn(),
-        restoreFromDriveManual: vi.fn(),
         setApiError: vi.fn(),
         showToast: vi.fn(),
         openModal: vi.fn()

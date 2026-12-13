@@ -22,7 +22,7 @@ test.describe("Data Quality & Encryption E2E Flows", () => {
 
     const pinModal = page.locator("#pin-modal");
     await expect(pinModal).toBeVisible({ timeout: 5000 });
-    await page.locator("#input-pin-code").fill("4821");
+    await page.locator("#input-pin-code").fill("482193");
     await page.locator("#checkbox-pin-recovery-warning").check();
     await page.locator("#btn-pin-submit").click();
     await expect(pinModal).not.toBeVisible();
@@ -37,7 +37,7 @@ test.describe("Data Quality & Encryption E2E Flows", () => {
     // Profile is now locked behind PIN — unlock it
     const unlockModal = page.locator("#unlock-modal");
     await expect(unlockModal).toBeVisible({ timeout: 15000 });
-    await page.locator("#input-unlock-pin").fill("4821");
+    await page.locator("#input-unlock-pin").fill("482193");
     await page.locator("#btn-unlock-submit").click();
     await expect(unlockModal).not.toBeVisible({ timeout: 5000 });
 

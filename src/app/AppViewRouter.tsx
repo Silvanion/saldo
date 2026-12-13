@@ -64,7 +64,6 @@ export function AppViewRouter({
     makeUndoBackup,
     handleDeletePayment,
     handleAddPayment,
-    calendarToken,
     handleAddInvestment,
     handleDeleteGoal,
     handleSelectProfile,
@@ -83,21 +82,6 @@ export function AppViewRouter({
     handleDeletePayoffScenario,
     handleExportData,
     handleResetData,
-    googleUser,
-    isGoogleLoading,
-    googleError,
-    isDriveActionLoading,
-    gdriveFileId,
-    gdriveLastSynced,
-    isDriveAutoSyncEnabled,
-    autoSyncStatus,
-    driveIntegrityReport,
-    checkDriveIntegrity,
-    handleConnectGoogle,
-    handleDisconnectGoogle,
-    handleSyncToDrive,
-    handleLoadFromDrive,
-    toggleAutoSync,
     handleImportLocalData,
     theme,
     handleThemeChange,
@@ -141,11 +125,6 @@ export function AppViewRouter({
   const onSaveAccounts = handleSaveAccounts;
   const onExportData = handleExportData;
   const onResetData = handleResetData;
-  const onConnectGoogle = handleConnectGoogle;
-  const onDisconnectGoogle = handleDisconnectGoogle;
-  const onSyncToDrive = () => handleSyncToDrive(false);
-  const onLoadFromDrive = handleLoadFromDrive;
-  const onToggleDriveAutoSync = toggleAutoSync;
   const onImportLocalData = handleImportLocalData;
   const onThemeChange = handleThemeChange;
 
@@ -271,8 +250,6 @@ export function AppViewRouter({
             recurringRules={activeProfile?.recurringRules || []}
             onAddSettlement={handleAddSettlement}
             onDeleteSettlement={handleDeleteSettlement}
-            googleUser={googleUser}
-            onConnectGoogle={() => { onChangeView("settings"); }}
           />
         );
       case "transactions":
@@ -301,7 +278,6 @@ export function AppViewRouter({
             onTogglePaymentStatus={onTogglePaymentStatus}
             onAddPayment={handleAddPayment}
             onDeletePayment={onDeletePayment}
-            calendarToken={calendarToken}
             onTriggerCalendarReminder={onTriggerCalendarReminder}
           />
         );
@@ -383,26 +359,9 @@ export function AppViewRouter({
             onOpenDataAuditor={() => openModal("dataAuditor")}
             onExportData={onExportData}
             onResetData={onResetData}
-            googleUser={googleUser}
-            isGoogleLoading={isGoogleLoading}
-            googleError={googleError}
-            isDriveActionLoading={isDriveActionLoading}
-            gdriveFileId={gdriveFileId}
-            gdriveLastSynced={gdriveLastSynced}
-            isDriveAutoSyncEnabled={isDriveAutoSyncEnabled}
-            autoSyncStatus={autoSyncStatus}
-            driveIntegrityReport={driveIntegrityReport}
-            onCheckIntegrity={checkDriveIntegrity}
-            onConnectGoogle={() => handleConnectGoogle("drive")}
-            onDisconnectGoogle={onDisconnectGoogle}
-            onSyncToDrive={onSyncToDrive}
-            onLoadFromDrive={onLoadFromDrive}
-            onToggleDriveAutoSync={onToggleDriveAutoSync}
             onImportLocalData={onImportLocalData}
             theme={theme}
             onThemeChange={onThemeChange}
-            calendarToken={calendarToken}
-            onConnectCalendar={() => handleConnectGoogle("calendar")}
             unlockedProfileId={unlockedProfileId}
           />
         );

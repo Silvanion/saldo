@@ -10,11 +10,6 @@ interface UseDataSyncActionsProps {
   makeUndoBackup: () => void;
   lockProfile: () => void;
   setActiveView: (view: any) => void;
-  connectGoogle: (mode?: "basic" | "drive" | "calendar") => Promise<any>;
-  disconnectGoogle: () => Promise<void>;
-  toggleAutoSync: (enabled: boolean) => void;
-  backupToDriveManual: () => Promise<void>;
-  restoreFromDriveManual: () => Promise<void>;
   showToast: (message: string, type?: "success" | "error" | "info") => void;
   openModal: (type: "confirm", payload: ConfirmPayload) => void;
 }
@@ -25,11 +20,6 @@ export function useDataSyncActions({
   makeUndoBackup,
   lockProfile,
   setActiveView,
-  connectGoogle,
-  disconnectGoogle,
-  toggleAutoSync,
-  backupToDriveManual,
-  restoreFromDriveManual,
   showToast,
   openModal
 }: UseDataSyncActionsProps) {
@@ -92,75 +82,9 @@ export function useDataSyncActions({
     [openModal, makeUndoBackup, saveState, showToast]
   );
 
-  const handleConnectGoogle = useCallback(
-    async (mode: "basic" | "drive" | "calendar" = "drive") => {
-      try {
-        await connectGoogle(mode);
-      } catch (e) {
-        console.error("Google connect error", e);
-      }
-    },
-    [connectGoogle]
-  );
-
-  const handleDisconnectGoogle = useCallback(async () => {
-    await disconnectGoogle();
-    toggleAutoSync(false);
-  }, [disconnectGoogle, toggleAutoSync]);
-
-  const handleSyncToDrive = useCallback(
-    async (silent = false) => {
-      try {
-        await backupToDriveManual();
-        if (!silent) {
-          showToast(
-            "Baza budżetu została pomyślnie zapisana na Dysku Google!",
-            "success"
-          );
-        }
-      } catch (err: any) {
-        if (!silent) {
-          showToast(
-            err.message ||
-              "Błąd zapisu na Dysku Google. Spróbuj ponownie później.",
-            "error"
-          );
-        }
-      }
-    },
-    [backupToDriveManual, showToast]
-  );
-
-  const handleLoadFromDrive = useCallback(async () => {
-    openModal("confirm", {
-      title: "Przywracanie z Dysku Google",
-      message: "Czy na pewno chcesz pobrać plik 'saldo_budget.json' z Dysku Google i zastąpić całą lokalną bazę danych? Obecne lokalne dane zostaną trwale nadpisane.",
-      confirmLabel: "Przywróć z Dysku",
-      tone: "danger",
-      onConfirm: async () => {
-        try {
-          await restoreFromDriveManual();
-          showToast(
-            "Baza danych została pomyślnie przywrócona z Dysku Google!",
-            "success"
-          );
-        } catch (err: any) {
-          showToast(
-            err.message || "Nie udało się pobrać danych z Dysku Google.",
-            "error"
-          );
-        }
-      }
-    });
-  }, [openModal, restoreFromDriveManual, showToast]);
-
   return {
     handleExportData,
     handleResetData,
-    handleImportLocalData,
-    handleConnectGoogle,
-    handleDisconnectGoogle,
-    handleSyncToDrive,
-    handleLoadFromDrive
+    handleImportLocalData
   };
 }

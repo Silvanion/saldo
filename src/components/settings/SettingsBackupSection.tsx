@@ -1,8 +1,6 @@
 import React, { useState } from "react";
 import { StatementFolderWatchCard } from "./StatementFolderWatchCard";
-import type { User } from "firebase/auth";
 import {
-  Cloud,
   CloudUpload,
   CloudDownload,
   LogOut,
@@ -12,7 +10,6 @@ import {
   FileJson,
   FileSpreadsheet,
   FileText,
-  CheckCircle,
   Info,
   Sparkles,
   ChevronDown,
@@ -32,18 +29,6 @@ interface SettingsBackupSectionProps {
   activeProfileId: string | null;
   unlockedProfileId?: string | null;
   selectedDate?: Date;
-  googleUser: User | null;
-  isGoogleLoading: boolean;
-  googleError?: string | null;
-  isDriveActionLoading: boolean;
-  gdriveFileId: string | null;
-  gdriveLastSynced: string | null;
-  isDriveAutoSyncEnabled: boolean;
-  onConnectGoogle: () => Promise<void>;
-  onDisconnectGoogle: () => Promise<void>;
-  onSyncToDrive: () => Promise<void>;
-  onLoadFromDrive: () => Promise<void>;
-  onToggleDriveAutoSync: (enabled: boolean) => void;
   onImportLocalData: (state: AppState) => void;
   onExportData: () => void | Promise<void>;
   onResetData: () => void;
@@ -59,18 +44,6 @@ export function SettingsBackupSection({
   activeProfileId,
   unlockedProfileId,
   selectedDate,
-  googleUser,
-  isGoogleLoading,
-  googleError,
-  isDriveActionLoading,
-  gdriveFileId,
-  gdriveLastSynced,
-  isDriveAutoSyncEnabled,
-  onConnectGoogle,
-  onDisconnectGoogle,
-  onSyncToDrive,
-  onLoadFromDrive,
-  onToggleDriveAutoSync,
   onImportLocalData,
   onExportData,
   onResetData,
@@ -191,32 +164,6 @@ export function SettingsBackupSection({
   return (
     <div className="space-y-6">
       <StatementFolderWatchCard />
-
-      {/* QUICK CLOUD BANNER */}
-      <div className="bg-brand-subtle/40 border border-brand/20 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0">
-            <Cloud className="w-4 h-4" />
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-text-main">Synchronizacja w chmurze (Dysk Google)</h4>
-            <p className="text-[11px] text-text-muted">
-              {googleUser ? "Połączono z kontem Google • Dostępny automatyczny zapis i weryfikacja spójności w zakładce Usługi Google" : "Dostępna kopia zapasowa na Dysku Google w zakładce Usługi Google"}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {googleUser ? (
-            <span className="text-[11px] font-bold text-success flex items-center gap-1 bg-surface px-2.5 py-1 rounded-lg border border-border">
-              <CheckCircle className="w-3 h-3" /> Chmura aktywna
-            </span>
-          ) : (
-            <span className="text-[11px] font-medium text-text-muted bg-surface px-2.5 py-1 rounded-lg border border-border">
-              Tryb lokalny
-            </span>
-          )}
-        </div>
-      </div>
 
       {/* SECTION: LOCAL FILES & RESET */}
       <div className="bg-surface rounded-2xl border border-border/70 shadow-xs p-5 sm:p-6" id="settings-local-tools-card">

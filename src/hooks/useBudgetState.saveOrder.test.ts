@@ -7,11 +7,6 @@ import { createRoot } from "react-dom/client";
 import { useBudgetState } from "./useBudgetState";
 import * as localDb from "../services/localDb";
 
-vi.mock("firebase/firestore", async (importOriginal) => {
-  const actual = await importOriginal<any>();
-  return { ...actual, doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn(), onSnapshot: vi.fn(() => vi.fn()) };
-});
-vi.mock("../firebase", () => ({ isFirebaseConfigured: false, db: null, auth: null }));
 
 // Pierwszy zapis „szyfruje się” dłużej niż drugi (np. profil z PIN-em). Kontrolujemy to ręcznie.
 const gates: Array<() => void> = [];
@@ -38,7 +33,7 @@ function mount() {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  function T() { result.current = useBudgetState(null); return null; }
+  function T() { result.current = useBudgetState(); return null; }
   act(() => { root.render(createElement(T)); });
   return result as { current: ReturnType<typeof useBudgetState> };
 }

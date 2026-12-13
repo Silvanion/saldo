@@ -11,7 +11,6 @@ import { Sidebar } from "./Sidebar";
 import { useWindowScale } from "../services/WindowScaleManager";
 import { useMobileHardwareBack } from "../hooks/useMobileHardwareBack";
 import { useMobileStatusBar } from "../hooks/useMobileStatusBar";
-import { isFirebaseConfigured } from "../firebaseConfig";
 import { hasPendingSaves, subscribePendingSaves } from "../services/pendingSaves";
 
 const CommandPaletteModal = lazy(() => import("../components/CommandPaletteModal").then(m => ({ default: m.CommandPaletteModal })));
@@ -55,7 +54,6 @@ export function AppShell({
     isMobileMenuOpen, setIsMobileMenuOpen,
     setPendingImportFile,
     isOnline,
-    isSyncing,
     refreshState,
     isProfileLocked,
     toggleSecurityInfo,
@@ -67,8 +65,6 @@ export function AppShell({
     modalState,
     closeModal,
     isSecurityInfoOpen,
-    googleUser,
-    disconnectGoogle,
     showToast
   } = useApp();
 
@@ -102,16 +98,6 @@ export function AppShell({
 
   // Android Capacitor dynamic status bar style and color synchronization
   useMobileStatusBar(theme === "dark" ? "dark" : "light");
-
-  const handleLogoutClick = async () => {
-    setIsMobileMenuOpen(false);
-    try {
-      await disconnectGoogle();
-      showToast("Wylogowano z konta Google na tym urządzeniu.", "success");
-    } catch (err: any) {
-      showToast(err?.message || "Błąd podczas wylogowywania.", "error");
-    }
-  };
 
   // Global keyboard shortcut listener for Command Palette (Cmd+K / Ctrl+K / "/")
   useEffect(() => {
@@ -233,7 +219,7 @@ export function AppShell({
                 onClick={() => setIsDemoMode(false)}
                 className="text-[11px] font-semibold text-brand hover:underline cursor-pointer"
               >
-                {isFirebaseConfigured ? "Połącz z Google" : "Zakończ demo"}
+                Zakończ demo
               </button>
               <button
                 onClick={() => setShowDemoBanner(false)}
@@ -289,11 +275,11 @@ export function AppShell({
               className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-md text-text-muted text-xs cursor-default select-none hover:bg-surface-2 transition-colors"
               id="header-sync-status"
               data-saving={isSavingLocally ? "true" : "false"}
-              title={isSavingLocally ? "Zapisywanie zmian na urządzeniu…" : !googleUser ? "Dane zapisane tylko na tym urządzeniu (bez synchronizacji)" : isOnline ? (isSyncing ? "Synchronizacja danych w toku..." : "System Online • Zsynchronizowano") : "System Offline"}
+              title={isSavingLocally ? "Zapisywanie zmian na urządzeniu…" : "Dane zapisane tylko na tym urządzeniu"}
             >
-              <span className={`w-2 h-2 rounded-full shrink-0 ${!googleUser ? "bg-emerald-500" : !isOnline ? "bg-amber-500 animate-pulse" : isSyncing ? "bg-brand animate-spin" : "bg-emerald-500 animate-pulse"}`} />
+              <span className="w-2 h-2 rounded-full shrink-0 bg-emerald-500" />
               <span className="text-[11px] font-medium hidden xl:inline">
-                {isSavingLocally ? "Zapisywanie…" : !googleUser ? "Zapisano lokalnie" : !isOnline ? "Offline" : isSyncing ? "Sync..." : "Zsynchronizowano"}
+                {isSavingLocally ? "Zapisywanie…" : "Zapisano lokalnie"}
               </span>
             </div>
 
@@ -351,8 +337,6 @@ export function AppShell({
                 isDemoMode={isDemoMode}
                 onToggleDemoMode={() => setIsDemoMode(!isDemoMode)}
                 onOpenSecurityInfo={() => toggleSecurityInfo(true)}
-                googleUser={googleUser}
-                onLogoutGoogle={handleLogoutClick}
               />
             )}
           </div>

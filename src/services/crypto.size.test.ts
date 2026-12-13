@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { estimateJsonSizeBytes, FIRESTORE_DOC_HARD_LIMIT_BYTES, FIRESTORE_DOC_WARNING_BYTES } from "./crypto";
+import { estimateJsonSizeBytes } from "./crypto";
 
 describe("estimateJsonSizeBytes", () => {
   it("szacuje rozmiar małego obiektu na > 0 bajtów", () => {
@@ -34,8 +34,4 @@ describe("estimateJsonSizeBytes", () => {
     expect(size).toBe(0);
   });
 
-  it("stałe limitów mają dokładnie wymaganą wartość", () => {
-    expect(FIRESTORE_DOC_HARD_LIMIT_BYTES).toBe(1048576);
-    expect(FIRESTORE_DOC_WARNING_BYTES).toBe(900000);
-  });
 });
