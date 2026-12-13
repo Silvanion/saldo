@@ -50,7 +50,7 @@ export default defineConfig(() => {
           // Precache tylko powłoki aplikacji i fontów. Ciężkie, leniwe paczki (PDF, eksport, canvas) NIE są
           // pobierane w tle przy instalacji PWA (PERF-03) — trafiają do cache przy pierwszym użyciu.
           globPatterns: ['**/*.{js,css,html,ico,svg,webmanifest,woff2}', '*.png'], // '*.png' = tylko ikony w katalogu głównym (nie zrzuty pomocy)
-          globIgnores: ['**/vendor-pdfjs-*', '**/vendor-jspdf-*', '**/vendor-html2canvas-*', '**/vendor-canvg-*', '**/vendor-dompurify-*', '**/vendor-fflate-*', '**/pdf.worker.min-*', '**/vendor-firebase-*'],
+          globIgnores: ['**/vendor-pdfjs-*', '**/vendor-jspdf-*', '**/vendor-html2canvas-*', '**/vendor-canvg-*', '**/vendor-dompurify-*', '**/vendor-fflate-*', '**/pdf.worker.min-*'],
           runtimeCaching: [
             {
               urlPattern: /\/assets\/help\/.*\.png$/i,
@@ -82,18 +82,6 @@ export default defineConfig(() => {
               return 'vendor-framework';
             }
             if (id.includes('node_modules')) {
-              if (id.includes('@firebase/auth')) {
-                return 'vendor-firebase-auth';
-              }
-              if (id.includes('@firebase/firestore')) {
-                return 'vendor-firebase-firestore';
-              }
-              if (id.includes('@firebase/app') || id.includes('@firebase/util')) {
-                return 'vendor-firebase-core';
-              }
-              if (id.includes('/firebase/')) {
-                return 'vendor-firebase';
-              }
               if (id.includes('/jspdf/')) {
                 return 'vendor-jspdf';
               }

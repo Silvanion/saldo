@@ -31,6 +31,8 @@ interface Window {
     removeBiometricsPin?: (profileId: string) => Promise<{ success: boolean; error?: string }>;
     /** Kopia stanu sprzed włączenia szyfrowania (SEC-02), bez rotacji i bez nadpisywania. */
     writePreMigrationBackup?: (json: string) => Promise<{ ok: boolean; skipped?: string | null; error?: string }>;
+    /** Usuwa jawne kopie (sprzed szyfrowania i dawne dzienne) po włączeniu skarbca: starsze niż 3 dni, gdy jest kopia zaszyfrowana. */
+    purgePlaintextBackups?: () => Promise<{ ok: boolean; removed?: string[]; kept?: string[]; reason?: string | null; error?: string }>;
     /** Sekret urządzenia w sejfie systemu (SEC-02). Zwracany sekret to base64 z 32 bajtów. */
     deviceKeyStatus?: () => Promise<{ available: boolean; reason?: string; backend?: string; enrolled: boolean; unreadable?: boolean; pinSet: boolean; lockoutUntil: number | null }>;
     deviceKeyEnroll?: (opts?: { pin?: string }) => Promise<{ ok: boolean; secret?: string; error?: string }>;

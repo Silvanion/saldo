@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   promptBiometricsUnlock: (profileId, promptReason) => ipcRenderer.invoke('biometrics-prompt-unlock', profileId, promptReason),
   removeBiometricsPin: (profileId) => ipcRenderer.invoke('biometrics-remove-pin', profileId),
   writePreMigrationBackup: (json) => ipcRenderer.invoke('auto-backup-write-premigration', json),
+  purgePlaintextBackups: () => ipcRenderer.invoke('auto-backup-purge-plaintext'),
   deviceKeyStatus: () => ipcRenderer.invoke('device-key-status'),
   deviceKeyEnroll: (opts) => ipcRenderer.invoke('device-key-enroll', opts),
   deviceKeyUnlock: (opts) => ipcRenderer.invoke('device-key-unlock', opts),

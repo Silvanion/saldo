@@ -10,13 +10,12 @@ export interface SecurityFeature {
 export const securityFeatures: SecurityFeature[] = [
   {
     icon: <Lock className="w-5 h-5 text-brand shrink-0 mt-0.5" />,
-    title: "Szyfrowanie End-to-End",
+    title: "Szyfrowanie na urządzeniu",
     description: (
       <>
-        Profile zabezpieczone PIN-em są szyfrowane na urządzeniu przed wysłaniem do chmury Firebase, więc
-        administratorzy nie mają wglądu w ich kwoty, nazwy transakcji czy budżety.{" "}
-        <strong>Profile bez PIN-u nie są szyfrowane</strong> — po włączeniu synchronizacji trafiają do chmury jawnym tekstem.
-        PIN ma 4–8 cyfr, więc kto zdobędzie zaszyfrowaną kopię, może go odgadnąć; planujemy hasło główne zamiast PIN-u.
+        Saldo nie ma konta ani chmury: dane nie opuszczają urządzenia, chyba że sam wyeksportujesz kopię.
+        Profile zabezpieczone PIN-em są szyfrowane (AES-GCM) w lokalnej bazie.{" "}
+        <strong>Profile bez PIN-u nie są szyfrowane</strong> — kto ma dostęp do plików aplikacji, może je odczytać.
       </>
     )
   },
@@ -35,8 +34,8 @@ export const securityFeatures: SecurityFeature[] = [
     title: "Autozapis i Baza Danych",
     description: (
       <>
-        Aplikacja wykorzystuje technologię Local-First. Zmiany są zapisywane w pamięci podręcznej i 
-        wysyłane do bezpiecznej chmury Firestore (w modelu prywatnego dokumentu użytkownika).
+        Zmiany są zapisywane wyłącznie na tym urządzeniu (IndexedDB z kopią w pamięci lokalnej).
+        Saldo nie wysyła ich do żadnej chmury; kopię przeniesiesz na inne urządzenie eksportem pliku.
       </>
     )
   }

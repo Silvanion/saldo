@@ -7,8 +7,6 @@ import { useDataSyncActions } from "./useDataSyncActions";
 import { ConfirmPayload } from "../../uiTypes";
 
 describe("useDataSyncActions with ConfirmModal and showToast", () => {
-  let mockBackup: any;
-  let mockRestore: any;
   let mockShowToast: any;
   let mockOpenModal: any;
   let mockSaveState: any;
@@ -18,8 +16,6 @@ describe("useDataSyncActions with ConfirmModal and showToast", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockBackup = vi.fn().mockResolvedValue(undefined);
-    mockRestore = vi.fn().mockResolvedValue(undefined);
     mockShowToast = vi.fn();
     mockOpenModal = vi.fn();
     mockSaveState = vi.fn();
@@ -40,108 +36,11 @@ describe("useDataSyncActions with ConfirmModal and showToast", () => {
         makeUndoBackup: mockMakeUndoBackup,
         lockProfile: mockLockProfile,
         setActiveView: mockSetActiveView,
-        connectGoogle: vi.fn(),
-        disconnectGoogle: vi.fn(),
-        toggleAutoSync: vi.fn(),
-        backupToDriveManual: mockBackup,
-        restoreFromDriveManual: mockRestore,
         showToast: mockShowToast,
         openModal: mockOpenModal,
         ...stateOverrides
       })
     );
-
-  describe("handleSyncToDrive", () => {
-    it("should use showToast for successful drive backup and not use alert", async () => {
-      const { result } = getHook();
-      await act(async () => {
-        await result.current.handleSyncToDrive(false);
-      });
-      expect(mockBackup).toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledWith(
-        "Baza budżetu została pomyślnie zapisana na Dysku Google!",
-        "success"
-      );
-      expect(window.alert).not.toHaveBeenCalled();
-    });
-
-    it("should use showToast for failed drive backup", async () => {
-      mockBackup.mockRejectedValue(new Error("Test error"));
-      const { result } = getHook();
-      await act(async () => {
-        await result.current.handleSyncToDrive(false);
-      });
-      expect(mockShowToast).toHaveBeenCalledWith(
-        "Test error",
-        "error"
-      );
-      expect(window.alert).not.toHaveBeenCalled();
-    });
-
-    it("should not show toast when silent=true", async () => {
-      const { result } = getHook();
-      await act(async () => {
-        await result.current.handleSyncToDrive(true);
-      });
-      expect(mockBackup).toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
-      expect(window.alert).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("handleLoadFromDrive with ConfirmModal", () => {
-    it("opens confirm modal and does nothing if user does not confirm", async () => {
-      const { result } = getHook();
-      await act(async () => {
-        await result.current.handleLoadFromDrive();
-      });
-
-      expect(mockOpenModal).toHaveBeenCalledWith("confirm", expect.objectContaining({
-        title: "Przywracanie z Dysku Google",
-        tone: "danger"
-      }));
-      expect(mockRestore).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
-    });
-
-    it("executes restoreFromDriveManual and shows toast on confirm", async () => {
-      const { result } = getHook();
-      await act(async () => {
-        await result.current.handleLoadFromDrive();
-      });
-
-      const confirmCall = mockOpenModal.mock.calls.find((c: any[]) => c[0] === "confirm");
-      expect(confirmCall).toBeDefined();
-      const payload: ConfirmPayload = confirmCall[1];
-
-      await act(async () => {
-        await payload.onConfirm();
-      });
-
-      expect(mockRestore).toHaveBeenCalledTimes(1);
-      expect(mockShowToast).toHaveBeenCalledWith(
-        "Baza danych została pomyślnie przywrócona z Dysku Google!",
-        "success"
-      );
-    });
-
-    it("shows error toast when restore fails after confirm", async () => {
-      mockRestore.mockRejectedValue(new Error("Restore error"));
-      const { result } = getHook();
-      await act(async () => {
-        await result.current.handleLoadFromDrive();
-      });
-
-      const confirmCall = mockOpenModal.mock.calls.find((c: any[]) => c[0] === "confirm");
-      const payload: ConfirmPayload = confirmCall[1];
-
-      await act(async () => {
-        await payload.onConfirm();
-      });
-
-      expect(mockShowToast).toHaveBeenCalledWith("Restore error", "error");
-    });
-  });
 
   describe("handleResetData with ConfirmModal", () => {
     it("opens confirm modal and does not reset if user cancels", async () => {

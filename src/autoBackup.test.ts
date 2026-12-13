@@ -100,3 +100,66 @@ describe("kopia przed szyfrowaniem (SEC-02)", () => {
     expect(() => writePreMigrationBackup(tmp(), "{}")).toThrow();
   });
 });
+
+describe("sprzątanie jawnych kopii po włączeniu skarbca (SEC-02)", () => {
+  const { purgePlaintextBackups, classifyBackup, writePreMigrationBackup: writePre, PLAINTEXT_GRACE_MS } = require("../electron/autoBackup.cjs");
+  const plain = JSON.stringify({ profiles: [{ id: "a", name: "Dom", transactions: [{ id: "1", amount: 10 }] }] });
+  const sealed = JSON.stringify({ profiles: [{ id: "a", name: "Dom", transactions: [], encryptedPayload: "{\"v\":2,\"iv\":\"x\",\"data\":\"y\"}" }] });
+  const mixed = JSON.stringify({ profiles: [JSON.parse(sealed).profiles[0], { id: "b", name: "Jawny", transactions: [] }] });
+  const age = (file: string, ms: number, now: Date) => { const t = new Date(now.getTime() - ms); fs.utimesSync(file, t, t); };
+
+  it("klasyfikuje kopie: jawna, zaszyfrowana, mieszana = jawna, nieczytelna = nieznana", () => {
+    const dir = tmp();
+    fs.mkdirSync(dir, { recursive: true });
+    const f = (name: string, body: string) => { const p = path.join(dir, name); fs.writeFileSync(p, body); return p; };
+    expect(classifyBackup(f("a.json", plain))).toBe("plaintext");
+    expect(classifyBackup(f("b.json", sealed))).toBe("encrypted");
+    expect(classifyBackup(f("c.json", mixed))).toBe("plaintext");
+    expect(classifyBackup(f("d.json", "nie json"))).toBe("unknown");
+    expect(classifyBackup(f("e.json", JSON.stringify({ profiles: [] })))).toBe("empty");
+  });
+
+  it("bez zaszyfrowanej kopii dziennej niczego nie usuwa", () => {
+    const dir = tmp();
+    const now = day(20);
+    writeDailyBackup(dir, plain, day(10));
+    const pre = writePre(dir, plain, day(10)).file;
+    age(pre, 10 * 86400000, now);
+    age(path.join(dir, "saldo-auto-2026-11-10.json"), 10 * 86400000, now);
+    expect(purgePlaintextBackups(dir, now)).toMatchObject({ removed: [], reason: "no-encrypted-backup" });
+    expect(fs.existsSync(pre)).toBe(true);
+  });
+
+  it("usuwa jawne kopie starsze niż okres ochronny, gdy jest kopia zaszyfrowana; świeże i zaszyfrowane zostają", () => {
+    const dir = tmp();
+    const now = day(20);
+    writeDailyBackup(dir, plain, day(14));
+    writeDailyBackup(dir, plain, day(18));
+    writeDailyBackup(dir, sealed, day(19));
+    const pre = writePre(dir, plain, day(14)).file;
+    age(pre, 6 * 86400000, now);
+    age(path.join(dir, "saldo-auto-2026-11-14.json"), 6 * 86400000, now);
+    age(path.join(dir, "saldo-auto-2026-11-18.json"), PLAINTEXT_GRACE_MS - 3600000, now);
+    age(path.join(dir, "saldo-auto-2026-11-19.json"), 86400000, now);
+    const result = purgePlaintextBackups(dir, now);
+    expect(result.removed.sort()).toEqual(["saldo-auto-2026-11-14.json", path.basename(pre)].sort());
+    expect(result.kept).toEqual(["saldo-auto-2026-11-18.json"]);
+    expect(listBackups(dir).map((b: any) => b.name)).toEqual(["saldo-auto-2026-11-19.json", "saldo-auto-2026-11-18.json"]);
+    expect(fs.existsSync(pre)).toBe(false);
+  });
+
+  it("nie rusza plików, które nie są kopiami Saldo", () => {
+    const dir = tmp();
+    const now = day(20);
+    writeDailyBackup(dir, sealed, day(19));
+    const other = path.join(dir, "moje-notatki.json");
+    fs.writeFileSync(other, plain);
+    age(other, 30 * 86400000, now);
+    purgePlaintextBackups(dir, now);
+    expect(fs.existsSync(other)).toBe(true);
+  });
+
+  it("brak katalogu kopii to nie błąd", () => {
+    expect(purgePlaintextBackups(path.join(os.tmpdir(), "saldo-nie-istnieje-" + Date.now()))).toMatchObject({ removed: [], reason: "no-dir" });
+  });
+});

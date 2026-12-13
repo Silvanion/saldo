@@ -1,72 +1,8 @@
-import { describe, it, expect, vi } from "vitest";
-import { GoogleAuthError, findBudgetFile, readBudgetFile, updateBudgetFile } from "./googleDrive";
+import { describe, it, expect } from "vitest";
 import { prepareStateForRemoteSave, deriveKeyFromPin, activeKeys, clearActiveKeys } from "./services/crypto";
 import { AppState, Profile } from "./types";
 
-describe("KROK 7 — OAuth Token Separation, Drive Errors & Data Protection", () => {
-  it("GoogleAuthError correctly formats status 401 and 403", () => {
-    const err401 = new GoogleAuthError("Expired token", 401);
-    expect(err401.status).toBe(401);
-    expect(err401.name).toBe("GoogleAuthError");
-    expect(err401.message).toBe("Expired token");
-
-    const err403 = new GoogleAuthError("Forbidden scope", 403);
-    expect(err403.status).toBe(403);
-  });
-
-  it("Drive API handles 401/403 with GoogleAuthError and 404 with FILE_NOT_FOUND", async () => {
-    const mockFetch = vi.fn();
-    globalThis.fetch = mockFetch;
-
-    // 401 scenario
-    mockFetch.mockResolvedValueOnce({
-      ok: false,
-      status: 401,
-      text: async () => "Unauthorized"
-    });
-
-    await expect(findBudgetFile("invalid-drive-token")).rejects.toThrow(GoogleAuthError);
-
-    // 404 scenario
-    mockFetch.mockResolvedValueOnce({
-      ok: false,
-      status: 404,
-      text: async () => "File Not Found"
-    });
-
-    await expect(readBudgetFile("valid-token", "non-existent-id")).rejects.toThrow("FILE_NOT_FOUND");
-  });
-
-  it("OAuth Token Separation — Drive operations send driveToken, not calendarToken or auth token", async () => {
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ files: [{ id: "drive-file-1", name: "saldo_budget.json" }] })
-    });
-    globalThis.fetch = mockFetch;
-
-    const driveToken = "drive-access-token-abc";
-    const calendarToken = "calendar-access-token-xyz";
-
-    await findBudgetFile(driveToken);
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining("drive/v3/files"),
-      expect.objectContaining({
-        headers: {
-          Authorization: `Bearer ${driveToken}`
-        }
-      })
-    );
-    expect(mockFetch).not.toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        headers: {
-          Authorization: `Bearer ${calendarToken}`
-        }
-      })
-    );
-  });
-
+describe("Ochrona danych — szyfrowanie profili z PIN-em przed zapisem", () => {
   it("prepareStateForRemoteSave encrypts profiles with PIN and leaves open profiles unchanged", async () => {
     clearActiveKeys();
 

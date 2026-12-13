@@ -8,11 +8,6 @@ import { useBudgetState } from "./useBudgetState";
 import * as localDb from "../services/localDb";
 import { activeKeys, clearActiveKeys, deriveKeyFromPin } from "../services/crypto";
 
-vi.mock("firebase/firestore", async (importOriginal) => {
-  const actual = await importOriginal<any>();
-  return { ...actual, doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn(), onSnapshot: vi.fn(() => vi.fn()) };
-});
-vi.mock("../firebase", () => ({ isFirebaseConfigured: false, db: null, auth: null }));
 
 // Audyt SEC-01: profil chroniony PIN-em nie może trafić na dysk jawnym tekstem,
 // także gdy klucz został usunięty (auto-lock), a odszyfrowane dane są jeszcze w stanie Reacta.
@@ -38,7 +33,7 @@ function mount() {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  function T() { result.current = useBudgetState(null); return null; }
+  function T() { result.current = useBudgetState(); return null; }
   act(() => { root.render(createElement(T)); });
   return result as { current: ReturnType<typeof useBudgetState> };
 }

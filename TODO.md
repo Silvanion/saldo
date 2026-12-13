@@ -1,7 +1,6 @@
 # TODO Lista Rozwoju Saldo v1.7+
 
-> **Zasada:** Aplikacja jest **local-first i w pełni deterministyczna**. Moduły AI/LLM (Ollama, Gemini, OpenAI, Anthropic, BYOK) zostały usunięte 17.11.2026 (`4c46122`, `5a7206c`). Dane zostają na urządzeniu; jedyne opcjonalne połączenia zewnętrzne to:
-> - **Google (Firebase)**: synchronizacja i kalendarz, tylko po świadomym połączeniu konta. Build z `VITE_DISABLE_FIREBASE=true` całkowicie je wyłącza („Wersja w pełni lokalna”, PR #33).
+> **Zasada:** Aplikacja jest **local-first i w pełni deterministyczna**. Moduły AI/LLM (Ollama, Gemini, OpenAI, Anthropic, BYOK) zostały usunięte 17.11.2026 (`4c46122`, `5a7206c`). Dane zostają na urządzeniu; logowanie Google, synchronizacja Firestore, Dysk i Kalendarz Google zostały usunięte (grudzień 2026). Jedyne połączenia zewnętrzne to:
 > - **Kursy NBP** (`api.nbp.pl`): pobierane tylko gdy profil ma pozycje w obcej walucie lub walutę bazową inną niż PLN, cache 24 h (PR #32). Na Androidzie przez natywny HTTP Capacitora (bez zależności od CORS).
 
 ---
@@ -47,12 +46,10 @@
 - [ ] **Conflict Resolution:** Lepszy UI konfliktów (diff viewer, merge options)
 - [ ] **Offline Queue:** Kolejka operacji do Google Drive/Calendar przy braku sieci
 - [ ] **Token Storage:** Bezpieczne przechowywanie refresh tokenów w SecurityVault
-- [ ] **Multi-account:** Wsparcie dla wielu kont Google (osobiste/służbowe)
 
 ### Tryb lokalny — znane problemy
 - [x] Nagłówek pokazywał „Zsynchronizowano”, choć nic nie jest synchronizowane (teraz „Zapisano lokalnie”)
 - [x] UI aktualizował się przed zapisem (natychmiastowe przeładowanie gubiło ostatnią zmianę); kopia w localStorage jest teraz zapisywana synchronicznie, IDB czeka na commit, starszy zapis nie nadpisuje nowszego; web pyta przed zamknięciem karty w trakcie zapisu, Electron czeka z zamknięciem okna (≤5 s), błędy zapisu widoczne dla użytkownika. Nie do zagwarantowania: zabicie procesu przez system
-- [ ] Build z `VITE_DISABLE_FIREBASE=true` nadal emituje (nieładowane) pliki `vendor-firebase`
 - [ ] Ręcznie sprawdzić pobieranie kursów NBP na Androidzie, w webie i w Electronie (CORS `api.nbp.pl` niezweryfikowany poza testami z mockiem)
 
 ### UI/UX Polish (Ogólne Poprawki)

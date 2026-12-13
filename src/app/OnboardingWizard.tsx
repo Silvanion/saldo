@@ -6,6 +6,8 @@ import { DEFAULT_AVATAR_ICON, DEFAULT_AVATAR_COLOR, type AvatarIconId, type Avat
 import { BiometricService, type BiometricPlatformInfo } from "../services/BiometricService";
 import type { SupportedCurrency } from "../types";
 import { backupFileAccept } from "../utils/nativeFileSave";
+import { PROFILE_PIN_MIN } from "../services/pinPolicy";
+import { isVaultMode } from "../services/masterKey";
 
 interface OnboardingWizardProps {
   onComplete: (data: {
@@ -68,6 +70,10 @@ export function OnboardingWizard({ onComplete, onEnterDemo, onImportBackup }: On
     e.preventDefault();
     if (!name.trim()) return;
     if (kind === "shared" && !partnerName.trim()) return;
+    // Na komputerze ze skarbcem urządzenia (SEC-02) dane chroni klucz w sejfie systemu i PIN
+    // odblokowania aplikacji. PIN profilu v1 zostałby i tak zdjęty przy pierwszym odblokowaniu,
+    // więc go nie proponujemy.
+    if (isVaultMode()) { finish(""); return; }
     setStep("pin");
   };
 
@@ -124,10 +130,10 @@ export function OnboardingWizard({ onComplete, onEnterDemo, onImportBackup }: On
     }
   };
 
-  // Kod PIN w onboardingu ma 4 cyfry. Cyfry kierujemy według długości PIN-u, a nie według etapu
-  // na ekranie: etap „Powtórz” pokazuje się 150 ms po 4. cyfrze, a szybko wpisane cyfry z tego okna
-  // trafiały wcześniej do PIN-u (robiąc z niego 5–6 cyfr) i profil nie powstawał.
-  const PIN_LENGTH = 4;
+  // Kod PIN w onboardingu ma 6 cyfr (minimum z polityki PIN). Cyfry kierujemy według długości PIN-u,
+  // a nie według etapu na ekranie: etap „Powtórz” pokazuje się 150 ms po ostatniej cyfrze, a szybko
+  // wpisane cyfry z tego okna trafiały wcześniej do PIN-u (robiąc go za długim) i profil nie powstawał.
+  const PIN_LENGTH = PROFILE_PIN_MIN;
 
   useEffect(() => {
     if (pinStage !== "enter" || pin.length !== PIN_LENGTH) return;
@@ -359,13 +365,13 @@ export function OnboardingWizard({ onComplete, onEnterDemo, onImportBackup }: On
                 </h2>
                 <p className="text-xs text-text-muted">
                   {pinStage === "enter"
-                    ? "Zabezpiecz profil 4-cyfrowym kodem. Możesz to pominąć."
+                    ? `Zabezpiecz profil ${PIN_LENGTH}-cyfrowym kodem. Możesz to pominąć.`
                     : "Wpisz ten sam kod jeszcze raz, aby potwierdzić."}
                 </p>
               </div>
 
               <div className="flex items-center justify-center gap-3" aria-live="polite">
-                {Array.from({ length: 4 }).map((_, i) => (
+                {Array.from({ length: PIN_LENGTH }).map((_, i) => (
                   <div
                     key={i}
                     className={`w-3.5 h-3.5 rounded-full border-2 transition-colors ${

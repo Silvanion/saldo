@@ -28,20 +28,20 @@ export async function startServer(customPort?: number) {
     res.json({ status: "ok" });
   });
 
-  // Use Helmet but configure CSP for Vite development and Firebase Auth
+  // Helmet z CSP tylko dla własnych zasobów (Saldo nie ładuje skryptów ani ramek z zewnątrz)
   app.use(helmet({
     contentSecurityPolicy: process.env.NODE_ENV === "production" ? {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "https://apis.google.com", "https://www.gstatic.com"],
+        scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         fontSrc: ["'self'"],
         connectSrc: getConnectSrc(process.env.IS_ELECTRON === "true"),
-        frameSrc: ["'self'", "https://*.firebaseapp.com"],
-        imgSrc: ["'self'", "data:", "blob:", "https://lh3.googleusercontent.com"],
+        frameSrc: ["'none'"],
+        imgSrc: ["'self'", "data:", "blob:"],
       }
     } : false,
-    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+    crossOriginOpenerPolicy: { policy: "same-origin" },
     crossOriginEmbedderPolicy: false
   }));
 
@@ -99,7 +99,7 @@ export async function startServer(customPort?: number) {
     const distPath = fs.existsSync(path.join(__dirname, "index.html"))
       ? __dirname
       : path.join(process.cwd(), "dist");
-    // Kompresja odpowiedzi (gzip/deflate) dla samodzielnego hostingu — Firebase Hosting robi to sam (PERF-04).
+    // Kompresja odpowiedzi (gzip/deflate) dla samodzielnego hostingu — hosting statyczny zwykle robi to sam (PERF-04).
     app.use(compression());
     app.use(express.static(distPath));
     app.get(/.*/, (req, res) => {

@@ -180,10 +180,10 @@ export function CommandPaletteModal({
       id: "view-settings",
       category: "views",
       title: "Ustawienia i kopie",
-      subtitle: "Konfiguracja profilu, Google Drive i bazy danych",
+      subtitle: "Konfiguracja profilu, kopii zapasowych i bazy danych",
       icon: <Settings className="w-4 h-4 text-brand" />,
       badge: activeView === "settings" ? "Aktywny" : undefined,
-      keywords: ["profil", "dane", "baza", "drive", "kopia", "backup", "opcje"],
+      keywords: ["profil", "dane", "baza", "kopia", "backup", "opcje"],
       onSelect: () => setActiveView("settings")
     },
     {

@@ -16,6 +16,7 @@ import { Profile } from "../../types";
 import { AuthService } from "../../services/authService";
 import { BiometricService } from "../../services/BiometricService";
 import { ModernAvatar } from "../avatar/ModernAvatar";
+import { LEGACY_PIN_MIN, PROFILE_PIN_MIN } from "../../services/pinPolicy";
 
 interface ProfileSelectionScreenProps {
   profiles: Profile[];
@@ -182,13 +183,9 @@ export const ProfileSelectionScreen: React.FC<ProfileSelectionScreenProps> = ({
     if (lockoutSeconds > 0 || isAuthenticating) return;
     if (pinInput.length < 8) {
       const nextPin = pinInput + num;
+      // Bez automatycznej weryfikacji po N cyfrach: PIN ma 4–8 cyfr (nowe co najmniej 6), więc
+      // automat po 4. cyfrze zużywał próbę (i zbliżał blokadę) przy każdym dłuższym PIN-ie.
       setPinInput(nextPin);
-      if (nextPin.length >= 4 && selectedProfile?.pinHash) {
-        // Automatyczna próba weryfikacji jeśli długość osiągnęła typową długość PIN (np. 4)
-        if (nextPin.length === 4) {
-          handlePinSubmit(nextPin);
-        }
-      }
     }
   };
 
@@ -373,7 +370,7 @@ export const ProfileSelectionScreen: React.FC<ProfileSelectionScreenProps> = ({
 
               {/* Wyświetlacz kropek PIN */}
               <div className="flex gap-3 my-6">
-                {[0, 1, 2, 3].map(idx => (
+                {Array.from({ length: Math.max(PROFILE_PIN_MIN, pinInput.length) }, (_, idx) => idx).map(idx => (
                   <div
                     key={idx}
                     className={`w-4 h-4 rounded-full transition-all duration-200 ${
@@ -440,8 +437,8 @@ export const ProfileSelectionScreen: React.FC<ProfileSelectionScreenProps> = ({
                 </button>
               </div>
 
-              {/* Ręczny przycisk zatwierdzenia jeśli PIN ma inną długość */}
-              {pinInput.length >= 4 && (
+              {/* Zatwierdzenie PIN-u (4–8 cyfr; dawne profile mogą mieć 4 cyfry) */}
+              {pinInput.length >= LEGACY_PIN_MIN && (
                 <button
                   onClick={() => handlePinSubmit(pinInput)}
                   disabled={lockoutSeconds > 0 || isAuthenticating}

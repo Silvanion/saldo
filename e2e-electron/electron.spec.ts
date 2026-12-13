@@ -118,7 +118,7 @@ test("start aplikacji nie łączy się z Google Fonts i nie łamie CSP (okno ła
 
 // Trwałość zapisu: zamknięcie aplikacji zaraz po zmianie nie może jej zgubić. Proces główny wstrzymuje
 // zamknięcie okna, aż renderer skończy zapis (szyfrowanie profilu z PIN + zatwierdzenie IndexedDB).
-for (const variant of [{ name: "bez PIN", pin: undefined }, { name: "z PIN (szyfrowanie)", pin: "2468" }] as const) {
+for (const variant of [{ name: "bez PIN", pin: undefined }, { name: "z PIN (szyfrowanie)", pin: "246813" }] as const) {
   test(`zamknięcie aplikacji zaraz po dodaniu transakcji nie gubi jej (${variant.name})`, async () => {
     const first = await launch();
     const txName = `E2E zamknięcie ${variant.pin ? "PIN" : "jawny"}`;

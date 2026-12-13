@@ -18,7 +18,7 @@ Dodatkowo repo posiada osobną dokumentację bezpieczeństwa i prywatności w `S
 
 - [ ] Branch release nie ma lokalnych zmian i `git status` jest czysty.
 - [ ] Release jest oparty co najmniej o commit `3732bf7 fix(theme): improve dark mode contrast system tokens and native control integration`.
-- [ ] Nie ma niezamierzonych zmian w `server.ts`, `firestore.rules`, auth flow ani persistence layer.
+- [ ] Nie ma niezamierzonych zmian w `server.ts`, CSP ani persistence layer.
 - [ ] Jeśli release zawiera zmiany security/privacy, porównano je z zakresem opisanym w `SECURITY_AUTH_PRIVACY.md`.
 
 ### 2. Walidacja automatyczna
@@ -186,10 +186,8 @@ Zbuduj instalator lokalnie (`npm run build:desktop`) i sprawdź **na zainstalowa
 - [ ] Profil z PIN-em: zablokuj ekran / odczekaj auto-lock → po powrocie wymagany PIN, a dane widoczne dopiero po odblokowaniu; po restarcie aplikacji dane są poprawne.
 
 **Web (po wdrożeniu hostingu)**
-- [ ] **Logowanie Google (popup Firebase)** działa przy `script-src` bez `'unsafe-inline'` — to jedyna część CSP, której nie zweryfikowano automatycznie.
 - [ ] Kursy walut (NBP) i czcionki ładują się, w konsoli brak naruszeń CSP.
 - [ ] Klucz API w przeglądarce znika po zamknięciu karty (komunikat w Ustawieniach AI zgodny).
 
-**Chmura**
-- [ ] Wdrożone reguły Firestore (`firebase deploy --only firestore:rules`); próba zapisu do `bug_reports` zwraca `permission-denied`.
+**GitHub**
 - [ ] W repozytorium włączone „Private vulnerability reporting” (link w `SECURITY.md` i szablonach zgłoszeń działa).

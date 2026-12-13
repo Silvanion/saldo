@@ -150,17 +150,6 @@ function isAppUrl(url, port) {
   }
 }
 
-function isAuthPopupUrl(url) {
-  try {
-    const u = new URL(url);
-    if (u.protocol !== 'https:') return false;
-    if (u.hostname.endsWith('.firebaseapp.com') && u.pathname.startsWith('/__/auth/')) return true;
-    return u.hostname === 'accounts.google.com' && u.pathname.startsWith('/o/oauth2');
-  } catch {
-    return false;
-  }
-}
-
 function triggerAddExpense() {
   if (mainWindow) {
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -404,6 +393,18 @@ ipcMain.handle('auto-backup-write-premigration', (event, json) => {
     return { ok: true, skipped: result.skipped };
   } catch (err) {
     log.warn('[AutoBackup] Kopia przed migracją nie powiodła się:', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('auto-backup-purge-plaintext', (event) => {
+  if (!isMainWindowSender(event)) return { ok: false, error: 'Niedozwolony nadawca.' };
+  try {
+    const result = autoBackup.purgePlaintextBackups(autoBackupDir());
+    if (result.removed.length > 0) log.info('[AutoBackup] Usunięto jawne kopie:', result.removed.join(', '));
+    return { ok: true, ...result };
+  } catch (err) {
+    log.warn('[AutoBackup] Sprzątanie jawnych kopii nie powiodło się:', err.message);
     return { ok: false, error: err.message };
   }
 });
@@ -888,14 +889,6 @@ async function createWindow(port) {
 
   // Handle external links securely
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    // Pozwól na otwieranie pop-upów dla mechanizmu autoryzacji Google/Firebase.
-    // Sprawdzamy sparsowany host, nie podciąg adresu — "includes()" przepuszczał
-    // np. https://evil.example/?firebaseapp.com/__/auth, a okno potomne dziedziczy
-    // preload z pełnym electronAPI.
-    if (isAuthPopupUrl(url)) {
-      return { action: 'allow' };
-    }
-
     if (url.startsWith('http:') || url.startsWith('https:')) {
       if (!isAppUrl(url, port)) {
         shell.openExternal(url);
@@ -903,9 +896,9 @@ async function createWindow(port) {
       }
       return { action: 'allow' };
     }
-    // Firebase otwiera popup najpierw jako about:blank; inne schematy (file:,
-    // javascript:, data:) nie mają powodu otwierać okna z dostępem do preloadu.
-    return { action: url === 'about:blank' ? 'allow' : 'deny' };
+    // Saldo nie otwiera własnych okien pop-up (logowanie Google usunięte); about:blank, file:,
+    // javascript:, data: nie mają powodu otwierać okna z dostępem do preloadu.
+    return { action: 'deny' };
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {

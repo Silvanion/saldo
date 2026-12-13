@@ -3,20 +3,19 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 
-// Tryb w pełni lokalny: bez AI, bez Firebase, bez żadnej sieci poza własnym serwerem aplikacji.
+// Tryb w pełni lokalny: bez AI, bez chmury, bez żadnej sieci poza własnym serwerem aplikacji.
 // Testy przechodzą prawdziwą ścieżkę „Rozpocznij” (nie tryb demo, którego używają pozostałe e2e)
-// i pilnują, że aplikacja nie wysyła ani jednego żądania poza localhost ani nie dociąga paczki Firebase.
+// i pilnują, że aplikacja nie wysyła ani jednego żądania poza localhost.
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
-type Guard = { external: string[]; firebaseChunks: string[]; pageErrors: string[] };
+type Guard = { external: string[]; pageErrors: string[] };
 
 async function installNetworkGuard(context: BrowserContext, page: Page): Promise<Guard> {
-  const guard: Guard = { external: [], firebaseChunks: [], pageErrors: [] };
+  const guard: Guard = { external: [], pageErrors: [] };
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.protocol === "data:" || url.protocol === "blob:" || LOCAL_HOSTS.has(url.hostname)) {
-      if (/vendor-firebase/.test(url.pathname)) guard.firebaseChunks.push(url.pathname);
       return route.continue();
     }
     guard.external.push(`${route.request().method()} ${url.origin}${url.pathname}`);
@@ -79,10 +78,8 @@ test.beforeEach(async ({ context, page }) => {
   guard = await installNetworkGuard(context, page);
 });
 
-test.afterEach(async ({}, testInfo) => {
-  if (testInfo.annotations.some((a) => a.type === "allows-firebase-chunk")) return;
+test.afterEach(async () => {
   expect(guard.external, "żądania poza localhost w trybie lokalnym").toEqual([]);
-  expect(guard.firebaseChunks, "paczka Firebase nie powinna się ładować bez logowania").toEqual([]);
   expect(guard.pageErrors, "nieobsłużone wyjątki na stronie").toEqual([]);
 });
 
@@ -135,7 +132,7 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
   });
 
   test("profil z PIN z onboardingu: dane na dysku są zaszyfrowane, po przeładowaniu wymagany PIN", async ({ page }) => {
-    await onboardLocal(page, "PIN E2E", { pin: "1357" });
+    await onboardLocal(page, "PIN E2E", { pin: "135792" });
     await addTransaction(page, "E2E tajna transakcja", "77");
 
     const stored = await readStoredState(page);
@@ -157,7 +154,7 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
 
     await page.reload();
     await expect(page.locator("#unlock-modal")).toBeVisible({ timeout: 15_000 });
-    await page.locator("#input-unlock-pin").fill("1357");
+    await page.locator("#input-unlock-pin").fill("135792");
     await page.locator("#btn-unlock-submit").click();
     await expect(page.locator("#unlock-modal")).not.toBeVisible();
     await page.locator("#nav-transactions").click();
@@ -244,7 +241,7 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
   test("reset danych działa bez serwera /api (Android, hosting statyczny, PWA offline)", async ({ page }) => {
     await onboardLocal(page, "Reset E2E");
     await addTransaction(page, "E2E do usunięcia", "5");
-    // Hosting statyczny (Firebase Hosting, Capacitor) nie ma endpointu /api: reset nie może go wołać.
+    // Hosting statyczny i Capacitor nie mają endpointu /api: reset nie może go wołać.
     const apiCalls: string[] = [];
     await page.route("**/api/**", (route) => { apiCalls.push(route.request().url()); return route.fulfill({ status: 404, body: "Not Found" }); });
     await page.locator("#nav-settings").click();
@@ -307,30 +304,33 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
     await fresh.close();
   });
 
+  test("przypomnienie o płatności pobiera plik .ics bez konta i bez sieci", async ({ page }) => {
+    await onboardLocal(page, "Kalendarz E2E");
+    await page.locator("#nav-payments").click();
+    await page.locator("#btn-add-payment").click();
+    await page.locator("#input-payment-name").fill("E2E czynsz");
+    await page.locator("#input-payment-amount").fill("1500");
+    await page.locator("#btn-payment-submit").click();
+    await page.locator('[id^="btn-calendar-reminder-"]').first().click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.locator("#btn-confirm-calendar").click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^saldo-przypomnienie-.*\.ics$/);
+    const ics = fs.readFileSync(await download.path(), "utf8");
+    expect(ics).toContain("BEGIN:VEVENT");
+    expect(ics).toMatch(/SUMMARY:.*E2E czynsz/);
+  });
+
   test("szybkie wpisanie PIN w onboardingu nie gubi cyfr", async ({ page }) => {
     await page.goto("/");
     await page.locator("#btn-onboarding-start").click();
     await page.locator("#input-onboarding-name").fill("Szybki PIN E2E");
     await page.locator("#btn-onboarding-profile-next").click();
     await expect(page.locator("#btn-onboarding-skip-pin")).toBeVisible();
-    // Osiem stuknięć jedno po drugim, bez czekania na ekran „Powtórz kod PIN” (pojawia się 150 ms po 4. cyfrze).
+    // Dwanaście stuknięć jedno po drugim, bez czekania na ekran „Powtórz kod PIN” (pojawia się 150 ms po 6. cyfrze).
     const wizard = page.locator("#onboarding-wizard");
-    for (const digit of "13571357") await wizard.getByRole("button", { name: digit, exact: true }).click();
+    for (const digit of "135792135792") await wizard.getByRole("button", { name: digit, exact: true }).click();
     await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 5_000 });
-  });
-
-  test("„Połącz z Google” bez internetu pokazuje komunikat o braku sieci, a nie o kluczu API", async ({ page, context }) => {
-    test.info().annotations.push({ type: "allows-firebase-chunk", description: "test celowo próbuje logowania" });
-    test.skip(process.env.VITE_DISABLE_FIREBASE === "true", "Build bez Firebase nie ma przycisku logowania Google.");
-    await onboardLocal(page, "Google offline E2E");
-    await page.locator("#nav-settings").click();
-    await page.locator("#btn-settings-tab-cloud").click();
-    await context.setOffline(true);
-    await page.locator("#btn-google-drive-connect").click();
-    await expect(page.getByText(/Błąd autoryzacji z usługą Google/)).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText(/Brak połączenia z internetem/)).toBeVisible();
-    await expect(page.getByText(/VITE_FIREBASE_API_KEY/)).toHaveCount(0);
-    await context.setOffline(false);
   });
 });
 

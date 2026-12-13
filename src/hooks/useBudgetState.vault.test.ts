@@ -11,11 +11,6 @@ import { setVaultMode } from "../services/masterKey";
 import { prepareStateForRemoteSave } from "../services/crypto";
 import type { DeviceKeyStore } from "../services/deviceKey";
 
-vi.mock("firebase/firestore", async (importOriginal) => {
-  const actual = await importOriginal<any>();
-  return { ...actual, doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn(), onSnapshot: vi.fn(() => vi.fn()) };
-});
-vi.mock("../firebase", () => ({ isFirebaseConfigured: false, db: null, auth: null }));
 
 const SECRET = "TAJNY-ZAKUP-SKARBIEC";
 
@@ -45,7 +40,7 @@ function mount() {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  function T() { result.current = useBudgetState(null); return null; }
+  function T() { result.current = useBudgetState(); return null; }
   act(() => { root.render(createElement(T)); });
   return { result: result as { current: ReturnType<typeof useBudgetState> }, unmount: () => act(() => root.unmount()) };
 }

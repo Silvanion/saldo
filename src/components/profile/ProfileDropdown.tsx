@@ -6,7 +6,6 @@ import {
   FileSpreadsheet,
   Database,
   ShieldCheck,
-  LogOut,
   ChevronDown
 } from "lucide-react";
 import { Profile } from "../../types";
@@ -22,8 +21,6 @@ export interface ProfileDropdownProps {
   isDemoMode: boolean;
   onToggleDemoMode: () => void;
   onOpenSecurityInfo: () => void;
-  googleUser: any | null;
-  onLogoutGoogle: () => void;
   triggerId?: string;
 }
 
@@ -41,8 +38,6 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
   isDemoMode,
   onToggleDemoMode,
   onOpenSecurityInfo,
-  googleUser,
-  onLogoutGoogle,
   triggerId = "btn-top-user-menu"
 }) => {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -247,23 +242,6 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
                     </button>
                   </div>
 
-                  {googleUser && (
-                    <div className="border-t border-border/50 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onLogoutGoogle();
-                        }}
-                        role="menuitem"
-                        className="flex items-center gap-2.5 w-full px-4 py-2 text-xs font-medium text-danger hover:bg-danger-subtle transition-colors cursor-pointer focus-visible:ring-1 focus-visible:ring-focus-ring text-left"
-                        id="btn-header-logout"
-                      >
-                        <LogOut className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                        <span>Wyloguj z konta Google</span>
-                      </button>
-                    </div>
-                  )}
                 </motion.div>
               </div>
             )}
