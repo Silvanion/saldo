@@ -7,6 +7,15 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+### Usunięte
+- **Logowanie Google i e-mail, synchronizacja z Firestore i kopia na Dysku Google.** Saldo nie ma już konta ani chmury: dane są tylko na urządzeniu, a na inne urządzenie przenosi się je eksportem pliku. Plik `saldo_budget.json` z Dysku Google wczytasz zwykłym importem JSON. Usunięte też: SDK `firebase`, `firestore.rules`, `firebase.json` (hosting), testy reguł i krok CI z emulatorem Firestore.
+- **Kalendarz Google:** przypomnienie o płatności pobiera teraz plik `.ics`, który otworzy każdy kalendarz (Apple, Outlook, Google, Thunderbird, Android), bez konta i bez internetu.
+
+### Bezpieczeństwo
+- Przy starcie aplikacja usuwa pozostałości po starszych wersjach: sesję logowania Firebase (z tokenem odświeżania) w `localStorage`, `sessionStorage` i IndexedDB oraz znaczniki synchronizacji.
+- CSP: `connect-src` bez hostów Google/Firebase (web: tylko `'self'` i `api.nbp.pl`), `script-src 'self'`, `frame-src 'none'`, `img-src` bez `googleusercontent.com`, `Cross-Origin-Opener-Policy: same-origin`.
+- Aplikacja desktopowa nie otwiera już żadnych okien pop-up (wcześniej dopuszczała okna logowania Google i `about:blank`).
+
 ## [v1.7.0] - Grudzień 2026
 Pierwsze wydanie bez modułów AI. **Android:** APK 1.7.0 jest podpisany nowym kluczem wydania, więc nie zainstaluje się jako aktualizacja 1.6.7 (patrz „Bezpieczeństwo” i docs/ANDROID_RELEASE.md).
 

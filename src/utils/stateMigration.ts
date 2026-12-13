@@ -84,40 +84,6 @@ function findTargetProfile(
   return null;
 }
 
-// Klucze najwyższego poziomu AppState dopuszczone do zapisu w chmurze.
-// UWAGA: każda zmiana tej listy wymaga aktualizacji hasOnly([...]) w firestore.rules,
-// inaczej Firestore odrzuci CAŁY zapis błędem permission-denied.
-export const SYNCABLE_STATE_KEYS = [
-  "profiles",
-  "schemaVersion",
-  "updatedAt",
-  "activeProfileId",
-  "driveFileId",
-  "recurringRules",
-  "transactionRules",
-  "smartRules",
-  "debts",
-  "debtPayoffScenarios",
-  "aiMode",
-  "localAiEndpoint",
-  "localAiModel",
-  "autoLockMinutes",
-  "lastModifiedBy"
-] as const;
-
-/**
- * Zwraca payload zawierający wyłącznie klucze dozwolone przez firestore.rules.
- * Chroni synchronizację przed nieznanymi polami (np. z zaimportowanej kopii JSON).
- */
-export function pickSyncableState(state: AppState): Partial<AppState> {
-  const source = state as unknown as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const key of SYNCABLE_STATE_KEYS) {
-    if (source[key] !== undefined) out[key] = source[key];
-  }
-  return out as Partial<AppState>;
-}
-
 /**
  * Świeży stan początkowy z jednym pustym profilem.
  */

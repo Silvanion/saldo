@@ -9,25 +9,7 @@ import { act, createElement } from "react";
 import { createRoot, Root } from "react-dom/client";
 import * as localDb from "../services/localDb";
 import { LOCAL_STORAGE_KEY_V2 } from "../services/localDb";
-import { setDoc } from "firebase/firestore";
 import * as cryptoModule from "../services/crypto";
-
-vi.mock("firebase/firestore", async (importOriginal) => {
-  const actual = await importOriginal<any>();
-  return {
-    ...actual,
-    doc: vi.fn(() => "mocked-doc-ref"),
-    getDoc: vi.fn(),
-    setDoc: vi.fn(),
-    onSnapshot: vi.fn(() => vi.fn())
-  };
-});
-
-vi.mock("../firebase", () => ({
-  isFirebaseConfigured: false,
-  db: null,
-  auth: null
-}));
 
 // Polyfill localStorage for node environment
 const localStorageMock = (() => {
@@ -387,7 +369,7 @@ describe("useBudgetState hydration race condition protection", () => {
   function renderBudgetHook() {
     const result: { current: ReturnType<typeof useBudgetState> | null } = { current: null };
     function TestComponent() {
-      result.current = useBudgetState(null);
+      result.current = useBudgetState();
       return null;
     }
     act(() => {
@@ -550,136 +532,7 @@ describe("useBudgetState hydration race condition protection", () => {
   });
 });
 
-describe("saveState — Firestore size limit handling", () => {
-  let container: HTMLDivElement;
-  let root: Root;
-
-  beforeEach(() => {
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-    localStorage.clear();
-    vi.restoreAllMocks();
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    act(() => {
-      root.unmount();
-    });
-    container.remove();
-  });
-
-  function renderBudgetHookWithUser() {
-    const result: { current: ReturnType<typeof useBudgetState> | null } = { current: null };
-    function TestComponent() {
-      result.current = useBudgetState({ uid: "user123", email: "test@example.com" } as any);
-      return null;
-    }
-    act(() => {
-      root.render(createElement(TestComponent));
-    });
-    return result as { current: ReturnType<typeof useBudgetState> };
-  }
-
-  it("payload >= FIRESTORE_DOC_HARD_LIMIT_BYTES -> blocks setDoc", async () => {
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
-    const mockedSetDoc = vi.mocked(setDoc);
-    mockedSetDoc.mockClear();
-
-    const hookRef = renderBudgetHookWithUser();
-
-    const hugeState = {
-      profiles: [{
-        id: "p1", name: "Huge Profile", kind: "personal",
-        transactions: [{ id: "t1", name: "x".repeat(cryptoModule.FIRESTORE_DOC_HARD_LIMIT_BYTES + 100), amount: 10, type: "expense", category: "Test", account: "Test", isoDate: "2026-01-01",
-            currency: "PLN"
-        }],
-        payments: [], goals: [], investments: [], currency: "PLN", budgets: {}
-      }]
-    };
-
-    await act(async () => {
-      await hookRef.current!.saveState(hugeState as any);
-      await vi.advanceTimersByTimeAsync(600);
-    });
-
-    expect(mockedSetDoc).not.toHaveBeenCalled();
-    expect(hookRef.current!.apiError).toContain("zbyt duże");
-  });
-
-  it("payload >= FIRESTORE_DOC_WARNING_BYTES ale < HARD_LIMIT -> allows setDoc but warns", async () => {
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
-    const mockedSetDoc = vi.mocked(setDoc);
-    mockedSetDoc.mockClear();
-
-    const hookRef = renderBudgetHookWithUser();
-
-    const warningState = {
-      profiles: [{
-        id: "p1", name: "Warning Profile", kind: "personal",
-        transactions: [{ id: "t1", name: "x".repeat(cryptoModule.FIRESTORE_DOC_WARNING_BYTES + 100), amount: 10, type: "expense", category: "Test", account: "Test", isoDate: "2026-01-01",
-            currency: "PLN"
-        }],
-        payments: [], goals: [], investments: [], currency: "PLN", budgets: {}
-      }]
-    };
-
-    await act(async () => {
-      await hookRef.current!.saveState(warningState as any);
-      await vi.advanceTimersByTimeAsync(600);
-    });
-
-    expect(mockedSetDoc).toHaveBeenCalled();
-    expect(hookRef.current!.apiError).toContain("zbliżają się do limitu");
-  });
-
-  it("setDoc rzuca błąd zawierający 'too large'", async () => {
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
-    const mockedSetDoc = vi.mocked(setDoc);
-    mockedSetDoc.mockClear();
-    mockedSetDoc.mockRejectedValueOnce(new Error("document is too large 1 mib"));
-
-    const hookRef = renderBudgetHookWithUser();
-
-    const normalState = {
-      profiles: [{ id: "p1", name: "Normal", kind: "personal", transactions: [], payments: [], goals: [], investments: [], currency: "PLN", budgets: {} }]
-    };
-
-    await act(async () => {
-      await hookRef.current!.saveState(normalState as any);
-      await vi.advanceTimersByTimeAsync(600);
-    });
-
-    expect(mockedSetDoc).toHaveBeenCalled();
-    expect(hookRef.current!.apiError).toContain("przekroczył limit rozmiaru");
-  });
-
-  it("setDoc rzuca generyczny błąd sieciowy", async () => {
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
-    const mockedSetDoc = vi.mocked(setDoc);
-    mockedSetDoc.mockClear();
-    mockedSetDoc.mockRejectedValueOnce(new Error("permission-denied"));
-
-    const hookRef = renderBudgetHookWithUser();
-
-    const normalState = {
-      profiles: [{ id: "p1", name: "Normal", kind: "personal", transactions: [], payments: [], goals: [], investments: [], currency: "PLN", budgets: {} }]
-    };
-
-    await act(async () => {
-      await hookRef.current!.saveState(normalState as any);
-      await vi.advanceTimersByTimeAsync(600);
-    });
-
-    expect(mockedSetDoc).toHaveBeenCalled();
-    expect(hookRef.current!.apiError).toContain("Błąd synchronizacji z chmurą");
-  });
-});
-
-
-describe("saveState — payload chmurowy i zablokowany profil", () => {
+describe("saveState — zablokowany profil", () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -701,10 +554,10 @@ describe("saveState — payload chmurowy i zablokowany profil", () => {
     container.remove();
   });
 
-  function renderBudgetHookWithUser() {
+  function renderBudgetHook() {
     const result: { current: ReturnType<typeof useBudgetState> | null } = { current: null };
     function TestComponent() {
-      result.current = useBudgetState({ uid: "user123", email: "test@example.com" } as any);
+      result.current = useBudgetState();
       return null;
     }
     act(() => {
@@ -718,39 +571,10 @@ describe("saveState — payload chmurowy i zablokowany profil", () => {
     goals: [], investments: [], currency: "PLN", budgets: {}
   };
 
-  it("do chmury trafiają tylko klucze z whitelisty (autoLockMinutes tak, śmieci nie)", async () => {
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
-    const mockedSetDoc = vi.mocked(setDoc);
-    mockedSetDoc.mockClear();
-    mockedSetDoc.mockResolvedValueOnce(undefined as any);
-
-    const hookRef = renderBudgetHookWithUser();
-
-    await act(async () => {
-      await hookRef.current!.saveState({
-        profiles: [plainProfile],
-        autoLockMinutes: 15,
-        polePodrzucone: "z importu"
-      } as any);
-      await vi.advanceTimersByTimeAsync(600);
-    });
-
-    expect(mockedSetDoc).toHaveBeenCalled();
-    const uploaded = mockedSetDoc.mock.calls[0][1] as Record<string, unknown>;
-
-    // Regresja: autoLockMinutes był poza hasOnly([...]) i zabijał synchronizację.
-    expect(uploaded.autoLockMinutes).toBe(15);
-    expect(uploaded).not.toHaveProperty("polePodrzucone");
-    expect(hookRef.current!.apiError).toBeNull();
-  });
-
-  it("zablokowany profil z PIN: brak jawnego zapisu na dysk (SEC-01), edycja zostaje w pamięci, chmura pomijana, użytkownik dostaje komunikat", async () => {
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
-    const mockedSetDoc = vi.mocked(setDoc);
-    mockedSetDoc.mockClear();
+  it("zablokowany profil z PIN: brak jawnego zapisu na dysk (SEC-01), edycja zostaje w pamięci, użytkownik dostaje komunikat", async () => {
     const localSaveSpy = vi.spyOn(localDb, "saveState").mockResolvedValue(undefined);
 
-    const hookRef = renderBudgetHookWithUser();
+    const hookRef = renderBudgetHook();
 
     const lockedState = {
       profiles: [{
@@ -773,8 +597,6 @@ describe("saveState — payload chmurowy i zablokowany profil", () => {
     expect(localSaveSpy).not.toHaveBeenCalled();
     // ...ale edycja nie wyparowuje — zostaje w stanie i zapisze się zaszyfrowana po odblokowaniu.
     expect(hookRef.current!.state.profiles[0].debts?.[0].institution).toBe("PKO BP");
-    // ...ale nie może wyjść jawnym tekstem do chmury.
-    expect(mockedSetDoc).not.toHaveBeenCalled();
     expect(hookRef.current!.apiError).toContain("Odblokuj profil");
   });
 });

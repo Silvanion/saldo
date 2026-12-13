@@ -9,23 +9,21 @@ import { Payment } from "../types";
 import { Calendar, Clock, Bell, AlertCircle, Check, Loader2, X } from "lucide-react";
 import { validateCalendarEventInput } from "../services/calendarValidation";
 import { formatMoney } from "../utils/format";
+import { shareOrDownloadBlob } from "../utils/csv";
+import { buildIcsEvent, icsFileName } from "../services/icsExport";
 
 interface CalendarReminderModalProps {
   isOpen: boolean;
   onClose: () => void;
   payment: Payment | null;
-  calendarToken: string | null;
-  onConnectCalendar?: () => void;
-  onCalendarAuthInvalid?: () => void;
+  onSaved?: (message: string) => void;
 }
 
 export function CalendarReminderModal({
   isOpen,
   onClose,
   payment,
-  calendarToken,
-  onConnectCalendar,
-  onCalendarAuthInvalid
+  onSaved
 }: CalendarReminderModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   useScrollLock(isOpen);
@@ -44,14 +42,6 @@ export function CalendarReminderModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [calendarScopeMissing, setCalendarScopeMissing] = useState(false);
-
-  // When calendarToken becomes available, clear calendarScopeMissing so the user sees the form with preserved fields
-  useEffect(() => {
-    if (calendarToken) {
-      setCalendarScopeMissing(false);
-    }
-  }, [calendarToken]);
 
   // Fetch suggestions when an existing payment is provided
   useEffect(() => {
@@ -68,7 +58,6 @@ export function CalendarReminderModal({
       setReminders([1440, 120]);
       setErrorMsg(null);
       setSuccessMsg(null);
-      setCalendarScopeMissing(false);
     }
   }, [isOpen, payment]);
 
@@ -88,23 +77,7 @@ export function CalendarReminderModal({
     setReminders(draft.reminders);
   };
 
-  const calculateEndTime = (timeStr: string): string => {
-    try {
-      const [h, m] = timeStr.split(":").map(Number);
-      const endH = (h + 1) % 24;
-      return `${String(endH).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-    } catch (e) {
-      return "11:00";
-    }
-  };
-
   const handleSubmitToCalendar = async () => {
-    if (!calendarToken) {
-      setErrorMsg("Połącz konto Google z Kalendarzem, aby kontynuować.");
-      setCalendarScopeMissing(true);
-      return;
-    }
-
     const validation = validateCalendarEventInput({
       summary,
       description,
@@ -123,65 +96,31 @@ export function CalendarReminderModal({
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const event: any = {
-      summary: summary.trim(),
-      description: description.trim(),
-      reminders: {
-        useDefault: false,
-        overrides: reminders.map((min) => ({ method: "popup", minutes: min }))
-      }
-    };
-
-    if (isAllDay) {
-      event.start = { date: eventDate };
-      const nextDay = new Date(eventDate);
-      nextDay.setDate(nextDay.getDate() + 1);
-      event.end = { date: nextDay.toISOString().split("T")[0] };
-    } else {
-      const startTime = `${eventDate}T${eventTime}:00`;
-      const endTime = `${eventDate}T${calculateEndTime(eventTime)}:00`;
-      event.start = {
-        dateTime: startTime,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
-      };
-      event.end = {
-        dateTime: endTime,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
-      };
-    }
-
-    if (recurrence === "monthly") {
-      event.recurrence = ["RRULE:FREQ=MONTHLY"];
-    } else if (recurrence === "yearly") {
-      event.recurrence = ["RRULE:FREQ=YEARLY"];
-    }
-
     try {
-      const response = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${calendarToken}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(event)
+      const ics = buildIcsEvent({
+        summary,
+        description,
+        date: eventDate,
+        time: eventTime,
+        isAllDay,
+        recurrence: recurrence === "monthly" || recurrence === "yearly" ? recurrence : "none",
+        reminders,
+        uid: payment.id
       });
-
-      if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          setCalendarScopeMissing(true);
-          if (onCalendarAuthInvalid) onCalendarAuthInvalid();
-          throw new Error("Brak dostępu do Kalendarza Google (401/403). Kliknij 'Połącz kalendarz', aby odnowić dostęp.");
-        }
-        throw new Error(`Nie udało się zapisać w kalendarzu. Kod błędu: ${response.status}`);
-      }
-
-      setSuccessMsg("Dodano do Kalendarza Google! 🎉");
+      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+      const result = await shareOrDownloadBlob(blob, icsFileName(summary, eventDate), summary.trim());
+      if (result.cancelled) return;
+      const message = result.savedTo
+        ? `Zapisano plik kalendarza: ${result.savedTo}. Otwórz go, aby dodać wydarzenie.`
+        : "Plik kalendarza gotowy. Otwórz go, aby dodać wydarzenie do swojego kalendarza.";
+      setSuccessMsg(message);
+      onSaved?.(message);
       setTimeout(() => {
         onClose();
       }, 1500);
     } catch (err) {
-      console.error("Calendar insert error:", err);
-      setErrorMsg(err instanceof Error ? err.message : "Wystąpił nieoczekiwany błąd.");
+      console.error("Calendar file error:", err);
+      setErrorMsg(err instanceof Error ? err.message : "Nie udało się przygotować pliku kalendarza.");
     } finally {
       setIsSubmitting(false);
     }
@@ -250,33 +189,6 @@ export function CalendarReminderModal({
 
         {/* Content */}
         <div className="flex-1 min-w-0 p-6 overflow-y-auto custom-scrollbar bg-surface/50 space-y-6">
-          {!calendarToken || calendarScopeMissing ? (
-            <div className="bg-warning-subtle border border-warning/20 rounded-2xl p-5 flex flex-col items-center justify-center text-center space-y-4">
-              <div className="w-12 h-12 rounded-full bg-surface text-warning flex items-center justify-center mb-1 border border-border">
-                <Calendar className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-warning mb-1">Połącz kalendarz</h3>
-                <p className="text-xs text-warning max-w-xs leading-relaxed">
-                  Aby zaplanować wydarzenie, połącz swoje konto Google i zezwól na dostęp do kalendarza.
-                </p>
-              </div>
-              {errorMsg && (
-                <div className="p-3 bg-danger-subtle border border-danger/20 rounded-xl text-danger text-xs flex gap-2 text-left">
-                  <AlertCircle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={onConnectCalendar}
-                className="bg-brand border border-brand text-text-inverse px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm hover:bg-brand-hover transition cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
-                id="btn-connect-calendar"
-              >
-                Połącz kalendarz
-              </button>
-            </div>
-          ) : (
             <div className="space-y-6">
               
               {(
@@ -424,11 +336,10 @@ export function CalendarReminderModal({
                 </div>
               )}
             </div>
-          )}
         </div>
 
         {/* Bottom Actions - extracted to footer */}
-        {(calendarToken && !calendarScopeMissing) && (
+        {(
           <div className="shrink-0 flex items-center gap-3 p-6 pt-4 border-t border-border bg-bg-base/95 backdrop-blur-2xl rounded-b-3xl">
             <button
               type="button"
@@ -440,7 +351,7 @@ export function CalendarReminderModal({
             </button>
             <button
               type="button"
-              disabled={isSubmitting || !calendarToken}
+              disabled={isSubmitting}
               onClick={handleSubmitToCalendar}
               className="flex-2 rounded-xl bg-brand border border-brand hover:bg-brand-hover py-3 text-xs font-bold text-text-inverse shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring"
               id="btn-confirm-calendar"
@@ -448,12 +359,12 @@ export function CalendarReminderModal({
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                  <span className="truncate">Zapisywanie...</span>
+                  <span className="truncate">Przygotowywanie...</span>
                 </>
               ) : (
                 <>
                   <Calendar className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Zapisz w Kalendarzu Google</span>
+                  <span className="truncate">Pobierz plik do kalendarza (.ics)</span>
                 </>
               )}
             </button>

@@ -2,8 +2,8 @@
  * Bramka skarbca urządzenia (SEC-02, etap B, tylko aplikacja desktopowa, za flagą VITE_DEVICE_VAULT).
  *
  * Renderuje aplikację dopiero, gdy klucz danych (DEK) jest w pamięci, więc useBudgetState startuje już
- * w trybie skarbca. Bez flagi, bez sejfu systemu albo przy aktywnej synchronizacji z chmurą przepuszcza
- * aplikację bez zmian (dotychczasowy tryb PIN v1).
+ * w trybie skarbca. Bez flagi albo bez sejfu systemu przepuszcza aplikację bez zmian (dotychczasowy
+ * tryb PIN v1).
  */
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DEVICE_VAULT_ENABLED, getDeviceKeyStore, type DeviceKeyStore } from "../../services/deviceKey";
@@ -27,15 +27,6 @@ type Phase =
   | { kind: "recover"; deviceAvailable: boolean }
   | { kind: "open" }
   | { kind: "error"; message: string };
-
-/** Konto z synchronizacją (Firebase lub Dysk Google) — ten etap jej nie obsługuje. */
-function cloudSyncConfigured(): boolean {
-  try {
-    return localStorage.getItem("saldo.googleConnected") === "true" || localStorage.getItem("saldo-drive-autosync-enabled") === "true";
-  } catch {
-    return false;
-  }
-}
 
 export interface DeviceVaultGateProps {
   children: React.ReactNode;
@@ -96,7 +87,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       if (cancelled) return;
       if (!exists) {
         const skipped = (() => { try { return sessionStorage.getItem(SKIP_KEY) === "1"; } catch { return false; } })();
-        setPhase({ kind: status.available && !cloudSyncConfigured() && !skipped ? "setup" : "pass" });
+        setPhase({ kind: status.available && !skipped ? "setup" : "pass" });
         return;
       }
       if (!status.available || !status.enrolled) { setPhase({ kind: "recover", deviceAvailable: status.available }); return; }
@@ -151,7 +142,6 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
         na inny komputer nic nie da. Dostaniesz też klucz odzyskiwania: bez niego po reinstalacji systemu lub
         zmianie komputera danych nie da się odczytać.
       </p>
-      <p className="text-sm text-text-muted">Synchronizacja z chmurą będzie na razie wyłączona.</p>
       <label className="block text-xs font-medium text-text-muted">PIN do odblokowania (opcjonalny, 4–12 cyfr)
         <input className={input} type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
       </label>

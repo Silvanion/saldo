@@ -73,13 +73,6 @@ describe("DeviceVaultGate", () => {
     expect(isVaultMode()).toBe(false);
   });
 
-  it("konto z synchronizacją w chmurze: nie proponuje szyfrowania", async () => {
-    localStorage.setItem("saldo.googleConnected", "true");
-    render(<DeviceVaultGate enabledOverride storeOverride={fakeStore()}><App /></DeviceVaultGate>);
-    await screen.findByText("APLIKACJA");
-    expect(isVaultMode()).toBe(false);
-  });
-
   it("konfiguracja: klucz odzyskiwania z potwierdzeniem, kopia, migracja, aplikacja w trybie skarbca", async () => {
     await seed();
     const backups: string[] = [];

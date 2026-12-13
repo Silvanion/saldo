@@ -40,7 +40,6 @@ describe("PaymentsView (Urgency badges & Empty state)", () => {
     onTogglePaymentStatus: vi.fn(),
     onAddPayment: vi.fn(),
     onDeletePayment: vi.fn(),
-    calendarToken: null,
     onTriggerCalendarReminder: vi.fn(),
   };
 

@@ -24,7 +24,7 @@ export function AppContent() {
   // Zaszyfrowana kopia (SEC-02 etap C) wybrana na ekranie powitalnym: czeka na hasło.
   const [pendingEncryptedImport, setPendingEncryptedImport] = useState<EncryptedExport | null>(null);
   const {
-    state, isDemoMode, setIsDemoMode, disconnectGoogle,
+    state, isDemoMode, setIsDemoMode,
     activeProfile,
     isProfileLocked,
     isNewerFormatProfile,
@@ -34,8 +34,6 @@ export function AppContent() {
     handleSelectAndUnlockProfile,
     openModal,
     saveState,
-    googleUser,
-    isGoogleLoading,
     failedAttempts,
     lockoutUntil,
     lockSession,
@@ -71,16 +69,7 @@ export function AppContent() {
   const ratesInfo = useExchangeRates(profileNeedsExchangeRates(activeProfile));
   const ratesKey = ratesInfo.tableNo ?? "fallback";
 
-  // Main Authentication Gate
-  if (isGoogleLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-bg-base">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand"></div>
-      </div>
-    );
-  }
-
-  if (!googleUser && !isDemoMode && state.profiles.length === 0) {
+  if (!isDemoMode && state.profiles.length === 0) {
     const restoreState = async (parsed: unknown) => {
       const validated = validateAndMigrateState(parsed);
       await saveState(validated);
@@ -118,7 +107,7 @@ export function AppContent() {
     );
   }
 
-  if (!googleUser && !isDemoMode && !activeProfile) {
+  if (!isDemoMode && !activeProfile) {
     return (
       <ProfileSelectionScreen
         profiles={state.profiles}

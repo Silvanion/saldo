@@ -1,17 +1,12 @@
 /**
  * Jedno źródło prawdy dla listy hostów w CSP `connect-src`.
- * Używane przez server.ts (helmet) i pilnowane testem względem firebase.json
- * (src/server/csp.test.ts) — wcześniej obie kopie rozjechały się, a CSP wyłączony
- * w trybie dev ukrywał brakujące hosty (np. nieużywane endpointy AI).
+ * Używane przez server.ts (helmet) i pilnowane testem (src/server/csp.test.ts).
+ * Saldo nie łączy się z żadną chmurą: jedyne hosty zewnętrzne to tabela kursów NBP
+ * i (tylko desktop) sprawdzanie aktualizacji na GitHubie.
  */
 export function getConnectSrc(isElectron: boolean): string[] {
   return [
     "'self'",
-    "https://apis.google.com",
-    "https://www.googleapis.com",
-    "https://securetoken.googleapis.com",
-    "https://firestore.googleapis.com",
-    "https://identitytoolkit.googleapis.com",
     // Kursy walut (src/services/currencyService.ts)
     "https://api.nbp.pl",
     // Sprawdzanie/pobieranie aktualizacji (UpdateManager/UpdateToast) — tylko aplikacja desktopowa.

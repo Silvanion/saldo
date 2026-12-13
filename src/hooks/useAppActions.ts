@@ -16,11 +16,6 @@ interface UseAppActionsProps {
   unlockProfile: (profileId: string) => void;
   lockProfile: () => void;
   setActiveView: (view: any) => void;
-  connectGoogle: (mode?: "basic" | "drive" | "calendar") => Promise<any>;
-  disconnectGoogle: () => Promise<void>;
-  toggleAutoSync: (enabled: boolean) => void;
-  backupToDriveManual: () => Promise<void>;
-  restoreFromDriveManual: () => Promise<void>;
   setApiError?: (message: string | null) => void;
   showToast: (message: string, type?: "success" | "error" | "info") => void;
   openModal: (type: "confirm", payload: import("../uiTypes").ConfirmPayload) => void;
@@ -34,11 +29,6 @@ export function useAppActions({
   unlockProfile,
   lockProfile,
   setActiveView,
-  connectGoogle,
-  disconnectGoogle,
-  toggleAutoSync,
-  backupToDriveManual,
-  restoreFromDriveManual,
   setApiError,
   showToast,
   openModal
@@ -591,11 +581,6 @@ export function useAppActions({
     makeUndoBackup,
     lockProfile,
     setActiveView,
-    connectGoogle,
-    disconnectGoogle,
-    toggleAutoSync,
-    backupToDriveManual,
-    restoreFromDriveManual,
     showToast,
     openModal
   });

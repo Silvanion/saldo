@@ -9,7 +9,7 @@
 [![Wydanie](https://img.shields.io/badge/wydanie-v1.7.0-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
 [![Licencja](https://img.shields.io/badge/licencja-GNU%20AGPL%20v3.0-blue?style=for-the-badge)](LICENSE)
 [![Platformy](https://img.shields.io/badge/platformy-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20PWA-7c3aed?style=for-the-badge)](https://github.com/Silvanion/saldo/releases/latest)
-[![Prywatność](https://img.shields.io/badge/architektura-local--first%20%7C%20chmura%20opcjonalna-green?style=for-the-badge)](SECURITY_AUTH_PRIVACY.md)
+[![Prywatność](https://img.shields.io/badge/architektura-local--first%20%7C%20bez%20chmury-green?style=for-the-badge)](SECURITY_AUTH_PRIVACY.md)
 
 <br>
 
@@ -27,11 +27,11 @@
 
 ## 💡 Dlaczego Saldo?
 
-Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez zewnętrznego pośrednika i przetwarza historię transakcji na cudzych serwerach. Saldo działa odwrotnie: wszystko liczy i przechowuje lokalnie, a chmurę włączasz tylko wtedy, gdy jej chcesz.
+Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez zewnętrznego pośrednika i przetwarza historię transakcji na cudzych serwerach. Saldo działa odwrotnie: wszystko liczy i przechowuje lokalnie, bez konta i bez chmury.
 
 | | |
 | :--- | :--- |
-| 🛡️ **Lokalnie, bez konta** | Dane są zapisywane na urządzeniu (IndexedDB z kopią w localStorage). Do pełnego działania nie potrzeba konta ani internetu. Synchronizacja z kontem Google (Firebase) jest opcjonalna, a build z `VITE_DISABLE_FIREBASE=true` usuwa ją całkowicie. |
+| 🛡️ **Lokalnie, bez konta** | Dane są zapisywane na urządzeniu (IndexedDB z kopią w localStorage). Nie ma konta, logowania ani synchronizacji w chmurze; do pełnego działania nie potrzeba internetu. |
 | 🧮 **Deterministyczne wyliczenia** | Budżet, prognozy, harmonogramy kredytów, podatki i kategoryzacja działają według jawnych reguł. Ten sam wynik za każdym razem, bez modeli AI i bez wysyłania danych. Moduły AI usunięto w wersji 1.7.0. |
 | 🧩 **Wspólny silnik `@saldo/core`** | Logika finansowa (podatki B2B 2026, strategie spłaty długów, 50/30/20, LTV, parsery wyciągów) jest wydzielona do pakietu bez zależności od interfejsu, wspólnego dla desktopu, Androida i PWA. |
 | 🇵🇱 **Polskie realia** | Dedykowane parsery wyciągów Alior Bank i Zen, uniwersalny import CSV, kursy walut NBP, kalkulator rezerw podatkowych JDG na 2026 (ryczałt, liniowy, skala, ZUS, składka zdrowotna). |
@@ -98,7 +98,7 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 </td>
 <td width="50%" valign="top">
   <h3>⚙️ Ustawienia, profile i kopie</h3>
-  <p>Profile domowe z opcjonalnym PIN-em, konta bankowe, reguły automatyzacji, eksport i import pełnej bazy, automatyczne kopie lokalne na desktopie i opcjonalne połączenie z Google.</p>
+  <p>Profile domowe z opcjonalnym PIN-em, konta bankowe, reguły automatyzacji, eksport i import pełnej bazy, automatyczne kopie lokalne na desktopie.</p>
   <img src="docs/screenshots/settings.png" alt="Ustawienia Saldo" width="100%">
 </td>
 </tr>
@@ -165,7 +165,6 @@ Aplikacja na Androida to ta sama aplikacja webowa uruchomiona w natywnej powłoc
 - **Instalacja:** pobierz APK z Releases i zezwól na instalację z nieznanego źródła. Aplikacji nie ma w Google Play ani F-Droid.
 - **Aktualizacje:** APK nie aktualizuje się sam. Możesz śledzić wydania w [Obtainium](https://github.com/ImranR98/Obtainium), dodając adres `https://github.com/Silvanion/saldo`.
 - **Kopia systemu Android:** od wersji 1.7.0 dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.
-- **Ograniczenia:** logowanie kontem Google (opcjonalna synchronizacja) nie było sprawdzane w aplikacji na Androida.
 - **Zmiana klucza podpisu w 1.7.0:** APK 1.6.7 był podpisany kluczem deweloperskim (debug). Od 1.7.0 APK jest podpisywany stałym kluczem wydania i budowany w CI. Tej wersji **nie da się zainstalować jako aktualizacji 1.6.7**: trzeba odinstalować 1.6.7, co usuwa dane aplikacji. Przed odinstalowaniem wyeksportuj dane i sprawdź, że plik kopii faktycznie powstał. Szczegóły i ograniczenia eksportu w 1.6.7: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md#przejście-z-wersji-167-klucz-debug).
 
 ---
@@ -189,7 +188,7 @@ Szczegóły: **[SECURITY_AUTH_PRIVACY.md](SECURITY_AUTH_PRIVACY.md)** · **[SECU
 
 - **Szyfrowanie na urządzeniu:** profile chronione PIN-em są szyfrowane AES-GCM kluczem wyprowadzonym z PIN-u (PBKDF2). **Profile bez PIN-u są zapisywane na urządzeniu jawnym tekstem**, także w automatycznych kopiach desktopu i w zwykłym eksporcie `.json`.
 - **Szyfrowanie eksportu:** zaszyfrowany eksport (na `main`, jeszcze niewydany) chroni całą bazę osobnym hasłem eksportu, niezależnie od PIN-ów.
-- **Połączenia z internetem:** tylko opcjonalna synchronizacja z Google (po zalogowaniu) i tabela kursów NBP (tylko przy obcych walutach). Brak analityki i skryptów śledzących.
+- **Połączenia z internetem:** tylko tabela kursów NBP (tylko przy obcych walutach) i, na desktopie, sprawdzanie aktualizacji na GitHubie. Brak konta, chmury, analityki i skryptów śledzących. Od wersji po 1.7.0 logowanie Google, synchronizacja Firestore, kopia na Dysku Google i Kalendarz Google są usunięte.
 - **Odporność na awarie:** zapis do IndexedDB czeka na zatwierdzenie transakcji, kopia w localStorage powstaje synchronicznie, a zamknięcie w trakcie zapisu jest wstrzymywane (przeglądarka pyta, desktop czeka do 5 s). Nagłego zabicia procesu przez system nie da się wykluczyć.
 - **Kopie zapasowe:** desktop tworzy codziennie kopię bazy w katalogu danych użytkownika i trzyma ostatnie 7. Na każdej platformie możesz wyeksportować pełną bazę do pliku `.json`.
 
@@ -216,7 +215,7 @@ saldo/
 git clone https://github.com/Silvanion/saldo.git
 cd saldo
 npm ci
-cp .env.example .env      # opcjonalnie; VITE_DISABLE_FIREBASE=true = wersja bez Google
+cp .env.example .env      # opcjonalnie (ALLOWED_ORIGINS dla samodzielnego serwera)
 
 npm run dev               # wersja webowa: http://localhost:3000
 npm run dev:desktop       # build + aplikacja Electron

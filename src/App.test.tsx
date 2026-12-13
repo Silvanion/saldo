@@ -7,17 +7,6 @@ import React from 'react';
 import { AppProvider, useApp } from './app/providers/AppContext';
 import { AppViewRouter } from './app/AppViewRouter';
 
-vi.mock('../../hooks/useAuth', () => ({
-  useAuth: () => ({
-    googleUser: null,
-    driveToken: null,
-    isGoogleAuthenticated: false,
-    connectGoogle: vi.fn(),
-    disconnectGoogle: vi.fn(),
-    invalidateDriveToken: vi.fn()
-  })
-}));
-
 import * as localDb from './services/localDb';
 import { SecurityVault } from './services/SecurityVault';
 

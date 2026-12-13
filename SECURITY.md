@@ -16,7 +16,7 @@ Poprawki bezpieczeństwa trafiają do najnowszego wydania. Starsze wersje nie s�
 ## Zakres
 
 W zakresie: aplikacja Saldo (web/PWA i desktop), jej serwer lokalny, mechanizm szyfrowania profili, reguły Firestore w repozytorium, skrypty wydawnicze (CI).
-Poza zakresem: podatności w usługach zewnętrznych (Google/Firebase, GitHub, dostawcy AI) — zgłaszaj je u ich operatorów.
+Poza zakresem: podatności w usługach zewnętrznych (GitHub, NBP) — zgłaszaj je u ich operatorów.
 
 ## Znane ograniczenia
 

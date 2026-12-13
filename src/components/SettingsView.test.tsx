@@ -42,17 +42,6 @@ describe('SettingsView Diagnostic Loop', () => {
         onOpenPinModal={vi.fn()}
         onExportData={vi.fn()}
         onResetData={vi.fn()}
-        googleUser={null}
-        isGoogleLoading={false}
-        isDriveActionLoading={false}
-        gdriveFileId={null}
-        gdriveLastSynced={null}
-        isDriveAutoSyncEnabled={false}
-        onConnectGoogle={vi.fn()}
-        onDisconnectGoogle={vi.fn()}
-        onSyncToDrive={vi.fn()}
-        onLoadFromDrive={vi.fn()}
-        onToggleDriveAutoSync={vi.fn()}
         onImportLocalData={vi.fn()}
         theme="light"
         onThemeChange={vi.fn()}
@@ -128,17 +117,6 @@ describe('SettingsView Diagnostic Loop', () => {
         onOpenPinModal={vi.fn()}
         onExportData={vi.fn()}
         onResetData={vi.fn()}
-        googleUser={null}
-        isGoogleLoading={false}
-        isDriveActionLoading={false}
-        gdriveFileId={null}
-        gdriveLastSynced={null}
-        isDriveAutoSyncEnabled={false}
-        onConnectGoogle={vi.fn()}
-        onDisconnectGoogle={vi.fn()}
-        onSyncToDrive={vi.fn()}
-        onLoadFromDrive={vi.fn()}
-        onToggleDriveAutoSync={vi.fn()}
         onImportLocalData={vi.fn()}
         theme="light"
         onThemeChange={vi.fn()}
@@ -199,17 +177,6 @@ describe('SettingsView Diagnostic Loop', () => {
         onOpenPinModal={vi.fn()}
         onExportData={vi.fn()}
         onResetData={vi.fn()}
-        googleUser={null}
-        isGoogleLoading={false}
-        isDriveActionLoading={false}
-        gdriveFileId={null}
-        gdriveLastSynced={null}
-        isDriveAutoSyncEnabled={false}
-        onConnectGoogle={vi.fn()}
-        onDisconnectGoogle={vi.fn()}
-        onSyncToDrive={vi.fn()}
-        onLoadFromDrive={vi.fn()}
-        onToggleDriveAutoSync={vi.fn()}
         onImportLocalData={vi.fn()}
         theme="light"
         onThemeChange={vi.fn()}
@@ -259,17 +226,6 @@ describe('SettingsView Diagnostic Loop', () => {
         onOpenPinModal={vi.fn()}
         onExportData={onExportData}
         onResetData={vi.fn()}
-        googleUser={null}
-        isGoogleLoading={false}
-        isDriveActionLoading={false}
-        gdriveFileId={null}
-        gdriveLastSynced={null}
-        isDriveAutoSyncEnabled={false}
-        onConnectGoogle={vi.fn()}
-        onDisconnectGoogle={vi.fn()}
-        onSyncToDrive={vi.fn()}
-        onLoadFromDrive={vi.fn()}
-        onToggleDriveAutoSync={vi.fn()}
         onImportLocalData={vi.fn()}
         theme="light"
         onThemeChange={vi.fn()}
@@ -328,17 +284,6 @@ describe('SettingsView Diagnostic Loop', () => {
         onOpenPinModal={vi.fn()}
         onExportData={onExportData}
         onResetData={vi.fn()}
-        googleUser={null}
-        isGoogleLoading={false}
-        isDriveActionLoading={false}
-        gdriveFileId={null}
-        gdriveLastSynced={null}
-        isDriveAutoSyncEnabled={false}
-        onConnectGoogle={vi.fn()}
-        onDisconnectGoogle={vi.fn()}
-        onSyncToDrive={vi.fn()}
-        onLoadFromDrive={vi.fn()}
-        onToggleDriveAutoSync={vi.fn()}
         onImportLocalData={vi.fn()}
         theme="light"
         onThemeChange={vi.fn()}
@@ -366,15 +311,7 @@ describe('SettingsView Diagnostic Loop', () => {
     expect(confirmSpy).not.toHaveBeenCalled();
   });
 
-  it('renders Google Cloud Hub by default and handles Google connection and integrity check', async () => {
-    const onConnectGoogle = vi.fn();
-    const onCheckIntegrity = vi.fn().mockResolvedValue({
-      status: 'synced',
-      message: 'Wszystkie dane są w 100% spójne.',
-      checkedAt: new Date().toISOString()
-    });
-    const onToggleDriveAutoSync = vi.fn();
-
+  it('opens on profiles by default and has no cloud or Google integration', () => {
     render(
       <SettingsView
         state={mockState as any}
@@ -388,23 +325,6 @@ describe('SettingsView Diagnostic Loop', () => {
         onOpenPinModal={vi.fn()}
         onExportData={vi.fn()}
         onResetData={vi.fn()}
-        googleUser={{
-          displayName: 'Jan Kowalski',
-          email: 'jan.kowalski@gmail.com',
-          photoURL: null
-        } as any}
-        isGoogleLoading={false}
-        isDriveActionLoading={false}
-        gdriveFileId="file-123"
-        gdriveLastSynced="14.09.2026, 16:00:00"
-        isDriveAutoSyncEnabled={true}
-        autoSyncStatus="synced"
-        onConnectGoogle={onConnectGoogle}
-        onDisconnectGoogle={vi.fn()}
-        onSyncToDrive={vi.fn()}
-        onLoadFromDrive={vi.fn()}
-        onToggleDriveAutoSync={onToggleDriveAutoSync}
-        onCheckIntegrity={onCheckIntegrity}
         onImportLocalData={vi.fn()}
         theme="light"
         onThemeChange={vi.fn()}
@@ -417,16 +337,8 @@ describe('SettingsView Diagnostic Loop', () => {
       />
     );
 
-    // Google Cloud Hub header should be visible
-    expect(screen.getByText('Centrum Usług Google')).toBeTruthy();
-    expect(screen.getByText('Jan Kowalski')).toBeTruthy();
-    expect(screen.getByText('jan.kowalski@gmail.com')).toBeTruthy();
-    expect(screen.getByText('14.09.2026, 16:00:00')).toBeTruthy();
-
-    // Check integrity button
-    const checkIntegrityBtn = screen.getByText('Sprawdź spójność');
-    fireEvent.click(checkIntegrityBtn);
-    expect(onCheckIntegrity).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('btn-settings-tab-cloud')).toBeNull();
+    expect(screen.queryByText(/Google/)).toBeNull();
 
     // Tab navigation test: switch to Accounts
     const accountsTabBtn = screen.getByRole('button', { name: /Konta bankowe/i });
@@ -455,17 +367,6 @@ describe('SettingsView Diagnostic Loop', () => {
         onOpenPinModal={vi.fn()}
         onExportData={vi.fn()}
         onResetData={vi.fn()}
-        googleUser={null}
-        isGoogleLoading={false}
-        isDriveActionLoading={false}
-        gdriveFileId={null}
-        gdriveLastSynced={null}
-        isDriveAutoSyncEnabled={false}
-        onConnectGoogle={vi.fn()}
-        onDisconnectGoogle={vi.fn()}
-        onSyncToDrive={vi.fn()}
-        onLoadFromDrive={vi.fn()}
-        onToggleDriveAutoSync={vi.fn()}
         onImportLocalData={vi.fn()}
         theme="light"
         onThemeChange={vi.fn()}

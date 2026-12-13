@@ -53,6 +53,23 @@ test.describe("CSP na buildzie produkcyjnym", () => {
     });
   }
 
+  // Logowanie i synchronizacja Google zostały usunięte: dawne hosty Firebase/Google są teraz blokowane.
+  const removedCloudHosts = [
+    "https://firestore.googleapis.com/v1/projects/x/databases/(default)/documents/users/x",
+    "https://identitytoolkit.googleapis.com/v1/accounts:lookup",
+    "https://www.googleapis.com/drive/v3/files",
+  ];
+  for (const url of removedCloudHosts) {
+    test(`CSP blokuje usuniętą usługę chmurową ${new URL(url).host}`, async ({ page }) => {
+      const violations: string[] = [];
+      page.on("console", (m) => { if (isCspViolation(m.text())) violations.push(m.text()); });
+      await page.goto("/");
+      await page.evaluate((u) => fetch(u).catch(() => undefined), url);
+      await page.waitForTimeout(200);
+      expect(violations.length).toBeGreaterThan(0);
+    });
+  }
+
   test("CSP nadal blokuje nieznane hosty", async ({ page }) => {
     const violations: string[] = [];
     page.on("console", (m) => { if (isCspViolation(m.text())) violations.push(m.text()); });

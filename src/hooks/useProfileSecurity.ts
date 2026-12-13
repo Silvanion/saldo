@@ -16,7 +16,7 @@ export function useProfileSecurity({
 }: {
   state: AppState;
   activeProfile: Profile | null;
-  saveState: (newState: AppState, localOnly?: boolean) => Promise<void>;
+  saveState: (newState: AppState) => Promise<void>;
 }) {
   const [unlockedProfileId, setUnlockedProfileId] = useState<string | null>(null);
   const [isSecurityInfoOpen, setIsSecurityInfoOpen] = useState(false);
@@ -53,7 +53,7 @@ export function useProfileSecurity({
     if (!key) return;
     try {
       const sealed = await encryptProfile(profile, key);
-      await save({ ...s, profiles: s.profiles.map((p) => (p.id === profile.id ? sealed : p)) }, true);
+      await save({ ...s, profiles: s.profiles.map((p) => (p.id === profile.id ? sealed : p)) });
     } catch (err) {
       console.error("lockSession: nie udało się zaszyfrować profilu przy blokadzie:", err);
     }
@@ -123,7 +123,7 @@ export function useProfileSecurity({
           // Promise zanim zamknie UnlockModal, więc bez await szybki reload zaraz po
           // odblokowaniu mógł trafić na IndexedDB, które wciąż miało wersję zaszyfrowaną
           // (pusty transactions) — profil znów wyglądałby na zablokowany mimo poprawnego PIN-u.
-          await saveState({ ...state, profiles: updatedProfiles }, true);
+          await saveState({ ...state, profiles: updatedProfiles });
           unlockProfile(activeProfile.id);
           // Reset brute-force counters on success
           setFailedAttempts(0);
@@ -198,11 +198,11 @@ export function useProfileSecurity({
     async (profile: Profile, pin?: string): Promise<boolean> => {
       if (isNewerFormatProfile(profile)) {
         // Ustawiamy profil jako aktywny, by pokazać komunikat o nowszej wersji, ale go nie odblokowujemy.
-        await saveState({ ...state, activeProfileId: profile.id }, true);
+        await saveState({ ...state, activeProfileId: profile.id });
         return false;
       }
       if (!profile.pinHash || !pin) {
-        await saveState({ ...state, activeProfileId: profile.id }, true);
+        await saveState({ ...state, activeProfileId: profile.id });
         if (!profile.pinHash) unlockProfile(profile.id);
         return !profile.pinHash;
       }
@@ -220,7 +220,7 @@ export function useProfileSecurity({
         }
         decrypted = convertUnlockedPinProfile(decrypted); // tryb skarbca urządzenia (SEC-02)
         const updatedProfiles = state.profiles.map(p => p.id === profile.id ? decrypted : p);
-        await saveState({ ...state, profiles: updatedProfiles, activeProfileId: profile.id }, true);
+        await saveState({ ...state, profiles: updatedProfiles, activeProfileId: profile.id });
         unlockProfile(profile.id);
         return true;
       } catch (err) {

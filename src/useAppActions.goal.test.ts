@@ -108,11 +108,6 @@ describe("Goal Deposit/Withdraw (Real Model A Handler)", () => {
           unlockProfile: vi.fn(),
           lockProfile: vi.fn(),
           setActiveView: vi.fn(),
-          connectGoogle: vi.fn(),
-          disconnectGoogle: vi.fn(),
-          toggleAutoSync: vi.fn(),
-          backupToDriveManual: vi.fn(),
-          restoreFromDriveManual: vi.fn(),
           showToast: vi.fn(),
           openModal: vi.fn()
         })
@@ -154,11 +149,6 @@ describe("Goal Deposit/Withdraw (Real Model A Handler)", () => {
           unlockProfile: vi.fn(),
           lockProfile: vi.fn(),
           setActiveView: vi.fn(),
-          connectGoogle: vi.fn(),
-          disconnectGoogle: vi.fn(),
-          toggleAutoSync: vi.fn(),
-          backupToDriveManual: vi.fn(),
-          restoreFromDriveManual: vi.fn(),
           setApiError: mockSetApiError,
           showToast: vi.fn(),
           openModal: vi.fn()

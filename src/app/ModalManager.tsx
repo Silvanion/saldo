@@ -18,7 +18,6 @@ import { ModalFallback } from "../components/ModalFallback";
 
 const CalendarReminderModal = lazy(() => import("../components/CalendarReminderModal").then(m => ({ default: m.CalendarReminderModal })));
 const ChangelogModal = lazy(() => import("../components/ChangelogModal").then(m => ({ default: m.ChangelogModal })));
-const DriveConflictModal = lazy(() => import("../components/DriveConflictModal").then(m => ({ default: m.DriveConflictModal })));
 const SmartRulesManagerModal = lazy(() => import("../components/modals/SmartRulesManagerModal").then(m => ({ default: m.SmartRulesManagerModal })));
 const ExportReportsModal = lazy(() => import("../components/modals/ExportReportsModal").then(m => ({ default: m.ExportReportsModal })));
 const FinancialSkillsModal = lazy(() => import("../components/modals/FinancialSkillsModal").then(m => ({ default: m.FinancialSkillsModal })));
@@ -33,12 +32,6 @@ export function ModalManager() {
     handleAddTransaction, handleUpdateTransaction, handleAddPayment, handleUpdatePayment, handleAddGoal, handleAddGoalDeposit,
     handleAddProfile, handleSetProfilePin, handleSaveBudgets,
     handleExportData,
-    calendarToken,
-    connectGoogle,
-    invalidateCalendarToken,
-    driveConflictInfo,
-    resolveDriveConflict,
-    closeDriveConflictModal,
     showToast,
     handleToggleSmartRule,
     handleDeleteSmartRule,
@@ -138,9 +131,7 @@ export function ModalManager() {
               isOpen={true}
               payment={(modalState as any).payload ?? null}
               onClose={closeModal}
-              calendarToken={calendarToken}
-              onConnectCalendar={() => connectGoogle("calendar")}
-              onCalendarAuthInvalid={invalidateCalendarToken}
+              onSaved={(message) => showToast(message, "success")}
             />
           </Suspense>
         </ErrorBoundary>
@@ -170,20 +161,6 @@ export function ModalManager() {
             <ChangelogModal
               isOpen={true}
               onClose={closeModal}
-            />
-          </Suspense>
-        </ErrorBoundary>
-      )}
-      {driveConflictInfo && (
-        <ErrorBoundary onReset={closeDriveConflictModal} title="Nie udało się załadować asystenta konfliktów Drive">
-          <Suspense fallback={<ModalFallback />}>
-            <DriveConflictModal
-              isOpen={true}
-              onClose={closeDriveConflictModal}
-              localState={driveConflictInfo.localState || null}
-              remoteState={driveConflictInfo.remoteState || null}
-              lastSyncedAt={driveConflictInfo.lastSyncedAt || null}
-              onResolve={resolveDriveConflict}
             />
           </Suspense>
         </ErrorBoundary>
