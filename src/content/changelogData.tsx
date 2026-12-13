@@ -11,14 +11,18 @@ export interface ChangelogEntry {
 
 export const changelogData: ChangelogEntry[] = [
   {
-    version: "Unreleased",
+    version: "v1.7.0",
     date: "Grudzień 2026",
-    title: "Bezpieczeństwo, praca offline i poprawki kalkulatorów",
+    title: "Bez AI, zaszyfrowany eksport i pewniejszy zapis",
     icon: <Shield className="w-5 h-5 text-brand" />,
     features: [
-      "[Bezpieczeństwo] Zawężono połączenia do wymaganych usług Google/Firebase; nieużywane endpointy OpenAI, Anthropic, Gemini i Ollama są blokowane przez CSP.",
-      "[Praca offline] Po pierwszym zapisaniu aplikacji lokalnie można uruchomić onboarding, korzystać z głównych widoków i zapisywać transakcje bez sieci; zapis pozostaje dostępny po ponownym uruchomieniu.",
-      "[Kalkulatory finansowe] Poprawiono przeliczanie walut i spójność budżetów, prognoz przepływów, majątku netto, rezerw celów, kondycji finansowej, podatków oraz analiz subskrypcji."
+      "[Bez AI] Usunęliśmy wszystkie funkcje AI. Kategorie dopasowuje słownik polskich i europejskich sklepów oraz Twoja historia (przycisk „Dopasuj kategorie” w imporcie), faktury i rachunki odczytuje lokalny parser, a „Doradca Finansowy” w nagłówku działa na jawnych regułach. Żadne dane nie trafiają do modeli językowych.",
+      "[Zaszyfrowany Eksport] „Eksport zaszyfrowanej kopii” szyfruje teraz wszystkie profile jednym hasłem eksportu (co najmniej 12 znaków). Wcześniej profile bez PIN-u trafiały do tego pliku jawnie. Starsze kopie nadal da się wczytać.",
+      "[Trwały Zapis] Zmiana nie ginie, gdy zamkniesz aplikację lub kartę zaraz po zapisie. Nagłówek pokazuje „Zapisywanie…” i „Zapisano lokalnie”, a błędy zapisu są widoczne.",
+      "[Android] Eksport kopii, CSV, Excela i PDF zapisuje plik w folderze Documents/Saldo (wcześniej plik nie powstawał). Dane aplikacji nie trafiają do kopii Google. Ta wersja ma nowy podpis: nie zainstaluje się na 1.6.7, więc przed odinstalowaniem starej wersji wyeksportuj dane.",
+      "[Kursy NBP] Pobierane tylko wtedy, gdy masz pozycje w obcej walucie; formularz pokazuje datę tabeli, a bez sieci oznacza kurs jako przybliżony.",
+      "[Wyliczenia] Cele oszczędnościowe nie są liczone podwójnie w majątku netto i poduszce płynności, 50/30/20 pokazuje procent dochodu, poprawione przeliczanie walut.",
+      "[Nowe] Eksport do Excela w sekcji kopii zapasowej, frank szwajcarski (CHF) i przywracanie kopii już na ekranie powitalnym."
     ]
   },
   {

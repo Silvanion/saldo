@@ -6,7 +6,7 @@
 
 **Prywatne finanse osobiste i domowe. Dane zostają na Twoim urządzeniu, aplikacja działa offline i bez konta, a wszystkie wyliczenia są deterministyczne. Wolne oprogramowanie (AGPL-3.0) na macOS, Windows, Androida i jako PWA.**
 
-[![Wydanie](https://img.shields.io/badge/wydanie-v1.6.7-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
+[![Wydanie](https://img.shields.io/badge/wydanie-v1.7.0-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
 [![Licencja](https://img.shields.io/badge/licencja-GNU%20AGPL%20v3.0-blue?style=for-the-badge)](LICENSE)
 [![Platformy](https://img.shields.io/badge/platformy-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20PWA-7c3aed?style=for-the-badge)](https://github.com/Silvanion/saldo/releases/latest)
 [![Prywatność](https://img.shields.io/badge/architektura-local--first%20%7C%20chmura%20opcjonalna-green?style=for-the-badge)](SECURITY_AUTH_PRIVACY.md)
@@ -32,7 +32,7 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 | | |
 | :--- | :--- |
 | 🛡️ **Lokalnie, bez konta** | Dane są zapisywane na urządzeniu (IndexedDB z kopią w localStorage). Do pełnego działania nie potrzeba konta ani internetu. Synchronizacja z kontem Google (Firebase) jest opcjonalna, a build z `VITE_DISABLE_FIREBASE=true` usuwa ją całkowicie. |
-| 🧮 **Deterministyczne wyliczenia** | Budżet, prognozy, harmonogramy kredytów, podatki i kategoryzacja działają według jawnych reguł. Ten sam wynik za każdym razem, bez modeli AI i bez wysyłania danych. Moduły AI zostały usunięte z kodu w listopadzie 2026 (patrz [uwaga o wersji 1.6.7](#-pobierz-i-zainstaluj)). |
+| 🧮 **Deterministyczne wyliczenia** | Budżet, prognozy, harmonogramy kredytów, podatki i kategoryzacja działają według jawnych reguł. Ten sam wynik za każdym razem, bez modeli AI i bez wysyłania danych. Moduły AI usunięto w wersji 1.7.0. |
 | 🧩 **Wspólny silnik `@saldo/core`** | Logika finansowa (podatki B2B 2026, strategie spłaty długów, 50/30/20, LTV, parsery wyciągów) jest wydzielona do pakietu bez zależności od interfejsu, wspólnego dla desktopu, Androida i PWA. |
 | 🇵🇱 **Polskie realia** | Dedykowane parsery wyciągów Alior Bank i Zen, uniwersalny import CSV, kursy walut NBP, kalkulator rezerw podatkowych JDG na 2026 (ryczałt, liniowy, skala, ZUS, składka zdrowotna). |
 | 🔏 **Otwarty kod** | Licencja AGPL-3.0, brak bibliotek telemetrycznych i reklamowych. Aktualizacje desktopu przez `electron-updater` sprawdzają sumy kontrolne SHA-512. |
@@ -108,16 +108,17 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 
 ## 🆕 Co nowego
 
-### Na gałęzi `main` (jeszcze niewydane)
+### Wersja 1.7.0 (grudzień 2026)
 
+- 🤖 **Bez AI:** usunięte wszystkie moduły AI/LLM (doradca AI, kategoryzacja przez model, skan PDF przez AI, Ollama). Zastępują je reguły: słownik kontrahentów z uczeniem się z historii („Dopasuj kategorie” w imporcie), lokalny parser faktur i rachunków oraz „Doradca Finansowy” z planami opartymi na regułach.
 - 🔌 **Tryb w pełni lokalny sprawdzany testami:** zestaw e2e blokuje każde żądanie poza `localhost` i sprawdza onboarding, wszystkie widoki, zapis, szyfrowanie PIN-em i przywracanie kopii.
 - ☁️ **Firebase jako dodatek:** `VITE_DISABLE_FIREBASE=true` buduje wersję bez logowania Google („Wersja w pełni lokalna”). Usunięty `firebase-admin` i nieużywany token lokalnego API.
-- 🤖 **Bez AI:** usunięte wszystkie moduły AI/LLM (doradca AI, kategoryzacja przez model, skan PDF przez AI). „Doradca Finansowy” w aplikacji to plany oparte na regułach.
 - 💱 **Kursy NBP tylko wtedy, gdy są potrzebne:** pobierane wyłącznie przy pozycjach w obcej walucie lub walucie bazowej innej niż PLN, cache 24 h, data tabeli widoczna w formularzu, „Kurs przybliżony” offline. Na Androidzie przez natywny HTTP.
 - 💾 **Trwały zapis:** zmiana nie ginie przy natychmiastowym zamknięciu karty lub aplikacji (przeglądarka pyta przed zamknięciem w trakcie zapisu, desktop czeka z zamknięciem okna), a błędy zapisu są widoczne.
 - 🧮 **Poprawione wyliczenia:** cele oszczędnościowe liczone raz w majątku netto i poduszce płynności, 50/30/20 jako procent dochodu, przeliczanie walut.
 - 🔑 **Zaszyfrowany eksport z osobnym hasłem:** „Eksport zaszyfrowanej kopii” szyfruje całą bazę, wszystkie profile, jednym hasłem eksportu (co najmniej 12 znaków, PBKDF2-SHA256 600 000 iteracji, AES-GCM). Wcześniej profile bez PIN-u trafiały do tego pliku jawnie. Plik otworzysz na dowolnym urządzeniu, znając hasło. Starsze kopie nadal da się wczytać.
-- 📱 **Android bez kopii Google:** dane aplikacji są wyłączone z kopii w chmurze i z przenoszenia na nowe urządzenie.
+- 📱 **Android:** eksport kopii, CSV, Excela i PDF zapisuje plik w `Documents/Saldo` (w 1.6.7 plik nie powstawał), dane aplikacji są wyłączone z kopii Google, a APK jest podpisany stałym kluczem wydania i budowany w CI.
+- 📊 Eksport do Excela, obsługa CHF i przywracanie kopii na ekranie powitalnym.
 - 🔐 **W przygotowaniu: szyfrowanie wszystkich danych kluczem z sejfu systemu** (Keychain, DPAPI, Android Keystore) z obowiązkowym kluczem odzyskiwania. Kod dla desktopu jest w repozytorium, ale **domyślnie wyłączony** (flaga `VITE_DEVICE_VAULT`) do czasu ręcznych testów na Windows i macOS. Obecnie szyfrowane są tylko profile z PIN-em.
 
 Pełna lista: [CHANGELOG.md](CHANGELOG.md).
@@ -138,15 +139,15 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 
 | Platforma | Wariant | Plik |
 | :--- | :--- | :--- |
-| **macOS** | Apple Silicon | `Saldo-1.6.7-arm64.dmg` |
-| **macOS** | Intel | `Saldo-1.6.7.dmg` |
-| **Windows** | Instalator | `Saldo-Setup-1.6.7.exe` |
-| **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.6.7-portable.exe` |
-| **Android** | APK spoza Google Play | [`Saldo-1.6.7.apk`](https://github.com/Silvanion/saldo/releases/download/v1.6.7/Saldo-1.6.7.apk) |
+| **macOS** | Apple Silicon | `Saldo-1.7.0-arm64.dmg` |
+| **macOS** | Intel | `Saldo-1.7.0.dmg` |
+| **Windows** | Instalator | `Saldo-Setup-1.7.0.exe` |
+| **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.7.0-portable.exe` |
+| **Android** | APK spoza Google Play | [`Saldo-1.7.0.apk`](https://github.com/Silvanion/saldo/releases/download/v1.7.0/Saldo-1.7.0.apk) |
 | **iPhone, iPad, przeglądarka** | PWA (brak natywnej aplikacji iOS) | Otwórz wersję webową i wybierz „Dodaj do ekranu głównego”; po pierwszym uruchomieniu działa offline |
 
 > [!IMPORTANT]
-> **Wydanie 1.6.7 jest starsze niż opis powyżej.** Zawiera jeszcze opcjonalne moduły AI (własny klucz API lub lokalna Ollama), które w kodzie na `main` zostały usunięte, i nie ma zmian z sekcji „Na gałęzi main”. Wersja bez AI pojawi się w następnym wydaniu.
+> **Android, aktualizacja z 1.6.7:** APK 1.7.0 ma nowy podpis i nie zainstaluje się na wersji 1.6.7. Najpierw wyeksportuj dane w 1.6.7 i sprawdź, że plik powstał, dopiero potem odinstaluj starą wersję ([szczegóły](#-android)). Desktop aktualizuje się normalnie.
 
 > [!NOTE]
 > **Winget:** zgłoszenie pakietu `Silvanion.Saldo` do repozytorium winget czeka na akceptację. Do tego czasu instaluj z pliku `.exe`.
@@ -163,9 +164,9 @@ Aplikacja na Androida to ta sama aplikacja webowa uruchomiona w natywnej powłoc
 - **Wymagania:** Android 7.0 (API 24) lub nowszy.
 - **Instalacja:** pobierz APK z Releases i zezwól na instalację z nieznanego źródła. Aplikacji nie ma w Google Play ani F-Droid.
 - **Aktualizacje:** APK nie aktualizuje się sam. Możesz śledzić wydania w [Obtainium](https://github.com/ImranR98/Obtainium), dodając adres `https://github.com/Silvanion/saldo`.
-- **Kopia systemu Android:** od następnego wydania dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.
+- **Kopia systemu Android:** od wersji 1.7.0 dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.
 - **Ograniczenia:** logowanie kontem Google (opcjonalna synchronizacja) nie było sprawdzane w aplikacji na Androida.
-- **Zmiana klucza podpisu po 1.6.7:** APK 1.6.7 był podpisany kluczem deweloperskim (debug). Od następnego wydania APK jest podpisywany stałym kluczem wydania i budowany w CI. Tej wersji **nie da się zainstalować jako aktualizacji 1.6.7**: trzeba odinstalować 1.6.7, co usuwa dane aplikacji. Przed odinstalowaniem wyeksportuj dane i sprawdź, że plik kopii faktycznie powstał. Szczegóły i ograniczenia eksportu w 1.6.7: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md#przejście-z-wersji-167-klucz-debug).
+- **Zmiana klucza podpisu w 1.7.0:** APK 1.6.7 był podpisany kluczem deweloperskim (debug). Od 1.7.0 APK jest podpisywany stałym kluczem wydania i budowany w CI. Tej wersji **nie da się zainstalować jako aktualizacji 1.6.7**: trzeba odinstalować 1.6.7, co usuwa dane aplikacji. Przed odinstalowaniem wyeksportuj dane i sprawdź, że plik kopii faktycznie powstał. Szczegóły i ograniczenia eksportu w 1.6.7: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md#przejście-z-wersji-167-klucz-debug).
 
 ---
 
