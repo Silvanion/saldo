@@ -98,7 +98,7 @@ budować w CI, żeby APK w Releases zawsze powstawał z kodu tagu.
 
 ## Przejście z wersji 1.6.7 (klucz debug)
 
-APK 1.6.7 był podpisany kluczem debug z komputera, na którym go zbudowano. Wydanie 1.7.0
+APK 1.6.7 był podpisany kluczem debug z komputera, na którym go zbudowano. Wydanie 1.8.0
 jest podpisane nowym kluczem, więc **nie zainstaluje się na 1.6.7 jako aktualizacja**
 (Android pokaże błąd instalacji lub konflikt pakietu, Obtainium błąd podpisu). Trzeba
 odinstalować 1.6.7, a to usuwa dane aplikacji. Kopia Google ich nie odtworzy: nowa wersja ma
