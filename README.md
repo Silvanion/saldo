@@ -6,7 +6,7 @@
 
 **Prywatne finanse osobiste i domowe. Dane zostają na Twoim urządzeniu, aplikacja działa offline i bez konta, a wszystkie wyliczenia są deterministyczne. Wolne oprogramowanie (AGPL-3.0) na macOS, Windows, Androida i jako PWA.**
 
-[![Wydanie](https://img.shields.io/badge/wydanie-v1.7.0-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
+[![Wydanie](https://img.shields.io/badge/wydanie-v1.8.0-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
 [![Licencja](https://img.shields.io/badge/licencja-GNU%20AGPL%20v3.0-blue?style=for-the-badge)](LICENSE)
 [![Platformy](https://img.shields.io/badge/platformy-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20PWA-7c3aed?style=for-the-badge)](https://github.com/Silvanion/saldo/releases/latest)
 [![Prywatność](https://img.shields.io/badge/architektura-local--first%20%7C%20bez%20chmury-green?style=for-the-badge)](SECURITY_AUTH_PRIVACY.md)
@@ -32,7 +32,7 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 | | |
 | :--- | :--- |
 | 🛡️ **Lokalnie, bez konta** | Dane są zapisywane na urządzeniu (IndexedDB z kopią w localStorage). Nie ma konta, logowania ani synchronizacji w chmurze; do pełnego działania nie potrzeba internetu. |
-| 🧮 **Deterministyczne wyliczenia** | Budżet, prognozy, harmonogramy kredytów, podatki i kategoryzacja działają według jawnych reguł. Ten sam wynik za każdym razem, bez modeli AI i bez wysyłania danych. Moduły AI usunięto w wersji 1.7.0. |
+| 🧮 **Deterministyczne wyliczenia** | Budżet, prognozy, harmonogramy kredytów, podatki i kategoryzacja działają według jawnych reguł. Ten sam wynik za każdym razem, bez modeli AI i bez wysyłania danych. Moduły AI usunięto w wersji 1.8.0. |
 | 🧩 **Wspólny silnik `@saldo/core`** | Logika finansowa (podatki B2B 2026, strategie spłaty długów, 50/30/20, LTV, parsery wyciągów) jest wydzielona do pakietu bez zależności od interfejsu, wspólnego dla desktopu, Androida i PWA. |
 | 🇵🇱 **Polskie realia** | Dedykowane parsery wyciągów Alior Bank i Zen, uniwersalny import CSV, kursy walut NBP, kalkulator rezerw podatkowych JDG na 2026 (ryczałt, liniowy, skala, ZUS, składka zdrowotna). |
 | 🔏 **Otwarty kod** | Licencja AGPL-3.0, brak bibliotek telemetrycznych i reklamowych. Aktualizacje desktopu przez `electron-updater` sprawdzają sumy kontrolne SHA-512. |
@@ -108,17 +108,20 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 
 ## 🆕 Co nowego
 
-### Wersja 1.7.0 (grudzień 2026)
+### Wersja 1.8.0 (grudzień 2026)
 
+Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która nie została wydana osobno.
+
+- 🚫 **Bez konta i chmury:** usunięte logowanie Google i e-mail, synchronizacja Firestore i kopia na Dysku Google. Dane są tylko na urządzeniu, a na inne urządzenie przenosi się je eksportem pliku. Przypomnienia o płatnościach zapisują plik `.ics` zamiast Kalendarza Google.
 - 🤖 **Bez AI:** usunięte wszystkie moduły AI/LLM (doradca AI, kategoryzacja przez model, skan PDF przez AI, Ollama). Zastępują je reguły: słownik kontrahentów z uczeniem się z historii („Dopasuj kategorie” w imporcie), lokalny parser faktur i rachunków oraz „Doradca Finansowy” z planami opartymi na regułach.
 - 🔌 **Tryb w pełni lokalny sprawdzany testami:** zestaw e2e blokuje każde żądanie poza `localhost` i sprawdza onboarding, wszystkie widoki, zapis, szyfrowanie PIN-em i przywracanie kopii.
-- ☁️ **Firebase jako dodatek:** `VITE_DISABLE_FIREBASE=true` buduje wersję bez logowania Google („Wersja w pełni lokalna”). Usunięty `firebase-admin` i nieużywany token lokalnego API.
 - 💱 **Kursy NBP tylko wtedy, gdy są potrzebne:** pobierane wyłącznie przy pozycjach w obcej walucie lub walucie bazowej innej niż PLN, cache 24 h, data tabeli widoczna w formularzu, „Kurs przybliżony” offline. Na Androidzie przez natywny HTTP.
 - 💾 **Trwały zapis:** zmiana nie ginie przy natychmiastowym zamknięciu karty lub aplikacji (przeglądarka pyta przed zamknięciem w trakcie zapisu, desktop czeka z zamknięciem okna), a błędy zapisu są widoczne.
 - 🧮 **Poprawione wyliczenia:** cele oszczędnościowe liczone raz w majątku netto i poduszce płynności, 50/30/20 jako procent dochodu, przeliczanie walut.
 - 🔑 **Zaszyfrowany eksport z osobnym hasłem:** „Eksport zaszyfrowanej kopii” szyfruje całą bazę, wszystkie profile, jednym hasłem eksportu (co najmniej 12 znaków, PBKDF2-SHA256 600 000 iteracji, AES-GCM). Wcześniej profile bez PIN-u trafiały do tego pliku jawnie. Plik otworzysz na dowolnym urządzeniu, znając hasło. Starsze kopie nadal da się wczytać.
 - 📱 **Android:** eksport kopii, CSV, Excela i PDF zapisuje plik w `Documents/Saldo` (w 1.6.7 plik nie powstawał), dane aplikacji są wyłączone z kopii Google, a APK jest podpisany stałym kluczem wydania i budowany w CI.
 - 📊 Eksport do Excela, obsługa CHF i przywracanie kopii na ekranie powitalnym.
+- 🔢 **Nowe kody PIN mają co najmniej 6 cyfr.** Dawne 4-cyfrowe PIN-y nadal otwierają profil.
 - 🔐 **Aplikacja desktopowa szyfruje wszystkie dane** kluczem z sejfu systemu (Keychain na macOS, DPAPI na Windows, libsecret na Linuksie) z obowiązkowym kluczem odzyskiwania; opcjonalny PIN odblokowania ma 6–12 cyfr. Linux bez keyringa (backend `basic_text`) zostaje przy dotychczasowym trybie (szyfrowane tylko profile z PIN-em). Android i wersja przeglądarkowa: szyfrowane są profile z PIN-em (nowy PIN: 6–8 cyfr); pełne szyfrowanie jest w planie.
 
 Pełna lista: [CHANGELOG.md](CHANGELOG.md).
@@ -139,15 +142,15 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 
 | Platforma | Wariant | Plik |
 | :--- | :--- | :--- |
-| **macOS** | Apple Silicon | `Saldo-1.7.0-arm64.dmg` |
-| **macOS** | Intel | `Saldo-1.7.0.dmg` |
-| **Windows** | Instalator | `Saldo-Setup-1.7.0.exe` |
-| **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.7.0-portable.exe` |
-| **Android** | APK spoza Google Play | [`Saldo-1.7.0.apk`](https://github.com/Silvanion/saldo/releases/download/v1.7.0/Saldo-1.7.0.apk) |
+| **macOS** | Apple Silicon | `Saldo-1.8.0-arm64.dmg` |
+| **macOS** | Intel | `Saldo-1.8.0.dmg` |
+| **Windows** | Instalator | `Saldo-Setup-1.8.0.exe` |
+| **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.8.0-portable.exe` |
+| **Android** | APK spoza Google Play | [`Saldo-1.8.0.apk`](https://github.com/Silvanion/saldo/releases/download/v1.8.0/Saldo-1.8.0.apk) |
 | **iPhone, iPad, przeglądarka** | PWA (brak natywnej aplikacji iOS) | Otwórz wersję webową i wybierz „Dodaj do ekranu głównego”; po pierwszym uruchomieniu działa offline |
 
 > [!IMPORTANT]
-> **Android, aktualizacja z 1.6.7:** APK 1.7.0 ma nowy podpis i nie zainstaluje się na wersji 1.6.7. Najpierw wyeksportuj dane w 1.6.7 i sprawdź, że plik powstał, dopiero potem odinstaluj starą wersję ([szczegóły](#-android)). Desktop aktualizuje się normalnie.
+> **Android, aktualizacja z 1.6.7:** APK 1.8.0 ma nowy podpis i nie zainstaluje się na wersji 1.6.7. Najpierw wyeksportuj dane w 1.6.7 i sprawdź, że plik powstał, dopiero potem odinstaluj starą wersję ([szczegóły](#-android)). Desktop aktualizuje się normalnie, ale przy pierwszym uruchomieniu 1.8.0 szyfruje wszystkie dane i pokazuje klucz odzyskiwania: zapisz go, bez niego po utracie sejfu systemu danych nie odzyskasz.
 
 > [!NOTE]
 > **Winget:** zgłoszenie pakietu `Silvanion.Saldo` do repozytorium winget czeka na akceptację. Do tego czasu instaluj z pliku `.exe`.
@@ -164,8 +167,8 @@ Aplikacja na Androida to ta sama aplikacja webowa uruchomiona w natywnej powłoc
 - **Wymagania:** Android 7.0 (API 24) lub nowszy.
 - **Instalacja:** pobierz APK z Releases i zezwól na instalację z nieznanego źródła. Aplikacji nie ma w Google Play ani F-Droid.
 - **Aktualizacje:** APK nie aktualizuje się sam. Możesz śledzić wydania w [Obtainium](https://github.com/ImranR98/Obtainium), dodając adres `https://github.com/Silvanion/saldo`.
-- **Kopia systemu Android:** od wersji 1.7.0 dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.
-- **Zmiana klucza podpisu w 1.7.0:** APK 1.6.7 był podpisany kluczem deweloperskim (debug). Od 1.7.0 APK jest podpisywany stałym kluczem wydania i budowany w CI. Tej wersji **nie da się zainstalować jako aktualizacji 1.6.7**: trzeba odinstalować 1.6.7, co usuwa dane aplikacji. Przed odinstalowaniem wyeksportuj dane i sprawdź, że plik kopii faktycznie powstał. Szczegóły i ograniczenia eksportu w 1.6.7: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md#przejście-z-wersji-167-klucz-debug).
+- **Kopia systemu Android:** od wersji 1.8.0 dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.
+- **Zmiana klucza podpisu w 1.8.0:** APK 1.6.7 był podpisany kluczem deweloperskim (debug). Od 1.8.0 APK jest podpisywany stałym kluczem wydania i budowany w CI. Tej wersji **nie da się zainstalować jako aktualizacji 1.6.7**: trzeba odinstalować 1.6.7, co usuwa dane aplikacji. Przed odinstalowaniem wyeksportuj dane i sprawdź, że plik kopii faktycznie powstał. Szczegóły i ograniczenia eksportu w 1.6.7: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md#przejście-z-wersji-167-klucz-debug).
 
 ---
 
@@ -186,9 +189,9 @@ Wyciągi są przetwarzane lokalnie, w aplikacji. Przed zapisaniem widzisz podgl�
 
 Szczegóły: **[SECURITY_AUTH_PRIVACY.md](SECURITY_AUTH_PRIVACY.md)** · **[SECURITY.md](SECURITY.md)** (zgłaszanie podatności) · **[SIGNPATH_SETUP.md](SIGNPATH_SETUP.md)**
 
-- **Szyfrowanie na urządzeniu:** profile chronione PIN-em są szyfrowane AES-GCM kluczem wyprowadzonym z PIN-u (PBKDF2). **Profile bez PIN-u są zapisywane na urządzeniu jawnym tekstem**, także w automatycznych kopiach desktopu i w zwykłym eksporcie `.json`.
-- **Szyfrowanie eksportu:** zaszyfrowany eksport (na `main`, jeszcze niewydany) chroni całą bazę osobnym hasłem eksportu, niezależnie od PIN-ów.
-- **Połączenia z internetem:** tylko tabela kursów NBP (tylko przy obcych walutach) i, na desktopie, sprawdzanie aktualizacji na GitHubie. Brak konta, chmury, analityki i skryptów śledzących. Od wersji po 1.7.0 logowanie Google, synchronizacja Firestore, kopia na Dysku Google i Kalendarz Google są usunięte.
+- **Szyfrowanie na urządzeniu:** od 1.8.0 aplikacja desktopowa szyfruje wszystkie dane kluczem z sejfu systemu (wyjątek: Linux bez keyringa). Na Androidzie i w przeglądarce szyfrowane są tylko profile z PIN-em (AES-GCM, klucz z PIN-u przez PBKDF2); **profile bez PIN-u są tam zapisywane jawnym tekstem**. Zwykły eksport `.json` jest zawsze jawny.
+- **Szyfrowanie eksportu:** zaszyfrowany eksport (od 1.8.0) chroni całą bazę osobnym hasłem eksportu, niezależnie od PIN-ów.
+- **Połączenia z internetem:** tylko tabela kursów NBP (tylko przy obcych walutach) i, na desktopie, sprawdzanie aktualizacji na GitHubie. Brak konta, chmury, analityki i skryptów śledzących. Od 1.8.0 logowanie Google, synchronizacja Firestore, kopia na Dysku Google i Kalendarz Google są usunięte.
 - **Odporność na awarie:** zapis do IndexedDB czeka na zatwierdzenie transakcji, kopia w localStorage powstaje synchronicznie, a zamknięcie w trakcie zapisu jest wstrzymywane (przeglądarka pyta, desktop czeka do 5 s). Nagłego zabicia procesu przez system nie da się wykluczyć.
 - **Kopie zapasowe:** desktop tworzy codziennie kopię bazy w katalogu danych użytkownika i trzyma ostatnie 7. Na każdej platformie możesz wyeksportować pełną bazę do pliku `.json`.
 

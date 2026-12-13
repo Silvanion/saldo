@@ -11,11 +11,15 @@ export interface ChangelogEntry {
 
 export const changelogData: ChangelogEntry[] = [
   {
-    version: "v1.7.0",
+    version: "v1.8.0",
     date: "Grudzień 2026",
-    title: "Bez AI, zaszyfrowany eksport i pewniejszy zapis",
+    title: "Bez konta i bez AI, szyfrowanie wszystkich danych na komputerze",
     icon: <Shield className="w-5 h-5 text-brand" />,
     features: [
+      "[Szyfrowanie na Komputerze] Aplikacja desktopowa szyfruje teraz wszystkie dane kluczem z sejfu systemu (Pęk kluczy na macOS, DPAPI na Windows). Przy pierwszym uruchomieniu pokazuje klucz odzyskiwania: zapisz go w bezpiecznym miejscu, bo bez niego po utracie sejfu systemu danych nie da się odzyskać.",
+      "[Bez Konta i Chmury] Usunęliśmy logowanie Google i e-mail, synchronizację i kopię na Dysku Google. Dane są tylko na Twoim urządzeniu; na inne urządzenie przeniesiesz je eksportem pliku. Plik z Dysku Google wczytasz zwykłym importem JSON.",
+      "[Kalendarz] Przypomnienie o płatności zapisuje plik .ics, który otworzy każdy kalendarz, bez konta i bez internetu.",
+      "[PIN] Nowe kody PIN mają co najmniej 6 cyfr. Dawne 4-cyfrowe PIN-y nadal działają. PIN zatwierdzasz przyciskiem, a nie automatycznie po 4. cyfrze.",
       "[Bez AI] Usunęliśmy wszystkie funkcje AI. Kategorie dopasowuje słownik polskich i europejskich sklepów oraz Twoja historia (przycisk „Dopasuj kategorie” w imporcie), faktury i rachunki odczytuje lokalny parser, a „Doradca Finansowy” w nagłówku działa na jawnych regułach. Żadne dane nie trafiają do modeli językowych.",
       "[Zaszyfrowany Eksport] „Eksport zaszyfrowanej kopii” szyfruje teraz wszystkie profile jednym hasłem eksportu (co najmniej 12 znaków). Wcześniej profile bez PIN-u trafiały do tego pliku jawnie. Starsze kopie nadal da się wczytać.",
       "[Trwały Zapis] Zmiana nie ginie, gdy zamkniesz aplikację lub kartę zaraz po zapisie. Nagłówek pokazuje „Zapisywanie…” i „Zapisano lokalnie”, a błędy zapisu są widoczne.",
