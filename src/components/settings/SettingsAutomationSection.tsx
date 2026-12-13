@@ -232,7 +232,8 @@ export function SettingsAutomationSection({
 
   const handleToggleRecurringRule = (id: string) => {
     onSaveRecurringRules(
-      recurringRules.map((r) => (r.id === id ? { ...r, isActive: !r.isActive } : r))
+      // Ponowne włączenie zaczyna od dziś: bez dopisywania terminów z okresu, gdy reguła była wyłączona.
+      recurringRules.map((r) => (r.id === id ? { ...r, isActive: !r.isActive, generationStartDate: undefined } : r))
     );
   };
 

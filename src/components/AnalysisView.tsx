@@ -37,9 +37,11 @@ import {
   calculateRollingTrends,
   calculateEmergencySimulator,
   calculateDebtPayoffSimulator,
-  calculatePeriodComparison
+  calculatePeriodComparison,
+  classifyBudgetUsage
 } from "../services/budgetCalculations";
 import { formatMoney } from "../utils/format";
+import { convertAmountToCurrency } from "../services/currencyService";
 import { CashflowForecastSection } from "./analysis/CashflowForecastSection";
 import { FinancialHealthSection } from "./analysis/FinancialHealthSection";
 
@@ -91,13 +93,17 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
     return thisMonthTransactions.filter((t) => t.type === "expense");
   }, [thisMonthTransactions]);
 
+  // Kwoty w walucie profilu (transakcje w EUR/USD przeliczone), tak jak na pulpicie i w budżetach.
+  const inProfileCurrency = (t: { amount: number; currency?: Profile["currency"] }) =>
+    convertAmountToCurrency(Number(t.amount) || 0, t.currency, profile.currency);
+
   const totalIncome = useMemo(() => {
-    return incomeTxs.reduce((sum, t) => sum + t.amount, 0);
-  }, [incomeTxs]);
+    return incomeTxs.reduce((sum, t) => sum + inProfileCurrency(t), 0);
+  }, [incomeTxs, profile.currency]);
 
   const totalExpense = useMemo(() => {
-    return expenseTxs.reduce((sum, t) => sum + t.amount, 0);
-  }, [expenseTxs]);
+    return expenseTxs.reduce((sum, t) => sum + inProfileCurrency(t), 0);
+  }, [expenseTxs, profile.currency]);
 
   const savings = useMemo(() => totalIncome - totalExpense, [totalIncome, totalExpense]);
   const savingsRate = useMemo(() => {
@@ -149,7 +155,7 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
   const categorySummary = useMemo(() => {
     return expenseCategories
       .map((cat) => {
-        const spent = expenseTxs.filter((t) => t.category === cat).reduce((sum, t) => sum + t.amount, 0);
+        const spent = expenseTxs.filter((t) => t.category === cat).reduce((sum, t) => sum + inProfileCurrency(t), 0);
         const limit = profile.budgets[cat] || 0;
         return {
           name: cat,
@@ -168,7 +174,7 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
         pctOfExpense: totalExpense > 0 ? Math.round((cat.spent / totalExpense) * 100) : 0
       }))
       .sort((a, b) => b.spent - a.spent);
-  }, [expenseTxs, profile.budgets, totalExpense, userToggles]);
+  }, [expenseTxs, profile.budgets, profile.currency, totalExpense, userToggles]);
 
   const totalPlannedBudget = useMemo(() => {
     return budgetCategories.reduce((s, c) => s + (profile.budgets[c] || 0), 0);
@@ -176,10 +182,10 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
 
   const totalActualSpent = useMemo(() => {
     return budgetCategories.reduce(
-      (s, c) => s + expenseTxs.filter((t) => t.category === c).reduce((sum, t) => sum + t.amount, 0),
+      (s, c) => s + expenseTxs.filter((t) => t.category === c).reduce((sum, t) => sum + inProfileCurrency(t), 0),
       0
     );
-  }, [expenseTxs]);
+  }, [expenseTxs, profile.currency]);
 
   // Dynamic advice generation
   const insightsList = useMemo(() => {
@@ -242,7 +248,7 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
     }
 
     // Budget overruns alert
-    const overruns = categorySummary.filter((c) => c.limit > 0 && c.spent > c.limit);
+    const overruns = categorySummary.filter((c) => classifyBudgetUsage(c.spent, c.limit) === "exceeded");
     if (overruns.length > 0) {
       insights.push({
         type: "warning",
@@ -735,7 +741,7 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
                   <Sparkles className="w-6 h-6 text-brand mx-auto" />
                   <p className="font-bold text-sm text-text-main">Brak aktywnych zobowiązań</p>
                   <p className="text-xs text-text-muted max-w-md mx-auto leading-relaxed">
-                    Wszystkie rachunki są opłacone i brak wykorzystanych limitów kredytowych. Symulator aktywuje się automatycznie, gdy pojawią się nieopłacone płatności lub limity na rachunkach.
+                    Nie masz aktywnych kredytów w module „Kredyty i Hipoteka”. Symulator liczy plan spłaty z sald, rat i oprocentowania wpisanych tam zobowiązań.
                   </p>
                 </div>
               ) : (
@@ -1204,18 +1210,18 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
               ) : (
                 categorySummary.map((cat) => {
                   const hasLimit = cat.limit > 0;
-                  const limitPct = hasLimit ? (cat.spent / cat.limit) * 100 : 0;
 
                   let barColor = "bg-surface-2";
                   let badgeClass = "";
                   let badgeText = "";
 
                   if (hasLimit) {
-                    if (limitPct > 100) {
+                    const usage = classifyBudgetUsage(cat.spent, cat.limit);
+                    if (usage === "exceeded") {
                       barColor = "bg-danger";
                       badgeClass = "bg-danger-subtle text-danger border-danger/20";
                       badgeText = "Przekroczony";
-                    } else if (limitPct >= 80) {
+                    } else if (usage === "warning") {
                       barColor = "bg-warning";
                       badgeClass = "bg-warning-subtle text-warning border-warning/20";
                       badgeText = "Uwaga";
@@ -1249,7 +1255,7 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
                         </div>
                         <div className="text-right shrink-0 whitespace-nowrap">
                           <strong
-                            className={`whitespace-nowrap tabular-nums ${hasLimit && limitPct > 100 ? "text-danger" : "text-text-main"}`}
+                            className={`whitespace-nowrap tabular-nums ${hasLimit && classifyBudgetUsage(cat.spent, cat.limit) === "exceeded" ? "text-danger" : "text-text-main"}`}
                             title={formatMoney(cat.spent, profile.currency || "PLN")}
                           >
                             {formatMoney(cat.spent, profile.currency || "PLN")}

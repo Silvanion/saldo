@@ -7,6 +7,13 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+### Naprawione
+- **Transakcje cykliczne** (Ustawienia → Automatyzacja) naprawdę dopisują się do historii. Wcześniej reguły tylko trafiały do prognoz, a termin nigdy się nie przesuwał. Bez nadrabiania wstecz: przy pierwszym uruchomieniu reguły (i po jej ponownym włączeniu) terminy z przeszłości są tylko przesuwane, transakcja pojawia się od najbliższego terminu.
+- **Budżet przy dokładnie 100% limitu** pokazuje „Limit wykorzystany w całości” zamiast „Przekroczono budżet o 0,00 zł”; pulpit, kondycja finansowa, Budżet i Analiza oceniają przekroczenie tą samą regułą.
+- **Kwoty w obcych walutach** w widoku Budżet, w Analizie i na wykresie pulpitu są przeliczane na walutę profilu (wcześniej 100 EUR liczyło się jako 100 zł).
+- **Symulator spłaty długu** (Analiza, raport PDF) liczy aktywne kredyty z modułu Kredyty i Hipoteka, z odsetkami, zamiast nieopłaconych rachunków i niewykorzystanych limitów kart.
+- Dwie zmiany wykonane tuż po sobie (przed odświeżeniem ekranu) nie kasują już pierwszej z nich.
+
 ## [v1.8.0] - Grudzień 2026
 Pierwsze wydanie po 1.6.7: bez AI, bez konta i chmury, z obowiązkowym szyfrowaniem na desktopie. Zawiera też wszystkie zmiany z sekcji [v1.7.0] poniżej; wersja 1.7.0 nie została wydana osobno.
 

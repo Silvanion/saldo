@@ -44,6 +44,9 @@ function normalizeRecurringRule(raw: RawRule, defaultCurrency: import("../types"
     frequency: validFreq,
     nextDueDate,
     ...(typeof obj.lastGeneratedDate === "string" ? { lastGeneratedDate: obj.lastGeneratedDate } : {}),
+    ...(typeof obj.generationStartDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(obj.generationStartDate)
+      ? { generationStartDate: obj.generationStartDate }
+      : {}),
     ...(Array.isArray(obj.tags) ? { tags: obj.tags.map(String) } : {}),
     isActive: typeof obj.isActive === "boolean" ? obj.isActive : true,
     ...(obj.paidBy === "me" || obj.paidBy === "partner" || obj.paidBy === "joint" ? { paidBy: obj.paidBy } : {}),
