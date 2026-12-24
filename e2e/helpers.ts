@@ -8,6 +8,7 @@ export type E2EView =
   | "goals" 
   | "analysis" 
   | "debts"
+  | "netWorth"
   | "settings" 
   | "help";
 
@@ -48,13 +49,36 @@ export async function setupApp(page: Page, options?: { profileName?: string }) {
   }
 
   await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15000 });
-  await expect(page.locator("#nav-dashboard")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#nav-start")).toBeVisible({ timeout: 15000 });
 }
 
+/** Dział menu, w którym leży widok. Działy z kilkoma widokami mają zakładki nad treścią. */
+const SECTION_BY_VIEW: Record<E2EView, string> = {
+  dashboard: "start",
+  transactions: "transactions",
+  budget: "plan",
+  payments: "plan",
+  goals: "plan",
+  netWorth: "wealth",
+  debts: "wealth",
+  analysis: "analysis",
+  settings: "settings",
+  help: "settings",
+};
+const SECTIONS_WITH_TABS = ["plan", "wealth", "settings"];
+
 export async function navigateToView(page: Page, view: E2EView, options?: { tab?: string }) {
-  const navBtn = page.locator(`#nav-${view}`);
+  const section = SECTION_BY_VIEW[view];
+  const navBtn = page.locator(`#nav-${section}`);
   await expect(navBtn).toBeVisible({ timeout: 10000 });
   await navBtn.click();
+  await expect(navBtn).toHaveAttribute("aria-current", "page");
+
+  if (SECTIONS_WITH_TABS.includes(section)) {
+    const viewTab = page.locator(`#tab-${view}`);
+    await viewTab.click();
+    await expect(viewTab).toHaveAttribute("aria-current", "page");
+  }
 
   if (view === "settings" && options?.tab) {
     const tabBtn = page.locator(`#btn-settings-tab-${options.tab}`);

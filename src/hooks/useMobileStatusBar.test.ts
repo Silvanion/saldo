@@ -30,7 +30,7 @@ describe("applyMobileStatusBar", () => {
     const applied = await applyMobileStatusBar({ theme: "dark" }, true);
     expect(applied).toBe(true);
     expect(StatusBar.setStyle).toHaveBeenCalledWith({ style: Style.Dark });
-    expect(StatusBar.setBackgroundColor).toHaveBeenCalledWith({ color: "#181a1d" });
+    expect(StatusBar.setBackgroundColor).toHaveBeenCalledWith({ color: "#161e1b" });
   });
 
   it("sets light status bar style and light bg when theme is light on native platform", async () => {

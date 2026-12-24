@@ -24,8 +24,8 @@ describe("BudgetWarningsWidget", () => {
   it("renders empty state correctly when there are no budget warnings / limits configured", () => {
     render(<BudgetWarningsWidget {...defaultProps} />);
 
-    expect(screen.getByText("Brak skonfigurowanych limitów")).toBeTruthy();
-    expect(screen.getByText("Ustaw budżety dla kategorii, by śledzić wydatki.")).toBeTruthy();
+    expect(screen.getByText("Brak limitów")).toBeTruthy();
+    expect(screen.getByText("Ustaw limity kategorii, żeby śledzić wydatki.")).toBeTruthy();
   });
 
   it("calculates global budget ratio badge correctly for normal, warning, and exceeded thresholds", () => {
@@ -69,10 +69,10 @@ describe("BudgetWarningsWidget", () => {
       />
     );
 
-    expect(screen.getByText("0% planu")).toBeTruthy();
+    expect(screen.queryByText(/NaN|Infinity|% planu/)).toBeNull();
   });
 
-  it("renders warning items with correct status badges ('Przekroczony', 'Uwaga', 'W normie')", () => {
+  it("renders warning items with kwotą pozostałą albo przekroczoną", () => {
     const warnings: BudgetWarning[] = [
       {
         category: "Jedzenie",
@@ -109,20 +109,17 @@ describe("BudgetWarningsWidget", () => {
       />
     );
 
-    // Badges
-    expect(screen.getByText("Przekroczony")).toBeTruthy();
-    expect(screen.getByText("Uwaga")).toBeTruthy();
-    expect(screen.getByText("W normie")).toBeTruthy();
+    const text = document.body.textContent!.replace(/\u00a0/g, " ");
+    expect(text).toContain("Ponad limit o 200,00 zł");
+    expect(text).toContain("Zostało 75,00 zł");
+    expect(text).toContain("Zostało 500,00 zł");
 
     // Category names
     expect(screen.getByText("Jedzenie")).toBeTruthy();
     expect(screen.getByText("Rozrywka")).toBeTruthy();
     expect(screen.getByText("Paliwo")).toBeTruthy();
 
-    // Percentages
-    expect(screen.getByText("120%")).toBeTruthy();
-    expect(screen.getByText("85%")).toBeTruthy();
-    expect(screen.getByText("38%")).toBeTruthy();
+    expect(screen.getAllByRole("progressbar").map((bar) => bar.getAttribute("aria-valuenow"))).toEqual(["120", "85", "38"]);
   });
 
   it("triggers navigation and modal open callbacks on button clicks", () => {
@@ -141,7 +138,7 @@ describe("BudgetWarningsWidget", () => {
     fireEvent.click(detailsBtn);
     expect(onChangeView).toHaveBeenCalledWith("budget");
 
-    const configBtn = screen.getByRole("button", { name: /Konfiguruj budżety/i });
+    const configBtn = screen.getByRole("button", { name: /Ustaw limity/i });
     fireEvent.click(configBtn);
     expect(onOpenBudgetModal).toHaveBeenCalledTimes(1);
   });

@@ -7,30 +7,15 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ModalFallback } from "../components/ModalFallback";
 import { ProfileDropdown } from "../components/profile/ProfileDropdown";
 import { UpdateToast } from "../components/update/UpdateToast";
-import { Sidebar } from "./Sidebar";
+import { BottomNav, SectionTabs, Sidebar } from "./Sidebar";
+import { SETTINGS_SECTION, getSectionForView } from "./navigation";
 import { useWindowScale } from "../services/WindowScaleManager";
 import { useMobileHardwareBack } from "../hooks/useMobileHardwareBack";
 import { useMobileStatusBar } from "../hooks/useMobileStatusBar";
 import { hasPendingSaves, subscribePendingSaves } from "../services/pendingSaves";
 
 const CommandPaletteModal = lazy(() => import("../components/CommandPaletteModal").then(m => ({ default: m.CommandPaletteModal })));
-import {
-  Menu,
-  X,
-  RefreshCw,
-  Wifi,
-  WifiOff,
-  ShieldCheck,
-  Database,
-  ArrowLeftRight,
-  LogOut,
-  Search,
-  FileSpreadsheet,
-  Plus,
-  ChevronDown,
-  AlertTriangle,
-  Compass
-} from "lucide-react";
+import { AlertTriangle, Compass, Database, Plus, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
 
 
 const isElectron = typeof navigator !== 'undefined' && navigator.userAgent.toLowerCase().includes('electron');
@@ -51,9 +36,7 @@ export function AppShell({
     handleExportData,
     theme,
     handleThemeChange,
-    isMobileMenuOpen, setIsMobileMenuOpen,
     setPendingImportFile,
-    isOnline,
     refreshState,
     isProfileLocked,
     toggleSecurityInfo,
@@ -82,7 +65,6 @@ export function AppShell({
       isTopUserMenuOpen,
       isSecurityInfoOpen,
       isModalOpen: modalState.type !== null,
-      isMobileMenuOpen,
       activeView,
     },
     {
@@ -90,7 +72,6 @@ export function AppShell({
       closeTopUserMenu: () => setIsTopUserMenuOpen(false),
       closeSecurityInfo: () => toggleSecurityInfo(false),
       closeModal,
-      closeMobileMenu: () => setIsMobileMenuOpen(false),
       goToDashboard: () => setActiveView("dashboard"),
       showToast,
     }
@@ -182,14 +163,8 @@ export function AppShell({
     };
   }, [setActiveView, setPendingImportFile]);
 
-  // Format active weekday date for header
-  const getTodayFormatted = () => {
-    return new Intl.DateTimeFormat("pl-PL", {
-      weekday: "long",
-      day: "numeric",
-      month: "long"
-    }).format(new Date()).toUpperCase();
-  };
+  const weekday = new Intl.DateTimeFormat("pl-PL", { weekday: "long" }).format(new Date());
+  const dayAndMonth = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long" }).format(new Date());
 
   return (
     <div className="flex h-screen bg-bg-base overflow-hidden font-sans" id="app-root-shell">
@@ -236,28 +211,18 @@ export function AppShell({
         {/* HIGH-DENSITY CONSOLIDATED TOP BAR HEADER */}
         <header className={`flex items-center justify-between bg-surface/90 backdrop-blur-md border-b border-border/60 px-4 sm:px-6 py-2.5 sm:py-3 shrink-0 shadow-2xs z-20 gap-3 ${isElectron ? "[-webkit-app-region:drag] pl-[72px] lg:pl-6" : ""}`} id="top-bar-header">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <button
-              onClick={() => setIsMobileMenuOpen(true)}
-              className="p-1.5 rounded-lg border border-border hover:bg-surface-offset active:scale-[0.98] transition-all lg:hidden shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring [-webkit-app-region:no-drag]"
-              id="btn-open-mobile-menu"
-              aria-label="Otwórz menu"
-            >
-              <Menu className="w-5 h-5 text-text-main" strokeWidth={1.75} />
-            </button>
             <div className="min-w-0">
-              <p className="hidden sm:block text-[10px] sm:text-xs font-semibold text-text-faint tracking-wider uppercase truncate" title={getTodayFormatted()}>{getTodayFormatted()}</p>
               <div className="flex items-center gap-2">
-                <h1 className="text-sm sm:text-base md:text-lg font-bold text-text-main tracking-tight truncate">
-                  {activeView === "dashboard" && (new Date().getHours() >= 5 && new Date().getHours() < 18 ? "Dzień dobry" : "Dobry wieczór")}
-                  {activeView === "transactions" && "Księga Transakcji"}
-                  {activeView === "payments" && "Zaplanowane Opłaty"}
-                  {activeView === "budget" && "Twoje Budżety"}
-                  {activeView === "goals" && "Cele Finansowe i Inwestycje"}
-                  {activeView === "netWorth" && "Majątek Netto"}
-                  {activeView === "debts" && "Kredyty i Hipoteka"}
-                  {activeView === "analysis" && "Twoje Finanse w Liczbach"}
-                  {activeView === "settings" && "Konfiguracja Systemu"}
-                  {activeView === "help" && "Centrum Pomocy"}
+                <h1 className="text-xl sm:text-2xl font-semibold text-text-main tracking-tight truncate">
+                  {activeView === "dashboard" ? (
+                    <>
+                      {/* Na telefonie pełna data się nie mieści, więc zostaje dzień i miesiąc. */}
+                      <span className="hidden sm:inline">{weekday.charAt(0).toUpperCase() + weekday.slice(1)}, </span>
+                      {dayAndMonth}
+                    </>
+                  ) : (
+                    getSectionForView(activeView).label
+                  )}
                 </h1>
                 {isDemoMode && (
                   <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold text-text-muted bg-surface-2 border border-border/70 px-2 py-0.5 rounded-full shrink-0" title="Tryb Lokalne Saldo — dane prywatne na urządzeniu">
@@ -316,7 +281,7 @@ export function AppShell({
             {activeProfile && !isProfileLocked && (
               <button
                 onClick={onQuickAdd}
-                className="inline-flex items-center gap-1 bg-brand text-text-inverse font-semibold py-1.5 px-2.5 sm:px-3.5 rounded-lg hover:bg-brand-hover active:scale-[0.98] transition-all shadow-xs text-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring whitespace-nowrap"
+                className="hidden lg:inline-flex items-center gap-1.5 bg-brand text-text-inverse font-semibold min-h-[44px] px-4 rounded-lg hover:bg-brand-hover active:scale-[0.98] transition-all shadow-xs text-sm cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring whitespace-nowrap"
                 id="btn-quick-add-tx"
                 aria-label="Dodaj wpis: nowa transakcja"
               >
@@ -324,6 +289,16 @@ export function AppShell({
                 <span>Dodaj wpis</span>
               </button>
             )}
+
+            <button
+              onClick={() => setActiveView(SETTINGS_SECTION.views[0].view)}
+              className="lg:hidden w-12 h-12 flex items-center justify-center rounded-xl text-text-main hover:bg-surface-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+              id="btn-mobile-settings"
+              aria-label={SETTINGS_SECTION.label}
+              aria-current={getSectionForView(activeView) === SETTINGS_SECTION ? "page" : undefined}
+            >
+              <SlidersHorizontal className="w-[22px] h-[22px]" strokeWidth={1.9} />
+            </button>
 
             {/* Consolidated Secondary Actions: User Profile Dropdown Menu */}
             {activeProfile && (
@@ -334,8 +309,6 @@ export function AppShell({
                 onToggle={() => setIsTopUserMenuOpen((prev) => !prev)}
                 onSwitchProfile={handleSwitchProfile}
                 onExportReports={() => openModal("exportReports")}
-                isDemoMode={isDemoMode}
-                onToggleDemoMode={() => setIsDemoMode(!isDemoMode)}
                 onOpenSecurityInfo={() => toggleSecurityInfo(true)}
               />
             )}
@@ -377,33 +350,42 @@ export function AppShell({
         )}
 
         {/* ACTIVE MODULE VIEW CANVAS */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 focus:outline-none" id="main-content" tabIndex={-1}>
+        <div className="relative flex-1 min-h-0">
+        <div className="h-full overflow-y-auto px-4 pt-4 pb-24 md:px-6 lg:p-6 focus:outline-none" id="main-content" tabIndex={-1}>
+          {!isProfileLocked && <SectionTabs />}
           {children}
         </div>
 
-        {/* SUBTLE LOW-PROFILE FOOTER STATUS BAR (Retains e2e and a11y compatibility) */}
+        {/* Tylko tam, gdzie głównym działaniem jest nowy wpis: pozostałe widoki mają własne przyciski. */}
+        {activeProfile && !isProfileLocked && modalState.type === null && (activeView === "dashboard" || activeView === "transactions") && (
+          <button
+            onClick={onQuickAdd}
+            className="lg:hidden absolute right-4 bottom-4 z-20 inline-flex items-center gap-2 h-14 pl-4 pr-5 rounded-2xl bg-brand text-text-inverse font-semibold text-base shadow-lg active:scale-[0.98] cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+            id="btn-quick-add-fab"
+            aria-label="Dodaj wpis: nowa transakcja"
+          >
+            <Plus className="w-6 h-6" strokeWidth={2.2} aria-hidden="true" />
+            <span>Dodaj</span>
+          </button>
+        )}
+        </div>
+
         <footer
-          className="h-7 px-4 sm:px-6 border-t border-border/50 bg-surface/50 backdrop-blur-xs flex items-center justify-between text-[11px] text-text-muted shrink-0 select-none z-10"
+          className="hidden lg:flex h-8 px-6 border-t border-border items-center justify-between text-xs text-text-muted shrink-0 select-none"
           id="offline-worker-status-banner"
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOnline ? "bg-emerald-500" : "bg-amber-500 animate-pulse"}`} />
-            <span className="font-medium truncate">{isOnline ? "System Online" : "System Offline"}</span>
-            <span className="text-border">|</span>
-            <span className="hidden sm:inline text-text-faint truncate">Ochrona aktywna</span>
-            <span className="text-border hidden sm:inline">|</span>
-            <span className="hidden md:inline text-text-faint truncate">Autozapis</span>
-          </div>
+          <span>Dane są tylko na tym urządzeniu</span>
           <button
             onClick={() => toggleSecurityInfo(true)}
-            className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-text-main transition-colors cursor-pointer focus-visible:ring-1 focus-visible:ring-focus-ring"
+            className="inline-flex items-center gap-1.5 hover:text-text-main transition-colors cursor-pointer rounded focus-visible:ring-2 focus-visible:ring-focus-ring"
             id="btn-security-details"
-            aria-label="Szczegóły ochrony"
           >
-            <ShieldCheck className="w-3 h-3 text-brand" strokeWidth={1.75} />
-            <span className="hidden xs:inline">Szczegóły ochrony</span>
+            <ShieldCheck className="w-3.5 h-3.5 text-brand" strokeWidth={1.75} aria-hidden="true" />
+            <span>Szczegóły ochrony</span>
           </button>
         </footer>
+
+        <BottomNav />
       </main>
 
       {/* Command Palette Modal */}

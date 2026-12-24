@@ -22,6 +22,11 @@
   --color-danger: var(--color-danger);
   --color-danger-subtle: var(--color-danger-subtle);
   --color-focus-ring: var(--color-focus-ring);
+  --color-sidebar: var(--color-sidebar);
+  --color-sidebar-text: #d5e5dd;
+  --color-hero: var(--color-hero);
+  --color-hero-muted: #b9d3c8;
+  --color-hero-accent: #7fd6b4;
 
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
@@ -30,61 +35,65 @@
 :root {
   color-scheme: light;
 
-  /* LIGHT THEME (Premium Fintech Light - Monolithic Neutral) */
-  --color-bg-base: #f5f5f5; /* Czysty, obiektywny jasny szary bez niebieskich tonów */
-  --color-surface: #ffffff; /* Czysta biel */
-  --color-surface-2: #fafafa; /* Minimalnie ciemniejsza biel dla hoverów */
-  --color-surface-offset: #e5e5e5; /* Zdecydowany, neutralny stopień separacji */
+  /* Jasny motyw */
+  --color-bg-base: #f6f8f7;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f5f2;
+  --color-surface-offset: #dde6e1;
 
-  --color-border: rgba(17, 24, 39, 0.12); /* Neutralna szarość (Gray 900) z alphą */
-  --color-divider: rgba(17, 24, 39, 0.06);
+  --color-border: rgba(18, 33, 27, 0.14);
+  --color-divider: rgba(18, 33, 27, 0.07);
 
-  --color-text-main: #111827; /* Bardzo ciemny szary/czarny (Gray 900), maksymalny kontrast */
-  --color-text-muted: #4b5563; /* Neutralny szary (Gray 600) */
-  --color-text-faint: #5f6672; /* Neutralny szary; 5.3:1 na bg-base, 4.6:1 na surface-offset (WCAG AA) */
+  --color-text-main: #12211b;
+  --color-text-muted: #4b5b53;
+  --color-text-faint: #53635b;
   --color-text-inverse: #ffffff;
 
-  --color-brand: #2a4b41; /* Zdecydowany akcent (Shale Green), nie gryzie się już z bazą */
-  --color-brand-hover: #17332a;
+  --color-brand: #0e5a45;
+  --color-brand-hover: #0a4434;
 
-  --color-brand-subtle: rgba(42, 75, 65, 0.08); /* Subtelne tło dla brandu */
+  --color-brand-subtle: rgba(14, 90, 69, 0.08);
   --color-success: #15803d; /* green-700; 5.0:1 na bieli (WCAG AA dla tekstu) */
   --color-success-subtle: #f0fdf4; /* green-50 dla subtelnego tła sukcesu */
   --color-warning: #b45309; /* amber-700; 5.0:1 na bieli, 4.5:1 na warning-subtle (WCAG AA) */
   --color-warning-subtle: #fef3c7; /* amber-50 dla subtelnego tła ostrzeżenia */
   --color-danger: #dc2626; /* red-600 dla wyraźnych błędów/usunięć */
   --color-danger-subtle: #fef2f2; /* red-50 dla subtelnego tła błędów */
-  --color-focus-ring: rgba(42, 75, 65, 0.35); /* Czytelny pierścień focusu na bazie brandu */
+  --color-focus-ring: rgba(14, 90, 69, 0.45);
+  --color-sidebar: #113a2f;
+  --color-hero: #113a2f;
 }
 
 .dark {
   color-scheme: dark;
 
-  /* DARK THEME (Premium Fintech Dark - Neutral Monolithic) */
-  --color-bg-base: #121315;
-  --color-surface: #181a1d;
-  --color-surface-2: #202327;
-  --color-surface-offset: #2b3036;
+  /* Ciemny motyw */
+  --color-bg-base: #101614;
+  --color-surface: #161e1b;
+  --color-surface-2: #1c2622;
+  --color-surface-offset: #2b3833;
 
-  --color-border: rgba(255, 255, 255, 0.09);
-  --color-divider: rgba(255, 255, 255, 0.05);
+  --color-border: rgba(255, 255, 255, 0.11);
+  --color-divider: rgba(255, 255, 255, 0.06);
 
-  --color-text-main: #f3f4f6;
-  --color-text-muted: #b0b7c3;
-  --color-text-faint: #939ba8; /* >=4.75:1 na wszystkich tłach ciemnych (WCAG AA) */
-  --color-text-inverse: #111315;
+  --color-text-main: #ecf2ef;
+  --color-text-muted: #b3c1ba;
+  --color-text-faint: #a0b0a8;
+  --color-text-inverse: #0c1512;
 
-  --color-brand: #55ad98; /* Wyraźna, dostępna zieleń akcentowa (WCAG AA > 5:1 na ciemnym tle) */
-  --color-brand-hover: #66c3aa;
+  --color-brand: #6fcfae;
+  --color-brand-hover: #8adcc0;
 
-  --color-brand-subtle: rgba(85, 173, 152, 0.18);
+  --color-brand-subtle: rgba(111, 207, 174, 0.16);
   --color-success: #34d399; /* emerald-400 dla czytelnego sukcesu w dark mode */
   --color-success-subtle: rgba(52, 211, 153, 0.16);
   --color-warning: #e8a23a;
   --color-warning-subtle: rgba(232, 162, 58, 0.16);
   --color-danger: #e35b5b;
   --color-danger-subtle: rgba(227, 91, 91, 0.16);
-  --color-focus-ring: rgba(85, 173, 152, 0.45);
+  --color-focus-ring: rgba(111, 207, 174, 0.5);
+  --color-sidebar: #0a100e;
+  --color-hero: #17332a;
 }
 
 .glass-panel {
@@ -218,17 +227,6 @@ html.high-dpi {
   padding-right: max(1rem, var(--titlebar-safe-right), var(--safe-area-right));
 }
 
-#offline-worker-status-banner {
+#bottom-nav {
   padding-bottom: max(0.25rem, var(--safe-area-bottom));
-  padding-left: max(1rem, var(--safe-area-left));
-  padding-right: max(1rem, var(--safe-area-right));
-  min-height: calc(1.75rem + var(--safe-area-bottom));
-  height: auto;
 }
-
-#sidebar-panel {
-  padding-top: max(1.5rem, var(--safe-area-top));
-  padding-bottom: max(1.5rem, var(--safe-area-bottom));
-  padding-left: max(1.5rem, var(--safe-area-left));
-}
-

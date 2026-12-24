@@ -225,10 +225,10 @@ export function GoalsView({
                         onClick={() => onOpenGoalDepositModal(g)}
                         className="text-xs font-semibold text-brand hover:text-brand-hover bg-brand-subtle hover:bg-brand-subtle/80 border border-brand/20 active:scale-[0.98] transition-all shrink-0 truncate cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none rounded-xl px-3 py-2 min-h-[44px] flex items-center gap-1.5 shadow-xs"
                         id={`btn-deposit-goal-${g.id}`}
-                        aria-label={`Transfer na cel ${g.name}`}
+                        aria-label={`Wpłata lub wypłata: ${g.name}`}
                       >
                         <ArrowLeftRight className="w-3.5 h-3.5" />
-                        <span>Transfer</span>
+                        <span>Wpłać lub wypłać</span>
                       </button>
                     </div>
                   </div>

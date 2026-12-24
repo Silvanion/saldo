@@ -149,3 +149,61 @@ describe("DashboardView - Deep Integration (Doktor Saldo & Action Plans)", () =>
     expect(onOpenSkills).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("DashboardView: Start", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  const profile: Profile = {
+    id: "p1",
+    name: "Jan Kowalski",
+    kind: "personal",
+    currency: "PLN",
+    transactions: [],
+    payments: [],
+    goals: [],
+    investments: [],
+    budgets: {},
+    debts: [],
+    financialPlans: [],
+  };
+
+  const renderStart = () =>
+    render(
+      <DashboardView
+        showToast={vi.fn()}
+        profile={profile}
+        selectedDate={new Date(2026, 8, 1)}
+        onPrevMonth={vi.fn()}
+        onNextMonth={vi.fn()}
+        onTogglePaymentStatus={vi.fn()}
+        onOpenTxModal={vi.fn()}
+        onOpenBudgetModal={vi.fn()}
+        onOpenPaymentModal={vi.fn()}
+        onChangeView={vi.fn()}
+        onOpenDataAuditor={vi.fn()}
+      />
+    );
+
+  it("pokazuje kwotę do wydania przed kafelkami", () => {
+    const { container } = renderStart();
+    const hero = container.querySelector("#safe-amount-to-spend-card")!;
+    const netWorth = container.querySelector("#dashboard-net-worth-widget")!;
+    expect(hero.compareDocumentPosition(netWorth) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("po aktualizacji zachowuje kafelki ukryte w poprzednim układzie", () => {
+    localStorage.setItem("dashboard_widgets_v7", JSON.stringify([{ id: "netWorth", visible: false }, { id: "bills", visible: true }]));
+    const { container } = renderStart();
+    expect(container.querySelector("#dashboard-net-worth-widget")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Najbliższe opłaty" })).toBeTruthy();
+  });
+
+  it("pomija nieznane i uszkodzone wpisy zapisanego układu", () => {
+    localStorage.setItem("dashboard_widgets_v8", JSON.stringify([null, { id: "nieistniejacy", visible: true }, { id: "netWorth", visible: true }]));
+    const { container } = renderStart();
+    expect(container.querySelector("#dashboard-net-worth-widget")).toBeTruthy();
+  });
+});

@@ -33,8 +33,9 @@ import {
   ArrowRight
 } from "lucide-react";
 import { useDashboardMetrics } from "../hooks/useDashboardMetrics";
-import { StatsWidget, CashflowChartWidget, BillsWidget, BudgetWarningsWidget, ActivityWidget, SettlementWidget, PaymentsTimelineWidget, FinancialHealthBridgeCard, NetWorthWidget } from "./dashboard";
+import { SafeToSpendHero, ForecastWidget, StatsWidget, CashflowChartWidget, BillsWidget, BudgetWarningsWidget, ActivityWidget, SettlementWidget, PaymentsTimelineWidget, FinancialHealthBridgeCard, NetWorthWidget } from "./dashboard";
 import { formatMoney } from "../utils/format";
+import { convertAmountToCurrency } from "../services/currencyService";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { runDataAudit } from "../services/dataAuditor";
@@ -44,6 +45,46 @@ interface Widget {
   name: string;
   visible: boolean;
   icon: string;
+}
+
+// Kwota do wydania jest zawsze na górze Startu, więc nie ma jej na tej liście.
+const DEFAULT_WIDGETS: Widget[] = [
+  { id: "bills", name: "Najbliższe opłaty", visible: true, icon: "bills" },
+  { id: "activity", name: "Ostatnie transakcje", visible: true, icon: "activity" },
+  { id: "stats", name: "Przychody i wydatki miesiąca", visible: true, icon: "stats" },
+  { id: "budget", name: "Budżet", visible: true, icon: "budget" },
+  { id: "netWorth", name: "Majątek netto", visible: true, icon: "netWorth" },
+  { id: "health", name: "Kondycja finansowa i kredyty", visible: false, icon: "health" },
+  { id: "forecast", name: "Prognoza i poduszka finansowa", visible: false, icon: "forecast" },
+  { id: "timeline", name: "Oś czasu płatności", visible: false, icon: "timeline" },
+  { id: "chart", name: "Wykres przepływów (6 mies.)", visible: false, icon: "chart" },
+];
+
+const WIDGETS_STORAGE_KEY = "dashboard_widgets_v8";
+const PREVIOUS_WIDGETS_STORAGE_KEY = "dashboard_widgets_v7";
+
+function readStoredWidgets(key: string): Widget[] | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || "null");
+    return Array.isArray(parsed) ? parsed.filter((w) => w && typeof w.id === "string") : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Zapisany układ, uzupełniony o nowe kafelki. Ze starego Startu zostają tylko kafelki ukryte przez użytkownika. */
+function loadWidgets(): Widget[] {
+  const stored = readStoredWidgets(WIDGETS_STORAGE_KEY);
+  if (stored) {
+    const known = stored.flatMap((w) => {
+      const widget = DEFAULT_WIDGETS.find((d) => d.id === w.id);
+      return widget ? [{ ...widget, visible: w.visible !== false }] : [];
+    });
+    return [...known, ...DEFAULT_WIDGETS.filter((d) => !known.some((w) => w.id === d.id))];
+  }
+  const previous = readStoredWidgets(PREVIOUS_WIDGETS_STORAGE_KEY) || [];
+  const hiddenBefore = new Set(previous.filter((w) => w.visible === false).map((w) => w.id));
+  return DEFAULT_WIDGETS.map((w) => ({ ...w, visible: w.visible && !hiddenBefore.has(w.id) }));
 }
 
 function getWidgetIcon(id: string) {
@@ -66,6 +107,9 @@ function getWidgetIcon(id: string) {
       return <LayoutDashboard className="w-4 h-4 text-brand" strokeWidth={1.75} />;
   }
 }
+
+const iconButtonClass =
+  "w-12 h-12 flex items-center justify-center rounded-xl text-text-muted hover:text-text-main hover:bg-surface-offset/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
 
 const dashboardGridVariants = {
   hidden: { opacity: 0 },
@@ -149,46 +193,16 @@ export function DashboardView({
 
   const debtSummary = useMemo(() => {
     if (activeDebts.length === 0) return null;
-    const totalBalance = activeDebts.reduce((sum, d) => sum + (Number(d.balance) || 0), 0);
-    const totalMonthlyPayment = activeDebts.reduce((sum, d) => sum + (Number(d.monthlyPayment) || 0), 0);
+    const totalBalance = activeDebts.reduce((sum, d) => sum + convertAmountToCurrency(Number(d.balance) || 0, d.currency, profile.currency), 0);
+    const totalMonthlyPayment = activeDebts.reduce((sum, d) => sum + convertAmountToCurrency(Number(d.monthlyPayment) || 0, d.currency, profile.currency), 0);
     return {
       totalBalance,
       totalMonthlyPayment,
       activeCount: activeDebts.length
     };
-  }, [activeDebts]);
+  }, [activeDebts, profile.currency]);
 
-  const DEFAULT_WIDGETS: Widget[] = [
-    { id: "stats", name: "Podsumowanie finansowe i Runway", visible: true, icon: "stats" },
-    { id: "netWorth", name: "Majątek Netto", visible: true, icon: "netWorth" },
-    { id: "timeline", name: "Oś czasu płatności", visible: true, icon: "timeline" },
-    { id: "bills", name: "Nadchodzące rachunki", visible: true, icon: "bills" },
-    { id: "budget", name: "Plan budżetu i limity", visible: true, icon: "budget" },
-    { id: "chart", name: "Wykres przepływów (6 mies.)", visible: true, icon: "chart" },
-    { id: "activity", name: "Ostatnie transakcje (Aktywność)", visible: true, icon: "activity" },
-  ];
-
-  const [widgets, setWidgets] = useState<Widget[]>(() => {
-    if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
-      try {
-        const saved = localStorage.getItem("dashboard_widgets_v7") || localStorage.getItem("dashboard_widgets_v6");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const knownIds = new Set(parsed.map((w: any) => w.id));
-            const missing = DEFAULT_WIDGETS.filter((dw) => !knownIds.has(dw.id));
-            const validParsed = parsed.filter((w: any) => DEFAULT_WIDGETS.some((dw) => dw.id === w.id));
-            if (validParsed.length + missing.length === DEFAULT_WIDGETS.length) {
-              return [...validParsed, ...missing];
-            }
-          }
-        }
-      } catch (e) {
-        // Fallback
-      }
-    }
-    return DEFAULT_WIDGETS;
-  });
+  const [widgets, setWidgets] = useState<Widget[]>(loadWidgets);
 
   const [isCustomizerOpen, setIsCustomizerOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -201,7 +215,7 @@ export function DashboardView({
     setWidgets(newWidgets);
     if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
       try {
-        localStorage.setItem("dashboard_widgets_v7", JSON.stringify(newWidgets));
+        localStorage.setItem(WIDGETS_STORAGE_KEY, JSON.stringify(newWidgets));
       } catch (e) {
         // Fallback
       }
@@ -255,55 +269,20 @@ export function DashboardView({
 
   const handleDragEnd = useCallback(() => {
     setDraggedId(null);
-    localStorage.setItem("dashboard_widgets_v6", JSON.stringify(widgets));
-  }, [widgets]);
+    saveWidgets(widgets);
+  }, [widgets, saveWidgets]);
 
   const currentYear = selectedDate.getFullYear();
   const currentMonthIdx = selectedDate.getMonth();
 
   return (
-    <div className="flex-1 overflow-y-auto bg-bg-base text-text-main p-4 sm:p-6 lg:p-8 custom-scrollbar relative" id="dashboard-scroll-area">
-      {/* Background Glowing Orbs for Glassmorphism (removed for solid light mode) */ }
-      
-      {/* Month Navigation */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 relative z-10">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-text-main" id="dash-month-title">
-            {getMonthName(currentMonthIdx)} {currentYear}
-          </h2>
-          <p className="text-sm text-text-muted">Podsumowanie i wskaźniki dla tego miesiąca.</p>
-        </div>
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <div className="flex items-center bg-surface rounded-xl border border-border shadow-xs overflow-hidden flex-1 sm:flex-none">
-            <button
-              onClick={onPrevMonth}
-              className="flex-1 justify-center inline-flex items-center gap-1 px-3.5 py-2 hover:bg-surface-2 active:bg-surface-3 transition-colors text-xs font-bold text-text-muted hover:text-text-main border-r border-border cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
-              id="dash-prev-month"
-              aria-label="Poprzedni miesiąc"
-            >
-              <ChevronLeft className="w-4 h-4 shrink-0" />
-              <span>Poprzedni</span>
-            </button>
-            <button
-              onClick={onNextMonth}
-              className="flex-1 justify-center inline-flex items-center gap-1 px-3.5 py-2 hover:bg-surface-2 active:bg-surface-3 transition-colors text-xs font-bold text-text-muted hover:text-text-main cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
-              id="dash-next-month"
-              aria-label="Następny miesiąc"
-            >
-              <span>Następny</span>
-              <ChevronRight className="w-4 h-4 shrink-0" />
-            </button>
-          </div>
-          <button
-            onClick={() => setIsCustomizerOpen(true)}
-            className="p-2 bg-surface border border-border rounded-xl shadow-xs text-text-muted hover:text-text-main hover:bg-surface-2 active:scale-[0.98] transition-all cursor-pointer group focus-visible:ring-2 focus-visible:ring-focus-ring shrink-0"
-            title="Dostosuj ekran"
-            aria-label="Dostosuj układ ekranu głównego"
-          >
-            <Settings className="w-4 h-4 group-hover:rotate-45 transition-transform duration-300" />
-          </button>
-        </div>
-      </div>
+    <div className="w-full max-w-6xl mx-auto text-text-main flex flex-col gap-5" id="dashboard-scroll-area">
+      <SafeToSpendHero
+        profile={profile}
+        recurringRules={recurringRules}
+        breakdown={metrics.safeBreakdown}
+        onChangeView={onChangeView}
+      />
 
       <SettlementWidget
         profile={profile}
@@ -316,7 +295,7 @@ export function DashboardView({
       {auditReport.issuesCount > 0 && onOpenDataAuditor && (
         <div
           id="dashboard-doctor-saldo-alert"
-          className="mb-6 bg-surface border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 relative z-10"
+          className="bg-surface border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 relative z-10"
         >
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center shrink-0 shadow-xs">
@@ -353,7 +332,7 @@ export function DashboardView({
       {activePlan && nextIncompleteItem && (
         <div
           id="dashboard-active-plan-strip"
-          className="mb-6 bg-surface border border-border/70 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 relative z-10"
+          className="bg-surface border border-border/70 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 relative z-10"
         >
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0 shadow-xs">
@@ -404,7 +383,7 @@ export function DashboardView({
 
 
       {isEditMode && (
-        <div className="bg-warning-subtle border border-warning/20 text-warning px-4 py-3 rounded-xl mb-6 flex items-center justify-between shadow-sm animate-in fade-in slide-in-from-top-4 relative z-10 ">
+        <div className="bg-warning-subtle border border-warning/20 text-warning px-4 py-3 rounded-xl flex items-center justify-between shadow-sm animate-in fade-in slide-in-from-top-4 relative z-10 ">
           <div className="flex items-center gap-3 min-w-0">
             <Move className="w-5 h-5 text-warning shrink-0" />
             <span className="text-sm font-bold truncate" title="Tryb edycji włączony. Możesz przeciągać kafelki, aby zmienić ich kolejność.">Tryb edycji włączony. Możesz przeciągać kafelki, aby zmienić ich kolejność.</span>
@@ -418,17 +397,34 @@ export function DashboardView({
         </div>
       )}
 
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold text-text-main" id="dash-month-title">
+          {getMonthName(currentMonthIdx)} {currentYear}
+        </h2>
+        <div className="flex items-center gap-1">
+          <button onClick={onPrevMonth} className={iconButtonClass} id="dash-prev-month" aria-label="Poprzedni miesiąc">
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <button onClick={onNextMonth} className={iconButtonClass} id="dash-next-month" aria-label="Następny miesiąc">
+            <ChevronRight className="w-5 h-5" />
+          </button>
+          <button onClick={() => setIsCustomizerOpen(true)} className={iconButtonClass} title="Dostosuj ekran" aria-label="Dostosuj układ ekranu głównego">
+            <Settings className="w-5 h-5" strokeWidth={1.75} />
+          </button>
+        </div>
+      </div>
+
       {/* Flexible Masonry/Grid Layout for Widgets */}
       <motion.div
         variants={dashboardGridVariants}
         initial="hidden"
         animate="visible"
-        className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 items-stretch relative z-0"
+        className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-stretch relative z-0"
       >
         {widgets.filter(w => w.visible || isEditMode).map((widget, index) => {
           let widgetContent = null;
 
-          if (widget.id === "stats") {
+          if (widget.id === "health") {
             const debtBridgeCard = debtSummary ? (
               <div
                 id="dashboard-debt-bridge-card"
@@ -483,7 +479,7 @@ export function DashboardView({
               </div>
             ) : null;
 
-            const analyticsMiddleRow = (
+            widgetContent = (
               <div className={`grid gap-4 ${debtBridgeCard ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
                 <FinancialHealthBridgeCard
                   profile={profile}
@@ -494,20 +490,26 @@ export function DashboardView({
                 {debtBridgeCard}
               </div>
             );
-
+          } else if (widget.id === "stats") {
             widgetContent = (
-              <StatsWidget currency={profile?.currency || 'PLN'} 
+              <StatsWidget
+                currency={profile?.currency || "PLN"}
                 totalIncome={metrics.totalIncome}
                 totalExpense={metrics.totalExpense}
                 balance={metrics.balance}
                 emergencyLimit={metrics.emergencyLimit}
                 investmentCushion={metrics.investmentCushion}
-                endOfMonthForecast={metrics.endOfMonthForecast}
-                safeBreakdown={metrics.safeBreakdown}
-                runway={metrics.runway}
                 momTrends={metrics.momTrends}
                 onChangeView={onChangeView}
-                middleRowSlot={analyticsMiddleRow}
+              />
+            );
+          } else if (widget.id === "forecast") {
+            widgetContent = (
+              <ForecastWidget
+                currency={profile?.currency || "PLN"}
+                endOfMonthForecast={metrics.endOfMonthForecast}
+                runway={metrics.runway}
+                onChangeView={onChangeView}
               />
             );
           } else if (widget.id === "netWorth") {
@@ -516,7 +518,6 @@ export function DashboardView({
                 profile={profile}
                 currency={profile.currency}
                 onOpenNetWorthModal={onOpenNetWorthModal}
-                onChangeView={onChangeView}
               />
             );
           } else if (widget.id === "chart") {
@@ -562,7 +563,7 @@ export function DashboardView({
 
           if (!widgetContent) return null;
 
-          const isFullWidth = widget.id === "stats";
+          const isFullWidth = ["stats", "health", "forecast"].includes(widget.id);
 
           return (
             <motion.div
@@ -573,7 +574,7 @@ export function DashboardView({
               onDragStart={(e: any) => handleDragStart(e, widget.id)}
               onDragOver={(e: any) => handleDragOver(e, widget.id)}
               onDragEnd={handleDragEnd}
-              className={`relative group h-full ${isFullWidth ? "xl:col-span-2" : ""} ${!widget.visible && isEditMode ? "opacity-40 grayscale" : ""} ${isEditMode ? "cursor-move" : ""}`}
+              className={`relative group h-full ${isFullWidth ? "lg:col-span-2" : ""} ${!widget.visible && isEditMode ? "opacity-40 grayscale" : ""} ${isEditMode ? "cursor-move" : ""}`}
               style={{ minHeight: isEditMode ? '100px' : 'auto' }}
             >
               {isEditMode && (

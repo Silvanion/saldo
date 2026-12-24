@@ -239,13 +239,13 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
       if (rollingTrends.diffVsLastMonth > 5) {
         insights.push({
           type: "warning",
-          title: "Wzrost wydatków MoM",
+          title: "Wyższe wydatki niż miesiąc temu",
           desc: `Wydałeś w tym miesiącu o ${rollingTrends.diffVsLastMonth}% więcej niż w poprzednim (${formatMoney(totalExpense, profile.currency || "PLN")} vs ${formatMoney(rollingTrends.lastMonthExpense, profile.currency || "PLN")}).`
         });
       } else if (rollingTrends.diffVsLastMonth < -5) {
         insights.push({
           type: "success",
-          title: "Redukcja wydatków MoM",
+          title: "Niższe wydatki niż miesiąc temu",
           desc: `Udało Ci się obniżyć wydatki o ${Math.abs(rollingTrends.diffVsLastMonth)}% w porównaniu do poprzedniego miesiąca. Świetna robota!`
         });
       }
@@ -578,11 +578,11 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
               <div className="flex items-center gap-1 mt-1 text-[10px] font-bold tabular-nums truncate">
                 {rollingTrends.diffVsLastMonth > 0 ? (
                   <span className="text-danger flex items-center gap-0.5 truncate">
-                    <ArrowUpRight className="w-3 h-3 shrink-0" /> +{rollingTrends.diffVsLastMonth}% MoM
+                    <ArrowUpRight className="w-3 h-3 shrink-0" /> +{rollingTrends.diffVsLastMonth}% do poprzedniego mies.
                   </span>
                 ) : (
                   <span className="text-brand flex items-center gap-0.5 truncate">
-                    <ArrowDownRight className="w-3 h-3 shrink-0" /> {rollingTrends.diffVsLastMonth}% MoM
+                    <ArrowDownRight className="w-3 h-3 shrink-0" /> {rollingTrends.diffVsLastMonth}% do poprzedniego mies.
                   </span>
                 )}
               </div>
@@ -940,7 +940,7 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
                 className="text-xs font-bold text-brand hover:text-brand-hover flex items-center gap-1.5 self-start sm:self-auto py-1 px-2.5 rounded-lg hover:bg-surface-2 transition-colors border border-border/60"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
-                <span>{isComparisonOpen ? "Zwiń porównanie" : "Pokaż porównanie MoM"}</span>
+                <span>{isComparisonOpen ? "Zwiń porównanie" : "Pokaż porównanie miesięcy"}</span>
               </button>
             </div>
 
@@ -964,7 +964,7 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
                     <span className={`px-1 py-0.2 rounded ${periodComparison.income.diffAmount >= 0 ? "bg-brand-subtle text-brand" : "bg-danger-subtle text-danger"}`}>
                       {periodComparison.income.diffAmount >= 0 ? "+" : ""}{periodComparison.income.diffPercent}%
                     </span>
-                    <span className="text-text-faint font-normal truncate">MoM</span>
+                    <span className="text-text-faint font-normal truncate">do poprzedniego mies.</span>
                   </div>
                 )}
               </div>
@@ -987,7 +987,7 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
                     <span className={`px-1 py-0.2 rounded ${periodComparison.expense.diffAmount <= 0 ? "bg-brand-subtle text-brand" : "bg-danger-subtle text-danger"}`}>
                       {periodComparison.expense.diffAmount > 0 ? "+" : ""}{periodComparison.expense.diffPercent}%
                     </span>
-                    <span className="text-text-faint font-normal truncate">MoM</span>
+                    <span className="text-text-faint font-normal truncate">do poprzedniego mies.</span>
                   </div>
                 )}
               </div>

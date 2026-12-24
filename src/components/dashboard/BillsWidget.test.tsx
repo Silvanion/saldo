@@ -31,14 +31,14 @@ describe("BillsWidget", () => {
     render(<BillsWidget {...defaultProps} />);
 
     expect(screen.getByText("Brak rachunków do opłacenia")).toBeTruthy();
-    expect(screen.getByText("Wszystkie bieżące opłaty są uregulowane.")).toBeTruthy();
-    expect(screen.queryByText(/innych opłat/i)).toBeNull();
+    expect(screen.getByText("Wszystkie zapisane opłaty są uregulowane.")).toBeTruthy();
+    expect(screen.queryByText(/Dalsze opłaty/i)).toBeNull();
   });
 
   it("renders header badge with urgent count when urgentPaymentsCount > 0", () => {
     render(<BillsWidget {...defaultProps} urgentPaymentsCount={3} />);
 
-    expect(screen.getByText("Pilne (3)")).toBeTruthy();
+    expect(screen.getByText("Pilne: 3")).toBeTruthy();
   });
 
   it("does not render urgent badge when urgentPaymentsCount is 0", () => {
@@ -58,8 +58,8 @@ describe("BillsWidget", () => {
 
     render(<BillsWidget {...defaultProps} unpaidPayments={payments} />);
 
-    expect(screen.getByText("Przeterminowane!")).toBeTruthy();
-    expect(screen.getByText("Dzisiaj!")).toBeTruthy();
+    expect(screen.getByText("Po terminie")).toBeTruthy();
+    expect(screen.getByText("Dzisiaj")).toBeTruthy();
     expect(screen.getByText("Jutro")).toBeTruthy();
     expect(screen.getByText("Za 3 dni")).toBeTruthy();
     // 5th item should not have a due badge
@@ -99,8 +99,8 @@ describe("BillsWidget", () => {
     expect(screen.getByText("Rachunek 5")).toBeTruthy();
     // 6th item should not be rendered in the topItems list
     expect(screen.queryByText("Rachunek 6")).toBeNull();
-    // Overflow text should show + 3 innych opłat
-    expect(screen.getByText("+ 3 innych opłat (zobacz w zakładce Zarządzaj)")).toBeTruthy();
+    // Pozostałe 3 są tylko policzone
+    expect(screen.getByText("Dalsze opłaty: 3")).toBeTruthy();
   });
 
   it("triggers interactive callbacks when buttons are clicked", () => {
@@ -136,7 +136,7 @@ describe("BillsWidget", () => {
     expect(onTogglePaymentStatus).toHaveBeenCalledWith("pay-123");
 
     // Manage view button
-    const manageBtn = screen.getByRole("button", { name: /Zarządzaj/i });
+    const manageBtn = screen.getByRole("button", { name: /Wszystkie opłaty/i });
     fireEvent.click(manageBtn);
     expect(onChangeView).toHaveBeenCalledWith("payments");
 

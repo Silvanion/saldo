@@ -210,11 +210,11 @@ describe("AnalysisView (full polish)", () => {
     render(<AnalysisView profile={mockProfile} selectedDate={testDate} />);
 
     expect(screen.getByText(/Porównanie z poprzednim okresem/)).toBeTruthy();
-    const toggleBtn = screen.getByRole("button", { name: /Zwiń porównanie|Pokaż porównanie MoM/i });
+    const toggleBtn = screen.getByRole("button", { name: /Zwiń porównanie|Pokaż porównanie miesięcy/i });
     expect(toggleBtn).toBeTruthy();
 
     fireEvent.click(toggleBtn);
-    expect(screen.getByRole("button", { name: /Pokaż porównanie MoM/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Pokaż porównanie miesięcy/i })).toBeTruthy();
   });
 
   it("opens drill-down modal when clicking category row and closes it", () => {

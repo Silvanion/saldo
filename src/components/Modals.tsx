@@ -230,8 +230,8 @@ export function GoalDepositModal({
        ref={modalRef}>
         <div className="shrink-0 p-6 pb-4 border-b border-border flex items-start justify-between min-w-0">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-text-muted truncate" title="Transfer Celu">Transfer Celu</p>
-            <h2 id="goal-deposit-modal-title" className="text-2xl font-bold text-text-main truncate" title={`Transfer: ${goalName}`}>Transfer: {goalName}</h2>
+            <p className="text-xs font-semibold text-text-muted ">Wpłata lub wypłata</p>
+            <h2 id="goal-deposit-modal-title" className="text-2xl font-bold text-text-main break-words">{goalName}</h2>
           </div>
           <button
             onClick={onClose}

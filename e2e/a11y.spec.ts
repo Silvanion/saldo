@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { setupApp } from "./helpers";
+import { navigateToView, setupApp } from "./helpers";
 
 test.describe("Accessibility (A11y) Critical Flows", () => {
   test("A. Skip link: allows keyboard users to bypass navigation directly to main content", async ({ page }) => {
@@ -61,7 +61,7 @@ test.describe("Accessibility (A11y) Critical Flows", () => {
     await setupApp(page);
 
     // Navigate to payments view
-    await page.locator("#nav-payments").click();
+    await navigateToView(page, "payments");
 
     // Ensure at least one payment exists
     const deleteButtons = page.locator('button[id^="btn-delete-payment-"]');
@@ -99,7 +99,7 @@ test.describe("Accessibility (A11y) Critical Flows", () => {
     await setupApp(page);
 
     // Navigate to dashboard view
-    await page.locator("#nav-dashboard").click();
+    await navigateToView(page, "dashboard");
 
     // Open customizer
     const customizeBtn = page.getByRole("button", { name: "Dostosuj układ ekranu głównego" });

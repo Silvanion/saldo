@@ -270,7 +270,7 @@ export const TransactionsView = memo(function TransactionsView({
 
               <button
                 onClick={() => onOpenTxModal()}
-                className="w-full sm:w-auto justify-center bg-brand text-text-inverse font-semibold py-1.5 px-3.5 rounded-xl hover:bg-brand-hover active:scale-[0.98] transition-all shadow-xs text-xs flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
+                className="hidden lg:flex justify-center bg-brand text-text-inverse font-semibold py-1.5 px-3.5 rounded-xl hover:bg-brand-hover active:scale-[0.98] transition-all shadow-xs text-xs flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
                 id="btn-add-tx-view"
               >
                 <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -390,15 +390,15 @@ export const TransactionsView = memo(function TransactionsView({
             <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-2/40 p-3 rounded-xl border border-border/70">
               <div className="flex flex-wrap items-center gap-3">
                 {/* Date range */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] uppercase font-bold text-text-faint flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] uppercase font-bold text-text-faint flex items-center gap-1 w-full sm:w-auto">
                     <Calendar className="w-3.5 h-3.5" /> Okres:
                   </span>
                   <input
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
-                    className="w-[125px] rounded-lg border border-border py-1 px-2 text-xs bg-surface text-text-main shadow-xs focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="w-[132px] rounded-lg border border-border py-1 px-2 text-xs bg-surface text-text-main shadow-xs focus-visible:ring-2 focus-visible:ring-focus-ring"
                     aria-label="Data początkowa zakresu"
                   />
                   <span className="text-text-faint text-xs">-</span>
@@ -406,7 +406,7 @@ export const TransactionsView = memo(function TransactionsView({
                     type="date"
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}
-                    className="w-[125px] rounded-lg border border-border py-1 px-2 text-xs bg-surface text-text-main shadow-xs focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="w-[132px] rounded-lg border border-border py-1 px-2 text-xs bg-surface text-text-main shadow-xs focus-visible:ring-2 focus-visible:ring-focus-ring"
                     aria-label="Data końcowa zakresu"
                   />
                 </div>
