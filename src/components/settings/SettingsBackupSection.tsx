@@ -19,6 +19,7 @@ import {
 import { AppState, Profile } from "../../types";
 import { generateCsvContent, downloadFile, shareOrDownloadBlob, getMonthName, backupFileAccept } from "../../utils";
 import { encryptExport, decryptExport, isEncryptedExport, type EncryptedExport } from "../../services/exportCrypto";
+import { openBackupWithRecoveryKey, prepareBackupRestore, UNRECOVERABLE_BACKUP_MESSAGE, type BackupState } from "../../services/vaultBackup";
 import { ExportPasswordModal } from "./ExportPasswordModal";
 import { ConfirmModal } from "../ConfirmModal";
 import { AutoBackupCard } from "./AutoBackupCard";
@@ -55,7 +56,7 @@ export function SettingsBackupSection({
   const [dragActive, setDragActive] = useState<boolean>(false);
   const [filePreview, setFilePreview] = useState<AppState | null>(null);
   const [showExportConfirm, setShowExportConfirm] = useState(false);
-  const [passwordModal, setPasswordModal] = useState<{ mode: "export" } | { mode: "import"; file: EncryptedExport } | null>(null);
+  const [passwordModal, setPasswordModal] = useState<{ mode: "export" } | { mode: "import"; file: EncryptedExport } | { mode: "recovery"; backup: BackupState } | null>(null);
 
   // Cały stan szyfrowany osobnym hasłem eksportu (SEC-02 etap C). Wcześniej profile bez PIN-u trafiały
   // do „zaszyfrowanej” kopii jawnie, a profile z PIN-em były chronione tylko 4-cyfrowym kodem.
@@ -126,13 +127,16 @@ export function SettingsBackupSection({
     }
   };
 
-  const processJsonString = (text: string) => {
+  const processJsonString = async (text: string) => {
     try {
       const parsed = JSON.parse(text);
       if (isEncryptedExport(parsed)) {
         setPasswordModal({ mode: "import", file: parsed });
       } else if (parsed && Array.isArray(parsed.profiles)) {
-        setFilePreview(parsed);
+        const prepared = await prepareBackupRestore(parsed);
+        if (prepared.kind === "ready") setFilePreview(prepared.state);
+        else if (prepared.kind === "needsRecoveryKey") setPasswordModal({ mode: "recovery", backup: parsed });
+        else showToast(UNRECOVERABLE_BACKUP_MESSAGE, "error");
       } else {
         showToast("Plik JSON nie zawiera prawidłowej bazy danych aplikacji Saldo.", "error");
       }
@@ -258,7 +262,7 @@ export function SettingsBackupSection({
                     <span>Ochrona danych:</span>
                     <strong className="text-brand flex items-center gap-1 font-semibold">
                       <Lock className="w-3 h-3" />
-                      Zaszyfrowana (PIN / Skarbiec v2)
+                      Zaszyfrowana kodem PIN
                     </strong>
                   </div>
                   {(filePreview.profiles?.reduce((acc: number, p) => acc + (p.transactions?.length || 0), 0) || 0) > 0 ? (
@@ -496,6 +500,8 @@ export function SettingsBackupSection({
           onSubmit={async (password) => {
             if (passwordModal.mode === "export") {
               await exportEncryptedBackup(password);
+            } else if (passwordModal.mode === "recovery") {
+              setFilePreview(await openBackupWithRecoveryKey(passwordModal.backup, password));
             } else {
               setFilePreview(await decryptExport(passwordModal.file, password));
             }

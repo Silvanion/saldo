@@ -7,6 +7,14 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+### Naprawione
+- **Blokada na desktopie** (bezczynność, uśpienie, blokada ekranu) naprawdę chowa dane i wraca do ekranu PIN-u skarbca. Wcześniej dane zostawały na ekranie, a każda zmiana po blokadzie przepadała. Trwający zapis kończy się przed skasowaniem klucza. Skarbiec bez PIN-u się nie blokuje i mówią o tym Ustawienia. Nowy przycisk „Zablokuj teraz”.
+- **Automatyczna kopia ze skarbca** zawiera klucz danych opakowany kluczem odzyskiwania, więc da się ją otworzyć na nowym komputerze (na ekranie powitalnym i w Ustawieniach). W tym samym skarbcu przywraca się od razu, bez ponownego uruchamiania.
+- Wczytanie kopii nie gubi już reguł kategoryzacji ani zapisanych scenariuszy spłaty długów.
+
+### Usunięte
+- Karta „Skarbiec v2 • Hasło Główne” w Ustawieniach: tworzyła klucz, ale niczego nim nie szyfrowała.
+
 ## [v1.8.0] - Grudzień 2026
 Pierwsze wydanie po 1.6.7: bez AI, bez konta i chmury, z obowiązkowym szyfrowaniem na desktopie. Zawiera też wszystkie zmiany z sekcji [v1.7.0] poniżej; wersja 1.7.0 nie została wydana osobno.
 

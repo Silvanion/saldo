@@ -14,7 +14,7 @@ import { activeKeys } from "../../services/crypto";
 import { isVaultMode } from "../../services/masterKey";
 import { ConfirmModal } from "../ConfirmModal";
 import { BiometricService, BiometricHardwareStatus } from "../../services/BiometricService";
-import { VaultV2Card } from "./VaultV2Card";
+import { useVaultLock } from "../auth/VaultLockContext";
 
 interface SettingsSecuritySectionProps {
   state: AppState;
@@ -25,7 +25,6 @@ interface SettingsSecuritySectionProps {
   showToast: (msg: string, type?: "success" | "error" | "info") => void;
   showPinCard?: boolean;
   showAccountSecurity?: boolean;
-  showVaultCard?: boolean;
 }
 
 export function SettingsSecuritySection({
@@ -36,10 +35,9 @@ export function SettingsSecuritySection({
   onOpenPinModal,
   showToast,
   showPinCard = true,
-  showAccountSecurity = true,
-  showVaultCard
+  showAccountSecurity = true
 }: SettingsSecuritySectionProps) {
-  const shouldShowVaultCard = showVaultCard !== undefined ? showVaultCard : showAccountSecurity;
+  const vaultLock = useVaultLock();
 
   // Biometrics state (macOS Touch ID / Windows Hello / WebAuthn)
   const [biometricsStatus, setBiometricsStatus] = useState<BiometricHardwareStatus>({
@@ -276,11 +274,6 @@ export function SettingsSecuritySection({
         </div>
       )}
 
-      {/* SECTION: VAULT V2 (MASTER PASSWORD & CRYPTOGRAPHIC ENGINE) */}
-      {shouldShowVaultCard && (
-        <VaultV2Card showToast={showToast} />
-      )}
-
       {/* SECTION: SESSION LOCK */}
       {showAccountSecurity && (
         <>
@@ -309,9 +302,23 @@ export function SettingsSecuritySection({
               <div className="flex items-start gap-3">
                 <Lock className="w-5 h-5 text-text-muted shrink-0" />
                 <div className="w-full">
-                  <h4 className="text-sm font-bold text-text-main">Zabezpieczenie profilu (PIN)</h4>
+                  <h4 className="text-sm font-bold text-text-main">{isVaultMode() ? "PIN skarbca" : "Zabezpieczenie profilu (PIN)"}</h4>
                   <div className="mt-1 flex justify-between items-center">
-                    {activeProfile?.pinHash ? (
+                    {vaultLock.canLock ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-brand-subtle text-brand">
+                          Aktywny
+                        </span>
+                        <button
+                          type="button"
+                          id="btn-lock-vault"
+                          onClick={() => void vaultLock.lock()}
+                          className="text-xs font-bold text-brand hover:underline active:scale-95 transition-transform rounded cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+                        >
+                          Zablokuj teraz
+                        </button>
+                      </>
+                    ) : activeProfile?.pinHash ? (
                       <>
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-brand-subtle text-brand">
                           Aktywne
@@ -341,6 +348,13 @@ export function SettingsSecuritySection({
                       </button>
                     )}
                   </div>
+
+                  {isVaultMode() && !vaultLock.canLock && (
+                    <p className="mt-2 text-xs text-text-muted" id="vault-no-pin-note">
+                      Skarbiec nie ma PIN-u, więc Saldo nie blokuje się po bezczynności ani po zablokowaniu ekranu.
+                      Danych na dysku chroni szyfrowanie, a otwartej aplikacji tylko blokada systemu.
+                    </p>
+                  )}
 
                   <div className="mt-3 pt-3 border-t border-border/30">
                     <div className="flex items-center justify-between gap-2">

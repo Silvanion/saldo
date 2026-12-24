@@ -84,9 +84,10 @@ export async function encryptProfileV2(profile: Profile): Promise<Profile> {
   return { ...profile, ...EMPTY_DATA, encryptedPayload, cryptoVersion: 2 } as Profile;
 }
 
-export async function decryptProfileV2(profile: Profile): Promise<Profile> {
+/** `key` tylko dla kopii z innego skarbca; domyślnie klucz bieżącej sesji. */
+export async function decryptProfileV2(profile: Profile, key?: CryptoKey): Promise<Profile> {
   if (!profile.encryptedPayload) return profile;
-  const data = await decryptPayload<Partial<Profile>>(requireKey(), profile.id, profile.encryptedPayload);
+  const data = await decryptPayload<Partial<Profile>>(key ?? requireKey(), profile.id, profile.encryptedPayload);
   const opened: Record<string, unknown> = { ...profile };
   for (const field of DATA_FIELDS) opened[field] = (data as Record<string, unknown>)[field] ?? EMPTY_DATA[field];
   return opened as unknown as Profile;

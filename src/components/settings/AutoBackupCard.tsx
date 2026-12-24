@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { History, FolderOpen, RotateCcw } from "lucide-react";
+import { isVaultMode } from "../../services/masterKey";
 
 interface AutoBackupEntry { name: string; date: string; size: number; modifiedAt: string }
 
@@ -42,8 +43,9 @@ export function AutoBackupCard({ onRestore }: { onRestore: (json: string) => voi
         </button>
       </div>
       <p className="text-xs text-text-muted mb-3">
-        Saldo zapisuje na tym komputerze jedną kopię dziennie i trzyma ostatnie 7 dni. Kopie mają taką samą ochronę jak dane w aplikacji:
-        profile z PIN-em są zaszyfrowane, a profile bez PIN-u nie są zaszyfrowane.
+        Saldo zapisuje na tym komputerze jedną kopię dziennie i trzyma ostatnie 7 dni. {isVaultMode()
+          ? "Kopie są zaszyfrowane. Na innym komputerze otworzysz je kluczem odzyskiwania, więc trzymaj go osobno. Kopie leżą na tym samym dysku co dane: na wypadek awarii dysku skopiuj je w inne miejsce."
+          : "Kopie mają taką samą ochronę jak dane w aplikacji: profile z PIN-em są zaszyfrowane, a profile bez PIN-u nie są zaszyfrowane."}
       </p>
       {backups === null ? (
         <p className="text-xs text-text-muted">Wczytywanie…</p>

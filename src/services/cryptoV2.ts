@@ -29,6 +29,8 @@ export const DEVICE_SECRET_BYTES = 32;
 
 interface Wrapped { iv: string; data: string }
 interface WrappedRecovery extends Wrapped { salt: string }
+/** DEK opakowany kluczem odzyskiwania. Trafia też do kopii automatycznych (vaultBackup.ts). */
+export type RecoverySlot = WrappedRecovery;
 
 export interface Keyring {
   v: 2;
@@ -254,9 +256,15 @@ export async function unlockWithPassword(keyring: Keyring, password: string): Pr
 
 export async function unlockWithRecoveryKey(keyring: Keyring, recoveryKey: string): Promise<CryptoKey> {
   assertKeyring(keyring);
+  return unlockWithRecoverySlot(keyring.wrapRec, recoveryKey);
+}
+
+/** Jak wyżej, ale z samego slotu odzyskiwania (kopia nie zawiera reszty keyringu). */
+export async function unlockWithRecoverySlot(slot: RecoverySlot, recoveryKey: string): Promise<CryptoKey> {
+  if (!isWrappedSalted(slot)) throw new CryptoV2Error("INVALID_KEYRING", "Uszkodzony lub nieobsługiwany nagłówek kluczy.");
   const bytes = parseRecoveryKey(recoveryKey);
   try {
-    return await unwrapDek(keyring.wrapRec, await recoveryKek(bytes, keyring.wrapRec.salt));
+    return await unwrapDek(slot, await recoveryKek(bytes, slot.salt));
   } catch {
     throw new CryptoV2Error("INVALID_RECOVERY_KEY", "Nieprawidłowy klucz odzyskiwania.");
   } finally {

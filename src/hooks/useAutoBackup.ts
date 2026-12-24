@@ -1,10 +1,10 @@
 import { useEffect } from "react";
-import { loadState } from "../services/localDb";
+import { buildAutoBackupJson } from "../services/vaultBackup";
 
 /**
  * Automatyczna lokalna kopia zapasowa (UX-01, tylko aplikacja desktopowa).
  * Po zmianie danych (z opóźnieniem, by seria edycji dała jedną kopię) zapisuje stan Z BAZY LOKALNEJ,
- * a nie ze stanu Reacta — dzięki temu profile z PIN-em trafiają do kopii zaszyfrowane.
+ * a nie ze stanu Reacta — dzięki temu profile z PIN-em i ze skarbca trafiają do kopii zaszyfrowane.
  * Rotację (jeden plik na dzień, 7 dni) i ochronę przed nadpisaniem dobrej kopii robi proces główny.
  */
 export function useAutoBackup(updatedAt: string | undefined, profileCount: number, delayMs = 60_000) {
@@ -14,8 +14,8 @@ export function useAutoBackup(updatedAt: string | undefined, profileCount: numbe
 
     const timer = setTimeout(async () => {
       try {
-        const persisted = await loadState();
-        if (persisted) await api.writeAutoBackup!(JSON.stringify(persisted));
+        const json = await buildAutoBackupJson();
+        if (json) await api.writeAutoBackup!(json);
       } catch (err) {
         console.warn("Automatyczna kopia zapasowa nie powiodła się:", err);
       }

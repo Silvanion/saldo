@@ -13,7 +13,8 @@ import { PWABadge } from "../components/PWABadge";
 import { ToastContainer } from "../components/ToastContainer";
 import { useIdleLock } from "../hooks/useIdleLock";
 import { useAutoBackup } from "../hooks/useAutoBackup";
-import { isVaultUnlocked } from "../services/vaultV2";
+import { useVaultLock } from "../components/auth/VaultLockContext";
+import { openBackupWithRecoveryKey, prepareBackupRestore, UNRECOVERABLE_BACKUP_MESSAGE, type BackupState } from "../services/vaultBackup";
 import { validateAndMigrateState } from "../utils/stateMigration";
 import { decryptExport, isEncryptedExport, type EncryptedExport } from "../services/exportCrypto";
 import { ExportPasswordModal } from "../components/settings/ExportPasswordModal";
@@ -23,6 +24,9 @@ import { profileNeedsExchangeRates } from "../services/currencyService";
 export function AppContent() {
   // Zaszyfrowana kopia (SEC-02 etap C) wybrana na ekranie powitalnym: czeka na hasło.
   const [pendingEncryptedImport, setPendingEncryptedImport] = useState<EncryptedExport | null>(null);
+  // Kopia automatyczna ze skarbca innego komputera: czeka na klucz odzyskiwania.
+  const [pendingVaultImport, setPendingVaultImport] = useState<BackupState | null>(null);
+  const { canLock } = useVaultLock();
   const {
     state, isDemoMode, setIsDemoMode,
     activeProfile,
@@ -48,13 +52,13 @@ export function AppContent() {
     }
   }, [activeProfile?.payments]);
 
-  // Auto-lock PIN-protected profile after inactivity
+  // Blokada po bezczynności: skarbiec z PIN-em albo profil z PIN-em (v1)
   const autoLockMs = state.autoLockMinutes !== undefined
     ? state.autoLockMinutes * 60_000
     : 5 * 60_000; // default 5 min
 
   useIdleLock({
-    isEnabled: (Boolean(activeProfile?.pinHash) || isVaultUnlocked()) && !isProfileLocked && autoLockMs > 0,
+    isEnabled: (canLock || (Boolean(activeProfile?.pinHash) && !isProfileLocked)) && autoLockMs > 0,
     timeoutMs: autoLockMs,
     onLock: () => {
       void lockSession();
@@ -84,6 +88,13 @@ export function AppContent() {
           onSubmit={async (password) => { await restoreState(await decryptExport(pendingEncryptedImport, password)); }}
         />
       )}
+      {pendingVaultImport && (
+        <ExportPasswordModal
+          mode="recovery"
+          onClose={() => setPendingVaultImport(null)}
+          onSubmit={async (key) => { await restoreState(await openBackupWithRecoveryKey(pendingVaultImport, key)); }}
+        />
+      )}
       <OnboardingWizard
         onEnterDemo={() => setIsDemoMode(true)}
         onComplete={handleAddProfile}
@@ -94,7 +105,10 @@ export function AppContent() {
             if (isEncryptedExport(parsed)) {
               setPendingEncryptedImport(parsed); // hasło w oknie, odszyfrowanie i zapis w onSubmit
             } else if (parsed && Array.isArray(parsed.profiles)) {
-              await restoreState(parsed);
+              const prepared = await prepareBackupRestore(parsed);
+              if (prepared.kind === "ready") await restoreState(prepared.state);
+              else if (prepared.kind === "needsRecoveryKey") setPendingVaultImport(parsed);
+              else showToast(UNRECOVERABLE_BACKUP_MESSAGE, "error");
             } else {
               showToast("Plik JSON nie zawiera prawidłowej bazy danych Saldo.", "error");
             }

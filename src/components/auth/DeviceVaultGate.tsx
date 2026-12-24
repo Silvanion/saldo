@@ -5,26 +5,29 @@
  * w trybie skarbca. Szyfrowania nie da się pominąć. Bez sejfu systemu (np. Linux bez keyringa) albo
  * z VITE_DEVICE_VAULT=false przepuszcza aplikację bez zmian (dotychczasowy tryb PIN v1).
  */
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEVICE_VAULT_ENABLED, getDeviceKeyStore, type DeviceKeyStore } from "../../services/deviceKey";
 import {
-  vaultExists, prepareDeviceVault, unlockVaultWithDevice, recoverVaultOnThisDevice, unlockVaultWithRecoveryOnly,
+  vaultExists, lockVault, prepareDeviceVault, unlockVaultWithDevice, recoverVaultOnThisDevice, unlockVaultWithRecoveryOnly,
   DeviceVaultError
 } from "../../services/vaultV2";
 import { setVaultMode } from "../../services/masterKey";
 import { migrateLocalStateToVault, type WriteBackup } from "../../services/deviceVaultMigration";
 import { loadState } from "../../services/localDb";
+import { clearActiveKeys } from "../../services/crypto";
+import { drainPendingSaves } from "../../services/pendingSaves";
+import { VaultLockContext } from "./VaultLockContext";
 import { isValidNewVaultPin, VAULT_PIN_HINT } from "../../services/pinPolicy";
 
 type Phase =
   | { kind: "checking" }
   | { kind: "pass" }
   | { kind: "setup" }
-  | { kind: "showKey"; recoveryKey: string; commit: () => Promise<void> }
+  | { kind: "showKey"; recoveryKey: string; hasPin: boolean; commit: () => Promise<void> }
   | { kind: "working"; label: string }
   | { kind: "unlock"; lockoutUntil: number | null }
   | { kind: "recover"; deviceAvailable: boolean }
-  | { kind: "open" }
+  | { kind: "open"; hasPin: boolean }
   | { kind: "error"; message: string };
 
 export interface DeviceVaultGateProps {
@@ -69,7 +72,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
    * Po odblokowaniu: tryb skarbca i dokończenie migracji (idempotentne — po przerwanej migracji
    * albo po zdjęciu PIN-u zostają profile do zaszyfrowania; bez nich nic się nie zapisuje).
    */
-  const openApp = useCallback(async (opts: { existingVault: boolean }) => {
+  const openApp = useCallback(async (opts: { existingVault: boolean; hasPin: boolean }) => {
     setVaultMode(true);
     let result;
     try {
@@ -86,8 +89,33 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       const purge = purgePlaintextBackupsOverride ?? window.electronAPI?.purgePlaintextBackups;
       if (purge) void purge().catch(() => { /* sprzątanie nie może blokować startu */ });
     }
-    setPhase({ kind: "open" });
+    setPhase({ kind: "open", hasPin: opts.hasPin });
   }, [writeBackup, purgePlaintextBackupsOverride]);
+
+  /**
+   * Blokada otwartego skarbca (bezczynność, blokada ekranu, przycisk). Kolejność ma znaczenie: najpierw znika
+   * aplikacja z jawnymi danymi, potem kończą się trwające zapisy (potrzebują klucza), na końcu znika klucz.
+   * Tryb skarbca zostaje włączony, więc spóźniony zapis zakończy się błędem, a nie jawnym tekstem na dysku.
+   */
+  const lockingRef = useRef(false);
+  const lock = useCallback(async () => {
+    if (lockingRef.current) return;
+    lockingRef.current = true;
+    setPin("");
+    setError(null);
+    setPhase({ kind: "working", label: "Blokowanie…" });
+    try {
+      await drainPendingSaves();
+    } finally {
+      lockVault();
+      clearActiveKeys();
+      lockingRef.current = false;
+    }
+    const status = await storeRef.current?.status().catch(() => null);
+    setPhase({ kind: "unlock", lockoutUntil: status?.lockoutUntil ?? null });
+  }, []);
+
+  const vaultLock = useMemo(() => ({ canLock: phase.kind === "open" && phase.hasPin, lock }), [phase, lock]);
 
   useEffect(() => {
     if (!vaultApplies) return;
@@ -105,7 +133,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       if (status.pinSet) { setPhase({ kind: "unlock", lockoutUntil: status.lockoutUntil }); return; }
       try {
         await unlockVaultWithDevice(store);
-        if (!cancelled) await openApp({ existingVault: true });
+        if (!cancelled) await openApp({ existingVault: true, hasPin: false });
       } catch {
         if (!cancelled) setPhase({ kind: "recover", deviceAvailable: true });
       }
@@ -113,7 +141,9 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     return () => { cancelled = true; };
   }, [vaultApplies, openApp]);
 
-  if (phase.kind === "pass" || phase.kind === "open") return <>{children}</>;
+  if (phase.kind === "pass" || phase.kind === "open") {
+    return <VaultLockContext.Provider value={vaultLock}>{children}</VaultLockContext.Provider>;
+  }
 
   const wrap = (body: React.ReactNode) => (
     <div className="min-h-screen bg-bg-base text-text-main flex items-center justify-center p-4">
@@ -142,7 +172,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       try {
         const prepared = await prepareDeviceVault(storeRef.current!, pin ? { pin } : {});
         setPin(""); setPin2("");
-        setPhase({ kind: "showKey", recoveryKey: prepared.recoveryKey, commit: prepared.commit });
+        setPhase({ kind: "showKey", recoveryKey: prepared.recoveryKey, hasPin: Boolean(pin), commit: prepared.commit });
       } catch (err: any) {
         setError(err instanceof DeviceVaultError ? err.message : String(err?.message || err));
       }
@@ -170,7 +200,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     const confirm = async () => {
       setError(null);
       if (confirmGroup.trim().toUpperCase() !== groups[1]) { setError("Wpisany fragment nie zgadza się z kluczem."); return; }
-      const { commit } = phase;
+      const { commit, hasPin } = phase;
       setPhase({ kind: "working", label: "Tworzenie kopii i szyfrowanie danych…" });
       try {
         // Kopia PRZED zapisaniem skarbca: jeśli się nie uda, nie powstaje nic, co by zmieniało dane.
@@ -184,7 +214,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
         setPhase({ kind: "error", message: String(err?.message || err) });
         return;
       }
-      await openApp({ existingVault: false });
+      await openApp({ existingVault: false, hasPin });
     };
     return wrap(<>
       <h1 id="vault-title" className="text-lg font-bold">Zapisz klucz odzyskiwania</h1>
@@ -206,7 +236,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       try {
         await unlockVaultWithDevice(storeRef.current!, { pin });
         setPin("");
-        await openApp({ existingVault: true });
+        await openApp({ existingVault: true, hasPin: true });
       } catch (err: any) {
         setPin("");
         if (err instanceof DeviceVaultError) {
@@ -237,7 +267,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       if (phase.deviceAvailable) await recoverVaultOnThisDevice(storeRef.current!, { recoveryKey: recoveryInput });
       else await unlockVaultWithRecoveryOnly(recoveryInput);
       setRecoveryInput("");
-      await openApp({ existingVault: true });
+      await openApp({ existingVault: true, hasPin: false }); // odzyskanie usuwa PIN
     } catch (err: any) {
       setError(err?.code === "INVALID_RECOVERY_KEY" ? "Nieprawidłowy klucz odzyskiwania." : String(err?.message || err));
     }
