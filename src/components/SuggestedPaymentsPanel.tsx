@@ -32,7 +32,10 @@ export function SuggestedPaymentsPanel({ payments, selectedDate, onAddPayment, c
 
   const currentMonthNames = new Set(currentMonthPayments.map((p) => p.name.trim().toLowerCase()));
 
-  const suggestedPayments = prevMonthPayments.filter((p) => !currentMonthNames.has(p.name.trim().toLowerCase()));
+  // Bez jednorazowych, kwartalnych i rocznych: w tym miesiącu ich nie ma.
+  const suggestedPayments = prevMonthPayments.filter(
+    (p) => (!p.repeat || p.repeat === "monthly") && !currentMonthNames.has(p.name.trim().toLowerCase())
+  );
 
   const handleAddSuggestedPayment = (suggestedP: Payment) => {
     // Generate new due date for current month
@@ -49,7 +52,12 @@ export function SuggestedPaymentsPanel({ payments, selectedDate, onAddPayment, c
       amount: suggestedP.amount,
       dueDate: getLocalDateIso(newDate),
       status: "Do opłacenia",
-      category: suggestedP.category
+      category: suggestedP.category,
+      account: suggestedP.account,
+      repeat: suggestedP.repeat,
+      paidBy: suggestedP.paidBy,
+      splitMode: suggestedP.splitMode,
+      currency: suggestedP.currency
     });
   };
 
@@ -79,7 +87,7 @@ export function SuggestedPaymentsPanel({ payments, selectedDate, onAddPayment, c
       </div>
 
       <p className="text-xs text-text-muted mb-4 leading-relaxed">
-        W poprzednim miesiącu opłacono te rachunki. Chcesz je powtórzyć w tym miesiącu z podobną kwotą i terminem?
+        Te rachunki były na liście w poprzednim miesiącu. Chcesz je powtórzyć w tym miesiącu z podobną kwotą i terminem?
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">

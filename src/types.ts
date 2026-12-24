@@ -46,6 +46,12 @@ export interface Payment {
   dueDate: string;
   status: "Opłacono" | "Do opłacenia";
   category?: string;
+  /** Nazwa konta, z którego rachunek jest zwykle płacony. */
+  account?: string;
+  /** Jak często rachunek się powtarza. Brak = rachunek sprzed tego pola, częstotliwość nieznana. */
+  repeat?: "none" | RecurringRule["frequency"];
+  /** Rachunek, po którego opłaceniu ten powstał. */
+  previousPaymentId?: string;
   isRecurring?: boolean;
   recurringRuleId?: string;
   paidBy?: "me" | "partner" | "joint";

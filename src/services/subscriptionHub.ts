@@ -1,6 +1,7 @@
 import { Profile, Payment, RecurringRule, SupportedCurrency } from "../types";
-import { roundCurrency, getLocalDateIso } from "../utils";
+import { addMonthsClamped, roundCurrency, getLocalDateIso } from "../utils";
 import { convertAmountToCurrency } from "./currencyService";
+import { AMOUNT_TOLERANCE, LOAN_TEXT } from "./debtInstallments";
 
 export type FixedCostType = "subscription" | "fixed_bill" | "recurring_cost";
 
@@ -14,7 +15,7 @@ export interface FixedCostItem {
   nextDueDate: string;
   type: FixedCostType;
   category?: string;
-  source: "recurring_rule" | "payment";
+  source: "recurring_rule" | "payment" | "debt";
   isPaidInCurrentCycle: boolean;
   status: "active" | "due_soon" | "due_today" | "overdue" | "paid";
   paidBy?: "me" | "partner" | "joint";
@@ -50,21 +51,21 @@ const FIXED_BILL_KEYWORDS = [
   "toya", "netia", "multimedia", "czesne", "przedszkole", "żłobek"
 ];
 
+/** Krótkie słowa („oc”, „gaz”, „max”) muszą być całym słowem, bo inaczej pasują do „opłacono” czy „gazeta”. */
+function matchesKeyword(text: string, keyword: string): boolean {
+  const end = keyword.length <= 4 ? "(?!\\p{L})" : "";
+  return new RegExp(`(?<!\\p{L})${keyword}${end}`, "u").test(text);
+}
+
+const keywordIn = (keywords: string[], ...texts: string[]) =>
+  keywords.some((kw) => texts.some((text) => matchesKeyword(text, kw)));
+
 export function classifyFixedCostType(name: string, category?: string): FixedCostType {
   const normName = (name || "").toLowerCase().trim();
   const normCat = (category || "").toLowerCase().trim();
 
-  for (const kw of SUBSCRIPTION_KEYWORDS) {
-    if (normName.includes(kw) || normCat.includes(kw)) {
-      return "subscription";
-    }
-  }
-
-  for (const kw of FIXED_BILL_KEYWORDS) {
-    if (normName.includes(kw) || normCat.includes(kw)) {
-      return "fixed_bill";
-    }
-  }
+  if (keywordIn(SUBSCRIPTION_KEYWORDS, normName, normCat)) return "subscription";
+  if (keywordIn(FIXED_BILL_KEYWORDS, normName, normCat)) return "fixed_bill";
 
   if (normCat.includes("rachunk") || normCat.includes("opłat") || normCat.includes("dom") || normCat.includes("mieszkanie")) {
     return "fixed_bill";
@@ -103,6 +104,46 @@ export function normalizeRecurringAmounts(amount: number, frequency: FixedCostIt
         yearlyAmount: roundCurrency(amt * 12),
       };
   }
+}
+
+/** Ubezpieczenia i podatki pasują do słów kluczowych rachunków, ale zwykle nie płaci się ich co miesiąc. */
+const RARELY_MONTHLY = /(?<!\p{L})(oc|ac)(?!\p{L})|ubezpiecz|polis|podat/iu;
+
+/** Spłata karty to zapłata za zakupy, które są już osobnymi wydatkami, a nie koszt stały. */
+const CARD_REPAYMENT = /spłat\p{L}* kart/iu;
+
+const paymentKey = (p: Payment) => (p.name || "").toLowerCase().trim();
+
+function frequencyFromGap(days: number): FixedCostItem["frequency"] {
+  if (days <= 10) return "weekly";
+  if (days <= 20) return "biweekly";
+  if (days <= 45) return "monthly";
+  if (days <= 135) return "quarterly";
+  return "yearly";
+}
+
+/**
+ * Jak często powtarza się rachunek albo null, gdy jest jednorazowy. Pierwszeństwo ma wybór z formularza.
+ * Starsze rachunki bez tego pola: odstęp od poprzedniego o tej samej nazwie, a dla pojedynczego nazwa,
+ * która wskazuje na opłatę miesięczną (np. czynsz, Netflix).
+ */
+function resolvePaymentFrequency(payment: Payment, payments: Payment[]): FixedCostItem["frequency"] | null {
+  if (payment.repeat === "none" || CARD_REPAYMENT.test(`${payment.name} ${payment.category || ""}`)) return null;
+  if (payment.repeat) return payment.repeat;
+  if (payment.isRecurring || payment.recurringRuleId) return "monthly";
+
+  const previousDate = payments
+    .filter((p) => p && paymentKey(p) === paymentKey(payment) && p.dueDate && p.dueDate < payment.dueDate)
+    .map((p) => p.dueDate)
+    .sort()
+    .pop();
+  if (previousDate) {
+    return frequencyFromGap(Math.round((Date.parse(payment.dueDate) - Date.parse(previousDate)) / 86_400_000));
+  }
+
+  const name = paymentKey(payment);
+  if (RARELY_MONTHLY.test(name)) return null;
+  return keywordIn([...SUBSCRIPTION_KEYWORDS, ...FIXED_BILL_KEYWORDS], name) ? "monthly" : null;
 }
 
 function getItemDueStatus(dueDateStr: string, isPaid: boolean, todayStr: string): FixedCostItem["status"] {
@@ -184,15 +225,12 @@ export function detectFixedCostItems(
       continue;
     }
 
-    const normName = (p.name || "").toLowerCase().trim();
-    const isExplicitRecurring = p.isRecurring === true || Boolean(p.recurringRuleId);
-    const classifiedType = classifyFixedCostType(p.name, p.category);
-    const isKeywordCandidate = classifiedType === "subscription" || classifiedType === "fixed_bill";
+    // Z serii rachunków o tej samej nazwie liczy się tylko najnowszy, inaczej każdy miesiąc dodawałby się do sumy.
+    const normName = paymentKey(p);
+    if (payments.some((other) => other && paymentKey(other) === normName && other.dueDate > p.dueDate)) continue;
 
-    // Only include if explicitly marked recurring OR matches conservative fixed cost keywords
-    if (!isExplicitRecurring && !isKeywordCandidate) {
-      continue;
-    }
+    const freq = resolvePaymentFrequency(p, payments);
+    if (!freq) continue;
 
     // Deduplicate if we already have an item with the same name and amount
     const paymentCurrency = p.currency || profileCurrency;
@@ -202,7 +240,6 @@ export function detectFixedCostItems(
     }
     processedNames.add(duplicateKey);
 
-    const freq: FixedCostItem["frequency"] = "monthly";
     const { monthlyAmount, yearlyAmount } = normalizeRecurringAmounts(amount, freq);
     const nextDueDate = p.dueDate || todayStr;
     const isPaid = p.status === "Opłacono";
@@ -215,7 +252,7 @@ export function detectFixedCostItems(
       yearlyAmount,
       frequency: freq,
       nextDueDate,
-      type: classifiedType,
+      type: classifyFixedCostType(p.name, p.category),
       category: p.category,
       source: "payment",
       isPaidInCurrentCycle: isPaid,
@@ -223,6 +260,43 @@ export function detectFixedCostItems(
       paidBy: p.paidBy,
       splitMode: p.splitMode,
       currency: paymentCurrency,
+    });
+  }
+
+  // 3. Raty aktywnych kredytów, chyba że ta sama rata jest już wyżej jako reguła lub rachunek
+  const loanItems = items.filter((item) => LOAN_TEXT.test(`${item.name} ${item.category || ""}`));
+  for (const debt of Array.isArray(profile.debts) ? profile.debts : []) {
+    const installment = Number(debt?.monthlyPayment) || 0;
+    if (!debt || debt.status === "closed" || installment <= 0 || !(Number(debt.balance) > 0)) continue;
+
+    const debtCurrency = debt.currency || profileCurrency;
+    const amount = convertAmountToCurrency(installment, debtCurrency, profileCurrency);
+    const coveredBy = loanItems.findIndex((item) => {
+      const itemAmount = convertAmountToCurrency(item.monthlyAmount, item.currency, profileCurrency);
+      return Math.abs(itemAmount - amount) <= amount * AMOUNT_TOLERANCE;
+    });
+    if (coveredBy !== -1) {
+      loanItems.splice(coveredBy, 1);
+      continue;
+    }
+
+    // Termin wpisany przy kredycie nie przesuwa się sam po zapłacie, więc szukamy najbliższej raty od dziś.
+    let nextDueDate = debt.nextPaymentDate || "";
+    for (let i = 1; nextDueDate && nextDueDate < todayStr && i < 600; i++) {
+      nextDueDate = addMonthsClamped(debt.nextPaymentDate as string, i);
+    }
+    items.push({
+      id: `debt_${debt.id}`,
+      name: debt.name || "Rata kredytu",
+      amount: roundCurrency(installment),
+      ...normalizeRecurringAmounts(installment, "monthly"),
+      frequency: "monthly",
+      nextDueDate,
+      type: "fixed_bill",
+      source: "debt",
+      isPaidInCurrentCycle: false,
+      status: getItemDueStatus(nextDueDate, false, todayStr),
+      currency: debtCurrency,
     });
   }
 

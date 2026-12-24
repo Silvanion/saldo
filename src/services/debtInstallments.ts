@@ -30,9 +30,9 @@ interface PlannedExpense {
 }
 
 /** Rata bywa wpisana jako rachunek z zaokrągloną kwotą lub z ubezpieczeniem. */
-const AMOUNT_TOLERANCE = 0.25;
+export const AMOUNT_TOLERANCE = 0.25;
 const DATE_TOLERANCE_DAYS = 5;
-const LOAN_TEXT = /kredyt|hipote|po[zż]yczk|sp[łl]at|leasing|(^|[^\p{L}])rat(a|y|ę)(?!\p{L})/iu;
+export const LOAN_TEXT = /kredyt|hipote|po[zż]yczk|sp[łl]at|leasing|(^|[^\p{L}])rat(a|y|ę)(?!\p{L})/iu;
 
 function collectPlannedExpenses(profile: Profile, recurringRules: RecurringRule[], untilIso: string): PlannedExpense[] {
   const planned: PlannedExpense[] = [];

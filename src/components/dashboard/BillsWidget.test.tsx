@@ -131,7 +131,7 @@ describe("BillsWidget", () => {
     );
 
     // Toggle status button (checkmark)
-    const checkBtn = screen.getByRole("button", { name: /Oznacz jako opłacone/i });
+    const checkBtn = screen.getByRole("button", { name: /Opłać rachunek/i });
     fireEvent.click(checkBtn);
     expect(onTogglePaymentStatus).toHaveBeenCalledWith("pay-123");
 

@@ -5,7 +5,7 @@ import {
   summarizeFixedCosts,
   getFixedCostHubData
 } from "./subscriptionHub";
-import { Profile, RecurringRule } from "../types";
+import { DebtItem, Payment, Profile, RecurringRule } from "../types";
 
 describe("subscriptionHub Service", () => {
   const createMockProfile = (overrides: Partial<Profile> = {}): Profile => ({
@@ -192,6 +192,69 @@ describe("subscriptionHub Service", () => {
       expect(summary.yearlyTotal).toBe(5100);
       expect(summary.items[0].amount).toBe(100);
       expect(summary.items[0].currency).toBe("EUR");
+    });
+  });
+
+  describe("rachunki jednorazowe, serie i raty", () => {
+    const pay = (overrides: Partial<Payment>): Payment => ({
+      id: overrides.id || "p",
+      name: "Prąd",
+      amount: 200,
+      dueDate: "2026-08-10",
+      status: "Do opłacenia",
+      currency: "PLN",
+      ...overrides
+    });
+    const monthlyTotal = (payments: Payment[], overrides: Partial<Profile> = {}) =>
+      getFixedCostHubData(createMockProfile({ payments, ...overrides }), [], "2026-08-15").monthlyTotal;
+
+    it("rachunek oznaczony jako jednorazowy nie wchodzi do sumy, choć nazwa pasuje do rachunków", () => {
+      expect(monthlyTotal([pay({ repeat: "none" })])).toBe(0);
+    });
+
+    it("rachunek roczny liczy się jako 1/12 miesięcznie, a nie ×12 rocznie", () => {
+      const summary = getFixedCostHubData(
+        createMockProfile({ payments: [pay({ name: "OC/AC", amount: 1240, repeat: "yearly" })] }), [], "2026-08-15"
+      );
+      expect(summary.yearlyTotal).toBe(1240);
+      expect(summary.monthlyTotal).toBe(103.33);
+    });
+
+    it("pojedyncze ubezpieczenie bez podanej częstotliwości nie jest liczone jako miesięczne", () => {
+      expect(monthlyTotal([pay({ name: "OC/AC", amount: 1240 })])).toBe(0);
+    });
+
+    it("seria o tej samej nazwie i różnych kwotach to jeden koszt w najnowszej kwocie", () => {
+      expect(monthlyTotal([
+        pay({ id: "a", amount: 180, dueDate: "2026-06-10", status: "Opłacono" }),
+        pay({ id: "b", amount: 210, dueDate: "2026-07-10", status: "Opłacono" }),
+        pay({ id: "c", amount: 195, dueDate: "2026-08-10" })
+      ])).toBe(195);
+    });
+
+    it("spłata karty kredytowej nie jest kosztem stałym", () => {
+      expect(monthlyTotal([pay({ name: "Karta ING", category: "Spłata karty kredytowej", repeat: "monthly" })])).toBe(0);
+    });
+
+    it("krótkie słowo kluczowe nie pasuje do środka innego słowa", () => {
+      expect(classifyFixedCostType("Praca domowa")).toBe("recurring_cost");
+      expect(monthlyTotal([pay({ name: "Owoce na wesele" })])).toBe(0);
+    });
+
+    const debt = {
+      id: "d1", name: "Hipoteka", institution: "Bank", type: "mortgage", currency: "PLN", balance: 300000,
+      monthlyPayment: 2000, interestRate: 7, nextPaymentDate: "2026-07-20", status: "active", createdAt: "2026-01-01"
+    } as DebtItem;
+
+    it("dolicza ratę kredytu z najbliższym przyszłym terminem", () => {
+      const summary = getFixedCostHubData(createMockProfile({ payments: [], debts: [debt] }), [], "2026-08-15");
+      expect(summary.monthlyTotal).toBe(2000);
+      expect(summary.items[0]).toMatchObject({ source: "debt", nextDueDate: "2026-08-20", status: "active" });
+    });
+
+    it("nie liczy raty drugi raz, gdy jest też rachunkiem, ani raty zamkniętego kredytu", () => {
+      expect(monthlyTotal([pay({ name: "Rata hipoteki", amount: 2050, repeat: "monthly" })], { debts: [debt] })).toBe(2050);
+      expect(monthlyTotal([], { debts: [{ ...debt, status: "closed" }] })).toBe(0);
     });
   });
 
