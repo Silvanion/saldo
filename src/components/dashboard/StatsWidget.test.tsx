@@ -17,6 +17,10 @@ describe("StatsWidget (KPI cards, typography & actions)", () => {
     reservedGoalsSum: 3000,
     futureRecurringExpensesSum: 1500,
     unpaidPaymentsSum: 500,
+    excludedBalance: 0,
+    debtInstallmentsSum: 0,
+    nextIncomeDate: null,
+    horizonDate: "2026-07-31",
     safeToSpend: 5000,
     isNegative: false,
   };

@@ -187,18 +187,28 @@ export function generateTransactionsExcelBlob(
   const rows: (string | number)[][] = [headers];
 
   transactions.forEach((tx) => {
-    const isExpense = tx.type === "expense";
-    const amountVal = roundCurrency(Number(tx.amount) || 0) * (isExpense ? -1 : 1);
-    rows.push([
-      tx.isoDate || "",
-      tx.name || "",
-      tx.category || "Inne",
-      tx.account || "",
-      isExpense ? "Wydatek" : "Przychód",
-      amountVal,
-      tx.currency || currency,
-      Array.isArray(tx.tags) ? tx.tags.join(", ") : ""
-    ]);
+    const amount = roundCurrency(Number(tx.amount) || 0);
+    const addRow = (account: string, typeLabel: string, signedAmount: number) =>
+      rows.push([
+        tx.isoDate || "",
+        tx.name || "",
+        tx.category || "Inne",
+        account,
+        typeLabel,
+        signedAmount,
+        tx.currency || currency,
+        Array.isArray(tx.tags) ? tx.tags.join(", ") : ""
+      ]);
+
+    if (tx.type === "transfer") {
+      // Dwa wiersze, żeby suma kolumny „Kwota” i sumy per konto się zgadzały.
+      addRow(tx.account || "", "Przelew własny", -amount);
+      addRow(tx.toAccount || "", "Przelew własny", amount);
+    } else if (tx.type === "expense") {
+      addRow(tx.account || "", "Wydatek", -amount);
+    } else {
+      addRow(tx.account || "", "Przychód", amount);
+    }
   });
 
   const zipBytes = buildXlsxArchive([

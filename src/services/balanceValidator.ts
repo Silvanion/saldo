@@ -2,7 +2,7 @@ import { BalanceContinuityStatus, Transaction } from "../types";
 
 export interface BalanceTransitionInput {
   amount: number;
-  type: "income" | "expense";
+  type: "income" | "expense" | "transfer";
   balanceAfter?: number;
   currency?: string;
 }

@@ -34,7 +34,7 @@ export interface DashboardRecentTransaction {
   id: string;
   name: string;
   amount: number;
-  type: "income" | "expense";
+  type: "income" | "expense" | "transfer";
   category: string;
   account: string;
   isoDate: string;

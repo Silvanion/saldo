@@ -20,6 +20,7 @@ function filterCandidates(
   return existingTransactions.filter((tx) => {
     if (tx.type !== newTx.type) return false;
     if (tx.currency !== newTx.currency) return false;
+    if (newTx.type === "transfer" && (tx.account !== newTx.account || tx.toAccount !== newTx.toAccount)) return false;
     
     const existingAmount = Math.abs(Number(tx.amount) || 0);
     if (Math.abs(existingAmount - newAmount) > 0.01) return false;

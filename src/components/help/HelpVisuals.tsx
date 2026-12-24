@@ -158,7 +158,7 @@ export function MockDashboardVisual() {
       <div className="p-3 bg-surface-2 rounded-xl border border-border flex items-center justify-between text-xs">
         <div className="flex items-center gap-2">
           <Clock className="w-4 h-4 text-text-muted" />
-          <span className="text-text-muted font-medium">Nadchodzące rachunki do końca miesiąca:</span>
+          <span className="text-text-muted font-medium">Nadchodzące opłaty do wypłaty:</span>
         </div>
         <strong className="text-danger font-bold tabular-nums">-1 240,00 PLN</strong>
       </div>

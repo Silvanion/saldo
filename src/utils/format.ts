@@ -1,7 +1,19 @@
-import { AppLanguage, SupportedCurrency } from "../types";
+import { AppLanguage, SupportedCurrency, Transaction } from "../types";
 import { cleanPolishChars } from "./text";
 
 export { cleanPolishChars };
+
+/** Znak kwoty na listach. Przelew własny nie ma znaku, bo nie zmienia łącznego salda. */
+export function transactionSign(type: Transaction["type"]): "+" | "-" | "" {
+  if (type === "income") return "+";
+  if (type === "expense") return "-";
+  return "";
+}
+
+/** Konto na listach; dla przelewu własnego „z → na”. */
+export function transactionAccountLabel(tx: Pick<Transaction, "account" | "type" | "toAccount">): string {
+  return tx.type === "transfer" ? `${tx.account} → ${tx.toAccount || "?"}` : tx.account;
+}
 
 /**
  * Parsuje kwotę wpisaną przez użytkownika (przecinek lub kropka jako separator

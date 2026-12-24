@@ -8,7 +8,7 @@ export function generateCsvContent(transactions: Transaction[]): string {
   let csvContent = "\uFEFF";
   
   // Headers
-  const headers = ["ID", "Nazwa", "Kwota", "Waluta", "Kategoria", "Konto", "Typ", "Data", "Tagi"];
+  const headers = ["ID", "Nazwa", "Kwota", "Waluta", "Kategoria", "Konto", "Typ", "Data", "Tagi", "Konto docelowe"];
   csvContent += headers.map(escapeCsvValue).join(",") + "\n";
   
   transactions.forEach((tx) => {
@@ -22,7 +22,8 @@ export function generateCsvContent(transactions: Transaction[]): string {
       safeText(tx.account),
       tx.type || "",
       tx.isoDate || "",
-      safeText(tagsStr)
+      safeText(tagsStr),
+      safeText(tx.toAccount || "")
     ];
     csvContent += row.map(escapeCsvValue).join(",") + "\n";
   });

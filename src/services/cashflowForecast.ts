@@ -1,6 +1,8 @@
 import { Profile, RecurringRule, Payment } from "../types";
 import { getLocalDateIso, addMonthsClamped, roundCurrency } from "../utils";
 import { convertAmountToCurrency } from "./currencyService";
+import { calculateTotalBalance } from "./accountBalances";
+import { listDebtInstallments } from "./debtInstallments";
 
 export interface CashflowEvent {
   id: string;
@@ -9,7 +11,7 @@ export interface CashflowEvent {
   type: "income" | "expense";
   date: string;
   category?: string;
-  source: "payment" | "recurring" | "runrate";
+  source: "payment" | "recurring" | "debt" | "runrate";
 }
 
 export interface DailyCashflowPoint {
@@ -64,6 +66,8 @@ export interface CashflowForecastOptions {
   safetyBuffer?: number;
   includeDailyRunRate?: boolean;
 }
+
+const LOAN_BUDGET_CATEGORIES = new Set(["Kredyt konsumencki", "Raty", "Kredyt hipoteczny", "Spłata karty kredytowej"]);
 
 function buildExistingRecurringInstances(profile: Profile): Set<string> {
   const instances = new Set<string>();
@@ -129,20 +133,18 @@ export function calculateCashflowForecast(
 
   // 1. Initial starting balance from all transactions
   const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
-  const currentBalance = roundCurrency(
-    transactions.reduce((sum, tx) => {
-      const amt = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
-      if (tx.type === "income") return sum + amt;
-      if (tx.type === "expense") return sum - amt;
-      return sum;
-    }, 0)
-  );
+  const currentBalance = roundCurrency(calculateTotalBalance(profile));
 
   // 2. Compute daily variable burn-rate from active monthly budgets
   const budgets = profile.budgets || {};
+  const hasScheduledDebts = (profile.debts || []).some(
+    (d) => d.status !== "closed" && d.nextPaymentDate && Number(d.monthlyPayment) > 0
+  );
   let monthlyPlannedBudget = 0;
   for (const cat of Object.keys(budgets)) {
     const limit = Number(budgets[cat]) || 0;
+    // Limity na raty nie wchodzą do dziennego tempa, bo raty z modułu kredytów są osobnymi zdarzeniami.
+    if (hasScheduledDebts && LOAN_BUDGET_CATEGORIES.has(cat)) continue;
     if (limit > 0) {
       monthlyPlannedBudget += limit;
     }
@@ -237,6 +239,18 @@ export function calculateCashflowForecast(
       if (currDate <= prevDate) break;
       occurrences++;
     }
+  }
+
+  // C. Raty kredytów, których nie ma wśród płatności ani reguł
+  for (const { debt, amount, date } of listDebtInstallments(profile, activeRules, todayStr, endDateStr)) {
+    addEvent({
+      id: `debt_${debt.id}_${date}`,
+      name: `Rata: ${debt.name}`,
+      amount: roundCurrency(amount),
+      type: "expense",
+      date,
+      source: "debt"
+    });
   }
 
   // 4. Construct the current-day point and the next 90 days

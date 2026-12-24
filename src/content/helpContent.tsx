@@ -209,10 +209,10 @@ export const helpSectionsData: HelpSectionData[] = [
               Wzór kalkulacji Safe-to-Spend (Kwota Bezpieczna)
             </h5>
             <div className="p-3 bg-surface-2 rounded-lg font-mono text-xs text-text-main border border-border overflow-x-auto">
-              Safe-to-Spend = Saldo Kont Operacyjnych - Zaplanowane Rachunki - Miesięczne Cele - Bufor Awaryjny
+              Safe-to-Spend = Saldo kont do wydawania - Nieopłacone rachunki - Opłaty cykliczne - Raty kredytów - Cele
             </div>
             <p className="text-xs text-text-muted leading-relaxed">
-              W przeciwieństwie do zwykłego stanu konta, <strong>Safe-to-Spend</strong> uwzględnia wszystkie nadchodzące obciążenia do końca bieżącego miesiąca.
+              W przeciwieństwie do zwykłego stanu konta, <strong>Safe-to-Spend</strong> uwzględnia obciążenia do dnia przed najbliższą wypłatą (cykliczny przychód dodany w Automatyzacji). Bez takiej wypłaty liczy do końca miesiąca. Konta oznaczone „Nie licz do kwoty do wydania” są pomijane i w pierwszej kolejności pokrywają cele.
             </p>
           </div>
 
@@ -1047,7 +1047,7 @@ export const faqData: FaqEntry[] = [
   },
   {
     question: "Jak dokładnie wyliczana jest kwota Safe-to-Spend?",
-    answer: "Safe-to-Spend = (Bieżące saldo kont operacyjnych) - (Planowane rachunki do końca miesiąca) - (Cele oszczędnościowe) - (Bufor awaryjny). Dzięki temu wiesz dokładnie ile możesz bezpiecznie wydać, nie ryzykując braku środków na rachunki."
+    answer: "Safe-to-Spend = (Saldo kont do wydawania) - (Nieopłacone rachunki, opłaty cykliczne i raty kredytów do najbliższej wypłaty) - (Cele, których nie pokrywają konta oszczędnościowe). Bez cyklicznej wypłaty okres kończy się z końcem miesiąca. Dzięki temu wiesz dokładnie ile możesz bezpiecznie wydać, nie ryzykując braku środków na rachunki."
   },
   {
     question: "Co oznacza wskaźnik Runway (Poduszka Płynności)?",
