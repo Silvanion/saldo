@@ -104,4 +104,26 @@ describe("deviceKeyStore (sekret urządzenia, proces główny Electrona)", () =>
     expect(store.remove()).toEqual({ ok: true });
     expect(store.unlock()).toMatchObject({ ok: false, error: "NOT_ENROLLED" });
   });
+
+  it("setPin: ustawia, zmienia i zdejmuje PIN bez zmiany sekretu", () => {
+    const store = make();
+    const { secret } = store.enroll();
+    expect(store.setPin({ newPin: "482193" })).toEqual({ ok: true });
+    expect(store.unlock().ok).toBe(false);
+    expect(store.unlock({ pin: "482193" })).toEqual({ ok: true, secret });
+    expect(store.setPin({ pin: "482193", newPin: "771204" })).toEqual({ ok: true });
+    expect(store.unlock({ pin: "482193" }).ok).toBe(false);
+    expect(store.setPin({ pin: "771204", newPin: null })).toEqual({ ok: true });
+    expect(store.unlock()).toEqual({ ok: true, secret });
+  });
+
+  it("setPin nie obchodzi limitu prób i nie przyjmuje złego formatu", () => {
+    const store = make();
+    store.enroll({ pin: "482193" });
+    expect(store.setPin({ pin: "482193", newPin: "1234" })).toMatchObject({ ok: false, error: "INVALID_PIN_FORMAT" });
+    expect(store.setPin({ pin: "482193" })).toMatchObject({ ok: false, error: "INVALID_PIN_FORMAT" });
+    for (let i = 0; i < FREE_ATTEMPTS; i++) store.setPin({ pin: "000000", newPin: null });
+    expect(store.setPin({ pin: "482193", newPin: null })).toMatchObject({ ok: false, error: "LOCKED" });
+    expect(store.status().pinSet).toBe(true);
+  });
 });

@@ -44,6 +44,17 @@ test("okno startuje, preload wystawia electronAPI", async () => {
   } finally { await app.close(); }
 });
 
+test("sprawdzanie pisowni jest wyłączone w sesji (inaczej Chromium pobiera słownik z serwera Google)", async () => {
+  const { app } = await launch();
+  try {
+    const spell = await app.evaluate(({ session }) => ({
+      enabled: session.defaultSession.isSpellCheckerEnabled(),
+      languages: session.defaultSession.getSpellCheckerLanguages(),
+    }));
+    expect(spell).toEqual({ enabled: false, languages: [] });
+  } finally { await app.close(); }
+});
+
 test("lokalne API health check zwraca status OK", async () => {
   const { app, page } = await launch();
   try {

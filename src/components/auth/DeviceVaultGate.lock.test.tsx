@@ -10,6 +10,7 @@ import { act, render, screen, fireEvent, cleanup } from "@testing-library/react"
 import React from "react";
 import { DeviceVaultGate } from "./DeviceVaultGate";
 import { useVaultLock } from "./VaultLockContext";
+import { VaultPinForm } from "../settings/VaultPinForm";
 import type { DeviceKeyStore, DeviceKeyResult } from "../../services/deviceKey";
 import * as localDb from "../../services/localDb";
 import { createDeviceVault, lockVault, openVaultState, unlockVaultWithDevice } from "../../services/vaultV2";
@@ -31,6 +32,11 @@ function fakeStore(): DeviceKeyStore {
       if (pin && o?.pin !== pin) return { ok: false, error: "INVALID_PIN", lockoutUntil: null };
       return { ok: true, secret: new Uint8Array(secret) };
     },
+    async setPin(o): Promise<DeviceKeyResult> {
+      if (pin && o.pin !== pin) return { ok: false, error: "INVALID_PIN", lockoutUntil: null };
+      pin = o.newPin ?? undefined;
+      return { ok: true };
+    },
     async remove() { secret = null; }
   };
 }
@@ -51,6 +57,7 @@ function MiniApp() {
       <p>{canLock ? "MOŻNA ZABLOKOWAĆ" : "BEZ BLOKADY"}</p>
       <ul>{activeProfile?.transactions.map((t) => <li key={t.id}>{t.name}</li>)}</ul>
       <button onClick={() => void lockSession()}>zablokuj</button>
+      <VaultPinForm showToast={() => {}} />
     </div>
   );
 }
@@ -132,5 +139,29 @@ describe("blokada otwartego skarbca", () => {
     lockVault();
     await unlockVaultWithDevice(store);
     expect(await namesOnDisk()).toEqual(["TAJNE", "PO BLOKADZIE"]);
+  });
+
+  it("PIN ustawiony później włącza blokadę, a zdjęcie wymaga obecnego PIN-u", async () => {
+    const store = fakeStore();
+    await createDeviceVault(store);
+    lockVault();
+    mountGate(store);
+    await screen.findByText("TAJNE");
+
+    fireEvent.click(screen.getByText("Ustaw PIN skarbca"));
+    fireEvent.change(screen.getByLabelText(/^Nowy PIN/), { target: { value: PIN } });
+    fireEvent.change(screen.getByLabelText("Powtórz nowy PIN"), { target: { value: PIN } });
+    fireEvent.click(screen.getByText("Zapisz PIN"));
+    await screen.findByText("MOŻNA ZABLOKOWAĆ");
+    fireEvent.click(screen.getByText("zablokuj"));
+    await unlock();
+
+    fireEvent.click(screen.getByText("Zdejmij PIN"));
+    fireEvent.change(screen.getByLabelText("Obecny PIN"), { target: { value: "000000" } });
+    fireEvent.click(screen.getByText("Zdejmij PIN"));
+    expect((await screen.findByRole("alert")).textContent).toBe("Nieprawidłowy PIN.");
+    fireEvent.change(screen.getByLabelText("Obecny PIN"), { target: { value: PIN } });
+    fireEvent.click(screen.getByText("Zdejmij PIN"));
+    await screen.findByText("BEZ BLOKADY");
   });
 });

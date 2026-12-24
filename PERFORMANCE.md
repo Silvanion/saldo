@@ -47,11 +47,6 @@ Dokumentacja pomiarów wydajnościowych, analizy wielkości paczek produkcyjnych
 - W `TransactionsView.tsx` lista transakcji renderowana jest w porcjach (`itemsToShow = 25`, krok rozwijania: 25) z przyciskiem `btn-load-more` spełniającym standard WCAG AAA (`min-h-[44px]`).
 - Stan paginacji automatycznie resetuje się przy jakiejkolwiek zmianie filtrów lub frazy wyszukiwania.
 
-### D. Narzędzia pomiarowe
-- W `src/utils/performance.ts` wdrożono bezkosztowe w trybie produkcyjnym narzędzia:
-  - `measurePerformance(name, fn)`
-  - `measureAsyncPerformance(name, fn)`
-
 ---
 
 ## 5. Aktualizacja 2026-11 (v1.6.6 + poprawki audytu)

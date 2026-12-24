@@ -8,6 +8,8 @@ export interface VaultLock {
   /** Skarbiec jest otwarty i ma PIN. Bez PIN-u blokada nie miałaby czego sprawdzić przy odblokowaniu. */
   canLock: boolean;
   lock: () => Promise<void>;
+  /** Ustawia, zmienia lub (newPin = null) zdejmuje PIN skarbca. Brak = skarbiec niedostępny. Rzuca DeviceVaultError. */
+  changePin?: (currentPin: string | undefined, newPin: string | null) => Promise<void>;
 }
 
 const NO_VAULT: VaultLock = { canLock: false, lock: async () => undefined };

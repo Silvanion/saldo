@@ -41,9 +41,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   removeBiometricsPin: (profileId) => ipcRenderer.invoke('biometrics-remove-pin', profileId),
   writePreMigrationBackup: (json) => ipcRenderer.invoke('auto-backup-write-premigration', json),
   purgePlaintextBackups: () => ipcRenderer.invoke('auto-backup-purge-plaintext'),
+  deleteAllBackups: () => ipcRenderer.invoke('auto-backup-delete-all'),
   deviceKeyStatus: () => ipcRenderer.invoke('device-key-status'),
   deviceKeyEnroll: (opts) => ipcRenderer.invoke('device-key-enroll', opts),
   deviceKeyUnlock: (opts) => ipcRenderer.invoke('device-key-unlock', opts),
+  deviceKeySetPin: (opts) => ipcRenderer.invoke('device-key-set-pin', opts),
   deviceKeyRemove: () => ipcRenderer.invoke('device-key-remove'),
   platform: process.platform,
   getWindowState: () => ipcRenderer.invoke('get-window-state'),
@@ -53,6 +55,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('window-state-changed', handler);
   },
   checkForUpdates: (manual = true) => ipcRenderer.invoke('check-for-updates', manual !== false),
+  getAutoUpdateCheck: () => ipcRenderer.invoke('get-auto-update-check'),
+  setAutoUpdateCheck: (enabled) => ipcRenderer.invoke('set-auto-update-check', enabled),
   startDownloadUpdate: () => ipcRenderer.invoke('start-download-update'),
   installUpdate: () => ipcRenderer.invoke('install-update'),
   onUpdateProgress: (callback) => {
