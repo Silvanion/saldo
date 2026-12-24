@@ -24,7 +24,7 @@ function assertPdfFileSizeOk(file: File): void {
 const DATE_IN_ROW = /\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b|\b\d{4}[./-]\d{1,2}[./-]\d{1,2}\b/;
 const DATE_IN_ROW_GLOBAL = /\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b|\b\d{4}[./-]\d{1,2}[./-]\d{1,2}\b/g;
 
-/** Zakresy dat: np. "01.10-04.11.2025", "01.10–04.11", "01.10 - 04.11.2025", "od 01.10 do 04.11" */
+/** Zakresy dat: np. "01.10-02.12.2025", "01.10–02.12", "01.10 - 02.12.2025", "od 01.10 do 02.12" */
 const DATE_RANGE_REGEX = /(?:\bod\s+)?\b\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?\s*(?:[-–—]|(?:\bdo\b))\s*\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?\b/gi;
 
 /** Okresy miesięczne: np. "za 08.2025", "10.2025" */

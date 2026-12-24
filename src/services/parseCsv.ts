@@ -240,7 +240,7 @@ export function parseCsvAmount(rawAmount: string): { amount: number; isNegative:
     return null;
   }
 
-  // 1b. Odrzucenie zakresów dat (np. "01.10-04.11.2025", "01.10–04.11", "01.10 - 04.11")
+  // 1b. Odrzucenie zakresów dat (np. "01.10-02.12.2025", "01.10–02.12", "01.10 - 02.12")
   if (/\b\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?\s*[-–—]\s*\d{1,2}[./-]\d{1,2}/.test(str)) {
     return null;
   }

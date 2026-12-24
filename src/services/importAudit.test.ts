@@ -724,15 +724,15 @@ describe("ETAP 14 & 15 — Kompleksowy audyt i testy importu transakcji (Saldo)"
   });
 
   // ============================================================
-  // ETAP 19 — NAPRAWA KONKRETNEGO BŁĘDU PDF (PLIK B mBank)
+  // ETAP 19 — ZAKRES DAT W TYTULE PRZELEWU (PDF mBank)
   // ============================================================
-  describe("ETAP 19 — Naprawa konkretnego błędu PDF (Plik B mBank: ZUS vs chor. 01.10-04.11.2025)", () => {
-    // Test 6 ze specyfikacji: dokładny wiersz ZUS
-    it("Test 6: bezbłędnie parsuje konkretny wiersz ZUS ze świadczeniem 4590.75 zł (nie 1.10 zł)", () => {
+  describe("ETAP 19 — Zakres dat w tytule przelewu w PDF mBanku (ZUS, chor. 01.10-02.12.2025)", () => {
+    // Układ wiersza jak w PDF mBanku; wszystkie dane są fikcyjne
+    it("Test 6: bezbłędnie parsuje konkretny wiersz ZUS ze świadczeniem 1234.56 zł (nie 1.10 zł)", () => {
       const statement = [
         "Data operacji Opis operacji Rachunek Kategoria Kwota",
         "Operacje",
-        "2025-11-21 ZUS ul. Chmielna 27 33 80-748 Gdańsk, Świadczenie ZUS eKonto Wpływy - inne 4 590,75 PLN 100000U251121D0000076 chor. 01.10-04.11.2025 9111 ... 7186 ZUS ul. Chmielna 27 33 80-748 Gdańsk PRZELEW ZEWNĘTRZNY PRZYCHODZĄCY 64102056040000090280901015"
+        "2025-02-18 ZUS ul. Testowa 1 00-000 Miasto, Świadczenie ZUS eKonto Wpływy - inne 1 234,56 PLN 000000X000000X0000000 chor. 01.10-02.12.2025 0000 ... 0000 ZUS ul. Testowa 1 00-000 Miasto PRZELEW ZEWNĘTRZNY PRZYCHODZĄCY 00000000000000000000000000"
       ].join("\n");
 
       const result = parsePdfTransactions(statement, {
@@ -745,8 +745,8 @@ describe("ETAP 14 & 15 — Kompleksowy audyt i testy importu transakcji (Saldo)"
       const tx = result.transactions[0];
 
       // Oczekiwane wartości:
-      expect(tx.isoDate).toBe("2025-11-21");
-      expect(tx.amount).toBe(4590.75);
+      expect(tx.isoDate).toBe("2025-02-18");
+      expect(tx.amount).toBe(1234.56);
       expect(tx.type).toBe("income");
       expect(tx.balanceAfter).toBeUndefined();
       expect(tx.validationStatus).toBe("VALID");
@@ -754,28 +754,28 @@ describe("ETAP 14 & 15 — Kompleksowy audyt i testy importu transakcji (Saldo)"
       // Bezwzględnie wykluczone wartości fałszywe:
       expect(tx.amount).not.toBe(1.10);
       expect(tx.type).not.toBe("expense");
-      expect(tx.balanceAfter).not.toBe(4590.75);
+      expect(tx.balanceAfter).not.toBe(1234.56);
     });
 
     // Test 7 ze specyfikacji: testy regresyjne fragmentów dat
     it("Test 7: żaden fragment zakresu dat ani miesiąc/rok nie może wygenerować kwoty", () => {
-      expect(parseCsvAmount("chor. 01.10-04.11.2025")).toBeNull();
-      expect(parseCsvAmount("okres 01.10–04.11.2025")).toBeNull();
-      expect(parseCsvAmount("01.10 - 04.11.2025")).toBeNull();
+      expect(parseCsvAmount("chor. 01.10-02.12.2025")).toBeNull();
+      expect(parseCsvAmount("okres 01.10–02.12.2025")).toBeNull();
+      expect(parseCsvAmount("01.10 - 02.12.2025")).toBeNull();
       expect(parseCsvAmount("za 08.2025")).toBeNull();
-      expect(parseCsvAmount("od 01.10 do 04.11")).toBeNull();
+      expect(parseCsvAmount("od 01.10 do 02.12")).toBeNull();
 
       expect(parseCsvAmount("01.10-")).toBeNull();
       expect(parseCsvAmount("01.10")).toBeNull();
-      expect(parseCsvAmount("04.11")).toBeNull();
+      expect(parseCsvAmount("02.12")).toBeNull();
       expect(parseCsvAmount("08.2025")).toBeNull();
       expect(parseCsvAmount("10.2025")).toBeNull();
     });
 
     // Test 8 ze specyfikacji: test prawdziwej kwoty vs odrzucenia uciętej daty
-    it("Test 8: 4 590,75 PLN jest poprawną kwotą, a 01.10- nie jest rozpoznawane jako -1.10", () => {
-      const validAmount = parseCsvAmount("4 590,75 PLN");
-      expect(validAmount).toEqual({ amount: 4590.75, isNegative: false });
+    it("Test 8: 1 234,56 PLN jest poprawną kwotą, a 01.10- nie jest rozpoznawane jako -1.10", () => {
+      const validAmount = parseCsvAmount("1 234,56 PLN");
+      expect(validAmount).toEqual({ amount: 1234.56, isNegative: false });
 
       expect(parseCsvAmount("01.10-")).toBeNull();
       expect(parseCsvAmount("01.10-")).not.toEqual({ amount: 1.10, isNegative: true });

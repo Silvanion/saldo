@@ -150,7 +150,7 @@ Pierwsze wydanie bez modułów AI. **Android:** APK od 1.8.0 jest podpisany nowy
   - Rygorystyczna ochrona przed traktowaniem dat jako kwot (`DATE_AS_AMOUNT`, np. 20260904 jako 20 260 904,00 PLN) oraz odrzucanie numerów rachunków bankowych (NRB/IBAN) i identyfikatorów z pól kwotowych.
   - Precyzyjne wykrywanie separatorów dziesiętnych i tysięcy ze spacjami (`1 234,56 PLN`).
 - **Uodpornienie parsera PDF**:
-  - Prawidłowe ignorowanie zakresów dat w tytułach przelewów (np. świadczenia ZUS `01.10-04.11.2025` nie generują już fałszywych kwot 1,10 PLN).
+  - Prawidłowe ignorowanie zakresów dat w tytułach przelewów (np. świadczenia ZUS `01.10-02.12.2025` nie generują już fałszywych kwot 1,10 PLN).
   - Automatyczne rozpoznawanie układu tabeli transakcji i kolejności kolumn (Kwota vs Saldo).
   - Rozdzielenie walidacji poprawności transakcji (`VALID`) od ciągłości salda — nierozliczone transakcje kartowe bez salda po operacji (`-`) zachowują pełny status `VALID` zamiast błędnego `VALIDATION_ERROR`.
 - **Audytor danych i bezpieczny reimport**:
