@@ -123,10 +123,11 @@ export class BiometricService {
         let isEnrolled = false;
         if (profileId && available) {
           try {
-            const creds = await NativeBiometric.getCredentials({
+            // Sam status: nie odczytujemy zapisanego PIN-u.
+            const saved = await NativeBiometric.isCredentialsSaved({
               server: `com.saldo.app.biometrics.${profileId}`,
             });
-            isEnrolled = Boolean(creds?.password);
+            isEnrolled = saved.isSaved;
           } catch {
             isEnrolled = false;
           }

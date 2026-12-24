@@ -191,9 +191,10 @@ export function validateAndMigrateState(raw: unknown, defaultEmail = "użytkowni
       }),
       settlements: Array.isArray(profileObj.settlements) ? profileObj.settlements : [],
       debts: Array.isArray(profileObj.debts) ? profileObj.debts : [],
-      // Bez tego wczytanie kopii (i każdy start bez skarbca) po cichu gubiło reguły i scenariusze spłaty.
+      // Bez tego wczytanie kopii (i każdy start bez skarbca) po cichu gubiło reguły, scenariusze spłaty i plany działań.
       ...(Array.isArray(profileObj.smartRules) ? { smartRules: profileObj.smartRules } : {}),
       ...(Array.isArray(profileObj.debtPayoffScenarios) ? { debtPayoffScenarios: profileObj.debtPayoffScenarios } : {}),
+      ...(Array.isArray(profileObj.financialPlans) ? { financialPlans: profileObj.financialPlans } : {}),
       currency: (typeof profileObj.currency === "string" ? profileObj.currency : (data.currencyPreference ?? "PLN")) as import("../types").SupportedCurrency
     };
 

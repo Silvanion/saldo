@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Palette, Sun, Moon, Monitor, Laptop, Power, Keyboard } from "lucide-react";
+import { Palette, Sun, Moon, Monitor, Laptop, Power, Keyboard, RefreshCw } from "lucide-react";
 
 interface SettingsAppearanceSectionProps {
   theme: "light" | "dark" | "auto";
@@ -11,6 +11,7 @@ export function SettingsAppearanceSection({
   onThemeChange
 }: SettingsAppearanceSectionProps) {
   const [isAutostartEnabled, setIsAutostartEnabled] = useState<boolean>(false);
+  const [isAutoUpdateCheckEnabled, setIsAutoUpdateCheckEnabled] = useState<boolean>(true);
   const [isDesktopAvailable, setIsDesktopAvailable] = useState<boolean>(false);
 
   useEffect(() => {
@@ -19,8 +20,14 @@ export function SettingsAppearanceSection({
       window.electronAPI.getLoginItem().then((enabled) => {
         setIsAutostartEnabled(Boolean(enabled));
       }).catch(() => {});
+      window.electronAPI.getAutoUpdateCheck?.().then(setIsAutoUpdateCheckEnabled).catch(() => {});
     }
   }, []);
+
+  const handleToggleAutoUpdateCheck = async (checked: boolean) => {
+    const saved = await window.electronAPI?.setAutoUpdateCheck?.(checked);
+    if (saved !== undefined) setIsAutoUpdateCheckEnabled(saved);
+  };
 
   const handleToggleAutostart = async (checked: boolean) => {
     setIsAutostartEnabled(checked);
@@ -143,6 +150,29 @@ export function SettingsAppearanceSection({
                   onChange={(e) => handleToggleAutostart(e.target.checked)}
                   className="sr-only peer"
                   id="toggle-autostart"
+                />
+                <div className="w-11 h-6 bg-surface-offset rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand peer-focus-visible:ring-2 peer-focus-visible:ring-focus-ring"></div>
+              </label>
+            </div>
+
+            {/* Startup update check toggle */}
+            <div className="flex items-center justify-between p-4 bg-surface-2/60 border border-border/70 rounded-xl">
+              <div className="pr-4">
+                <strong className="text-xs font-bold text-text-main flex items-center gap-1.5">
+                  <RefreshCw className="w-4 h-4 text-brand" />
+                  Sprawdzaj aktualizacje przy starcie
+                </strong>
+                <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+                  Pyta GitHuba o numer najnowszej wersji. GitHub widzi wtedy Twój adres IP, ale nie dane z aplikacji. Ręczne sprawdzanie z menu działa zawsze.
+                </p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer select-none focus-within:ring-2 focus-within:ring-focus-ring rounded-full shrink-0">
+                <input
+                  type="checkbox"
+                  checked={isAutoUpdateCheckEnabled}
+                  onChange={(e) => handleToggleAutoUpdateCheck(e.target.checked)}
+                  className="sr-only peer"
+                  id="toggle-auto-update-check"
                 />
                 <div className="w-11 h-6 bg-surface-offset rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand peer-focus-visible:ring-2 peer-focus-visible:ring-focus-ring"></div>
               </label>

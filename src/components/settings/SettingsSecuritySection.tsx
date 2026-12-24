@@ -14,7 +14,9 @@ import { activeKeys } from "../../services/crypto";
 import { isVaultMode } from "../../services/masterKey";
 import { ConfirmModal } from "../ConfirmModal";
 import { BiometricService, BiometricHardwareStatus } from "../../services/BiometricService";
+import { getDeviceKeyStore } from "../../services/deviceKey";
 import { useVaultLock } from "../auth/VaultLockContext";
+import { VaultPinForm } from "./VaultPinForm";
 
 interface SettingsSecuritySectionProps {
   state: AppState;
@@ -110,9 +112,19 @@ export function SettingsSecuritySection({
   // Device reset state
   const [showDeviceResetConfirm, setShowDeviceResetConfirm] = useState(false);
 
+  const [deleteBackupsOnReset, setDeleteBackupsOnReset] = useState(false);
+  const hasAutoBackups = Boolean(window.electronAPI?.deleteAllBackups);
+
   const handleLocalDeviceReset = async () => {
     try {
+      // Najpierw to, co może się nie udać i ma zatrzymać reset; klucz na końcu, gdy nie ma już czego nim otwierać.
+      if (deleteBackupsOnReset) {
+        const res = await window.electronAPI!.deleteAllBackups!();
+        if (!res.ok) throw new Error("Nie udało się usunąć automatycznych kopii. Dane nie zostały wyczyszczone.");
+      }
       await clearState();
+      await Promise.all(state.profiles.map((p) => BiometricService.removeBiometrics(p.id)));
+      await getDeviceKeyStore()?.remove();
       Object.keys(activeKeys).forEach((k) => delete activeKeys[k]);
       window.location.reload();
     } catch (e: any) {
@@ -133,7 +145,7 @@ export function SettingsSecuritySection({
               <h3 className="text-base font-bold text-text-main">Dane zaszyfrowane na tym komputerze</h3>
               <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
                 Wszystkie profile są zaszyfrowane kluczem trzymanym w sejfie systemu. Aplikację odblokowuje PIN
-                ustawiony przy pierwszym uruchomieniu (jeśli go ustawiłeś), a na nowym komputerze klucz odzyskiwania.
+                skarbca (jeśli go ustawiłeś), a na nowym komputerze klucz odzyskiwania.
                 Osobny PIN profilu nie jest tu potrzebny.
               </p>
             </div>
@@ -353,8 +365,11 @@ export function SettingsSecuritySection({
                     <p className="mt-2 text-xs text-text-muted" id="vault-no-pin-note">
                       Skarbiec nie ma PIN-u, więc Saldo nie blokuje się po bezczynności ani po zablokowaniu ekranu.
                       Danych na dysku chroni szyfrowanie, a otwartej aplikacji tylko blokada systemu.
+                      PIN możesz ustawić poniżej.
                     </p>
                   )}
+
+                  <VaultPinForm showToast={showToast} />
 
                   <div className="mt-3 pt-3 border-t border-border/30">
                     <div className="flex items-center justify-between gap-2">
@@ -409,9 +424,24 @@ export function SettingsSecuritySection({
           <div className="bg-danger-subtle/50 border border-danger/20 rounded-xl p-4 shadow-xs">
             <h4 className="text-sm font-bold text-danger mb-1">Zresetuj Saldo na tym urządzeniu</h4>
             <p className="text-xs text-danger/80 mb-3">
-              Ta akcja wyczyści całą lokalną bazę danych na tym urządzeniu i usunie klucze z pamięci.
+              Ta akcja wyczyści całą lokalną bazę danych na tym urządzeniu i usunie klucze, także z sejfu systemu.
               Saldo nie ma kopii w chmurze: bez wcześniejszego eksportu dane przepadną bezpowrotnie.
             </p>
+            {hasAutoBackups && (
+              <label className="flex items-start gap-2 text-xs text-danger/80 mb-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  id="toggle-reset-delete-backups"
+                  checked={deleteBackupsOnReset}
+                  onChange={(e) => setDeleteBackupsOnReset(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  Usuń też automatyczne kopie z tego komputera. Bez zaznaczenia zostaną w folderze kopii;
+                  zaszyfrowane otworzy tylko klucz odzyskiwania.
+                </span>
+              </label>
+            )}
             <button
               onClick={() => setShowDeviceResetConfirm(true)}
               className="bg-danger-subtle text-danger border border-danger/30 hover:bg-danger/10 active:scale-[0.98] transition-all py-2.5 px-4 rounded-xl text-xs font-bold shadow-xs cursor-pointer flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-focus-ring w-full sm:w-auto justify-center"
@@ -433,7 +463,7 @@ export function SettingsSecuritySection({
           showDeviceResetConfirm
             ? {
                 title: "Zresetować Saldo na tym urządzeniu?",
-                message: "UWAGA: Ta akcja usunie CAŁĄ lokalną bazę danych z tej przeglądarki, wyczyści pamięć podręczną i klucze. Dane, których nie wyeksportowałeś, zostaną bezpowrotnie utracone.",
+                message: `UWAGA: Ta akcja usunie CAŁĄ lokalną bazę danych z tego urządzenia i klucze${deleteBackupsOnReset ? ", razem z automatycznymi kopiami" : ""}. Dane, których nie wyeksportowałeś, zostaną bezpowrotnie utracone.`,
                 confirmLabel: "Zresetuj to urządzenie",
                 cancelLabel: "Anuluj",
                 tone: "danger",

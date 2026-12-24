@@ -29,10 +29,13 @@ describe('SettingsAppearanceSection', () => {
   it('renders desktop card and toggles autostart when electronAPI is present', async () => {
     const getLoginItemMock = vi.fn().mockResolvedValue(false);
     const setLoginItemMock = vi.fn().mockResolvedValue(true);
+    const setAutoUpdateCheckMock = vi.fn().mockResolvedValue(false);
 
     (window as any).electronAPI = {
       getLoginItem: getLoginItemMock,
-      setLoginItem: setLoginItemMock
+      setLoginItem: setLoginItemMock,
+      getAutoUpdateCheck: vi.fn().mockResolvedValue(true),
+      setAutoUpdateCheck: setAutoUpdateCheckMock
     };
 
     render(<SettingsAppearanceSection theme="light" onThemeChange={vi.fn()} />);
@@ -42,13 +45,16 @@ describe('SettingsAppearanceSection', () => {
     });
 
     expect(getLoginItemMock).toHaveBeenCalled();
-    const toggle = screen.getByRole('checkbox', { hidden: true });
-    expect(toggle).toBeDefined();
+    const [toggle, updateToggle] = screen.getAllByRole('checkbox', { hidden: true }) as HTMLInputElement[];
 
     fireEvent.click(toggle);
 
     await waitFor(() => {
       expect(setLoginItemMock).toHaveBeenCalledWith(true);
     });
+
+    fireEvent.click(updateToggle);
+    await waitFor(() => expect(updateToggle.checked).toBe(false));
+    expect(setAutoUpdateCheckMock).toHaveBeenCalledWith(false);
   });
 });

@@ -10,9 +10,17 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 ### Nowości
 - **Saldo każdego konta** (Ustawienia → Konta): wpisz stan z banku, a Saldo aktualizuje go transakcjami. Konto może mieć własną walutę i może być wyłączone z kwoty do wydania (np. oszczędności). Konta bez podanego stanu liczą się jak dotąd, z samych transakcji.
 - **Przelew własny** jako trzeci typ wpisu obok wydatku i przychodu: przenosi pieniądze między kontami, nie wchodzi do przychodów, wydatków ani budżetów. Osobny filtr na liście transakcji; eksport CSV ma kolumnę „Konto docelowe”, a w Excelu przelew to dwa wiersze (minus i plus).
+- PIN skarbca można ustawić, zmienić i zdjąć w Ustawieniach.
+- Desktop: przełącznik „Sprawdzaj aktualizacje przy starcie”.
 
 ### Zmienione
 - **Bezpieczna kwota do wydania liczy do najbliższej wypłaty** (cykliczny przychód, najpierw z kategorii Wynagrodzenie, do 35 dni naprzód), a nie do końca miesiąca. Odejmuje też raty aktywnych kredytów, o ile nie są już wpisane jako płatność, reguła lub zapłacony wydatek. Bez cyklicznej wypłaty okres nadal kończy się z końcem miesiąca.
+
+### Bezpieczeństwo
+- W skarbcu szyfrowane są także nazwa profilu, imię partnera i awatar.
+- Desktop: wyłączone sprawdzanie pisowni (Chromium pobierał słownik z serwera Google), żadnych okien potomnych, IPC tylko z okna głównego, narzędzia deweloperskie tylko w wersji deweloperskiej, `.env` z katalogu roboczego ignorowany, kontrola integralności pakietu aplikacji (fuses ASAR), macOS bez uprawnienia `allow-dyld-environment-variables`.
+- Android i hosting statyczny mają CSP w samym `index.html`. Android ukrywa zawartość na ekranie ostatnich aplikacji.
+- Akcje GitHub są przypięte do konkretnych commitów.
 
 ### Naprawione
 - **Prognoza na koniec miesiąca i prognoza 30/60/90 dni uwzględniają raty kredytów** z modułu Kredyty i Hipoteka. Rata wpisana też jako rachunek (także o nieco innej kwocie) liczy się raz.
@@ -25,6 +33,8 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Blokada na desktopie** (bezczynność, uśpienie, blokada ekranu) naprawdę chowa dane i wraca do ekranu PIN-u skarbca. Wcześniej dane zostawały na ekranie, a każda zmiana po blokadzie przepadała. Trwający zapis kończy się przed skasowaniem klucza. Skarbiec bez PIN-u się nie blokuje i mówią o tym Ustawienia. Nowy przycisk „Zablokuj teraz”.
 - **Automatyczna kopia ze skarbca** zawiera klucz danych opakowany kluczem odzyskiwania, więc da się ją otworzyć na nowym komputerze (na ekranie powitalnym i w Ustawieniach). W tym samym skarbcu przywraca się od razu, bez ponownego uruchamiania.
 - Wczytanie kopii nie gubi już reguł kategoryzacji ani zapisanych scenariuszy spłaty długów.
+- **Plany działań** z Doradcy Finansowego nie znikają po ponownym uruchomieniu i są szyfrowane razem z resztą profilu.
+- Reset urządzenia usuwa też klucz z sejfu systemu i zapisane PIN-y biometrii, a na życzenie także automatyczne kopie.
 
 ### Usunięte
 - Karta „Skarbiec v2 • Hasło Główne” w Ustawieniach: tworzyła klucz, ale niczego nim nie szyfrowała.

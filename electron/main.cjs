@@ -384,6 +384,7 @@ const DENIED = { ok: false, error: 'FORBIDDEN_SENDER' };
 ipcMain.handle('device-key-status', (event) => (isMainWindowSender(event) ? deviceKeyStore().status() : { available: false, reason: 'FORBIDDEN_SENDER', enrolled: false, pinSet: false, lockoutUntil: null }));
 ipcMain.handle('device-key-enroll', (event, opts) => (isMainWindowSender(event) ? deviceKeyStore().enroll({ pin: opts && opts.pin }) : DENIED));
 ipcMain.handle('device-key-unlock', (event, opts) => (isMainWindowSender(event) ? deviceKeyStore().unlock({ pin: opts && opts.pin }) : DENIED));
+ipcMain.handle('device-key-set-pin', (event, opts) => (isMainWindowSender(event) ? deviceKeyStore().setPin({ pin: opts && opts.pin, newPin: opts && opts.newPin }) : DENIED));
 ipcMain.handle('device-key-remove', (event) => (isMainWindowSender(event) ? deviceKeyStore().remove() : DENIED));
 
 ipcMain.handle('auto-backup-write-premigration', (event, json) => {
@@ -409,6 +410,17 @@ ipcMain.handle('auto-backup-purge-plaintext', (event) => {
   }
 });
 
+ipcMain.handle('auto-backup-delete-all', (event) => {
+  if (!isMainWindowSender(event)) return { ok: false, error: 'Niedozwolony nadawca.' };
+  try {
+    autoBackup.deleteAllBackups(autoBackupDir());
+    return { ok: true };
+  } catch (err) {
+    log.warn('[AutoBackup] Usunięcie kopii nie powiodło się:', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
 ipcMain.handle('auto-backup-list', (event) => (isMainWindowSender(event) ? autoBackup.listBackups(autoBackupDir()) : []));
 
 ipcMain.handle('auto-backup-read', (event, name) => {
@@ -426,7 +438,12 @@ ipcMain.handle('auto-backup-open-folder', async (event) => {
   await shell.openPath(autoBackupDir());
 });
 
-ipcMain.handle('export-data', async (event, defaultPath, data) => {
+// Pozostałe kanały: ta sama zasada, obcy nadawca dostaje `denied` i nic się nie wykonuje.
+const handleFromMain = (channel, denied, handler) => {
+  ipcMain.handle(channel, (event, ...args) => (isMainWindowSender(event) ? handler(event, ...args) : denied));
+};
+
+handleFromMain('export-data', null, async (event, defaultPath, data) => {
   const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
     defaultPath,
     filters: [{ name: 'JSON Files', extensions: ['json'] }]
@@ -436,7 +453,7 @@ ipcMain.handle('export-data', async (event, defaultPath, data) => {
   return filePath;
 });
 
-ipcMain.handle('import-data', async (event) => {
+handleFromMain('import-data', null, async (event) => {
   const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
     properties: ['openFile'],
     filters: [{ name: 'JSON Files', extensions: ['json'] }]
@@ -446,13 +463,13 @@ ipcMain.handle('import-data', async (event) => {
   return data;
 });
 
-ipcMain.handle('show-notification', (event, title, body) => {
+handleFromMain('show-notification', undefined, (event, title, body) => {
   if (Notification.isSupported()) {
     new Notification({ title, body }).show();
   }
 });
 
-ipcMain.handle('update-badge', (event, count) => {
+handleFromMain('update-badge', undefined, (event, count) => {
   if (app.dock) {
     // macOS: dock potrafi wyświetlić sam tekst/liczbę na ikonie
     app.dock.setBadge(count || '');
@@ -479,9 +496,9 @@ ipcMain.handle('update-badge', (event, count) => {
   }
 });
 
-ipcMain.handle('get-import-watch-folder', () => readImportWatchFolder());
+handleFromMain('get-import-watch-folder', null, () => readImportWatchFolder());
 
-ipcMain.handle('choose-import-watch-folder', async () => {
+handleFromMain('choose-import-watch-folder', null, async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
     title: 'Wybierz folder z wyciągami bankowymi',
     properties: ['openDirectory']
@@ -491,12 +508,12 @@ ipcMain.handle('choose-import-watch-folder', async () => {
   return filePaths[0];
 });
 
-ipcMain.handle('clear-import-watch-folder', () => {
+handleFromMain('clear-import-watch-folder', null, () => {
   saveImportWatchFolder(null);
   return null;
 });
 
-ipcMain.handle('get-login-item', () => {
+handleFromMain('get-login-item', false, () => {
   try {
     const settings = app.getLoginItemSettings();
     return Boolean(settings.openAtLogin);
@@ -506,7 +523,7 @@ ipcMain.handle('get-login-item', () => {
   }
 });
 
-ipcMain.handle('set-login-item', (event, openAtLogin) => {
+handleFromMain('set-login-item', false, (event, openAtLogin) => {
   try {
     app.setLoginItemSettings({
       openAtLogin: Boolean(openAtLogin),
@@ -521,7 +538,7 @@ ipcMain.handle('set-login-item', (event, openAtLogin) => {
 });
 
 // --- Pasek postępu (Windows & macOS) ---
-ipcMain.handle('set-progress-bar', (event, progress) => {
+handleFromMain('set-progress-bar', undefined, (event, progress) => {
   if (mainWindow) {
     mainWindow.setProgressBar(progress);
   }
@@ -550,7 +567,7 @@ function saveBiometricsData(data) {
   }
 }
 
-ipcMain.handle('biometrics-status', (event, profileId) => {
+handleFromMain('biometrics-status', { available: false, isEnrolledForProfile: false, platform: process.platform }, (event, profileId) => {
   const isMac = process.platform === 'darwin';
   const hasTouchID = isMac && typeof systemPreferences.canPromptTouchID === 'function' && systemPreferences.canPromptTouchID();
   const encryptionAvailable = typeof safeStorage.isEncryptionAvailable === 'function' && safeStorage.isEncryptionAvailable();
@@ -571,7 +588,7 @@ ipcMain.handle('biometrics-status', (event, profileId) => {
   };
 });
 
-ipcMain.handle('get-window-state', () => {
+handleFromMain('get-window-state', { isMaximized: false, isFullScreen: false }, () => {
   if (!mainWindow || mainWindow.isDestroyed()) return { isMaximized: false, isFullScreen: false };
   return {
     isMaximized: mainWindow.isMaximized(),
@@ -579,11 +596,33 @@ ipcMain.handle('get-window-state', () => {
   };
 });
 
-ipcMain.handle('check-for-updates', async (event, manual = true) => {
+handleFromMain('check-for-updates', undefined, async (event, manual = true) => {
   checkForUpdates(manual !== false);
 });
 
-ipcMain.handle('start-download-update', async () => {
+// Automatyczne sprawdzanie przy starcie można wyłączyć: zapytanie ujawnia GitHubowi adres IP i wersję aplikacji.
+const updateSettingsPath = () => path.join(app.getPath('userData'), 'update-settings.json');
+
+function readAutoUpdateCheck() {
+  try {
+    return JSON.parse(fs.readFileSync(updateSettingsPath(), 'utf8')).autoCheck !== false;
+  } catch {
+    return true;
+  }
+}
+
+handleFromMain('get-auto-update-check', true, () => readAutoUpdateCheck());
+
+handleFromMain('set-auto-update-check', true, (event, enabled) => {
+  try {
+    fs.writeFileSync(updateSettingsPath(), JSON.stringify({ autoCheck: Boolean(enabled) }), 'utf8');
+  } catch (err) {
+    log.error("[AutoUpdater] Błąd zapisu ustawienia:", err);
+  }
+  return readAutoUpdateCheck();
+});
+
+handleFromMain('start-download-update', undefined, async () => {
   // Squirrel.Mac only installs an update whose code signature satisfies the
   // running app's designated requirement — impossible for ad-hoc/unsigned
   // builds. Send those users to the release page instead of letting them
@@ -597,12 +636,12 @@ ipcMain.handle('start-download-update', async () => {
   return { manual: false };
 });
 
-ipcMain.handle('install-update', () => {
+handleFromMain('install-update', undefined, () => {
   isUserInitiatedUpdate = true;
   autoUpdater.quitAndInstall(false, true);
 });
 
-ipcMain.handle('biometrics-save-pin', async (event, profileId, pin) => {
+handleFromMain('biometrics-save-pin', { success: false, error: 'FORBIDDEN_SENDER' }, async (event, profileId, pin) => {
   if (!biometricsPolicy.isVaultKey(profileId) && !biometricsPolicy.canStoreProfilePin(process.platform)) {
     return { success: false, error: 'Odblokowanie biometryczne nie jest obsługiwane na tej platformie.' };
   }
@@ -621,7 +660,7 @@ ipcMain.handle('biometrics-save-pin', async (event, profileId, pin) => {
   }
 });
 
-ipcMain.handle('biometrics-prompt-unlock', async (event, profileId, promptReason) => {
+handleFromMain('biometrics-prompt-unlock', { success: false, error: 'FORBIDDEN_SENDER' }, async (event, profileId, promptReason) => {
   if (!biometricsPolicy.isVaultKey(profileId) && !biometricsPolicy.canStoreProfilePin(process.platform)) {
     return { success: false, error: 'Odblokowanie biometryczne nie jest obsługiwane na tej platformie.' };
   }
@@ -650,7 +689,7 @@ ipcMain.handle('biometrics-prompt-unlock', async (event, profileId, promptReason
   }
 });
 
-ipcMain.handle('biometrics-remove-pin', async (event, profileId) => {
+handleFromMain('biometrics-remove-pin', { success: false, error: 'FORBIDDEN_SENDER' }, async (event, profileId) => {
   try {
     const data = loadBiometricsData();
     if (data[profileId]) {
@@ -825,6 +864,8 @@ async function createWindow(port) {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
+      // Słownik pisowni na Windows i Linuksie Chromium pobiera z serwera Google, a Saldo ma nie łączyć się z nim wcale.
+      spellcheck: false,
       preload: path.join(__dirname, 'preload.cjs'),
     },
     icon: path.join(__dirname, "../build/icon.png")
@@ -841,27 +882,9 @@ async function createWindow(port) {
     }
   };
 
-  // Native right-click menu on text fields (Cut/Copy/Paste, spell-check
-  // suggestions) — without this, right-clicking any input shows nothing.
+  // Native right-click menu on text fields (Cut/Copy/Paste) — without this, right-clicking any input shows nothing.
   mainWindow.webContents.on('context-menu', (event, params) => {
     const menuTemplate = [];
-
-    if (params.misspelledWord) {
-      for (const suggestion of params.dictionarySuggestions) {
-        menuTemplate.push({
-          label: suggestion,
-          click: () => mainWindow.webContents.replaceMisspelling(suggestion)
-        });
-      }
-      if (params.dictionarySuggestions.length > 0) {
-        menuTemplate.push({ type: 'separator' });
-      }
-      menuTemplate.push({
-        label: 'Dodaj do słownika',
-        click: () => mainWindow.webContents.session.addWordToSpellCheckerDictionary(params.misspelledWord)
-      });
-      menuTemplate.push({ type: 'separator' });
-    }
 
     if (params.isEditable) {
       menuTemplate.push(
@@ -889,15 +912,8 @@ async function createWindow(port) {
 
   // Handle external links securely
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http:') || url.startsWith('https:')) {
-      if (!isAppUrl(url, port)) {
-        shell.openExternal(url);
-        return { action: 'deny' };
-      }
-      return { action: 'allow' };
-    }
-    // Saldo nie otwiera własnych okien pop-up (logowanie Google usunięte); about:blank, file:,
-    // javascript:, data: nie mają powodu otwierać okna z dostępem do preloadu.
+    if ((url.startsWith('http:') || url.startsWith('https:')) && !isAppUrl(url, port)) shell.openExternal(url);
+    // Saldo nie otwiera własnych okien: każde takie okno miałoby dostęp do preloadu.
     return { action: 'deny' };
   });
 
@@ -974,7 +990,7 @@ async function createWindow(port) {
       submenu: [
         { role: 'reload' },
         { role: 'forceReload' },
-        { role: 'toggleDevTools' },
+        ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }]),
         { type: 'separator' },
         { role: 'resetZoom' },
         { role: 'zoomIn' },
@@ -1066,6 +1082,9 @@ async function createWindow(port) {
 }
 
 app.whenReady().then(async () => {
+  // Samo `spellcheck: false` okna nie wystarcza: sesja i tak pobierała słownik z serwera Google.
+  session.defaultSession.setSpellCheckerEnabled(false);
+  session.defaultSession.setSpellCheckerLanguages([]);
   try {
     // Usuń PIN-y profili zapisane przez wcześniejsze wersje tam, gdzie biometria nie jest już obsługiwana (SEC-07).
     const stored = loadBiometricsData();
@@ -1134,7 +1153,7 @@ app.whenReady().then(async () => {
     // Silent startup check — event handlers registered above only speak up
     // (via dialogs) when an update is actually found or successfully downloaded.
     // Give the window a moment to finish loading first.
-    setTimeout(() => checkForUpdates(false), 3000);
+    if (readAutoUpdateCheck()) setTimeout(() => checkForUpdates(false), 3000);
 
     powerMonitor.on('suspend', () => {
       if (mainWindow) {

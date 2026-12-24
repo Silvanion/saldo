@@ -69,7 +69,8 @@ export function toEncryptedEnvelope(profile: Profile): Profile {
     accounts: [],
     smartRules: [],
     debts: [],
-    debtPayoffScenarios: []
+    debtPayoffScenarios: [],
+    financialPlans: []
   };
 }
 
@@ -123,7 +124,8 @@ export async function encryptProfile(profile: Profile, key: CryptoKey): Promise<
     accounts: profile.accounts || [],
     smartRules: profile.smartRules || [],
     debts: profile.debts || [],
-    debtPayoffScenarios: profile.debtPayoffScenarios || []
+    debtPayoffScenarios: profile.debtPayoffScenarios || [],
+    financialPlans: profile.financialPlans || []
   };
 
   const cryptoObj = getCrypto();
@@ -150,7 +152,8 @@ export async function encryptProfile(profile: Profile, key: CryptoKey): Promise<
     accounts: [],
     smartRules: [],
     debts: [],
-    debtPayoffScenarios: []
+    debtPayoffScenarios: [],
+    financialPlans: []
   };
 }
 
@@ -182,7 +185,8 @@ export async function decryptProfile(profile: Profile, key: CryptoKey): Promise<
       // Payloady sprzed dodania tych pól ich nie zawierają — zachowaj to, co jest w profilu.
       smartRules: plaintext.smartRules || profile.smartRules || [],
       debts: plaintext.debts || profile.debts || [],
-      debtPayoffScenarios: plaintext.debtPayoffScenarios || profile.debtPayoffScenarios || []
+      debtPayoffScenarios: plaintext.debtPayoffScenarios || profile.debtPayoffScenarios || [],
+      financialPlans: plaintext.financialPlans || profile.financialPlans || []
     };
   } catch (err) {
     console.error("Failed to decrypt profile:", profile.id, err);
@@ -203,7 +207,8 @@ function hasSensitiveProfileData(profile: Profile): boolean {
     (profile.accounts && profile.accounts.length > 0) ||
     (profile.smartRules && profile.smartRules.length > 0) ||
     (profile.debts && profile.debts.length > 0) ||
-    (profile.debtPayoffScenarios && profile.debtPayoffScenarios.length > 0)
+    (profile.debtPayoffScenarios && profile.debtPayoffScenarios.length > 0) ||
+    (profile.financialPlans && profile.financialPlans.length > 0)
   );
 }
 

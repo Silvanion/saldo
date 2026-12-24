@@ -8,7 +8,6 @@ import { AppProvider, useApp } from './app/providers/AppContext';
 import { AppViewRouter } from './app/AppViewRouter';
 
 import * as localDb from './services/localDb';
-import { SecurityVault } from './services/SecurityVault';
 
 vi.mock('./services/localDb', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -17,19 +16,6 @@ vi.mock('./services/localDb', async (importOriginal) => {
     loadState: vi.fn().mockResolvedValue(null),
     saveState: vi.fn().mockResolvedValue(undefined),
   };
-});
-
-vi.mock('./services/SecurityVault', () => {
-  const mockVault = {
-    executeWithSecret: vi.fn().mockImplementation(async (_key: string, operation: (secret: string) => Promise<any>) => {
-      return operation('mock-secret');
-    }),
-    storeSecret: vi.fn().mockResolvedValue(true),
-    removeSecret: vi.fn().mockResolvedValue(true),
-    zeroizeBuffer: vi.fn(),
-    sanitizeHeaders: vi.fn((h) => h),
-  };
-  return { SecurityVault: mockVault };
 });
 
 const TestHarness = () => {
