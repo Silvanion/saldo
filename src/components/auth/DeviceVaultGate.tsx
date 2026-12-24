@@ -115,7 +115,17 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     setPhase({ kind: "unlock", lockoutUntil: status?.lockoutUntil ?? null });
   }, []);
 
-  const vaultLock = useMemo(() => ({ canLock: phase.kind === "open" && phase.hasPin, lock }), [phase, lock]);
+  const changePin = useCallback(async (currentPin: string | undefined, newPin: string | null) => {
+    const res = await storeRef.current?.setPin?.({ pin: currentPin, newPin });
+    if (!res?.ok) throw new DeviceVaultError(res?.error ?? "FAILED", res?.lockoutUntil ?? null);
+    setPhase((current) => (current.kind === "open" ? { kind: "open", hasPin: newPin !== null } : current));
+  }, []);
+
+  const vaultLock = useMemo(() => ({
+    canLock: phase.kind === "open" && phase.hasPin,
+    lock,
+    changePin: phase.kind === "open" && storeRef.current?.setPin ? changePin : undefined
+  }), [phase, lock, changePin]);
 
   useEffect(() => {
     if (!vaultApplies) return;

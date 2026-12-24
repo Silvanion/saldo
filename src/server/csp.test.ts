@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import path from "path";
-import { getConnectSrc } from "./csp";
+import { getConnectSrc, getCspDirectives, getCspMetaContent } from "./csp";
 
 describe("CSP connect-src", () => {
   it("wersja web łączy się tylko z sobą i tabelą kursów NBP", () => {
@@ -23,17 +23,25 @@ describe("CSP connect-src", () => {
   });
 });
 
-describe("CSP serwera (SEC-13)", () => {
-  const server = readFileSync(path.resolve(__dirname, "../../server.ts"), "utf-8");
-  const lineWith = (key: string) => server.split("\n").find((l) => l.includes(key))!;
-
-  it("nie dopuszcza 'unsafe-inline' dla skryptów", () => {
-    expect(lineWith("scriptSrc:")).not.toContain("unsafe-inline");
+describe("dyrektywy CSP (SEC-13)", () => {
+  it("skrypty, ramki i obrazy nie pochodzą z zewnętrznych hostów", () => {
+    for (const directives of [getCspDirectives(false), getCspDirectives(true)]) {
+      expect(directives.scriptSrc).toEqual(["'self'"]);
+      expect(directives.frameSrc).toEqual(["'none'"]);
+      expect(directives.imgSrc.join(" ")).not.toMatch(/https?:/);
+    }
   });
 
-  it("skrypty, ramki i obrazy nie pochodzą z zewnętrznych hostów", () => {
-    expect(lineWith("scriptSrc:")).toBe(`        scriptSrc: ["'self'"],`);
-    expect(lineWith("frameSrc:")).toContain("'none'");
-    expect(lineWith("imgSrc:")).not.toMatch(/https:/);
+  it("serwer i zbudowany index.html używają wspólnych dyrektyw", () => {
+    const read = (file: string) => readFileSync(path.resolve(__dirname, "../..", file), "utf-8");
+    expect(read("server.ts")).toContain('directives: getCspDirectives(process.env.IS_ELECTRON === "true")');
+    expect(read("vite.config.ts")).toContain("content: getCspMetaContent()");
+  });
+
+  it("znacznik <meta> zapisuje dyrektywy w składni CSP", () => {
+    const meta = getCspMetaContent();
+    expect(meta).toContain("script-src 'self';");
+    expect(meta).toContain("object-src 'none'");
+    expect(meta).toMatch(/connect-src 'self' https:\/\/api\.nbp\.pl/);
   });
 });

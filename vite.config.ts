@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { getCspMetaContent } from './src/server/csp';
 import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig(() => {
@@ -14,6 +15,13 @@ export default defineConfig(() => {
       __APP_VERSION__: JSON.stringify(pkg.version),
     },
     plugins: [
+      {
+        name: 'saldo-csp-meta',
+        apply: 'build',
+        transformIndexHtml: () => [
+          { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: getCspMetaContent() }, injectTo: 'head-prepend' },
+        ],
+      },
       react(),
       tailwindcss(),
       VitePWA({

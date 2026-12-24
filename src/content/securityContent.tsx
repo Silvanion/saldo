@@ -14,8 +14,9 @@ export const securityFeatures: SecurityFeature[] = [
     description: (
       <>
         Saldo nie ma konta ani chmury: dane nie opuszczają urządzenia, chyba że sam wyeksportujesz kopię.
-        Profile zabezpieczone PIN-em są szyfrowane (AES-GCM) w lokalnej bazie.{" "}
-        <strong>Profile bez PIN-u nie są szyfrowane</strong> — kto ma dostęp do plików aplikacji, może je odczytać.
+        W aplikacji na komputer wszystkie profile są szyfrowane (AES-GCM). Na Androidzie, w przeglądarce i na Linuksie
+        bez systemowego magazynu haseł szyfrowane są tylko profile z PIN-em:{" "}
+        <strong>profile bez PIN-u może tam odczytać każdy, kto ma dostęp do plików aplikacji.</strong>
       </>
     )
   },
@@ -24,8 +25,9 @@ export const securityFeatures: SecurityFeature[] = [
     title: "Klucze Kryptograficzne",
     description: (
       <>
-        Klucz do odszyfrowania danych powstaje na bazie Twojego numeru PIN oraz lokalnego <code>saltu</code>. 
-        Utrata PIN-u oznacza brak możliwości odszyfrowania profili zabezpieczonych hasłem.
+        Na komputerze klucz jest losowy i leży w sejfie systemu. PIN tylko odblokowuje aplikację, a dane na nowym
+        komputerze otworzy klucz odzyskiwania. W pozostałych wersjach klucz powstaje z PIN-u profilu, więc utrata
+        PIN-u oznacza utratę dostępu do tego profilu.
       </>
     )
   },

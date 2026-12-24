@@ -2,13 +2,14 @@ import express, { Request, Response, NextFunction } from "express";
 import path from "path";
 import fs from "fs";
 import dotenv from "dotenv";
-import { getConnectSrc } from "./src/server/csp";
+import { getCspDirectives } from "./src/server/csp";
 import helmet from "helmet";
 import cors from "cors";
 import compression from "compression";
 import rateLimit from "express-rate-limit";
 
-dotenv.config();
+// Aplikacja desktopowa nie czyta .env: katalog roboczy bywa dowolny, np. folder pobranych plików.
+if (process.env.IS_ELECTRON !== "true") dotenv.config();
 
 const PORT = Number(process.env.PORT ?? 3000);
 
@@ -31,15 +32,7 @@ export async function startServer(customPort?: number) {
   // Helmet z CSP tylko dla własnych zasobów (Saldo nie ładuje skryptów ani ramek z zewnątrz)
   app.use(helmet({
     contentSecurityPolicy: process.env.NODE_ENV === "production" ? {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        fontSrc: ["'self'"],
-        connectSrc: getConnectSrc(process.env.IS_ELECTRON === "true"),
-        frameSrc: ["'none'"],
-        imgSrc: ["'self'", "data:", "blob:"],
-      }
+      directives: getCspDirectives(process.env.IS_ELECTRON === "true")
     } : false,
     crossOriginOpenerPolicy: { policy: "same-origin" },
     crossOriginEmbedderPolicy: false

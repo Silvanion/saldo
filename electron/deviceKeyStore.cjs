@@ -31,6 +31,11 @@ function hashPin(pin, saltB64) {
   return crypto.scryptSync(String(pin).normalize("NFKC"), Buffer.from(saltB64, "base64"), 32, SCRYPT).toString("base64");
 }
 
+function pinRecordFor(pin) {
+  const salt = crypto.randomBytes(16).toString("base64");
+  return { salt, hash: hashPin(pin, salt) };
+}
+
 // Nowy PIN skarbca: 6–12 cyfr (polityka z 13.12.2026). Odblokowanie przyjmuje też 4–5 cyfr,
 // bo skarbce założone wcześniej (za flagą testową) mogły dostać krótszy PIN.
 function isValidNewPin(pin) {
@@ -99,12 +104,7 @@ function createDeviceKeyStore({ safeStorage, fs, path, dir, platform, now = () =
     if (!avail.available) return { ok: false, error: avail.reason };
     if (pin !== undefined && pin !== null && !isValidNewPin(pin)) return { ok: false, error: "INVALID_PIN_FORMAT" };
     const secret = crypto.randomBytes(SECRET_BYTES).toString("base64");
-    let pinRecord = null;
-    if (pin) {
-      const salt = crypto.randomBytes(16).toString("base64");
-      pinRecord = { salt, hash: hashPin(pin, salt) };
-    }
-    write({ v: 1, secret, pin: pinRecord, failed: 0, lockoutUntil: null });
+    write({ v: 1, secret, pin: pin ? pinRecordFor(pin) : null, failed: 0, lockoutUntil: null });
     return { ok: true, secret };
   }
 
@@ -138,6 +138,15 @@ function createDeviceKeyStore({ safeStorage, fs, path, dir, platform, now = () =
     return { ok: false, error: "INVALID_PIN", failed, lockoutUntil };
   }
 
+  /** Ustawia, zmienia lub zdejmuje (newPin = null) PIN. Obecny PIN podlega temu samemu limitowi prób co odblokowanie. */
+  function setPin({ pin, newPin } = {}) {
+    if (newPin !== null && !isValidNewPin(newPin)) return { ok: false, error: "INVALID_PIN_FORMAT" };
+    const opened = unlock({ pin });
+    if (!opened.ok) return opened;
+    write({ v: 1, secret: opened.secret, pin: newPin === null ? null : pinRecordFor(newPin), failed: 0, lockoutUntil: null });
+    return { ok: true };
+  }
+
   function remove() {
     try {
       if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
@@ -147,7 +156,7 @@ function createDeviceKeyStore({ safeStorage, fs, path, dir, platform, now = () =
     }
   }
 
-  return { availability, status, enroll, unlock, remove, filePath };
+  return { availability, status, enroll, unlock, setPin, remove, filePath };
 }
 
 module.exports = { createDeviceKeyStore, lockoutMsFor, FREE_ATTEMPTS, SECRET_BYTES, FILE_NAME };
