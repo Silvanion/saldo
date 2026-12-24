@@ -1,7 +1,7 @@
 import React, { memo } from "react";
 import { formatDate, iconByCategory } from "../../utils";
 import { Transaction } from "../../types";
-import { formatMoney } from "../../utils/format";
+import { formatMoney, transactionSign } from "../../utils/format";
 import { Plus, ArrowRight, ReceiptText } from "lucide-react";
 
 interface ActivityWidgetProps {
@@ -77,8 +77,8 @@ export const ActivityWidget = memo(function ActivityWidget({
                   </div>
                 </div>
                 <div className="text-right shrink-0 pl-2 min-w-0">
-                  <p className={`text-xs font-bold tabular-nums truncate ${t.type === 'income' ? 'text-brand' : 'text-text-main'}`} title={t.type === 'income' ? `+${formatMoney(t.amount, t.currency || currency)}` : `-${formatMoney(t.amount, t.currency || currency)}`}>
-                    {t.type === 'income' ? '+' : '-'}{formatMoney(t.amount, t.currency || currency)}
+                  <p className={`text-xs font-bold tabular-nums truncate ${t.type === 'income' ? 'text-brand' : 'text-text-main'}`} title={`${transactionSign(t.type)}${formatMoney(t.amount, t.currency || currency)}`}>
+                    {transactionSign(t.type)}{formatMoney(t.amount, t.currency || currency)}
                   </p>
                 </div>
               </div>

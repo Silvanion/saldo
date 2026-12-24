@@ -1,12 +1,24 @@
 import { Profile, RecurringRule, Transaction, Payment, SupportedCurrency } from "../types";
 import { getLocalDateIso, addMonthsClamped, roundCurrency, getMonthName } from "../utils";
 import { convertAmountToCurrency } from "./currencyService";
+import { calculateExcludedBalance, calculateTotalBalance } from "./accountBalances";
+import { addDaysIso, advanceDueDate, listDebtInstallments } from "./debtInstallments";
 
 export interface SafeToSpendBreakdown {
+  /** Saldo wszystkich kont. */
   currentBalance: number;
+  /** Saldo kont wyłączonych z wydawania (np. oszczędnościowych). */
+  excludedBalance: number;
   unpaidPaymentsSum: number;
   futureRecurringExpensesSum: number;
+  /** Raty kredytów, których nie ma jeszcze wśród płatności ani reguł cyklicznych. */
+  debtInstallmentsSum: number;
+  /** Część celów, której nie pokrywają konta wyłączone z wydawania. */
   reservedGoalsSum: number;
+  /** Data najbliższej wypłaty; null = brak, liczymy do końca miesiąca. */
+  nextIncomeDate: string | null;
+  /** Ostatni dzień (włącznie), do którego rezerwujemy opłaty. */
+  horizonDate: string;
   safeToSpend: number;
   isNegative: boolean;
 }
@@ -89,6 +101,8 @@ export interface ForecastBreakdown {
   unpaidPaymentsSum: number;
   futureRecurringIncomesSum: number;
   futureRecurringExpensesSum: number;
+  /** Raty kredytów, których nie ma jeszcze wśród płatności ani reguł cyklicznych. */
+  debtInstallmentsSum: number;
   forecastedBalance: number;
   isNegative: boolean;
   forecastDate: string;
@@ -147,24 +161,7 @@ function calculateFutureRecurring(
         }
 
         const prevDueDate = currDueDate;
-        if (rule.frequency === "weekly") {
-          const nextDate = new Date(currDueDate + "T00:00:00");
-          nextDate.setDate(nextDate.getDate() + 7);
-          currDueDate = getLocalDateIso(nextDate);
-        } else if (rule.frequency === "biweekly") {
-          const nextDate = new Date(currDueDate + "T00:00:00");
-          nextDate.setDate(nextDate.getDate() + 14);
-          currDueDate = getLocalDateIso(nextDate);
-        } else if (rule.frequency === "monthly") {
-          currDueDate = addMonthsClamped(currDueDate, 1);
-        } else if (rule.frequency === "quarterly") {
-          currDueDate = addMonthsClamped(currDueDate, 3);
-        } else if (rule.frequency === "yearly") {
-          currDueDate = addMonthsClamped(currDueDate, 12);
-        } else {
-          currDueDate = addMonthsClamped(currDueDate, 1);
-        }
-
+        currDueDate = advanceDueDate(currDueDate, rule.frequency);
         if (currDueDate <= prevDueDate) break;
         occurrences++;
       }
@@ -195,6 +192,7 @@ export function calculateEndOfMonthForecast(
       unpaidPaymentsSum: 0,
       futureRecurringIncomesSum: 0,
       futureRecurringExpensesSum: 0,
+      debtInstallmentsSum: 0,
       forecastedBalance: 0,
       isNegative: false,
       forecastDate: endOfMonthStr
@@ -202,13 +200,7 @@ export function calculateEndOfMonthForecast(
   }
 
   // 2. Current total balance from all transactions
-  const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
-  const currentBalance = transactions.reduce((sum, tx) => {
-    const amount = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
-    if (tx.type === "income") return sum + amount;
-    if (tx.type === "expense") return sum - amount;
-    return sum;
-  }, 0);
+  const currentBalance = calculateTotalBalance(profile);
 
   // 3. Sum unpaid payments due up to end of current month (inclusive, including overdue)
   const payments = Array.isArray(profile.payments) ? profile.payments : [];
@@ -235,7 +227,10 @@ export function calculateEndOfMonthForecast(
   const futureRecurringIncomesSum = futureRecurring.incomesSum;
   const futureRecurringExpensesSum = futureRecurring.expensesSum;
 
-  const rawForecast = currentBalance - unpaidPaymentsSum - futureRecurringExpensesSum + futureRecurringIncomesSum;
+  const debtInstallmentsSum = sumDebtInstallments(profile, recurringRules, todayStr, endOfMonthStr);
+
+  const rawForecast =
+    currentBalance - unpaidPaymentsSum - futureRecurringExpensesSum - debtInstallmentsSum + futureRecurringIncomesSum;
   const forecastedBalance = Number.isFinite(rawForecast) ? rawForecast : 0;
 
   return {
@@ -243,87 +238,130 @@ export function calculateEndOfMonthForecast(
     unpaidPaymentsSum: roundCurrency(Number.isFinite(unpaidPaymentsSum) ? unpaidPaymentsSum : 0),
     futureRecurringIncomesSum: roundCurrency(Number.isFinite(futureRecurringIncomesSum) ? futureRecurringIncomesSum : 0),
     futureRecurringExpensesSum: roundCurrency(Number.isFinite(futureRecurringExpensesSum) ? futureRecurringExpensesSum : 0),
+    debtInstallmentsSum: roundCurrency(Number.isFinite(debtInstallmentsSum) ? debtInstallmentsSum : 0),
     forecastedBalance: roundCurrency(forecastedBalance),
     isNegative: forecastedBalance < 0,
     forecastDate: endOfMonthStr
   };
 }
 
+/** Dalej niż tyle dni nie szukamy wypłaty: rezerwowanie opłat na kwartał zaniżałoby kwotę. */
+const MAX_INCOME_HORIZON_DAYS = 35;
+
+/**
+ * Data najbliższej wypłaty po dzisiaj, z aktywnych reguł przychodów.
+ * Pensja ma pierwszeństwo, żeby drobny cykliczny zwrot nie skracał okresu.
+ */
+export function findNextIncomeDate(
+  recurringRules: RecurringRule[] = [],
+  todayIsoStr?: string
+): string | null {
+  const todayStr = todayIsoStr || getLocalDateIso();
+  const lastDate = addDaysIso(todayStr, MAX_INCOME_HORIZON_DAYS);
+  const incomes = (Array.isArray(recurringRules) ? recurringRules : []).filter(
+    (rule) => rule && rule.isActive !== false && rule.type === "income" && Number(rule.amount) > 0 && rule.nextDueDate
+  );
+  const salaries = incomes.filter((rule) => rule.category === "Wynagrodzenie");
+
+  let nearest: string | null = null;
+  for (const rule of salaries.length > 0 ? salaries : incomes) {
+    let date = rule.nextDueDate;
+    for (let i = 0; date <= todayStr && i < 1000; i++) date = advanceDueDate(date, rule.frequency);
+    if (date > todayStr && date <= lastDate && (!nearest || date < nearest)) nearest = date;
+  }
+  return nearest;
+}
+
+function sumDebtInstallments(
+  profile: Profile,
+  recurringRules: RecurringRule[],
+  todayStr: string,
+  untilStr: string
+): number {
+  return listDebtInstallments(profile, recurringRules, todayStr, untilStr).reduce((sum, i) => sum + i.amount, 0);
+}
+
+/**
+ * Ile można wydać do następnej wypłaty: saldo kont do wydawania minus opłaty, raty i cele.
+ * Bez reguły przychodu okres kończy się z końcem miesiąca.
+ */
 export function calculateSafeToSpend(
   profile: Profile | null,
   recurringRules: RecurringRule[] = [],
   todayIsoStr?: string
 ): SafeToSpendBreakdown {
   const todayStr = todayIsoStr || getLocalDateIso();
+  const [year, month] = todayStr.split("-").map(Number);
+  const endOfMonthStr = getLocalDateIso(new Date(year, month, 0));
+  const nextIncomeDate = findNextIncomeDate(recurringRules, todayStr);
+  // Opłaty z dnia wypłaty pokryje już wypłata.
+  const horizonDate = nextIncomeDate ? addDaysIso(nextIncomeDate, -1) : endOfMonthStr;
 
   if (!profile) {
     return {
       currentBalance: 0,
+      excludedBalance: 0,
       unpaidPaymentsSum: 0,
       futureRecurringExpensesSum: 0,
+      debtInstallmentsSum: 0,
       reservedGoalsSum: 0,
+      nextIncomeDate,
+      horizonDate,
       safeToSpend: 0,
       isNegative: false
     };
   }
 
-  // 1. Calculate end of month ISO string in local time
-  const todayParts = todayStr.split("-");
-  const year = parseInt(todayParts[0], 10);
-  const month = parseInt(todayParts[1], 10); // 1-indexed (e.g. 7 for July)
+  const currentBalance = calculateTotalBalance(profile);
+  const excludedBalance = calculateExcludedBalance(profile);
 
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const endOfMonthStr = `${year}-${String(month).padStart(2, "0")}-${String(daysInMonth).padStart(2, "0")}`;
-
-  // 2. Calculate current total balance from all profile transactions
-  const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
-  const currentBalance = transactions.reduce((sum, tx) => {
-    const amount = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
-    if (tx.type === "income") return sum + amount;
-    if (tx.type === "expense") return sum - amount;
-    return sum;
-  }, 0);
-
-  // 3. Sum unpaid payments due up to end of current month (inclusive, including overdue)
+  // Nieopłacone płatności do końca okresu, razem z zaległymi
   const payments = Array.isArray(profile.payments) ? profile.payments : [];
   const unpaidPaymentsSum = payments.reduce((sum, p) => {
     if (p.status === "Opłacono") return sum;
-    if (p.dueDate && p.dueDate <= endOfMonthStr) {
+    if (p.dueDate && p.dueDate <= horizonDate) {
       return sum + convertAmountToCurrency(Number(p.amount) || 0, p.currency, profile.currency);
     }
     return sum;
   }, 0);
 
-  // Build a set of existing recurring instances to avoid double counting
-  const existingRecurringInstances = buildExistingRecurringInstances(profile);
-
-  // 4. Sum future mandatory recurring expenses from active recurring rules until end of month
-  const futureRecurring = calculateFutureRecurring(
+  const futureRecurringExpensesSum = calculateFutureRecurring(
     recurringRules,
-    existingRecurringInstances,
+    buildExistingRecurringInstances(profile),
     todayStr,
-    endOfMonthStr,
+    horizonDate,
     false,
     profile.currency
-  );
-  const futureRecurringExpensesSum = futureRecurring.expensesSum;
+  ).expensesSum;
 
-  // 5. Sum reserved funds assigned to active goals
+  const debtInstallmentsSum = sumDebtInstallments(profile, recurringRules, todayStr, horizonDate);
+
+  // Cele pokrywają najpierw konta wyłączone z wydawania; rezerwujemy tylko resztę.
   const goals = Array.isArray(profile.goals) ? profile.goals : [];
-  const reservedGoalsSum = goals.reduce((sum, g) => {
+  const savedInGoals = goals.reduce((sum, g) => {
     const saved = convertAmountToCurrency(Number(g.saved) || 0, g.currency, profile.currency);
     return saved > 0 ? sum + saved : sum;
   }, 0);
+  const reservedGoalsSum = Math.max(0, savedInGoals - Math.max(0, excludedBalance));
 
-  // 6. Calculate net safe-to-spend
-  const rawSafe = currentBalance - unpaidPaymentsSum - futureRecurringExpensesSum - reservedGoalsSum;
+  const rawSafe =
+    currentBalance -
+    excludedBalance -
+    unpaidPaymentsSum -
+    futureRecurringExpensesSum -
+    debtInstallmentsSum -
+    reservedGoalsSum;
   const safeToSpend = Number.isFinite(rawSafe) ? rawSafe : 0;
 
   return {
     currentBalance: roundCurrency(Number.isFinite(currentBalance) ? currentBalance : 0),
+    excludedBalance: roundCurrency(Number.isFinite(excludedBalance) ? excludedBalance : 0),
     unpaidPaymentsSum: roundCurrency(Number.isFinite(unpaidPaymentsSum) ? unpaidPaymentsSum : 0),
     futureRecurringExpensesSum: roundCurrency(Number.isFinite(futureRecurringExpensesSum) ? futureRecurringExpensesSum : 0),
+    debtInstallmentsSum: roundCurrency(Number.isFinite(debtInstallmentsSum) ? debtInstallmentsSum : 0),
     reservedGoalsSum: roundCurrency(Number.isFinite(reservedGoalsSum) ? reservedGoalsSum : 0),
+    nextIncomeDate,
+    horizonDate,
     safeToSpend: roundCurrency(safeToSpend),
     isNegative: safeToSpend < 0
   };
@@ -449,12 +487,7 @@ export function calculateRunway(profile: Profile | null, monthsToAverage: number
   }
 
   const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
-  const currentBalance = transactions.reduce((sum, tx) => {
-    const amt = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
-    if (tx.type === "income") return sum + amt;
-    if (tx.type === "expense") return sum - amt;
-    return sum;
-  }, 0);
+  const currentBalance = calculateTotalBalance(profile);
 
   // Środki na celach są częścią salda (wpłaty na cel nie tworzą transakcji), więc nie dodajemy ich
   // drugi raz, ale też ich nie odejmujemy: w sytuacji awaryjnej są dostępne.
@@ -659,10 +692,7 @@ export function calculateNetWorth(profile: Profile | null): NetWorthBreakdown {
     };
   }
 
-  const currentBalance = (profile.transactions || []).reduce((sum, tx) => {
-    const amount = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
-    return tx.type === "income" ? sum + amount : sum - amount;
-  }, 0);
+  const currentBalance = calculateTotalBalance(profile);
   const reservedGoals = (profile.goals || []).reduce(
     (sum, goal) => sum + convertAmountToCurrency(Number(goal.saved) || 0, goal.currency, profile.currency),
     0

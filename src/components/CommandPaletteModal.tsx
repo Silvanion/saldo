@@ -24,11 +24,12 @@ import {
   Sparkles,
   Landmark,
   Zap,
-  Compass
+  Compass,
+  ArrowLeftRight,
 } from "lucide-react";
 import { Payment, Profile, Transaction, SupportedCurrency } from "../types";
 import { AppView } from "../uiTypes";
-import { formatMoney } from "../utils/format";
+import { formatMoney, transactionAccountLabel, transactionSign } from "../utils/format";
 import { formatDate, getLocalDateIso } from "../utils/date";
 import { parseQuickEntry } from "../services/localParsers";
 import { useScrollLock } from "../hooks/useScrollLock";
@@ -360,14 +361,15 @@ export function CommandPaletteModal({
       .slice(0, 15)
       .map((tx) => {
         const isExpense = tx.type === "expense";
+        const isTransfer = tx.type === "transfer";
         const curr = tx.currency || activeProfile.currency || "PLN";
         return {
           id: `tx-${tx.id}`,
           category: "transactions",
           title: tx.name,
-          subtitle: `${tx.isoDate} • ${tx.category} • ${tx.account}`,
-          icon: isExpense ? <ArrowUpRight className="w-4 h-4 text-danger" /> : <ArrowDownLeft className="w-4 h-4 text-brand" />,
-          badge: `${isExpense ? "-" : "+"} ${formatMoney(tx.amount, curr)}`,
+          subtitle: `${tx.isoDate} • ${tx.category} • ${transactionAccountLabel(tx)}`,
+          icon: isTransfer ? <ArrowLeftRight className="w-4 h-4 text-text-muted" /> : isExpense ? <ArrowUpRight className="w-4 h-4 text-danger" /> : <ArrowDownLeft className="w-4 h-4 text-brand" />,
+          badge: `${transactionSign(tx.type)} ${formatMoney(tx.amount, curr)}`,
           onSelect: () => onOpenTransactionModal(tx)
         };
       });

@@ -16,7 +16,7 @@ export interface TransactionDiagnosticTrace {
   parsedAmount: number | null;
   rawBalance?: string;
   parsedBalance?: number | null;
-  detectedDirection: "income" | "expense";
+  detectedDirection: "income" | "expense" | "transfer";
   directionSource: string;
   normalizedTransaction: Partial<Transaction>;
   validationIssues: string[];

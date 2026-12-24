@@ -373,7 +373,7 @@ export function SettingsView({
             <SettingsAccountsSection
               accounts={activeProfile.accounts || []}
               onSaveAccounts={onSaveAccounts}
-              currency={activeProfile?.currency || "PLN"}
+              profile={activeProfile}
             />
           )}
 

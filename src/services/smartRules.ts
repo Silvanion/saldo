@@ -104,6 +104,7 @@ export function previewSmartRules(
   const proposedChanges: SmartRuleMatchPreview[] = [];
 
   for (const tx of transactions) {
+    if (tx.type === "transfer") continue;
     const matchedRule = findMatchingRule(tx, rules);
     if (matchedRule && matchedRule.action.categoryId) {
       // Only include as proposed change if category is actually different
@@ -137,7 +138,7 @@ export function applySmartRulesToTransactions(
   const allowedSet = selectedTxIds ? new Set(selectedTxIds) : null;
 
   const updatedTransactions = transactions.map((tx) => {
-    if (allowedSet && !allowedSet.has(tx.id)) {
+    if (tx.type === "transfer" || (allowedSet && !allowedSet.has(tx.id))) {
       return tx;
     }
 

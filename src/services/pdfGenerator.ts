@@ -1,7 +1,8 @@
 import { jsPDF } from "jspdf";
 import { Profile, DebtItem } from "../types";
 import { getMonthName, expenseCategories, iconByCategory, cleanPolishChars } from "../utils";
-import { formatMoney } from "../utils/format";
+import { formatMoney, transactionSign } from "../utils/format";
+import { calculateAccountBalance } from "./accountBalances";
 import {
   calculate503020,
   calculateRollingTrends,
@@ -749,8 +750,10 @@ export function generateReportPdf(
       }
 
       const isIncome = t.type === "income";
-      const sign = isIncome ? "+" : "-";
+      const isTransfer = t.type === "transfer";
+      const sign = transactionSign(t.type);
       let txName = t.name || "";
+      if (isTransfer) txName += ` (na: ${t.toAccount || "-"})`;
       if (t.tags && t.tags.length > 0) {
         txName += ` [#${t.tags.join(", #")}]`;
       }
@@ -772,6 +775,8 @@ export function generateReportPdf(
       doc.setFont("helvetica", "bold");
       if (isIncome) {
         doc.setTextColor(...colors.incomeGreen);
+      } else if (isTransfer) {
+        doc.setTextColor(...colors.mutedText);
       } else {
         doc.setTextColor(...colors.expenseCoral);
       }
@@ -1205,9 +1210,7 @@ export function generateAnnualReportPdf(
         doc.setFillColor(...colors.surfaceLight);
         doc.rect(14, y, 182, 6, "F");
       }
-      const accBalance = (profile.transactions || [])
-        .filter((t) => t.account === acc.name)
-        .reduce((sum, t) => sum + (t.type === "income" ? Number(t.amount) || 0 : -(Number(t.amount) || 0)), 0);
+      const accBalance = calculateAccountBalance(profile, acc);
 
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
@@ -1217,7 +1220,7 @@ export function generateAnnualReportPdf(
       doc.text(cleanStr(acc.bankName || "Rachunek"), 95, y + 4.2);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(...(accBalance >= 0 ? colors.brandDarkTeal : colors.expenseCoral));
-      doc.text(cleanStr(formatMoney(accBalance, currency)), 150, y + 4.2);
+      doc.text(cleanStr(formatMoney(accBalance, acc.currency || currency)), 150, y + 4.2);
       y += 6;
     });
   }
