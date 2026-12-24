@@ -7,7 +7,7 @@ export function useModalManager() {
   function openModal(type: "transaction", payload?: import("../types").Transaction | Partial<import("../types").Transaction>): void;
   function openModal(type: "payment", payload?: import("../types").Payment | Partial<import("../types").Payment>): void;
   function openModal(type: "payPayment", payload: import("../types").Payment): void;
-  function openModal(type: "goal", payload?: { name?: string; target?: number }): void;
+  function openModal(type: "goal", payload?: Partial<import("../types").Goal>): void;
   function openModal(type: "profile" | "pin" | "budget" | "changelog" | "smartRulesManager"): void;
   function openModal(type: "goalDeposit", payload: import("../types").Goal): void;
   function openModal(type: "calendarReminder", payload?: import("../types").Payment | Partial<import("../types").Payment>): void;

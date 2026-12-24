@@ -1,7 +1,7 @@
 import { Profile, RecurringRule } from "../types";
 import { getLocalDateIso, roundCurrency } from "../utils";
 import { formatMoney } from "../utils/format";
-import { calculateBudgetWarnings } from "./budgetCalculations";
+import { calculateBudgetWarnings, calculateSafeToSpend } from "./budgetCalculations";
 import { calculateCashflowForecast } from "./cashflowForecast";
 import { getFixedCostHubData, normalizeRecurringAmounts } from "./subscriptionHub";
 import { convertAmountToCurrency } from "./currencyService";
@@ -221,6 +221,7 @@ export function getFinancialHealthSummary(
   let liquiditySummary = "Stabilna płynność gotówkowa";
   const forecast = calculateCashflowForecast(profile, recurringRules, { todayIsoStr: todayStr, safetyBuffer: 500 });
   const summary30 = forecast.summary30;
+  const safeToSpend = calculateSafeToSpend(profile, recurringRules, todayStr).safeToSpend;
 
   if (summary30.lowestPoint.amount < 0) {
     liquidityScore = 0;
@@ -231,6 +232,17 @@ export function getFinancialHealthSummary(
       severity: "critical",
       title: "Zagrożenie deficytem płynności",
       description: `W horyzoncie 30 dni prognozowane saldo spada do ${money(summary30.lowestPoint.amount)} (${summary30.lowestPoint.date}).`,
+      pillar: "liquidity",
+    });
+  } else if (safeToSpend < 0) {
+    liquidityScore = 8;
+    liquiditySummary = "Opłaty i odłożone cele przekraczają saldo";
+    negativeDrivers.push("Kwota do wydania poniżej zera");
+    alerts.push({
+      id: "liquidity_safe_to_spend_negative",
+      severity: "critical",
+      title: "Brak wolnych środków",
+      description: `Po odjęciu nadchodzących opłat i pieniędzy odłożonych na cele brakuje ${money(Math.abs(safeToSpend))}.`,
       pillar: "liquidity",
     });
   } else if (summary30.riskDaysCount > 0 && hasTransactions) {
@@ -341,7 +353,9 @@ export function getFinancialHealthSummary(
   // ==========================================
   // Summary Aggregation & Grade
   // ==========================================
-  const totalScore = Math.min(100, Math.max(0, budgetScore + paymentsScore + liquidityScore + fixedCostsScore));
+  // Przy braku pieniędzy na opłaty dobre wyniki w innych obszarach nie mogą dać oceny „dobra” lub „wzorowa”.
+  const maxTotalScore = summary30.lowestPoint.amount < 0 || safeToSpend < 0 ? 69 : 100;
+  const totalScore = Math.min(maxTotalScore, Math.max(0, budgetScore + paymentsScore + liquidityScore + fixedCostsScore));
 
   let grade: FinancialHealthResult["grade"] = "good";
   let gradeLabel = "Dobra kondycja";

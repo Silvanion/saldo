@@ -1,15 +1,45 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   calculateSocialZus,
   calculateHealthInsurance,
   calculateSingleTaxForm,
   compareAllTaxForms,
   calculateCurrentMonthTaxBuffer,
+  getTaxRates,
   TAX_CONSTANTS_PL,
 } from "./taxCalculations";
 import { Transaction } from "../types";
 
 describe("taxCalculations - Polski Silnik Podatkowy B2B / JDG", () => {
+  // Stawki zależą od dnia, więc bez stałej daty testy zmieniłyby wynik 1 stycznia.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-15T12:00:00"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe("getTaxRates", () => {
+    it("przechodzi na stawki 2027, a minimalną zdrowotną zmienia dopiero od lutego", () => {
+      expect(getTaxRates("2026-12-31").constants.FULL_ZUS_WITH_SICK).toBe(1926.76);
+      const january = getTaxRates("2027-01-01");
+      expect(january.year).toBe(2027);
+      expect(january.constants.FULL_ZUS_WITH_SICK).toBe(2052.15);
+      expect(january.constants.MIN_HEALTH_INSURANCE).toBe(432.54);
+      expect(january.notice).toContain("ryczałcie");
+      expect(getTaxRates("2027-02-01").constants.MIN_HEALTH_INSURANCE).toBe(445.5);
+      expect(getTaxRates("2028-01-01").notice).toContain("nie ma jeszcze stawek");
+    });
+
+    it("bufor podatkowy bierze stawki z liczonego miesiąca, a nie z dzisiejszego dnia", () => {
+      const buffer = (year: number, month: number) =>
+        calculateCurrentMonthTaxBuffer([], year, month, { zusTier: "full", selectedForm: "ryczalt" }).activeResult.zusSocial;
+      expect(buffer(2026, 11)).toBe(1926.76);
+      expect(buffer(2027, 0)).toBe(2052.15);
+    });
+  });
+
   describe("calculateSocialZus", () => {
     it("zwraca 0 zł dla Ulgi na start", () => {
       expect(calculateSocialZus("relief_start", true)).toBe(0);

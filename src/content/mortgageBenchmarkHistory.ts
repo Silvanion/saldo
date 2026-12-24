@@ -53,6 +53,48 @@ export const MORTGAGE_BENCHMARK_HISTORY: MortgageBenchmarkSeries[] = [
         publishedAt: "2023-10-05"
       },
       {
+        date: "2025-05-08",
+        value: 5.25,
+        sourceName: "NBP",
+        sourceUrl: "https://nbp.pl/podstawowe-stopy-procentowe-archiwum/",
+        publishedAt: "2025-05-08"
+      },
+      {
+        date: "2025-07-03",
+        value: 5.00,
+        sourceName: "NBP",
+        sourceUrl: "https://nbp.pl/podstawowe-stopy-procentowe-archiwum/",
+        publishedAt: "2025-07-03"
+      },
+      {
+        date: "2025-09-04",
+        value: 4.75,
+        sourceName: "NBP",
+        sourceUrl: "https://nbp.pl/podstawowe-stopy-procentowe-archiwum/",
+        publishedAt: "2025-09-04"
+      },
+      {
+        date: "2025-10-09",
+        value: 4.50,
+        sourceName: "NBP",
+        sourceUrl: "https://nbp.pl/podstawowe-stopy-procentowe-archiwum/",
+        publishedAt: "2025-10-09"
+      },
+      {
+        date: "2025-11-06",
+        value: 4.25,
+        sourceName: "NBP",
+        sourceUrl: "https://nbp.pl/podstawowe-stopy-procentowe-archiwum/",
+        publishedAt: "2025-11-06"
+      },
+      {
+        date: "2025-12-04",
+        value: 4.00,
+        sourceName: "NBP",
+        sourceUrl: "https://nbp.pl/podstawowe-stopy-procentowe-archiwum/",
+        publishedAt: "2025-12-04"
+      },
+      {
         date: "2026-03-05",
         value: 3.75,
         sourceName: "NBP",

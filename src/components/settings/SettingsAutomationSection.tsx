@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Sliders, Trash2, Calendar, Sparkles } from "lucide-react";
-import { AppState, RecurringRule, TransactionRule, SupportedCurrency } from "../../types";
+import { Sliders, Pencil, Trash2, Calendar, Sparkles } from "lucide-react";
+import { AppState, BankAccount, RecurringRule, TransactionRule, SupportedCurrency } from "../../types";
 import { expenseCategories, incomeCategories, iconByCategory } from "../../utils";
+import { formatDate } from "../../utils/date";
+import { formatMoney, parseAmountInput } from "../../utils/format";
 
 export function TransactionRulesManager({
   transactionRules,
@@ -180,6 +182,7 @@ interface SettingsAutomationSectionProps {
   onSaveTransactionRules: (rules: TransactionRule[]) => void;
   recurringRules: RecurringRule[];
   onSaveRecurringRules: (rules: RecurringRule[]) => void;
+  accounts?: BankAccount[];
   currency: SupportedCurrency;
   showToast: (msg: string, type?: "success" | "error" | "info") => void;
 }
@@ -189,45 +192,103 @@ export function SettingsAutomationSection({
   onSaveTransactionRules,
   recurringRules,
   onSaveRecurringRules,
+  accounts = [],
   currency,
   showToast
 }: SettingsAutomationSectionProps) {
   // Form states for Recurring Rules
   const [recName, setRecName] = useState("");
-  const [recAmount, setRecAmount] = useState<number | "">("");
+  const [recAmount, setRecAmount] = useState("");
   const [recType, setRecType] = useState<"expense" | "income">("expense");
   const [recCategory, setRecCategory] = useState("Żywność");
-  const [recAccount, setRecAccount] = useState("Konto główne");
+  const defaultAccount = accounts[0]?.name || "Konto główne";
+  const [recAccount, setRecAccount] = useState(defaultAccount);
   const [recFrequency, setRecFrequency] = useState<"weekly" | "biweekly" | "monthly" | "quarterly" | "yearly">("monthly");
   const [recNextDate, setRecNextDate] = useState("");
+  const [editedRule, setEditedRule] = useState<RecurringRule | null>(null);
+  const [ruleToDelete, setRuleToDelete] = useState<string | null>(null);
 
-  const handleAddRecurringRule = (e: React.FormEvent) => {
+  const withCurrent = (options: string[], current: string) => (options.includes(current) ? options : [...options, current]);
+  const categoryOptions = withCurrent(recType === "income" ? incomeCategories : expenseCategories, recCategory);
+  // Konto spoza listy (np. usunięte) zostaje widoczne przy edycji, żeby nie zmieniło się po cichu.
+  const accountOptions = withCurrent(accounts.map((a) => a.name), recAccount);
+
+  const resetRecurringForm = () => {
+    setEditedRule(null);
+    setRecName("");
+    setRecAmount("");
+    setRecType("expense");
+    setRecCategory("Żywność");
+    setRecAccount(defaultAccount);
+    setRecFrequency("monthly");
+    setRecNextDate("");
+  };
+
+  const startEditingRule = (rule: RecurringRule) => {
+    setEditedRule(rule);
+    setRecName(rule.name);
+    setRecAmount(String(rule.amount));
+    setRecType(rule.type);
+    setRecCategory(rule.category);
+    setRecAccount(rule.account || defaultAccount);
+    setRecFrequency(rule.frequency);
+    setRecNextDate(rule.nextDueDate);
+    document.getElementById("input-recurring-name")?.focus();
+  };
+
+  const handleTypeChange = (type: "expense" | "income") => {
+    setRecType(type);
+    setRecCategory(type === "income" ? incomeCategories[0] : expenseCategories[0]);
+  };
+
+  const handleSaveRecurringRule = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!recName.trim() || !recAmount || !recNextDate) {
-      showToast("Proszę uzupełnić nazwę, kwotę i termin pierwszej płatności.", "error");
+    const amount = parseAmountInput(recAmount);
+    if (!recName.trim() || !recAccount.trim() || !recNextDate) {
+      showToast("Uzupełnij nazwę, konto i termin.", "error");
       return;
     }
-    const newRule: RecurringRule = {
-      id: `rec-rule-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    if (amount === null || amount <= 0) {
+      showToast("Kwota musi być większa od zera. O tym, czy to wydatek, decyduje pole „Typ”.", "error");
+      return;
+    }
+    const values = {
       name: recName.trim(),
-      amount: Number(recAmount),
+      amount,
       type: recType,
       category: recCategory,
       categoryIcon: iconByCategory[recCategory] || "✨",
       account: recAccount.trim(),
       frequency: recFrequency,
-      nextDueDate: recNextDate,
-      isActive: true,
-      currency: currency || "PLN"
+      nextDueDate: recNextDate
     };
-    onSaveRecurringRules([...recurringRules, newRule]);
-    setRecName("");
-    setRecAmount("");
-    setRecNextDate("");
+    if (editedRule) {
+      onSaveRecurringRules(
+        recurringRules.map((r) => {
+          if (r.id !== editedRule.id) return r;
+          // Nowy termin zaczyna liczenie od dziś, tak jak ponowne włączenie reguły.
+          const generationStartDate = r.nextDueDate === recNextDate ? r.generationStartDate : undefined;
+          return { ...r, ...values, generationStartDate };
+        })
+      );
+    } else {
+      onSaveRecurringRules([
+        ...recurringRules,
+        {
+          ...values,
+          id: `rec-rule-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          isActive: true,
+          currency: currency || "PLN"
+        }
+      ]);
+    }
+    resetRecurringForm();
   };
 
   const handleDeleteRecurringRule = (id: string) => {
     onSaveRecurringRules(recurringRules.filter((r) => r.id !== id));
+    setRuleToDelete(null);
+    if (editedRule?.id === id) resetRecurringForm();
   };
 
   const handleToggleRecurringRule = (id: string) => {
@@ -268,12 +329,13 @@ export function SettingsAutomationSection({
           </div>
         </div>
 
-        <form onSubmit={handleAddRecurringRule} className="p-4 rounded-xl bg-surface-2/60 border border-border/80 space-y-3 mb-5 shadow-xs">
-          <strong className="block text-xs font-bold text-text-muted">Utwórz nową transakcję cykliczną</strong>
+        <form onSubmit={handleSaveRecurringRule} className="p-4 rounded-xl bg-surface-2/60 border border-border/80 space-y-3 mb-5 shadow-xs">
+          <strong className="block text-xs font-bold text-text-muted">{editedRule ? `Edycja: ${editedRule.name}` : "Utwórz nową transakcję cykliczną"}</strong>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-bold text-text-muted uppercase mb-1">Nazwa transakcji</label>
+              <label className="block text-xs font-bold text-text-muted uppercase mb-1" htmlFor="input-recurring-name">Nazwa transakcji</label>
               <input
+                id="input-recurring-name"
                 type="text"
                 value={recName}
                 onChange={(e) => setRecName(e.target.value)}
@@ -282,21 +344,24 @@ export function SettingsAutomationSection({
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-text-muted uppercase mb-1">Kwota ({currency})</label>
+              <label className="block text-xs font-bold text-text-muted uppercase mb-1" htmlFor="input-recurring-amount">Kwota ({editedRule?.currency || currency})</label>
               <input
+                id="input-recurring-amount"
                 type="number"
+                min="0.01"
                 step="0.01"
                 value={recAmount}
-                onChange={(e) => setRecAmount(e.target.value === "" ? "" : Number(e.target.value))}
+                onChange={(e) => setRecAmount(e.target.value)}
                 placeholder="np. 43.99"
                 className="w-full bg-surface text-xs rounded-xl border border-border p-2.5 focus-visible:ring-2 focus-visible:ring-focus-ring tabular-nums shadow-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-text-muted uppercase mb-1">Typ</label>
+              <label className="block text-xs font-bold text-text-muted uppercase mb-1" htmlFor="select-recurring-type">Typ</label>
               <select
+                id="select-recurring-type"
                 value={recType}
-                onChange={(e) => setRecType(e.target.value as "expense" | "income")}
+                onChange={(e) => handleTypeChange(e.target.value as "expense" | "income")}
                 className="w-full bg-surface text-xs rounded-xl border border-border p-2.5 focus-visible:ring-2 focus-visible:ring-focus-ring shadow-xs"
               >
                 <option value="expense">Wydatek (Koszt)</option>
@@ -307,13 +372,14 @@ export function SettingsAutomationSection({
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-bold text-text-muted uppercase mb-1">Kategoria</label>
+              <label className="block text-xs font-bold text-text-muted uppercase mb-1" htmlFor="select-recurring-category">Kategoria</label>
               <select
+                id="select-recurring-category"
                 value={recCategory}
                 onChange={(e) => setRecCategory(e.target.value)}
                 className="w-full bg-surface text-xs rounded-xl border border-border p-2.5 focus-visible:ring-2 focus-visible:ring-focus-ring shadow-xs"
               >
-                {expenseCategories.concat(incomeCategories).filter((v, i, a) => a.indexOf(v) === i).map((cat) => (
+                {categoryOptions.map((cat) => (
                   <option key={cat} value={cat}>
                     {iconByCategory[cat] || "✨"} {cat}
                   </option>
@@ -321,18 +387,35 @@ export function SettingsAutomationSection({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-text-muted uppercase mb-1">Konto / Portfel</label>
-              <input
-                type="text"
-                value={recAccount}
-                onChange={(e) => setRecAccount(e.target.value)}
-                placeholder="np. Konto główne"
-                className="w-full bg-surface text-xs rounded-xl border border-border p-2.5 focus-visible:ring-2 focus-visible:ring-focus-ring shadow-xs"
-              />
+              <label className="block text-xs font-bold text-text-muted uppercase mb-1" htmlFor="recurring-account">Konto</label>
+              {accounts.length > 0 ? (
+                <select
+                  id="recurring-account"
+                  value={recAccount}
+                  onChange={(e) => setRecAccount(e.target.value)}
+                  className="w-full bg-surface text-xs rounded-xl border border-border p-2.5 focus-visible:ring-2 focus-visible:ring-focus-ring shadow-xs"
+                >
+                  {accountOptions.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="recurring-account"
+                  type="text"
+                  value={recAccount}
+                  onChange={(e) => setRecAccount(e.target.value)}
+                  placeholder="np. Konto główne"
+                  className="w-full bg-surface text-xs rounded-xl border border-border p-2.5 focus-visible:ring-2 focus-visible:ring-focus-ring shadow-xs"
+                />
+              )}
             </div>
             <div>
-              <label className="block text-xs font-bold text-text-muted uppercase mb-1">Częstotliwość</label>
+              <label className="block text-xs font-bold text-text-muted uppercase mb-1" htmlFor="select-recurring-frequency">Częstotliwość</label>
               <select
+                id="select-recurring-frequency"
                 value={recFrequency}
                 onChange={(e) => setRecFrequency(e.target.value as any)}
                 className="w-full bg-surface text-xs rounded-xl border border-border p-2.5 focus-visible:ring-2 focus-visible:ring-focus-ring shadow-xs"
@@ -345,8 +428,9 @@ export function SettingsAutomationSection({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-text-muted uppercase mb-1">Pierwszy termin płatności</label>
+              <label className="block text-xs font-bold text-text-muted uppercase mb-1" htmlFor="input-recurring-date">{editedRule ? "Najbliższy termin" : "Pierwszy termin płatności"}</label>
               <input
+                id="input-recurring-date"
                 type="date"
                 value={recNextDate}
                 onChange={(e) => setRecNextDate(e.target.value)}
@@ -355,12 +439,21 @@ export function SettingsAutomationSection({
             </div>
           </div>
 
-          <div className="flex justify-end pt-2">
+          <div className="flex justify-end gap-2 pt-2">
+            {editedRule && (
+              <button
+                type="button"
+                onClick={resetRecurringForm}
+                className="bg-surface text-text-muted border border-border hover:bg-surface-2 font-bold py-2.5 px-4 rounded-xl text-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+              >
+                Anuluj
+              </button>
+            )}
             <button
               type="submit"
               className="bg-brand text-text-inverse hover:bg-brand-hover font-bold py-2.5 px-6 rounded-xl text-xs active:scale-[0.98] transition-all shadow-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
-              ＋ Dodaj harmonogram płatności
+              {editedRule ? "Zapisz zmiany" : "＋ Dodaj harmonogram płatności"}
             </button>
           </div>
         </form>
@@ -406,13 +499,13 @@ export function SettingsAutomationSection({
                           {freqLabels[r.frequency] || r.frequency}
                         </td>
                         <td className="py-2.5 px-3 text-text-muted tabular-nums">
-                          {r.nextDueDate}
+                          {formatDate(r.nextDueDate)}
                         </td>
                         <td className="py-2.5 px-3 text-text-muted">
                           {r.account}
                         </td>
                         <td className={`py-2.5 px-3 text-right font-black tabular-nums ${r.type === "income" ? "text-brand" : "text-danger"}`}>
-                          {r.type === "income" ? "+" : "-"} {r.amount.toFixed(2)} {currency}
+                          {r.type === "income" ? "+" : "-"} {formatMoney(r.amount, r.currency || currency)}
                         </td>
                         <td className="py-2.5 px-3 text-center">
                           <button
@@ -428,14 +521,44 @@ export function SettingsAutomationSection({
                           </button>
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteRecurringRule(r.id)}
-                            aria-label={`Usuń regułę cykliczną ${r.name}`}
-                            className="text-text-muted hover:text-danger hover:bg-danger-subtle p-1.5 rounded-xl active:scale-95 transition-colors cursor-pointer inline-flex items-center justify-center focus-visible:ring-2 focus-visible:ring-focus-ring"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {ruleToDelete === r.id ? (
+                            <div className="inline-flex items-center gap-1.5" role="group" aria-label={`Usunąć regułę ${r.name}?`}>
+                              <button
+                                type="button"
+                                autoFocus
+                                onClick={() => handleDeleteRecurringRule(r.id)}
+                                className="bg-danger-subtle text-danger border border-danger/30 font-bold px-3 min-h-[44px] rounded-xl cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+                              >
+                                Usuń
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setRuleToDelete(null)}
+                                className="text-text-muted border border-border font-bold px-3 min-h-[44px] rounded-xl cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+                              >
+                                Zostaw
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex">
+                              <button
+                                type="button"
+                                onClick={() => startEditingRule(r)}
+                                aria-label={`Edytuj regułę cykliczną ${r.name}`}
+                                className="text-text-muted hover:text-brand hover:bg-brand-subtle p-1.5 rounded-xl active:scale-95 transition-colors cursor-pointer inline-flex items-center justify-center min-h-[44px] min-w-[44px] focus-visible:ring-2 focus-visible:ring-focus-ring"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setRuleToDelete(r.id)}
+                                aria-label={`Usuń regułę cykliczną ${r.name}`}
+                                className="text-text-muted hover:text-danger hover:bg-danger-subtle p-1.5 rounded-xl active:scale-95 transition-colors cursor-pointer inline-flex items-center justify-center min-h-[44px] min-w-[44px] focus-visible:ring-2 focus-visible:ring-focus-ring"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );

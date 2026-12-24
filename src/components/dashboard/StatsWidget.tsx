@@ -302,6 +302,19 @@ export const StatsWidget = memo(function StatsWidget({
                 </div>
               </div>
             </div>
+            {(safeBreakdown.undatedInstallmentsSum || 0) > 0 && (
+              <button
+                type="button"
+                onClick={() => onChangeView("debts")}
+                className="mt-3 w-full min-h-[44px] text-left bg-warning-subtle border border-warning/30 text-warning rounded-lg p-2.5 text-xs font-medium flex items-center gap-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+                id="safe-undated-installments"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                <span>
+                  Nie odjęto rat bez terminu: {formatMoney(safeBreakdown.undatedInstallmentsSum || 0, currency)} miesięcznie. Uzupełnij daty w Kredytach.
+                </span>
+              </button>
+            )}
           </div>
         </div>
 

@@ -2,6 +2,9 @@ import { useApp } from "./providers/AppContext";
 import React, { Suspense, lazy } from "react";
 import { AnimatePresence } from "motion/react";
 import { Profile, Goal, Payment } from "../types";
+import { getLocalDateIso } from "../utils";
+import { applyGoalTransferToProfile } from "../services/goalTransfers";
+import { calculateSafeToSpend } from "../services/budgetCalculations";
 import { ModalState } from "../uiTypes";
 import {
   TransactionModal,
@@ -30,7 +33,7 @@ const BugReportModal = lazy(() => import("../components/BugReportModal").then(m 
 export function ModalManager() {
   const {
     modalState, closeModal, activeProfile, setActiveView,
-    handleAddTransaction, handleUpdateTransaction, handleAddPayment, handleUpdatePayment, handlePayPayment, handleAddGoal, handleAddGoalDeposit,
+    handleAddTransaction, handleUpdateTransaction, handleAddPayment, handleUpdatePayment, handlePayPayment, handleAddGoal, handleUpdateGoal, handleAddGoalDeposit,
     handleAddProfile, handleSetProfilePin, handleSaveBudgets,
     handleExportData,
     showToast,
@@ -60,8 +63,20 @@ export function ModalManager() {
     }
     closeModal();
   };
-  const onSaveGoal = (data: any) => { handleAddGoal(data); closeModal(); };
+  const onSaveGoal = (data: { name: string; target: number; targetDate?: string }) => {
+    if (modalState.type === "goal" && modalState.payload?.id) {
+      handleUpdateGoal(modalState.payload.id, data);
+    } else {
+      handleAddGoal(data);
+    }
+    closeModal();
+  };
   const onSaveGoalDeposit = (amount: number, goal: Goal) => { handleAddGoalDeposit(goal, amount); closeModal(); };
+  const getSafeToSpendAfterDeposit = (goalId: string, amount: number) => {
+    if (!activeProfile) return 0;
+    const afterDeposit = applyGoalTransferToProfile(activeProfile, goalId, amount, getLocalDateIso());
+    return calculateSafeToSpend(afterDeposit, activeProfile.recurringRules || []).safeToSpend;
+  };
   const onSaveProfile = (data: any) => { handleAddProfile(data); closeModal(); };
   const onSavePin = async (pin: string) => { await handleSetProfilePin(pin); closeModal(); };
   const onSaveBudgets = (budgets: any) => { handleSaveBudgets(budgets); closeModal(); };
@@ -102,14 +117,20 @@ export function ModalManager() {
           onClose={closeModal}
           onSave={onSaveGoal}
           initialData={modalState.payload}
+          currency={modalState.payload?.currency || activeProfile?.currency}
         />
       )}
       {modalState.type === "goalDeposit" && (
         <GoalDepositModal
           isOpen={true}
-          goalName={(modalState as any).payload.name}
+          goalName={modalState.payload.name}
+          saved={modalState.payload.saved}
+          target={modalState.payload.target}
+          currency={modalState.payload.currency || activeProfile?.currency}
+          profileCurrency={activeProfile?.currency}
+          getSafeToSpendAfter={(amount) => getSafeToSpendAfterDeposit(modalState.payload.id, amount)}
           onClose={closeModal}
-          onSave={(amount) => onSaveGoalDeposit(amount, (modalState as any).payload)}
+          onSave={(amount) => onSaveGoalDeposit(amount, modalState.payload)}
         />
       )}
       {modalState.type === "profile" && (
@@ -132,6 +153,7 @@ export function ModalManager() {
         <BudgetModal
           isOpen={true}
           currentBudgets={activeProfile.budgets}
+          currency={activeProfile.currency}
           onClose={closeModal}
           onSave={onSaveBudgets}
         />

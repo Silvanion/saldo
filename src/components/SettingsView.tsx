@@ -391,6 +391,7 @@ export function SettingsView({
               onSaveTransactionRules={onSaveTransactionRules}
               recurringRules={recurringRules}
               onSaveRecurringRules={onSaveRecurringRules}
+              accounts={activeProfile?.accounts || []}
               currency={activeProfile?.currency || "PLN"}
               showToast={showToast}
             />

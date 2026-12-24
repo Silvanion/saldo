@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { includesText } from "../utils/text";
 import {
   Search,
   ChevronDown,
@@ -71,10 +72,10 @@ export function HelpView() {
       const matchCat = selectedCategory === "Wszystko" || item.cat === selectedCategory;
       const matchSearch =
         q === "" ||
-        item.title.toLowerCase().includes(q) ||
-        item.cat.toLowerCase().includes(q) ||
-        (item.badge && item.badge.toLowerCase().includes(q)) ||
-        (item.keywords && item.keywords.some((k) => k.toLowerCase().includes(q)));
+        includesText(item.title, q) ||
+        includesText(item.cat, q) ||
+        includesText(item.badge, q) ||
+        (item.keywords && item.keywords.some((k) => includesText(k, q)));
       return matchCat && matchSearch;
     });
   }, [searchQuery, selectedCategory]);

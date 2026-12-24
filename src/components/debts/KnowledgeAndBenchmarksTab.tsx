@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { includesText } from "../../utils/text";
 import {
   BookOpen,
   LineChart,
@@ -54,8 +55,8 @@ export function KnowledgeAndBenchmarksTab({
   const filteredArticles = useMemo(() => {
     return MORTGAGE_ARTICLES.filter((art) => {
       const matchesSearch =
-        art.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        art.summary.toLowerCase().includes(searchQuery.toLowerCase());
+        includesText(art.title, searchQuery) ||
+        includesText(art.summary, searchQuery);
       const matchesCategory = selectedCategory === "all" || art.category === selectedCategory;
       return matchesSearch && matchesCategory;
     });

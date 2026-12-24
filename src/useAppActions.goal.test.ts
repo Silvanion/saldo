@@ -83,8 +83,9 @@ describe("Goal Deposit/Withdraw (Real Model A Handler)", () => {
   });
 
   describe("handleDeleteGoal logic in useAppActions", () => {
-    it("Goal z saved=0 -> usuwa go z listy i wywołuje saveState", () => {
+    it("Goal z saved=0 -> usuwa go dopiero po potwierdzeniu", () => {
       const mockSaveState = vi.fn();
+      const openModal = vi.fn();
       const profile: Profile = {
         ...baseProfile,
         goals: [
@@ -109,12 +110,17 @@ describe("Goal Deposit/Withdraw (Real Model A Handler)", () => {
           lockProfile: vi.fn(),
           setActiveView: vi.fn(),
           showToast: vi.fn(),
-          openModal: vi.fn()
+          openModal
         })
       );
 
       act(() => {
         result.current.handleDeleteGoal("g-zero");
+      });
+
+      expect(mockSaveState).not.toHaveBeenCalled();
+      act(() => {
+        openModal.mock.calls[0][1].onConfirm();
       });
 
       expect(mockSaveState).toHaveBeenCalledTimes(1);
@@ -155,15 +161,11 @@ describe("Goal Deposit/Withdraw (Real Model A Handler)", () => {
         })
       );
 
-      const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-
       act(() => {
         result.current.handleDeleteGoal("g-saved");
       });
 
-      expect(consoleWarnSpy).toHaveBeenCalledWith("Nie można usunąć celu oszczędnościowego z dodatnimi środkami.");
       expect(mockSetApiError).toHaveBeenCalledWith("Nie można usunąć celu z wpłaconymi środkami. Najpierw wypłać oszczędności.");
-      consoleWarnSpy.mockRestore();
 
       expect(mockSaveState).not.toHaveBeenCalled();
     });

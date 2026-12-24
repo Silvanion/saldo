@@ -117,3 +117,29 @@ export function listDebtInstallments(
     (item, p) => p.isLoan && Math.abs(p.amount - item.amount) <= item.amount * AMOUNT_TOLERANCE
   );
 }
+
+/**
+ * Aktywne długi z ratą, ale bez terminu, których raty nie ma też w rachunkach ani regułach na najbliższe
+ * 31 dni. Takiej raty nie da się doliczyć do kwoty do wydania ani prognozy, więc trzeba o niej powiedzieć.
+ */
+export function listDebtsWithoutDueDate(
+  profile: Profile,
+  recurringRules: RecurringRule[],
+  todayIso: string = getLocalDateIso()
+): DebtItem[] {
+  const undated = (Array.isArray(profile.debts) ? profile.debts : []).filter(
+    (d) => d && d.status !== "closed" && !d.nextPaymentDate && Number(d.monthlyPayment) > 0 && Number(d.balance) > 0
+  );
+  if (undated.length === 0) return [];
+  const horizon = addDaysIso(todayIso, 31);
+  const planned = collectPlannedExpenses(profile, recurringRules, horizon).filter(
+    (p) => p.isLoan && p.date >= todayIso && p.date <= horizon
+  );
+  return undated.filter((debt) => {
+    const amount = convertAmountToCurrency(Number(debt.monthlyPayment), debt.currency, profile.currency);
+    const index = planned.findIndex((p) => Math.abs(p.amount - amount) <= amount * AMOUNT_TOLERANCE);
+    if (index === -1) return true;
+    planned.splice(index, 1);
+    return false;
+  });
+}

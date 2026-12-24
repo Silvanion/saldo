@@ -5,6 +5,7 @@ import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { GoalsView } from "./GoalsView";
+import { getLocalDateIso } from "../utils";
 import { Profile, Goal, Investment } from "../types";
 
 describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
@@ -33,6 +34,9 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
         profile={mockProfile}
         onOpenGoalModal={onOpenGoalModal}
         onOpenGoalDepositModal={vi.fn()}
+        onEditGoal={vi.fn()}
+        onUpdateInvestment={vi.fn()}
+        onDeleteInvestment={vi.fn()}
         onAddInvestment={vi.fn()}
         onDeleteGoal={vi.fn()}
       />
@@ -76,6 +80,9 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
         profile={profileWithGoals}
         onOpenGoalModal={vi.fn()}
         onOpenGoalDepositModal={onOpenGoalDepositModal}
+        onEditGoal={vi.fn()}
+        onUpdateInvestment={vi.fn()}
+        onDeleteInvestment={vi.fn()}
         onAddInvestment={vi.fn()}
         onDeleteGoal={onDeleteGoal}
       />
@@ -123,6 +130,9 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
         profile={profileWithInvestments}
         onOpenGoalModal={vi.fn()}
         onOpenGoalDepositModal={vi.fn()}
+        onEditGoal={vi.fn()}
+        onUpdateInvestment={vi.fn()}
+        onDeleteInvestment={vi.fn()}
         onAddInvestment={onAddInvestment}
         onDeleteGoal={vi.fn()}
       />
@@ -141,7 +151,12 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
     fireEvent.change(amountInput, { target: { value: "1200" } });
     fireEvent.click(submitBtn);
 
-    expect(onAddInvestment).toHaveBeenCalledWith("IKE ETF", 1200, "Poduszka finansowa");
+    expect(onAddInvestment).toHaveBeenCalledWith({
+      name: "IKE ETF",
+      amount: 1200,
+      isoDate: getLocalDateIso(),
+      type: "Poduszka finansowa",
+    });
   });
 
   it("uses the complete net-worth calculation including property and debt", () => {
@@ -172,12 +187,46 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
         profile={profile}
         onOpenGoalModal={vi.fn()}
         onOpenGoalDepositModal={vi.fn()}
+        onEditGoal={vi.fn()}
+        onUpdateInvestment={vi.fn()}
+        onDeleteInvestment={vi.fn()}
         onAddInvestment={vi.fn()}
         onDeleteGoal={vi.fn()}
       />
     );
 
     expect(screen.getByText(/65[\s\u00a0]000,00/)).toBeTruthy();
+  });
+
+  it("edits and deletes an existing investment entry, keeping its date", () => {
+    const investment: Investment = { id: "inv-1", name: "Obligacje", amount: 100, type: "Lokaty / Obligacje", isoDate: "2026-08-01", currency: "PLN" };
+    const onUpdateInvestment = vi.fn();
+    const onDeleteInvestment = vi.fn();
+    render(
+      <GoalsView
+        profile={{ ...mockProfile, investments: [investment] }}
+        onOpenGoalModal={vi.fn()}
+        onOpenGoalDepositModal={vi.fn()}
+        onEditGoal={vi.fn()}
+        onAddInvestment={vi.fn()}
+        onUpdateInvestment={onUpdateInvestment}
+        onDeleteInvestment={onDeleteInvestment}
+        onDeleteGoal={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Edytuj wpis Obligacje" }));
+    fireEvent.change(screen.getByLabelText(/Wpłacona kwota/), { target: { value: "250.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(onUpdateInvestment).toHaveBeenCalledWith("inv-1", {
+      name: "Obligacje",
+      amount: 250.5,
+      isoDate: "2026-08-01",
+      type: "Lokaty / Obligacje",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Usuń wpis Obligacje" }));
+    expect(onDeleteInvestment).toHaveBeenCalledWith("inv-1");
   });
 });
 

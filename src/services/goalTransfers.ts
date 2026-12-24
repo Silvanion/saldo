@@ -1,4 +1,5 @@
 import { Profile, Goal, SavingsTransfer } from "../types";
+import { roundCurrency } from "../utils";
 
 export interface GoalTransferOptions {
   note?: string;
@@ -35,7 +36,7 @@ export function applyGoalTransfer(
 
   return {
     ...goal,
-    saved: goal.saved + actualAmount,
+    saved: roundCurrency(goal.saved + actualAmount),
     transfers: [newTransfer, ...existingTransfers]
   };
 }

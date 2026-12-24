@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { includesText } from "../../utils/text";
+import { listDebtsWithoutDueDate } from "../../services/debtInstallments";
 import { DebtItem, DebtType, Profile, DebtPayoffScenario, Transaction } from "../../types";
 import {
   calculatePortfolioDebtKpis,
@@ -513,8 +515,8 @@ export function DebtsView({
       const q = searchQuery.toLowerCase();
       list = list.filter(
         (d) =>
-          d.name.toLowerCase().includes(q) ||
-          d.institution.toLowerCase().includes(q)
+          includesText(d.name, q) ||
+          includesText(d.institution, q)
       );
     }
 
@@ -545,6 +547,11 @@ export function DebtsView({
     setDebtToEdit(null);
     setIsFormModalOpen(true);
   };
+
+  const debtsWithoutDueDate = useMemo(
+    () => listDebtsWithoutDueDate(profile, profile.recurringRules || []),
+    [profile]
+  );
 
   const handleOpenEditModal = (debt: DebtItem) => {
     setDebtToEdit(debt);
@@ -679,6 +686,24 @@ export function DebtsView({
           </button>
         </div>
       </div>
+
+      {debtsWithoutDueDate.length > 0 && (
+        <div className="bg-warning-subtle border border-warning/30 rounded-xl p-4 text-sm text-text-main" id="debts-without-due-date" role="status">
+          <p className="font-semibold">Raty bez terminu nie wchodzą do kwoty do wydania ani do prognozy</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {debtsWithoutDueDate.map((debt) => (
+              <button
+                key={debt.id}
+                type="button"
+                onClick={() => handleOpenEditModal(debt)}
+                className="min-h-[44px] px-3 rounded-xl bg-surface border border-border text-xs font-semibold hover:bg-surface-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+              >
+                Uzupełnij termin: {debt.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 2. PORTFOLIO KPI AREA (8 Real Indicators) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="portfolio-kpis-grid">

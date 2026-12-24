@@ -3,7 +3,8 @@ import { autoCategorizeDetailed } from "../services/autoCategorizer";
 
 export const expenseCategories = ['Żywność', 'Dom i rachunki', 'Transport', 'Zdrowie', 'Rozrywka', 'Kredyt konsumencki', 'Raty', 'Kredyt hipoteczny', 'Spłata karty kredytowej', 'Inne'];
 export const incomeCategories = ['Wynagrodzenie', 'Premia', 'Działalność', 'Zwrot', 'Inne'];
-export const budgetCategories = ['Żywność', 'Dom i rachunki', 'Transport', 'Rozrywka', 'Kredyt konsumencki', 'Raty', 'Kredyt hipoteczny', 'Spłata karty kredytowej'];
+/** Limit można ustawić dla każdej kategorii wydatków. */
+export const budgetCategories = [...expenseCategories];
 
 export const iconByCategory: Record<string, string> = {
   'Żywność': '🛒',

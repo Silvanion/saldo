@@ -1,7 +1,8 @@
-import { Profile } from "../types";
+import { DebtItem, Payment, Profile } from "../types";
 import { calculateRunway } from "./budgetCalculations";
 import { convertAmountToCurrency } from "./currencyService";
-import { calculateTotalBalance } from "./accountBalances";
+import { calculateAccountBalance, calculateTotalBalance } from "./accountBalances";
+import { AMOUNT_TOLERANCE, LOAN_TEXT } from "./debtInstallments";
 import { roundCurrency } from "../utils";
 
 export interface AssetBreakdown {
@@ -94,8 +95,70 @@ export function calculateAssetBreakdown(profile: Profile | null): AssetBreakdown
   };
 }
 
+/** Osobne, proste wzorce: jeden z powtórzeniami zwalniałby kwadratowo na długich nazwach. */
+const isCardRepaymentText = (text: string) =>
+  (/sp[łl]at/i.test(text) && /kart/i.test(text)) || /kart[ayęeą]? kredytow/i.test(text);
+
+const isCardDebt = (debt: DebtItem) => debt.type === "credit_card" || debt.type === "revolving";
+
+/** Konta z limitem, na których jest zadłużenie, z jego kwotą w walucie profilu. */
+function listCreditAccountsInDebt(profile: Profile) {
+  return (profile.accounts || [])
+    .filter((account) => account.hasCreditLimit)
+    .map((account) => ({
+      name: account.name.trim().toLowerCase(),
+      debt: -convertAmountToCurrency(
+        calculateAccountBalance(profile, account),
+        account.currency || profile.currency,
+        profile.currency
+      )
+    }))
+    .filter((account) => account.debt > 0);
+}
+
 /**
- * Oblicza szczegółowe rozbicie zobowiązań dla danego profilu.
+ * Karta wpisana i jako konto z ujemnym saldem, i jako dług, to jedno zobowiązanie. Zwraca część długu,
+ * którą już pokazuje saldo konta. Łączy po nazwie, a gdy karta i konto są po jednym, po zbliżonej kwocie.
+ */
+function matchDebtsToAccounts(profile: Profile, debts: DebtItem[]): Map<string, number> {
+  const covered = new Map<string, number>();
+  const cardDebts = debts.filter((d) => isCardDebt(d) && Number(d.balance) > 0);
+  let accounts = listCreditAccountsInDebt(profile);
+
+  for (const debt of cardDebts) {
+    const name = debt.name.trim().toLowerCase();
+    const match = accounts.find((a) => a.name && name && (a.name.includes(name) || name.includes(a.name)));
+    if (!match) continue;
+    covered.set(debt.id, match.debt);
+    accounts = accounts.filter((a) => a !== match);
+  }
+
+  const unmatched = cardDebts.filter((d) => !covered.has(d.id));
+  if (unmatched.length === 1 && accounts.length === 1) {
+    const balance = convertAmountToCurrency(Number(unmatched[0].balance), unmatched[0].currency, profile.currency);
+    if (Math.abs(balance - accounts[0].debt) <= balance * AMOUNT_TOLERANCE) covered.set(unmatched[0].id, accounts[0].debt);
+  }
+  return covered;
+}
+
+/** Rachunek na ratę lub spłatę karty, gdy sam dług jest już policzony. */
+function isRepaymentOfKnownDebt(profile: Profile, debts: DebtItem[], payment: Payment): boolean {
+  const text = `${payment.name || ""} ${payment.category || ""}`;
+  if (isCardRepaymentText(text)) {
+    return debts.some((d) => isCardDebt(d) && Number(d.balance) > 0) || listCreditAccountsInDebt(profile).length > 0;
+  }
+  if (!LOAN_TEXT.test(text)) return false;
+  const amount = convertAmountToCurrency(Number(payment.amount) || 0, payment.currency, profile.currency);
+  return debts.some((d) => {
+    if (isCardDebt(d) || !(Number(d.balance) > 0)) return false;
+    const installment = convertAmountToCurrency(Number(d.monthlyPayment) || 0, d.currency, profile.currency);
+    return installment > 0 && Math.abs(amount - installment) <= installment * AMOUNT_TOLERANCE;
+  });
+}
+
+/**
+ * Oblicza szczegółowe rozbicie zobowiązań dla danego profilu. Każdy dług liczy raz, także gdy jest
+ * wpisany równocześnie jako konto, kredyt i rachunek do zapłaty.
  */
 export function calculateLiabilityBreakdown(profile: Profile | null): LiabilityBreakdown {
   if (!profile) {
@@ -106,17 +169,19 @@ export function calculateLiabilityBreakdown(profile: Profile | null): LiabilityB
     };
   }
 
-  const debts = Array.isArray(profile.debts) ? profile.debts : [];
+  const activeDebts = (Array.isArray(profile.debts) ? profile.debts : []).filter((d) => d.status !== "closed");
+  const coveredByAccounts = matchDebtsToAccounts(profile, activeDebts);
   const debtsTotal = roundCurrency(
-    debts
-      .filter((d) => d.status !== "closed")
-      .reduce((sum, d) => sum + convertAmountToCurrency(Number(d.balance) || 0, d.currency, profile.currency), 0)
+    activeDebts.reduce((sum, d) => {
+      const balance = convertAmountToCurrency(Number(d.balance) || 0, d.currency, profile.currency);
+      return sum + Math.max(0, balance - (coveredByAccounts.get(d.id) || 0));
+    }, 0)
   );
 
   const payments = Array.isArray(profile.payments) ? profile.payments : [];
   const unpaidBills = roundCurrency(
     payments
-      .filter((p) => p.status !== "Opłacono")
+      .filter((p) => p.status !== "Opłacono" && !isRepaymentOfKnownDebt(profile, activeDebts, p))
       .reduce((sum, p) => sum + convertAmountToCurrency(Number(p.amount) || 0, p.currency, profile.currency), 0)
   );
 

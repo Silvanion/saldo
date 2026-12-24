@@ -65,6 +65,8 @@ export function AppViewRouter({
     handleDeletePayment,
     handleAddPayment,
     handleAddInvestment,
+    handleUpdateInvestment,
+    handleDeleteInvestment,
     handleDeleteGoal,
     handleSelectProfile,
     handleDeleteProfile,
@@ -318,7 +320,10 @@ export function AppViewRouter({
             onOpenGoalModal={onOpenGoalModal}
             onOpenGoalDepositModal={onOpenGoalDepositModal}
             onDeleteGoal={onDeleteGoal}
+            onEditGoal={(goal) => openModal("goal", goal)}
             onAddInvestment={onAddInvestment}
+            onUpdateInvestment={handleUpdateInvestment}
+            onDeleteInvestment={handleDeleteInvestment}
           />
         );
       case "debts":

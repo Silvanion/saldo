@@ -52,3 +52,8 @@ export function normalizeSmartRuleText(text: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .trim();
 }
+
+/** Wyszukiwanie bez rozróżniania wielkości liter i polskich znaków („zolw” znajduje „Żółw”). */
+export function includesText(text: string | undefined | null, query: string): boolean {
+  return normalizeSmartRuleText(text || "").includes(normalizeSmartRuleText(query));
+}

@@ -167,6 +167,11 @@ export function SettingsProfileSection({
                         <option value="GBP">GBP (Funt brytyjski)</option>
                         <option value="CHF">CHF (Frank szwajcarski)</option>
                       </select>
+                      {editProfileData.currency !== (p.currency || "PLN") && (
+                        <p className="text-xs text-text-muted mt-1.5" role="status">
+                          Limity budżetu zostaną przeliczone po zapisanym kursie NBP. Transakcje, konta, cele i kredyty zachowają swoje waluty, a sumy pokażemy w {editProfileData.currency}.
+                        </p>
+                      )}
                     </div>
 
                     {editProfileData.kind === "shared" && (
