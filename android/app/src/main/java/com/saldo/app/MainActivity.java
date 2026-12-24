@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(DeviceVaultPlugin.class);
         super.onCreate(savedInstanceState);
         if (CAN_HIDE_RECENTS) setRecentsScreenshotEnabled(false);
     }

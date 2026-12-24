@@ -67,7 +67,7 @@ describe("DeviceVaultGate", () => {
     expect(isVaultMode()).toBe(false);
   });
 
-  it("web/Android (brak sejfu desktopu) przepuszcza aplikację", async () => {
+  it("web (brak sejfu systemu) przepuszcza aplikację", async () => {
     render(<DeviceVaultGate enabledOverride storeOverride={null}><App /></DeviceVaultGate>);
     await screen.findByText("APLIKACJA");
     expect(isVaultMode()).toBe(false);

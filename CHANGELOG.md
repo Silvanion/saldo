@@ -17,6 +17,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Bezpieczna kwota do wydania liczy do najbliższej wypłaty** (cykliczny przychód, najpierw z kategorii Wynagrodzenie, do 35 dni naprzód), a nie do końca miesiąca. Odejmuje też raty aktywnych kredytów, o ile nie są już wpisane jako płatność, reguła lub zapłacony wydatek. Bez cyklicznej wypłaty okres nadal kończy się z końcem miesiąca.
 
 ### Bezpieczeństwo
+- **Android szyfruje wszystkie dane**, tak jak komputer. Klucz leży w sejfie telefonu i działa dopiero po odcisku palca albo blokadzie ekranu; przy pierwszym uruchomieniu Saldo pokazuje klucz odzyskiwania. Telefon bez blokady ekranu musi ją najpierw włączyć.
 - W skarbcu szyfrowane są także nazwa profilu, imię partnera i awatar.
 - Desktop: wyłączone sprawdzanie pisowni (Chromium pobierał słownik z serwera Google), żadnych okien potomnych, IPC tylko z okna głównego, narzędzia deweloperskie tylko w wersji deweloperskiej, `.env` z katalogu roboczego ignorowany, kontrola integralności pakietu aplikacji (fuses ASAR), macOS bez uprawnienia `allow-dyld-environment-variables`.
 - Android i hosting statyczny mają CSP w samym `index.html`. Android ukrywa zawartość na ekranie ostatnich aplikacji.
@@ -34,6 +35,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Automatyczna kopia ze skarbca** zawiera klucz danych opakowany kluczem odzyskiwania, więc da się ją otworzyć na nowym komputerze (na ekranie powitalnym i w Ustawieniach). W tym samym skarbcu przywraca się od razu, bez ponownego uruchamiania.
 - Wczytanie kopii nie gubi już reguł kategoryzacji ani zapisanych scenariuszy spłaty długów.
 - **Plany działań** z Doradcy Finansowego nie znikają po ponownym uruchomieniu i są szyfrowane razem z resztą profilu.
+- Blokada po bezczynności działa też po powrocie do aplikacji z tła: system zatrzymuje wtedy odliczanie, więc Saldo sprawdza czas przy powrocie.
 - Reset urządzenia usuwa też klucz z sejfu systemu i zapisane PIN-y biometrii, a na życzenie także automatyczne kopie.
 
 ### Usunięte
