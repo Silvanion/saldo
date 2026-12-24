@@ -4,7 +4,7 @@ import { AppShell } from "./AppShell";
 import { AppViewRouter } from "./AppViewRouter";
 import { ModalManager } from "./ModalManager";
 import { UnlockModal } from "../components/Modals";
-import { checkAndNotifyPayments } from "../utils";
+import { checkAndNotifyPayments, getLocalDateIso } from "../utils";
 import { OnboardingWizard } from "./OnboardingWizard";
 import { ProfileSelectionScreen } from "../components/auth/ProfileSelectionScreen";
 import { SecurityInfoModal } from "../components/SecurityInfoModal";
@@ -39,7 +39,27 @@ export function AppContent() {
     lockSession,
     isSecurityInfoOpen,
     showToast,
+    handleApplyDueRecurringRules,
   } = useApp();
+
+  // Transakcje cykliczne: przy wejściu do profilu, po zmianie reguł i po powrocie do aplikacji
+  // (np. następnego dnia przy oknie otwartym przez noc).
+  const [recurringCheckDay, setRecurringCheckDay] = useState(() => getLocalDateIso());
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") setRecurringCheckDay(getLocalDateIso());
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  useEffect(() => {
+    if (isDemoMode || !activeProfile || isProfileLocked) return;
+    handleApplyDueRecurringRules(recurringCheckDay);
+  }, [isDemoMode, activeProfile?.id, activeProfile?.recurringRules, isProfileLocked, recurringCheckDay]);
 
   // Check and display browser notifications for upcoming payments
   useEffect(() => {
