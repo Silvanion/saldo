@@ -181,6 +181,8 @@ export function runDataAudit(profile: Profile): DataAuditReport {
       const pAmount = Math.abs(Number(payment.amount)) || 0;
 
       const hasMatchingTx = transactions.some((tx) => {
+        // Kwota, data i typ mogą się różnić od rachunku (inna kwota, zapłata w innym miesiącu, spłata własnej karty).
+        if (tx.sourcePaymentId === payment.id) return true;
         if (tx.type !== "expense") return false;
         if (!tx.isoDate || !tx.isoDate.startsWith(pYearMonth)) return false;
         const txAmt = Math.abs(Number(tx.amount)) || 0;
@@ -200,7 +202,7 @@ export function runDataAudit(profile: Profile): DataAuditReport {
             paymentName: payment.name,
             amount: pAmount,
             dueDate: payment.dueDate,
-            category: payment.category || "Rachunki"
+            category: payment.category || "Dom i rachunki"
           }
         });
       }

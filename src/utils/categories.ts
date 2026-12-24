@@ -23,6 +23,9 @@ export const iconByCategory: Record<string, string> = {
   'Przelew własny': '🔁'
 };
 
+/** Kategoria rachunku, dla którego nie wybrano innej. Musi być na liście budżetu. */
+export const DEFAULT_PAYMENT_CATEGORY = 'Dom i rachunki';
+
 /** Kategoria przelewów własnych; ustawiana automatycznie, nie ma jej na listach wyboru. */
 export const TRANSFER_CATEGORY = 'Przelew własny';
 

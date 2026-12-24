@@ -335,8 +335,8 @@ export const PaymentsTimelineWidget = memo(function PaymentsTimelineWidget({
                   <button
                     onClick={() => onTogglePaymentStatus(p.id)}
                     className="w-6 h-6 shrink-0 rounded-full border border-border flex items-center justify-center text-transparent hover:border-brand/50 hover:bg-brand-subtle hover:text-brand active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
-                    title="Oznacz jako opłacone"
-                    aria-label="Oznacz jako opłacone"
+                    title="Opłać rachunek"
+                    aria-label={`Opłać rachunek: ${p.name}`}
                   >
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />

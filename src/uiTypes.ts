@@ -24,6 +24,7 @@ export interface ConfirmPayload {
 export type ModalType =
   | "transaction"
   | "payment"
+  | "payPayment"
   | "goal"
   | "goalDeposit"
   | "profile"
@@ -45,6 +46,7 @@ export type ModalState =
   // payload z "id" oznacza edycję; payload bez "id" to wypełnienie wstępne nowego wpisu.
   | { type: "transaction"; payload?: Transaction | Partial<Transaction> }
   | { type: "payment"; payload?: Payment | Partial<Payment> }
+  | { type: "payPayment"; payload: Payment }
   | { type: "goal"; payload?: { name?: string; target?: number } }
   | { type: "goalDeposit"; payload: Goal }
   | { type: "profile" }

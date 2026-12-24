@@ -98,8 +98,8 @@ export const BillsWidget = memo(function BillsWidget({
                   <button
                     onClick={() => onTogglePaymentStatus(p.id)}
                     className="w-6 h-6 rounded-full border border-border flex items-center justify-center text-transparent hover:border-brand/40 hover:text-brand hover:bg-brand-subtle active:scale-[0.98] transition-all shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
-                    title="Oznacz jako opłacone"
-                    aria-label={`Oznacz jako opłacone: ${p.name}`}
+                    title="Opłać rachunek"
+                    aria-label={`Opłać rachunek: ${p.name}`}
                   >
                     <Check className="w-3.5 h-3.5" />
                   </button>

@@ -1,5 +1,5 @@
 import { AppState, Profile, RecurringRule, TransactionRule } from "../types";
-import { getLocalDateIso } from "../utils";
+import { DEFAULT_PAYMENT_CATEGORY, getLocalDateIso } from "../utils";
 
 export const CURRENT_SCHEMA_VERSION = 1;
 
@@ -175,6 +175,11 @@ export function validateAndMigrateState(raw: unknown, defaultEmail = "użytkowni
               cleanTx.debtId = rawDebtId;
             } else {
               delete cleanTx.debtId;
+            }
+            // Do wersji 1.8.0 opłacony rachunek dostawał kategorię „Rachunki”, której nie ma na liście kategorii,
+            // więc budżet nie liczył tego wydatku.
+            if (cleanTx.sourcePaymentId && cleanTx.category === "Rachunki") {
+              cleanTx.category = DEFAULT_PAYMENT_CATEGORY;
             }
             return cleanTx;
           })

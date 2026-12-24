@@ -5,7 +5,7 @@ import { useAppActions } from "./hooks/useAppActions";
 import { AppState, Profile } from "./types";
 
 describe("Payment status toggling in useAppActions", () => {
-  it("Payment 'Do opłacenia' -> po handleTogglePaymentStatus: status 'Opłacono' i nowa transakcja", () => {
+  it("Payment 'Do opłacenia' -> po handlePayPayment: status 'Opłacono' i nowa transakcja", () => {
     const mockSaveState = vi.fn();
     const baseProfile: Profile = {
       id: "p1",
@@ -52,7 +52,7 @@ describe("Payment status toggling in useAppActions", () => {
     }));
 
     act(() => {
-      result.current.handleTogglePaymentStatus("pay1");
+      result.current.handlePayPayment("pay1");
     });
 
     expect(mockSaveState).toHaveBeenCalledTimes(1);
@@ -109,8 +109,6 @@ describe("Payment status toggling in useAppActions", () => {
       lastModifiedBy: "me"
     };
 
-    const mockSetApiError = vi.fn();
-
     const { result } = renderHook(() => useAppActions({
       state,
       saveState: mockSaveState,
@@ -119,20 +117,13 @@ describe("Payment status toggling in useAppActions", () => {
       unlockProfile: vi.fn(),
       lockProfile: vi.fn(),
       setActiveView: vi.fn(),
-      setApiError: mockSetApiError,
       showToast: vi.fn(),
       openModal: vi.fn()
     }));
 
-    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-
     act(() => {
-      result.current.handleTogglePaymentStatus("pay1");
+      result.current.handlePayPayment("pay1");
     });
-
-    expect(consoleWarnSpy).toHaveBeenCalledWith("Cofanie statusu 'Opłacono' jest zablokowane.");
-    expect(mockSetApiError).toHaveBeenCalledWith("Nie można cofnąć statusu „Opłacono”. Usuń powiązaną transakcję ręcznie, jeśli to pomyłka.");
-    consoleWarnSpy.mockRestore();
 
     // should not update state
     expect(mockSaveState).not.toHaveBeenCalled();
@@ -198,7 +189,7 @@ describe("Payment status toggling in useAppActions", () => {
     );
 
     act(() => {
-      result.current.handleTogglePaymentStatus("pay1");
+      result.current.handlePayPayment("pay1");
     });
 
     expect(mockSaveState).toHaveBeenCalledTimes(1);

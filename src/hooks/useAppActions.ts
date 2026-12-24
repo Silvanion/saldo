@@ -597,8 +597,7 @@ export function useAppActions({
 
   const txActions = useTransactionActions({
     activeProfile,
-    updateActiveProfile,
-    setApiError
+    updateActiveProfile
   });
 
   const syncActions = useDataSyncActions({

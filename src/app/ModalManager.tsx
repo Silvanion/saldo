@@ -12,6 +12,7 @@ import {
   PinModal,
   BudgetModal,
 } from "../components/Modals";
+import { PayPaymentModal } from "../components/PayPaymentModal";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ModalFallback } from "../components/ModalFallback";
@@ -29,7 +30,7 @@ const BugReportModal = lazy(() => import("../components/BugReportModal").then(m 
 export function ModalManager() {
   const {
     modalState, closeModal, activeProfile, setActiveView,
-    handleAddTransaction, handleUpdateTransaction, handleAddPayment, handleUpdatePayment, handleAddGoal, handleAddGoalDeposit,
+    handleAddTransaction, handleUpdateTransaction, handleAddPayment, handleUpdatePayment, handlePayPayment, handleAddGoal, handleAddGoalDeposit,
     handleAddProfile, handleSetProfilePin, handleSaveBudgets,
     handleExportData,
     showToast,
@@ -82,6 +83,17 @@ export function ModalManager() {
           onClose={closeModal}
           initialData={modalState.payload}
           onSave={onSavePayment}
+        />
+      )}
+      {modalState.type === "payPayment" && activeProfile && (
+        <PayPaymentModal
+          payment={modalState.payload}
+          profile={activeProfile}
+          onClose={closeModal}
+          onConfirm={(settlement) => {
+            handlePayPayment(modalState.payload.id, settlement);
+            closeModal();
+          }}
         />
       )}
       {modalState.type === "goal" && (
