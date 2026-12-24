@@ -7,4 +7,3 @@ export {
 } from "./SettingsAutomationSection";
 export { SettingsBackupSection } from "./SettingsBackupSection";
 export { SettingsSecuritySection } from "./SettingsSecuritySection";
-export { VaultV2Card } from "./VaultV2Card";

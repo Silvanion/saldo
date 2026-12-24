@@ -41,6 +41,20 @@ export function waitForPendingSaves(): Promise<void> {
   return new Promise((resolve) => idleWaiters.push(resolve));
 }
 
+/**
+ * Czeka na zapisy przed skasowaniem klucza szyfrowania. Akcja może zapisywać kilka razy pod rząd, więc po
+ * każdym opróżnieniu kolejki dajemy jej chwilę na rozpoczęcie następnego zapisu. Limit czasu: zawieszony
+ * zapis nie może w nieskończoność trzymać klucza w pamięci.
+ */
+export async function drainPendingSaves(timeoutMs = 10_000): Promise<void> {
+  const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  const deadline = Date.now() + timeoutMs;
+  do {
+    await Promise.race([waitForPendingSaves(), pause(Math.max(0, deadline - Date.now()))]);
+    await pause(50);
+  } while (hasPendingSaves() && Date.now() < deadline);
+}
+
 export function subscribePendingSaves(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

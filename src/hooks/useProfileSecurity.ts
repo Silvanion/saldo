@@ -4,7 +4,7 @@ import { Profile, AppState } from "../types";
 import { hashPin } from "../utils";
 import { deriveKeyFromPin, activeKeys, decryptProfile, encryptProfile, generateRandomSalt, isNewerFormatProfile } from "../services/crypto";
 import { BiometricService } from "../services/BiometricService";
-import { lockVault } from "../services/vaultV2";
+import { useVaultLock } from "../components/auth/VaultLockContext";
 
 const MAX_ATTEMPTS_BEFORE_LOCKOUT = 5;
 const BASE_LOCKOUT_MS = 30_000; // 30 seconds
@@ -33,8 +33,9 @@ export function useProfileSecurity({
 
   // Najświeższy stan dla lockSession — wołanego z timerów i zdarzeń systemowych,
   // gdzie domknięcie mogłoby trzymać nieaktualny stan.
-  const latestRef = useRef({ state, activeProfile, saveState });
-  latestRef.current = { state, activeProfile, saveState };
+  const vaultLock = useVaultLock();
+  const latestRef = useRef({ state, activeProfile, saveState, vaultLock });
+  latestRef.current = { state, activeProfile, saveState, vaultLock };
 
   /**
    * Pełna blokada sesji (SEC-05): szyfruje profil bieżącym kluczem, usuwa klucz z pamięci
@@ -42,11 +43,13 @@ export function useProfileSecurity({
    * nie zostają w pamięci ani nie mogą trafić na dysk jawnym tekstem po zablokowaniu.
    * Używana przy bezczynności i blokadzie systemu. (lockProfile ustawia samą flagę UI;
    * zostaje dla resetu danych, gdzie nie wolno zapisywać starego stanu.)
+   * W skarbcu urządzenia z PIN-em blokuje bramka (DeviceVaultGate): odmontowuje aplikację i wraca do ekranu PIN-u.
+   * Skarbca bez PIN-u nie blokujemy: klucz i tak wydałby sejf systemu, a jego skasowanie psułoby zapis.
    */
   const lockSession = useCallback(async () => {
-    const { state: s, activeProfile: profile, saveState: save } = latestRef.current;
+    const { state: s, activeProfile: profile, saveState: save, vaultLock: vault } = latestRef.current;
+    if (vault.canLock) return vault.lock();
     setUnlockedProfileId(null);
-    lockVault();
     if (!profile?.pinHash) return;
     const key = activeKeys[profile.id];
     delete activeKeys[profile.id];

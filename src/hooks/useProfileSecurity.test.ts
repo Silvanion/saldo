@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
+import { createElement } from "react";
 import { useProfileSecurity } from "./useProfileSecurity";
+import { VaultLockContext } from "../components/auth/VaultLockContext";
 import { BiometricService } from "../services/BiometricService";
 import { AppState, Profile } from "../types";
 
@@ -104,19 +106,26 @@ describe("useProfileSecurity - lockSession (SEC-05)", () => {
     expect(saveState).not.toHaveBeenCalled();
   });
 
-  it("lockSession kasuje również klucz sesji skarbca v2 (masterKey) jeśli był odblokowany", async () => {
-    const { setMasterKey, hasMasterKey } = await import("../services/masterKey");
-    setMasterKey({ type: "secret" } as CryptoKey);
-    expect(hasMasterKey()).toBe(true);
-
+  it("skarbiec z PIN-em: blokadę przejmuje bramka", async () => {
+    const lock = vi.fn().mockResolvedValue(undefined);
     const profile = makeProfile();
     const state: AppState = { profiles: [profile], activeProfileId: "p1" } as AppState;
-    const saveState = vi.fn().mockResolvedValue(undefined);
-    const { result } = renderHook(() => useProfileSecurity({ state, activeProfile: profile, saveState }));
-
+    const { result } = renderHook(() => useProfileSecurity({ state, activeProfile: profile, saveState: vi.fn() }), {
+      wrapper: ({ children }) => createElement(VaultLockContext.Provider, { value: { canLock: true, lock } }, children)
+    });
     await act(async () => { await result.current.lockSession(); });
+    expect(lock).toHaveBeenCalledOnce();
+  });
 
-    expect(hasMasterKey()).toBe(false);
+  it("skarbiec bez PIN-u: lockSession nie kasuje klucza, bo następny zapis by przepadł", async () => {
+    const { setMasterKey, clearMasterKey, hasMasterKey } = await import("../services/masterKey");
+    setMasterKey({ type: "secret" } as CryptoKey);
+    const profile = makeProfile();
+    const state: AppState = { profiles: [profile], activeProfileId: "p1" } as AppState;
+    const { result } = renderHook(() => useProfileSecurity({ state, activeProfile: profile, saveState: vi.fn() }));
+    await act(async () => { await result.current.lockSession(); });
+    expect(hasMasterKey()).toBe(true);
+    clearMasterKey();
   });
 });
 

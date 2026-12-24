@@ -4,7 +4,8 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { MIN_PASSWORD_LENGTH } from "../../services/cryptoV2";
 
 export interface ExportPasswordModalProps {
-  mode: "export" | "import";
+  /** `recovery`: kopia automatyczna ze skarbca, otwierana jego kluczem odzyskiwania. */
+  mode: "export" | "import" | "recovery";
   onClose: () => void;
   /** Rzuca wyjątek z komunikatem dla użytkownika, gdy się nie uda. */
   onSubmit: (password: string) => Promise<void>;
@@ -22,6 +23,7 @@ export function ExportPasswordModal({ mode, onClose, onSubmit }: ExportPasswordM
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const isExport = mode === "export";
+  const isRecovery = mode === "recovery";
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,10 +50,12 @@ export function ExportPasswordModal({ mode, onClose, onSubmit }: ExportPasswordM
           <p className="text-sm text-text-muted">
             {isExport
               ? `Kopia obejmie wszystkie profile i będzie zaszyfrowana tym hasłem (co najmniej ${MIN_PASSWORD_LENGTH} znaków). Bez hasła nikt jej nie odczyta, także Ty. Kodów PIN profili kopia nie zawiera.`
-              : "Podaj hasło ustawione przy eksporcie tej kopii."}
+              : isRecovery
+                ? "Ta kopia pochodzi z innego skarbca, na przykład ze starego komputera. Podaj klucz odzyskiwania zapisany przy włączaniu szyfrowania w tamtym skarbcu."
+                : "Podaj hasło ustawione przy eksporcie tej kopii."}
           </p>
-          <label className="block text-xs font-medium text-text-muted">Hasło
-            <input className={input} type="password" autoFocus autoComplete={isExport ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <label className="block text-xs font-medium text-text-muted">{isRecovery ? "Klucz odzyskiwania" : "Hasło"}
+            <input className={input} type={isRecovery ? "text" : "password"} placeholder={isRecovery ? "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX" : undefined} autoFocus autoComplete={isRecovery ? "off" : isExport ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
           {isExport && (
             <label className="block text-xs font-medium text-text-muted">Powtórz hasło

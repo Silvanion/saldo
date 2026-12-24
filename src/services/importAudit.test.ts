@@ -732,7 +732,7 @@ describe("ETAP 14 & 15 — Kompleksowy audyt i testy importu transakcji (Saldo)"
       const statement = [
         "Data operacji Opis operacji Rachunek Kategoria Kwota",
         "Operacje",
-        "2025-11-21 ZUS ul. Testowa 1 00-000 Miasto, Świadczenie ZUS eKonto Wpływy - inne 1 234,56 PLN 000000X000000X0000000 chor. 01.10-02.12.2025 0000 ... 0000 ZUS ul. Testowa 1 00-000 Miasto PRZELEW ZEWNĘTRZNY PRZYCHODZĄCY 00000000000000000000000000"
+        "2025-02-18 ZUS ul. Testowa 1 00-000 Miasto, Świadczenie ZUS eKonto Wpływy - inne 1 234,56 PLN 000000X000000X0000000 chor. 01.10-02.12.2025 0000 ... 0000 ZUS ul. Testowa 1 00-000 Miasto PRZELEW ZEWNĘTRZNY PRZYCHODZĄCY 00000000000000000000000000"
       ].join("\n");
 
       const result = parsePdfTransactions(statement, {
