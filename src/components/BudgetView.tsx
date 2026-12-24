@@ -3,7 +3,7 @@ import { Profile } from "../types";
 import { iconByCategory, budgetCategories, formatDate } from "../utils";
 import { formatMoney } from "../utils/format";
 import { convertAmountToCurrency } from "../services/currencyService";
-import { classifyBudgetUsage } from "../services/budgetCalculations";
+import { calculateBudgetSummary, classifyBudgetUsage } from "../services/budgetCalculations";
 import { SlidersHorizontal, AlertCircle, AlertTriangle } from "lucide-react";
 
 interface BudgetViewProps {
@@ -37,19 +37,16 @@ export const BudgetView = memo(function BudgetView({ profile, selectedDate, onOp
     return categorySpentMap[categoryName] || 0;
   };
 
-  const totalPlannedBudget = useMemo(() => {
-    return budgetCategories.reduce(
-      (sum, cat) => sum + (profile.budgets[cat] || 0),
-      0
-    );
-  }, [profile.budgets]);
-  
-  const totalActualSpent = useMemo(() => {
-    return budgetCategories.reduce(
-      (sum, cat) => sum + categorySpent(cat),
-      0
-    );
-  }, [categorySpentMap]);
+  // Kategorie spoza listy pokazujemy, gdy mają limit albo wydatki w tym miesiącu.
+  const visibleCategories = useMemo(() => {
+    const extra = [...Object.keys(profile.budgets).filter((cat) => profile.budgets[cat] > 0), ...Object.keys(categorySpentMap)];
+    return [...new Set([...budgetCategories, ...extra])];
+  }, [profile.budgets, categorySpentMap]);
+
+  const { totalPlannedBudget, totalActualSpentInBudget: totalActualSpent, totalSpentWithoutLimit } = useMemo(
+    () => calculateBudgetSummary(profile.budgets, categorySpentMap, visibleCategories),
+    [profile.budgets, categorySpentMap, visibleCategories]
+  );
 
   const globalBudgetRatio = totalPlannedBudget > 0 ? (totalActualSpent / totalPlannedBudget) * 100 : 0;
   const globalRemaining = totalPlannedBudget - totalActualSpent;
@@ -84,7 +81,7 @@ export const BudgetView = memo(function BudgetView({ profile, selectedDate, onOp
             </span>
             <span className="text-border">•</span>
             <span>
-              Wydano: <strong className={`tabular-nums font-bold ${totalActualSpent > totalPlannedBudget && totalPlannedBudget > 0 ? 'text-danger' : 'text-text-main'}`}>{formatMoney(totalActualSpent, profile.currency || 'PLN')}</strong>
+              Wydano: <strong className={`tabular-nums font-bold ${totalActualSpent > totalPlannedBudget && totalPlannedBudget > 0 ? 'text-danger' : 'text-text-main'}`}>{formatMoney(totalPlannedBudget > 0 ? totalActualSpent : totalSpentWithoutLimit, profile.currency || 'PLN')}</strong>
             </span>
             {totalPlannedBudget > 0 && (
               <>
@@ -94,6 +91,14 @@ export const BudgetView = memo(function BudgetView({ profile, selectedDate, onOp
                   <strong className={`tabular-nums font-bold ${globalRemaining < 0 ? 'text-danger' : 'text-brand'}`}>
                     {formatMoney(Math.abs(globalRemaining), profile.currency || 'PLN')}
                   </strong>
+                </span>
+              </>
+            )}
+            {totalPlannedBudget > 0 && totalSpentWithoutLimit > 0 && (
+              <>
+                <span className="text-border">•</span>
+                <span>
+                  W kategoriach bez limitu: <strong className="tabular-nums font-bold text-text-main">{formatMoney(totalSpentWithoutLimit, profile.currency || 'PLN')}</strong>
                 </span>
               </>
             )}
@@ -114,7 +119,7 @@ export const BudgetView = memo(function BudgetView({ profile, selectedDate, onOp
 
       {/* Progress Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {budgetCategories.map((category) => {
+        {visibleCategories.map((category) => {
           const spent = categorySpent(category);
           const limit = profile.budgets[category] || 0;
           const ratio = limit > 0 ? spent / limit : 0;

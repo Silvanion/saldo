@@ -3,11 +3,14 @@ import { useCallback } from "react";
 import { AppState, Profile, Transaction, Payment, Goal, Investment, RecurringRule, TransactionRule, SmartRule, BankAccount, SettlementEntry, SupportedCurrency, DebtItem, DebtPayoffScenario, FinancialActionPlan } from "../types";
 import { autoCategorizeTransaction, hashPin, getLocalDateIso } from "../utils";
 import { applyGoalTransferToProfile } from "../services/goalTransfers";
+import { changeProfileCurrency } from "../services/profileCurrency";
 import { applySmartRulesToTransactions } from "../services/smartRules";
 import { applyRecurringRules } from "../services/recurringEngine";
 import { useTransactionActions } from "./actions/useTransactionActions";
 import { useDataSyncActions } from "./actions/useDataSyncActions";
 import { generateEntityId } from "../utils/id";
+
+export type InvestmentInput = Pick<Investment, "name" | "amount" | "isoDate" | "type">;
 
 interface UseAppActionsProps {
   state: AppState;
@@ -92,31 +95,54 @@ export function useAppActions({
 
   // === GOALS & INVESTMENTS ===
   const handleAddGoal = useCallback(
-    (data: { name: string; target: number }) => {
-      const newGoal: Goal = {
-        id: generateEntityId('goal'),
-        name: data.name,
-        target: data.target,
-        saved: 0
-      };
-      updateActiveProfile((p) => ({ goals: [...p.goals, newGoal] }));
+    (data: { name: string; target: number; targetDate?: string }) => {
+      updateActiveProfile((p) => {
+        const newGoal: Goal = {
+          id: generateEntityId('goal'),
+          name: data.name,
+          target: data.target,
+          targetDate: data.targetDate,
+          saved: 0,
+          currency: p.currency
+        };
+        return { goals: [...p.goals, newGoal] };
+      });
+    },
+    [updateActiveProfile]
+  );
+
+  const handleUpdateGoal = useCallback(
+    (goalId: string, data: { name: string; target: number; targetDate?: string }) => {
+      updateActiveProfile((p) => ({
+        goals: p.goals.map((g) =>
+          g.id === goalId ? { ...g, name: data.name, target: data.target, targetDate: data.targetDate } : g
+        )
+      }));
     },
     [updateActiveProfile]
   );
 
   const handleDeleteGoal = useCallback(
     (goalId: string) => {
-      updateActiveProfile((p) => {
-        const targetGoal = p.goals.find((g) => g.id === goalId);
-        if (targetGoal && (Number(targetGoal.saved) || 0) > 0) {
-          console.warn("Nie można usunąć celu oszczędnościowego z dodatnimi środkami.");
-          setApiError?.("Nie można usunąć celu z wpłaconymi środkami. Najpierw wypłać oszczędności.");
-          return {};
-        }
-        return { goals: p.goals.filter((g) => g.id !== goalId) };
+      const goal = activeProfile?.goals.find((g) => g.id === goalId);
+      if (!goal) return;
+      if ((Number(goal.saved) || 0) > 0) {
+        setApiError?.("Nie można usunąć celu z wpłaconymi środkami. Najpierw wypłać oszczędności.");
+        return;
+      }
+      openModal("confirm", {
+        title: "Usunąć cel?",
+        message: `Cel „${goal.name}” zniknie razem z historią wpłat.`,
+        confirmLabel: "Usuń cel",
+        tone: "danger",
+        onConfirm: () =>
+          updateActiveProfile((p) => ({
+            // Wpłata mogła dojść, zanim padło potwierdzenie.
+            goals: p.goals.filter((g) => g.id !== goalId || (Number(g.saved) || 0) > 0)
+          }))
       });
     },
-    [updateActiveProfile, setApiError]
+    [activeProfile, updateActiveProfile, setApiError, openModal]
   );
 
   const handleAddGoalDeposit = useCallback(
@@ -132,18 +158,37 @@ export function useAppActions({
   );
 
   const handleAddInvestment = useCallback(
-    (name: string, amount: number, type?: string, notes?: string) => {
-      const newInv: Investment = {
-        id: generateEntityId('investment'),
-        name,
-        amount,
-        isoDate: getLocalDateIso(),
-        type,
-        notes
-      };
-      updateActiveProfile((p) => ({ investments: [newInv, ...p.investments] }));
+    (data: InvestmentInput) => {
+      updateActiveProfile((p) => ({
+        investments: [{ ...data, id: generateEntityId('investment'), currency: p.currency }, ...p.investments]
+      }));
     },
     [updateActiveProfile]
+  );
+
+  const handleUpdateInvestment = useCallback(
+    (investmentId: string, data: InvestmentInput) => {
+      updateActiveProfile((p) => ({
+        investments: p.investments.map((i) => (i.id === investmentId ? { ...i, ...data } : i))
+      }));
+    },
+    [updateActiveProfile]
+  );
+
+  const handleDeleteInvestment = useCallback(
+    (investmentId: string) => {
+      const investment = activeProfile?.investments.find((i) => i.id === investmentId);
+      if (!investment) return;
+      openModal("confirm", {
+        title: "Usunąć wpis?",
+        message: `Wpis „${investment.name}” zniknie z historii, a majątek zmniejszy się o jego kwotę.`,
+        confirmLabel: "Usuń wpis",
+        tone: "danger",
+        onConfirm: () =>
+          updateActiveProfile((p) => ({ investments: p.investments.filter((i) => i.id !== investmentId) }))
+      });
+    },
+    [activeProfile, updateActiveProfile, openModal]
   );
 
   // === BUDGETS & RULES ===
@@ -514,13 +559,12 @@ export function useAppActions({
       const profileIndex = state.profiles.findIndex((p) => p.id === profileId);
       if (profileIndex === -1) return;
 
-      const updatedProfile = { ...state.profiles[profileIndex] };
+      const updatedProfile = { ...changeProfileCurrency(state.profiles[profileIndex], data.currency) };
       updatedProfile.name = data.name;
       updatedProfile.kind = data.kind;
       updatedProfile.partnerName = data.partnerName;
       updatedProfile.avatar = data.avatar;
       updatedProfile.color = data.color;
-      updatedProfile.currency = data.currency;
 
       const updatedProfiles = [...state.profiles];
       updatedProfiles[profileIndex] = updatedProfile;
@@ -615,9 +659,12 @@ export function useAppActions({
     ...txActions,
     ...syncActions,
     handleAddGoal,
+    handleUpdateGoal,
     handleDeleteGoal,
     handleAddGoalDeposit,
     handleAddInvestment,
+    handleUpdateInvestment,
+    handleDeleteInvestment,
     handleSaveBudgets,
     handleSaveAccounts,
     handleSaveRecurringRules,

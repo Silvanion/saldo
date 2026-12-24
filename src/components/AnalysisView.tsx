@@ -180,16 +180,15 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
     return budgetCategories.reduce((s, c) => s + (profile.budgets[c] || 0), 0);
   }, [profile.budgets]);
 
-  const totalActualSpent = useMemo(() => {
-    return budgetCategories.reduce(
-      (s, c) => s + expenseTxs.filter((t) => t.category === c).reduce((sum, t) => sum + inProfileCurrency(t), 0),
-      0
-    );
-  }, [expenseTxs, profile.currency]);
-
   // Dynamic advice generation
   const insightsList = useMemo(() => {
     const insights = [];
+
+    // Wszystkie wydatki miesiąca, także z kategorii ukrytych filtrem na wykresie.
+    const spentByCategory = new Map<string, number>();
+    for (const t of expenseTxs) {
+      spentByCategory.set(t.category, (spentByCategory.get(t.category) || 0) + inProfileCurrency(t));
+    }
 
     // Savings rate advice
     if (totalIncome > 0) {
@@ -199,17 +198,22 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
           title: "Świetna stopa oszczędności!",
           desc: `Oszczędzasz obecnie ${savingsRate}% swoich dochodów (${formatMoney(savings, profile.currency || "PLN")}). To powyżej zalecanego minimum 15%!`
         });
-      } else if (savingsRate > 0 && savingsRate < 20) {
+      } else if (savings >= 0) {
         insights.push({
           type: "info",
           title: "Dobry kierunek oszczędzania",
-          desc: `Oszczędzasz ${savingsRate}% dochodów. Spróbuj zbliżyć się do poziomu 20%, odkładając stałą kwotę zaraz po wypłacie.`
+          desc: `Oszczędzasz ${savingsRate}% dochodów (${formatMoney(savings, profile.currency || "PLN")}). Spróbuj zbliżyć się do poziomu 20%, odkładając stałą kwotę zaraz po wypłacie.`
         });
       } else {
+        const biggest = [...spentByCategory.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 2)
+          .map(([name]) => name)
+          .join(", ");
         insights.push({
           type: "warning",
           title: "Deficyt budżetowy",
-          desc: `Twoje wydatki w tym miesiącu przewyższyły przychody o ${formatMoney(Math.abs(savings), profile.currency || "PLN")}. Przejrzyj kategorie Rozrywka i Inne, aby znaleźć oszczędności.`
+          desc: `Twoje wydatki w tym miesiącu przewyższyły przychody o ${formatMoney(Math.abs(savings), profile.currency || "PLN")}.${biggest ? ` Najwięcej wydano na: ${biggest}.` : ""}`
         });
       }
     } else {
@@ -248,18 +252,26 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
     }
 
     // Budget overruns alert
-    const overruns = categorySummary.filter((c) => classifyBudgetUsage(c.spent, c.limit) === "exceeded");
+    const overruns = [...spentByCategory.entries()]
+      .filter(([name, spent]) => classifyBudgetUsage(spent, Number(profile.budgets[name]) || 0) === "exceeded")
+      .map(([name]) => name);
     if (overruns.length > 0) {
       insights.push({
         type: "warning",
         title: "Przekroczone limity budżetowe",
-        desc: `Przekroczyłeś limity w następujących kategoriach: ${overruns.map((o) => o.name).join(", ")}.`
+        desc: `Przekroczyłeś limity w następujących kategoriach: ${overruns.join(", ")}.`
       });
-    } else if (totalPlannedBudget > 0 && totalActualSpent <= totalPlannedBudget) {
+    } else if (totalPlannedBudget > 0) {
+      const spentWithoutLimit = [...spentByCategory.entries()]
+        .filter(([name]) => !(Number(profile.budgets[name]) > 0))
+        .reduce((sum, [, spent]) => sum + spent, 0);
       insights.push({
-        type: "success",
-        title: "Budżety pod pełną kontrolą!",
-        desc: "Gratulacje! Wszystkie kategorie mieszczą się w wyznaczonych limitach budżetowych."
+        type: spentWithoutLimit > 0 || savings < 0 ? "info" : "success",
+        title: "Limity nieprzekroczone",
+        desc:
+          spentWithoutLimit > 0
+            ? `Kategorie z limitem mieszczą się w planie, ale ${formatMoney(spentWithoutLimit, profile.currency || "PLN")} wydatków przypada na kategorie bez limitu.`
+            : "Wszystkie kategorie z wydatkami mieszczą się w wyznaczonych limitach."
       });
     }
 
@@ -270,7 +282,8 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
     savings,
     categorySummary,
     totalPlannedBudget,
-    totalActualSpent,
+    profile.budgets,
+    expenseTxs,
     rollingTrends,
     totalExpense,
     profile.currency

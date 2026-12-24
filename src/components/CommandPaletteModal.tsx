@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { includesText } from "../utils/text";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -351,11 +352,11 @@ export function CommandPaletteModal({
 
     return activeProfile.transactions
       .filter((tx) => {
-        const nameMatch = (tx.name || "").toLowerCase().includes(q);
-        const catMatch = (tx.category || "").toLowerCase().includes(q);
-        const accMatch = (tx.account || "").toLowerCase().includes(q);
+        const nameMatch = includesText(tx.name, q);
+        const catMatch = includesText(tx.category, q);
+        const accMatch = includesText(tx.account, q);
         const amountMatch = String(tx.amount || "").includes(q);
-        const tagMatch = (tx.tags || []).some((t) => t.toLowerCase().includes(q));
+        const tagMatch = (tx.tags || []).some((t) => includesText(t, q));
         return nameMatch || catMatch || accMatch || amountMatch || tagMatch;
       })
       .slice(0, 15)
@@ -415,9 +416,9 @@ export function CommandPaletteModal({
     }
 
     const matchesQuery = (item: PaletteItem) =>
-      item.title.toLowerCase().includes(q) ||
-      (item.subtitle && item.subtitle.toLowerCase().includes(q)) ||
-      (item.keywords && item.keywords.some((k) => k.toLowerCase().includes(q)));
+      includesText(item.title, q) ||
+      includesText(item.subtitle, q) ||
+      (item.keywords && item.keywords.some((k) => includesText(k, q)));
 
     const matchedActions = actionItems.filter(matchesQuery);
     const matchedViews = viewItems.filter(matchesQuery);

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy, memo } from "react";
+import { includesText } from "../utils/text";
 import { motion, AnimatePresence } from "motion/react";
 import { Profile, Transaction, DebtItem } from "../types";
 import { formatDate, iconByCategory, getLocalDateIso } from "../utils";
@@ -176,11 +177,11 @@ export const TransactionsView = memo(function TransactionsView({
 
         if (sTerm) {
           const matches =
-            (tx.name && tx.name.toLowerCase().includes(sTerm)) ||
-            (tx.category && tx.category.toLowerCase().includes(sTerm)) ||
-            (tx.account && tx.account.toLowerCase().includes(sTerm)) ||
-            (tx.toAccount && tx.toAccount.toLowerCase().includes(sTerm)) ||
-            (tx.tags && tx.tags.some((t) => t.toLowerCase().includes(sTerm)));
+            includesText(tx.name, sTerm) ||
+            includesText(tx.category, sTerm) ||
+            includesText(tx.account, sTerm) ||
+            includesText(tx.toAccount, sTerm) ||
+            (tx.tags && tx.tags.some((t) => includesText(t, sTerm)));
           if (!matches) return false;
         }
         

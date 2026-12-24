@@ -48,7 +48,7 @@ describe("dwie zmiany przed ponownym renderem", () => {
     await act(async () => {
       // Oba wywołania widzą ten sam (stary) `state` z domknięcia, tak jak dwa szybkie kliknięcia.
       hook.current.actions.handleAddGoal({ name: "Wakacje", target: 5000 });
-      hook.current.actions.handleAddInvestment("Obligacje", 1000);
+      hook.current.actions.handleAddInvestment({ name: "Obligacje", amount: 1000, isoDate: "2026-12-01" });
       await new Promise((r) => setTimeout(r, 50));
     });
 

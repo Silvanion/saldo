@@ -26,9 +26,10 @@ import {
   ZusTier,
   RyczaltRate,
   TaxForm,
+  calculateSocialZus,
   compareAllTaxForms,
   calculateCurrentMonthTaxBuffer,
-  TAX_CONSTANTS_PL,
+  getTaxRates,
 } from "../../services/taxCalculations";
 
 function getB2bTaxReason(revenue: number): CalculationReason | null {
@@ -72,6 +73,8 @@ export function B2bTaxModal({
   const [costs, setCosts] = useState<number>(initialCosts);
   const [zusTier, setZusTier] = useState<ZusTier>("full");
   const [includeSickPay, setIncludeSickPay] = useState<boolean>(true);
+  const taxRates = getTaxRates();
+  const socialZus = (tier: ZusTier) => calculateSocialZus(tier, includeSickPay, taxRates.constants);
   const [ryczaltRate, setRyczaltRate] = useState<RyczaltRate>(12);
   const [isVatPayer, setIsVatPayer] = useState<boolean>(true);
   const [selectedForm, setSelectedForm] = useState<TaxForm>("ryczalt");
@@ -152,12 +155,13 @@ export function B2bTaxModal({
                     Kalkulator Podatkowy & B2B / JDG
                   </h2>
                   <span className="px-2 py-0.5 rounded-full bg-brand-subtle text-brand text-[10px] font-bold border border-brand/20 uppercase tracking-wider">
-                    POLSKA 2025/2026
+                    Stawki {taxRates.year}
                   </span>
                 </div>
                 <p className="text-xs text-text-muted truncate">
                   Optymalizator form opodatkowania, wyliczanie ZUS i składki zdrowotnej oraz rezerwa podatkowa
                 </p>
+                {taxRates.notice && <p className="text-xs text-warning mt-1">{taxRates.notice}</p>}
               </div>
             </div>
 
@@ -308,8 +312,8 @@ export function B2bTaxModal({
                         className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs font-bold text-text-main focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
                         id="select-tax-zus-tier"
                       >
-                        <option value="full">Duży ZUS (Pełny ~1 774 zł)</option>
-                        <option value="preferential">Mały ZUS (Preferencyjny ~450 zł)</option>
+                        <option value="full">Duży ZUS (pełny, {formatMoney(socialZus("full"), "PLN")})</option>
+                        <option value="preferential">Preferencyjny ZUS ({formatMoney(socialZus("preferential"), "PLN")})</option>
                         <option value="relief_start">Ulga na start (0 zł społecznego)</option>
                       </select>
                       <label className="flex items-center gap-2 mt-2 cursor-pointer text-xs text-text-muted">
@@ -684,7 +688,7 @@ export function B2bTaxModal({
                     <div className="p-3.5 bg-surface-2 rounded-xl border border-border/70 space-y-1.5">
                       <strong className="text-text-main font-bold block">3. Odliczenie Zdrowotnej</strong>
                       <p className="text-text-muted leading-relaxed">
-                        Na ryczałcie odliczasz 50% zapłaconej składki zdrowotnej od przychodu. Na podatku liniowym odliczasz ją od dochodu do rocznego limitu (ok. 11 600 zł). Na skali składka nie podlega odliczeniu.
+                        Na ryczałcie odliczasz 50% zapłaconej składki zdrowotnej od przychodu. Na podatku liniowym odliczasz ją od dochodu do rocznego limitu ({formatMoney(taxRates.constants.LINEAR_HEALTH_DEDUCTION_ANNUAL_LIMIT, "PLN")}). Na skali składka nie podlega odliczeniu.
                       </p>
                     </div>
                   </div>

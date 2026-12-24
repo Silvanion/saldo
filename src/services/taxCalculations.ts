@@ -1,4 +1,5 @@
 import { Transaction } from "../types";
+import { getLocalDateIso } from "../utils";
 import { convertAmountToCurrency } from "./currencyService";
 
 export type ZusTier = "full" | "preferential" | "relief_start";
@@ -13,6 +14,8 @@ export interface TaxCalculationInput {
   ryczaltRate?: RyczaltRate;
   vatRate?: number; // np. 23, 8 lub 0 (zwolniony)
   isVatPayer?: boolean;
+  /** Dzień (YYYY-MM-DD), z którego brać stawki. Brak = dziś. */
+  asOfDate?: string;
 }
 
 export interface TaxCalculationResult {
@@ -76,21 +79,64 @@ export const TAX_CONSTANTS_PL = {
   LINEAR_RATE: 0.19,
 };
 
+export type TaxConstants = typeof TAX_CONSTANTS_PL;
+
+/**
+ * Stawki 2027: ZUS wg obwieszczenia M.P. 2026 poz. 1098 (prognozowane przeciętne wynagrodzenie 10 033 zł),
+ * płaca minimalna 4950 zł wg Dz.U. 2026 poz. 1213, limit odliczenia zdrowotnej wg obwieszczenia MF z XI 2026.
+ * Progi zdrowotnej na ryczałcie GUS poda dopiero w styczniu 2027, więc zostają kwoty z 2026 r.
+ */
+export const TAX_CONSTANTS_PL_2027: TaxConstants = {
+  ...TAX_CONSTANTS_PL,
+  MIN_WAGE: 4950,
+  FULL_ZUS_WITH_SICK: 2052.15,
+  FULL_ZUS_WITHOUT_SICK: 1904.66,
+  PREF_ZUS_WITH_SICK: 469.85,
+  PREF_ZUS_WITHOUT_SICK: 433.47,
+  MIN_HEALTH_INSURANCE: 445.5,
+  LINEAR_HEALTH_DEDUCTION_ANNUAL_LIMIT: 15100,
+};
+
+export interface TaxRates {
+  constants: TaxConstants;
+  year: number;
+  /** Czego jeszcze nie ogłoszono; pokazujemy to przy wyniku. */
+  notice?: string;
+}
+
+export function getTaxRates(isoDate: string = getLocalDateIso()): TaxRates {
+  if (isoDate < "2027-01-01") return { constants: TAX_CONSTANTS_PL, year: 2026 };
+  // Rok składkowy zdrowotnej trwa od lutego do stycznia, więc w styczniu obowiązuje jeszcze minimum z 2026 r.
+  const constants =
+    isoDate < "2027-02-01"
+      ? { ...TAX_CONSTANTS_PL_2027, MIN_HEALTH_INSURANCE: TAX_CONSTANTS_PL.MIN_HEALTH_INSURANCE }
+      : TAX_CONSTANTS_PL_2027;
+  const notice =
+    isoDate >= "2028-01-01"
+      ? "Aplikacja nie ma jeszcze stawek na ten rok. Wynik liczony jest stawkami z 2027 r."
+      : "Składka zdrowotna na ryczałcie liczona jest kwotami z 2026 r., bo nowych kwot nie ma jeszcze w aplikacji.";
+  return { constants, year: 2027, notice };
+}
+
 /**
  * Wylicza składki ZUS społeczne (bez składki zdrowotnej)
  */
-export function calculateSocialZus(tier: ZusTier, includeSickPay = true): number {
+export function calculateSocialZus(
+  tier: ZusTier,
+  includeSickPay = true,
+  constants: TaxConstants = getTaxRates().constants
+): number {
   if (tier === "relief_start") {
     return 0;
   }
   if (tier === "preferential") {
     return includeSickPay
-      ? TAX_CONSTANTS_PL.PREF_ZUS_WITH_SICK
-      : TAX_CONSTANTS_PL.PREF_ZUS_WITHOUT_SICK;
+      ? constants.PREF_ZUS_WITH_SICK
+      : constants.PREF_ZUS_WITHOUT_SICK;
   }
   return includeSickPay
-    ? TAX_CONSTANTS_PL.FULL_ZUS_WITH_SICK
-    : TAX_CONSTANTS_PL.FULL_ZUS_WITHOUT_SICK;
+    ? constants.FULL_ZUS_WITH_SICK
+    : constants.FULL_ZUS_WITHOUT_SICK;
 }
 
 /**
@@ -99,28 +145,29 @@ export function calculateSocialZus(tier: ZusTier, includeSickPay = true): number
 export function calculateHealthInsurance(
   form: TaxForm,
   monthlyRevenue: number,
-  monthlyIncome: number
+  monthlyIncome: number,
+  constants: TaxConstants = getTaxRates().constants
 ): number {
   if (form === "ryczalt") {
     const annualProjectedRevenue = monthlyRevenue * 12;
     if (annualProjectedRevenue <= 60000) {
-      return TAX_CONSTANTS_PL.RYCZALT_HEALTH_TIER_1;
+      return constants.RYCZALT_HEALTH_TIER_1;
     } else if (annualProjectedRevenue <= 300000) {
-      return TAX_CONSTANTS_PL.RYCZALT_HEALTH_TIER_2;
+      return constants.RYCZALT_HEALTH_TIER_2;
     } else {
-      return TAX_CONSTANTS_PL.RYCZALT_HEALTH_TIER_3;
+      return constants.RYCZALT_HEALTH_TIER_3;
     }
   }
 
   if (form === "linear") {
     // 4.9% dochodu, nie mniej niż 9% minimalnego wynagrodzenia
     const calculated = Math.max(0, monthlyIncome) * 0.049;
-    return Math.max(TAX_CONSTANTS_PL.MIN_HEALTH_INSURANCE, Math.round(calculated));
+    return Math.max(constants.MIN_HEALTH_INSURANCE, Math.round(calculated));
   }
 
   // Skala podatkowa: 9% dochodu, nie mniej niż 9% minimalnego wynagrodzenia
   const calculated = Math.max(0, monthlyIncome) * 0.09;
-  return Math.max(TAX_CONSTANTS_PL.MIN_HEALTH_INSURANCE, Math.round(calculated));
+  return Math.max(constants.MIN_HEALTH_INSURANCE, Math.round(calculated));
 }
 
 /**
@@ -140,7 +187,8 @@ export function calculateSingleTaxForm(
     isVatPayer = true,
   } = input;
 
-  const zusSocial = calculateSocialZus(zusTier, includeSickPay);
+  const { constants } = getTaxRates(input.asOfDate);
+  const zusSocial = calculateSocialZus(zusTier, includeSickPay, constants);
   const vatDue = isVatPayer
     ? Math.max(0, Math.round((monthlyRevenue * (vatRate / 100)) - (monthlyCosts * (vatRate / 100))))
     : 0;
@@ -153,7 +201,7 @@ export function calculateSingleTaxForm(
 
   if (form === "ryczalt") {
     formLabel = `Ryczałt (${ryczaltRate}%)`;
-    healthInsurance = calculateHealthInsurance("ryczalt", monthlyRevenue, 0);
+    healthInsurance = calculateHealthInsurance("ryczalt", monthlyRevenue, 0, constants);
 
     // Ryczałt: odliczenie ZUS społecznego oraz 50% zapłaconej składki zdrowotnej
     const healthDeduction = healthInsurance * 0.5;
@@ -167,16 +215,16 @@ export function calculateSingleTaxForm(
     const grossIncomeBeforeZus = Math.max(0, monthlyRevenue - monthlyCosts);
     const incomeAfterZus = Math.max(0, grossIncomeBeforeZus - zusSocial);
 
-    healthInsurance = calculateHealthInsurance("linear", monthlyRevenue, incomeAfterZus);
+    healthInsurance = calculateHealthInsurance("linear", monthlyRevenue, incomeAfterZus, constants);
 
     // Liniowy: odliczenie zdrowotnej od dochodu do limitu miesięcznego (~966 zł)
     const monthlyHealthDeductionLimit = Math.round(
-      TAX_CONSTANTS_PL.LINEAR_HEALTH_DEDUCTION_ANNUAL_LIMIT / 12
+      constants.LINEAR_HEALTH_DEDUCTION_ANNUAL_LIMIT / 12
     );
     const healthDeduction = Math.min(healthInsurance, monthlyHealthDeductionLimit);
 
     taxBase = Math.max(0, Math.round(incomeAfterZus - healthDeduction));
-    incomeTax = Math.round(taxBase * TAX_CONSTANTS_PL.LINEAR_RATE);
+    incomeTax = Math.round(taxBase * constants.LINEAR_RATE);
 
     netIncome = Math.round(monthlyRevenue - monthlyCosts - zusSocial - healthInsurance - incomeTax);
   } else {
@@ -185,25 +233,25 @@ export function calculateSingleTaxForm(
     const grossIncomeBeforeZus = Math.max(0, monthlyRevenue - monthlyCosts);
     const monthlyTaxableIncome = Math.max(0, grossIncomeBeforeZus - zusSocial);
 
-    healthInsurance = calculateHealthInsurance("scale", monthlyRevenue, monthlyTaxableIncome);
+    healthInsurance = calculateHealthInsurance("scale", monthlyRevenue, monthlyTaxableIncome, constants);
     taxBase = Math.round(monthlyTaxableIncome);
 
     // Roczna projekcja dla progów 120 000 zł i kwoty zmniejszającej
     const annualIncome = monthlyTaxableIncome * 12;
     let annualPit = 0;
-    if (annualIncome <= TAX_CONSTANTS_PL.SCALE_TAX_FREE_ALLOWANCE) {
+    if (annualIncome <= constants.SCALE_TAX_FREE_ALLOWANCE) {
       annualPit = 0;
-    } else if (annualIncome <= TAX_CONSTANTS_PL.SCALE_FIRST_THRESHOLD) {
+    } else if (annualIncome <= constants.SCALE_FIRST_THRESHOLD) {
       annualPit = Math.max(
         0,
-        annualIncome * TAX_CONSTANTS_PL.SCALE_LOWER_RATE - TAX_CONSTANTS_PL.SCALE_TAX_REDUCING_ANNUAL
+        annualIncome * constants.SCALE_LOWER_RATE - constants.SCALE_TAX_REDUCING_ANNUAL
       );
     } else {
       const basePart =
-        TAX_CONSTANTS_PL.SCALE_FIRST_THRESHOLD * TAX_CONSTANTS_PL.SCALE_LOWER_RATE -
-        TAX_CONSTANTS_PL.SCALE_TAX_REDUCING_ANNUAL;
+        constants.SCALE_FIRST_THRESHOLD * constants.SCALE_LOWER_RATE -
+        constants.SCALE_TAX_REDUCING_ANNUAL;
       const overPart =
-        (annualIncome - TAX_CONSTANTS_PL.SCALE_FIRST_THRESHOLD) * TAX_CONSTANTS_PL.SCALE_HIGHER_RATE;
+        (annualIncome - constants.SCALE_FIRST_THRESHOLD) * constants.SCALE_HIGHER_RATE;
       annualPit = basePart + overPart;
     }
 
@@ -328,6 +376,7 @@ export function calculateCurrentMonthTaxBuffer(
     ryczaltRate: config.ryczaltRate,
     vatRate: config.vatRate,
     isVatPayer: config.isVatPayer,
+    asOfDate: `${targetYearMonth}-01`,
   };
 
   const comparison = compareAllTaxForms(calculationInput);
