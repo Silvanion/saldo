@@ -95,7 +95,9 @@ export function calculateAssetBreakdown(profile: Profile | null): AssetBreakdown
   };
 }
 
-const CARD_REPAYMENT = /sp[łl]at\p{L}*.*kart|kart\p{L}* kredytow/iu;
+/** Osobne, proste wzorce: jeden z powtórzeniami zwalniałby kwadratowo na długich nazwach. */
+const isCardRepaymentText = (text: string) =>
+  (/sp[łl]at/i.test(text) && /kart/i.test(text)) || /kart[ayęeą]? kredytow/i.test(text);
 
 const isCardDebt = (debt: DebtItem) => debt.type === "credit_card" || debt.type === "revolving";
 
@@ -142,7 +144,7 @@ function matchDebtsToAccounts(profile: Profile, debts: DebtItem[]): Map<string, 
 /** Rachunek na ratę lub spłatę karty, gdy sam dług jest już policzony. */
 function isRepaymentOfKnownDebt(profile: Profile, debts: DebtItem[], payment: Payment): boolean {
   const text = `${payment.name || ""} ${payment.category || ""}`;
-  if (CARD_REPAYMENT.test(text)) {
+  if (isCardRepaymentText(text)) {
     return debts.some((d) => isCardDebt(d) && Number(d.balance) > 0) || listCreditAccountsInDebt(profile).length > 0;
   }
   if (!LOAN_TEXT.test(text)) return false;
