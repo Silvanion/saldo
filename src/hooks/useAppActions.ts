@@ -4,6 +4,7 @@ import { AppState, Profile, Transaction, Payment, Goal, Investment, RecurringRul
 import { autoCategorizeTransaction, hashPin, getLocalDateIso } from "../utils";
 import { applyGoalTransferToProfile } from "../services/goalTransfers";
 import { applySmartRulesToTransactions } from "../services/smartRules";
+import { applyRecurringRules } from "../services/recurringEngine";
 import { useTransactionActions } from "./actions/useTransactionActions";
 import { useDataSyncActions } from "./actions/useDataSyncActions";
 import { generateEntityId } from "../utils/id";
@@ -11,6 +12,8 @@ import { generateEntityId } from "../utils/id";
 interface UseAppActionsProps {
   state: AppState;
   saveState: (newState: AppState) => Promise<void>;
+  /** Najnowszy stan przekazany do zapisu (może wyprzedzać `state` o jeden render). */
+  getLatestState?: () => AppState;
   activeProfile: Profile | null;
   makeUndoBackup: () => void;
   unlockProfile: (profileId: string) => void;
@@ -24,6 +27,7 @@ interface UseAppActionsProps {
 export function useAppActions({
   state,
   saveState,
+  getLatestState,
   activeProfile,
   makeUndoBackup,
   unlockProfile,
@@ -52,8 +56,9 @@ export function useAppActions({
   const updateActiveProfile = useCallback(
     (updater: (profile: Profile) => Partial<Profile>) => {
       if (!activeProfile) return;
+      const base = getLatestState ? getLatestState() : state;
       let hasChanges = false;
-      const updatedProfiles = state.profiles.map((p) => {
+      const updatedProfiles = base.profiles.map((p) => {
         if (p.id === activeProfile.id) {
           const patch = updater(p);
           const keys = Object.keys(patch) as (keyof Profile)[];
@@ -77,10 +82,10 @@ export function useAppActions({
       });
 
       if (hasChanges) {
-        persistState({ ...state, profiles: updatedProfiles });
+        persistState({ ...base, profiles: updatedProfiles });
       }
     },
-    [activeProfile, state, persistState]
+    [activeProfile, state, getLatestState, persistState]
   );
 
 
@@ -159,6 +164,27 @@ export function useAppActions({
   const handleSaveRecurringRules = useCallback(
     (newRules: RecurringRule[]) => {
       updateActiveProfile(() => ({ recurringRules: newRules }));
+    },
+    [updateActiveProfile]
+  );
+
+  // Dopisuje transakcje z aktywnych reguł cyklicznych, których termin minął, bez nadrabiania wstecz
+  // (terminy sprzed pierwszego uruchomienia reguły są tylko przesuwane). Identyfikatory transakcji są
+  // deterministyczne (reguła + data), więc ponowne wywołanie niczego nie dubluje.
+  const handleApplyDueRecurringRules = useCallback(
+    (todayStr: string = getLocalDateIso()) => {
+      updateActiveProfile((p) => {
+        const rules = p.recurringRules || [];
+        if (!rules.some((r) => r.isActive)) return {};
+        const result = applyRecurringRules(rules, p.transactions || [], todayStr, { noBackfill: true });
+        if (!result.hasChanges) return {};
+        return {
+          recurringRules: result.updatedRules,
+          ...(result.generatedTransactions.length > 0
+            ? { transactions: [...result.generatedTransactions, ...(p.transactions || [])] }
+            : {})
+        };
+      });
     },
     [updateActiveProfile]
   );
@@ -595,6 +621,7 @@ export function useAppActions({
     handleSaveBudgets,
     handleSaveAccounts,
     handleSaveRecurringRules,
+    handleApplyDueRecurringRules,
     handleSaveTransactionRules,
     handleSaveSmartRules,
     handleAddSmartRule,

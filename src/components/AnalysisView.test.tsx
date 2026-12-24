@@ -171,11 +171,14 @@ describe("AnalysisView (full polish)", () => {
     const profileWithDebts: Profile = {
       ...mockProfile,
       payments: [
-        { id: "pay-1", name: "Rachunek za telefon", amount: 120, dueDate: "2026-08-25", status: "Do opłacenia", currency: "PLN" },
         { id: "pay-2", name: "Czynsz zaległy", amount: 2400, dueDate: "2026-08-30", status: "Do opłacenia", currency: "PLN" }
       ],
       accounts: [
         { id: "acc-1", name: "Karta Kredytowa", bankName: "Santander", hasCreditLimit: true, creditLimit: 2480 }
+      ],
+      debts: [
+        { id: "d-1", name: "Raty za telefon", institution: "Sklep", type: "bnpl", currency: "PLN", balance: 1200, monthlyPayment: 100, interestRate: 0, status: "active", createdAt: "2026-01-01T00:00:00.000Z" },
+        { id: "d-2", name: "Pożyczka gotówkowa", institution: "Bank", type: "cash_loan", currency: "PLN", balance: 8000, monthlyPayment: 400, interestRate: 9.9, status: "active", createdAt: "2026-01-01T00:00:00.000Z" }
       ]
     };
 
@@ -192,10 +195,10 @@ describe("AnalysisView (full polish)", () => {
     expect(screen.getByText("Szacowany czas")).toBeTruthy();
     expect(screen.getByText("Oszczędność czasu")).toBeTruthy();
 
-    // Check Snowball Queue items rendered
-    expect(screen.getAllByText("Rachunek za telefon").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Czynsz zaległy").length).toBeGreaterThan(0);
-    expect(screen.getByText("Karta Kredytowa (Limit kredytowy)")).toBeTruthy();
+    // Kolejka to kredyty z modułu Kredyty i Hipoteka; rachunek i niewykorzystany limit karty nie są długiem.
+    expect(screen.getAllByText("Raty za telefon").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Pożyczka gotówkowa").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Karta Kredytowa (Limit kredytowy)")).toBeNull();
 
     // Check Extra Payment Buttons and interaction
     const plus500Btn = screen.getByRole("button", { name: "+500" });

@@ -54,101 +54,80 @@ describe("debtPayoff service", () => {
     expect(result.snowballQueue).toEqual([]);
   });
 
-  it("calculates baseline months and sorts snowball queue from smallest obligation upward", () => {
+  const debt = (id: string, name: string, balance: number, monthlyPayment: number, extra: Record<string, unknown> = {}) => ({
+    id, name, institution: "Bank", type: "cash_loan" as const, currency: "PLN" as const,
+    balance, monthlyPayment, interestRate: 0, status: "active" as const, createdAt: "2026-01-01T00:00:00.000Z", ...extra,
+  });
+
+  it("ignores unpaid bills and unused credit limits: only active loans count as debt", () => {
     const profile = createMockProfile({
-      transactions: [
-        { id: "t1", name: "Pensja", amount: 6000, type: "income", category: "Wynagrodzenie", account: "Główne", isoDate: "2026-08-01", currency: "PLN" },
-        { id: "t2", name: "Wydatki", amount: 5000, type: "expense", category: "Żywność", account: "Główne", isoDate: "2026-08-05", currency: "PLN" }
-      ], // Surplus = 1000 PLN/mc
       payments: [
-        { id: "pay1", name: "Czynsz", amount: 2000, dueDate: "2026-08-30", status: "Do opłacenia", currency: "PLN" },
-        { id: "pay2", name: "Abonament", amount: 150, dueDate: "2026-08-20", status: "Do opłacenia", currency: "PLN" },
-        { id: "pay3", name: "Opłacony rachunek", amount: 800, dueDate: "2026-08-01", status: "Opłacono", currency: "PLN" }
+        { id: "pay1", name: "Czynsz", amount: 2000, dueDate: "2026-08-30", status: "Do opłacenia", currency: "PLN" }
       ],
       accounts: [
         { id: "acc1", name: "Karta mBank", bankName: "mBank", hasCreditLimit: true, creditLimit: 3850 }
-      ]
+      ],
     });
 
-    // Total Debt: 2000 + 150 + 3850 = 6000 PLN
-    // Monthly surplus = 1000 PLN/mc -> Baseline: 6000 / 1000 = 6 months
-    const result = getDebtPayoffSummary(profile, { selectedDate: baseDate, extraPayment: 0 });
+    const result = getDebtPayoffSummary(profile, { selectedDate: baseDate });
 
-    expect(result.totalDebt).toBe(6000);
-    expect(result.totalDebtLikeAmount).toBe(6000);
-    expect(result.debtItemsCount).toBe(3);
-    expect(result.isDebtFree).toBe(false);
-    expect(result.isLowData).toBe(false);
-    expect(result.monthlyAvailableSurplus).toBe(1000);
-    expect(result.baselineMonthlyPayment).toBe(1000);
-    expect(result.acceleratedMonthlyPayment).toBe(1000);
-    expect(result.baselineMonths).toBe(6);
-    expect(result.acceleratedMonths).toBe(6);
-    expect(result.monthsSaved).toBe(0);
-
-    // Snowball queue order: 150 (Abonament) -> 2000 (Czynsz) -> 3850 (Karta mBank)
-    expect(result.snowballQueue.length).toBe(3);
-    expect(result.snowballQueue[0].name).toBe("Abonament");
-    expect(result.snowballQueue[0].amount).toBe(150);
-    expect(result.snowballQueue[1].name).toBe("Czynsz");
-    expect(result.snowballQueue[1].amount).toBe(2000);
-    expect(result.snowballQueue[2].name).toBe("Karta mBank (Limit kredytowy)");
-    expect(result.snowballQueue[2].amount).toBe(3850);
+    expect(result.totalDebt).toBe(0);
+    expect(result.isDebtFree).toBe(true);
+    expect(result.snowballQueue).toEqual([]);
   });
 
-  it("calculates accelerated months and months saved correctly with extra monthly payment", () => {
+  it("uses loan balances and installments from the debts module, smallest balance first", () => {
     const profile = createMockProfile({
       transactions: [
         { id: "t1", name: "Pensja", amount: 6000, type: "income", category: "Wynagrodzenie", account: "Główne", isoDate: "2026-08-01", currency: "PLN" },
         { id: "t2", name: "Wydatki", amount: 5000, type: "expense", category: "Żywność", account: "Główne", isoDate: "2026-08-05", currency: "PLN" }
-      ], // Surplus = 1000 PLN/mc
-      payments: [
-        { id: "pay1", name: "Dług 1", amount: 3000, dueDate: "2026-08-30", status: "Do opłacenia", currency: "PLN" },
-        { id: "pay2", name: "Dług 2", amount: 3000, dueDate: "2026-08-20", status: "Do opłacenia", currency: "PLN" }
-      ]
+      ],
+      debts: [
+        debt("d1", "Pożyczka", 4000, 500),
+        debt("d2", "Raty AGD", 2000, 500),
+        debt("d3", "Spłacony", 0, 100),
+        debt("d4", "Zamknięty", 900, 100, { status: "closed" }),
+      ],
     });
 
-    // Total Debt: 6000 PLN
-    // Baseline: 6000 / 1000 = 6 months
-    // Extra payment: +1000 PLN/mc -> Total monthly: 2000 PLN/mc -> Accelerated: 6000 / 2000 = 3 months
-    // Months saved: 6 - 3 = 3 months
+    // Bez nadpłat każdy kredyt idzie swoją ratą: 2000/500 = 4 mies., 4000/500 = 8 mies. -> 8 miesięcy.
+    // Kula śnieżna z +1000 zł: 2000 zł miesięcznie na 6000 zł -> 3 miesiące.
     const result = getDebtPayoffSummary(profile, { selectedDate: baseDate, extraPayment: 1000 });
 
     expect(result.totalDebt).toBe(6000);
-    expect(result.extraPayment).toBe(1000);
+    expect(result.debtItemsCount).toBe(2);
+    expect(result.isDebtFree).toBe(false);
+    expect(result.monthlyAvailableSurplus).toBe(1000);
     expect(result.baselineMonthlyPayment).toBe(1000);
     expect(result.acceleratedMonthlyPayment).toBe(2000);
-    expect(result.baselineMonths).toBe(6);
+    expect(result.baselineMonths).toBe(8);
     expect(result.acceleratedMonths).toBe(3);
-    expect(result.monthsSaved).toBe(3);
+    expect(result.monthsSaved).toBe(5);
+    expect(result.snowballQueue.map((q) => q.name)).toEqual(["Raty AGD", "Pożyczka"]);
   });
 
-  it("uses default minimum baseline payment (300 PLN) when monthly surplus is 0 or negative", () => {
+  it("includes interest: a loan with interest takes longer than balance / installment", () => {
     const profile = createMockProfile({
-      transactions: [
-        { id: "t1", name: "Pensja", amount: 3000, type: "income", category: "Wynagrodzenie", account: "Główne", isoDate: "2026-08-01", currency: "PLN" },
-        { id: "t2", name: "Wydatki", amount: 4000, type: "expense", category: "Żywność", account: "Główne", isoDate: "2026-08-05", currency: "PLN" }
-      ], // Deficit (surplus = 0)
-      payments: [
-        { id: "pay1", name: "Rachunek", amount: 900, dueDate: "2026-08-30", status: "Do opłacenia", currency: "PLN" }
-      ]
+      debts: [debt("d1", "Kredyt", 12000, 1000, { interestRate: 12 })],
     });
 
     const result = getDebtPayoffSummary(profile, { selectedDate: baseDate, extraPayment: 0 });
 
-    expect(result.monthlyAvailableSurplus).toBe(0);
-    expect(result.baselineMonthlyPayment).toBe(300);
-    // 900 / 300 = 3 months
-    expect(result.baselineMonths).toBe(3);
-    expect(result.acceleratedMonths).toBe(3);
+    expect(result.baselineMonths).toBeGreaterThan(12);
+  });
+
+  it("converts foreign-currency loans to the profile currency", () => {
+    const profile = createMockProfile({
+      debts: [debt("d1", "Kredyt EUR", 1000, 100, { currency: "EUR" })],
+    });
+
+    const result = getDebtPayoffSummary(profile, { selectedDate: baseDate });
+
+    expect(result.totalDebt).toBe(4250); // kurs zapasowy 4,25
   });
 
   it("handles negative extraPayment by clamping to 0 without breaking calculations", () => {
-    const profile = createMockProfile({
-      payments: [
-        { id: "pay1", name: "Rachunek", amount: 600, dueDate: "2026-08-30", status: "Do opłacenia", currency: "PLN" }
-      ]
-    });
+    const profile = createMockProfile({ debts: [debt("d1", "Pożyczka", 600, 300)] });
 
     const result = getDebtPayoffSummary(profile, { selectedDate: baseDate, extraPayment: -500 });
 
@@ -160,11 +139,7 @@ describe("debtPayoff service", () => {
   });
 
   it("backward-compatible calculateDebtPayoffSimulator wrapper returns exact same result", () => {
-    const profile = createMockProfile({
-      payments: [
-        { id: "pay1", name: "Zobowiązanie A", amount: 1200, dueDate: "2026-08-30", status: "Do opłacenia", currency: "PLN" }
-      ]
-    });
+    const profile = createMockProfile({ debts: [debt("d1", "Zobowiązanie A", 1200, 200)] });
 
     const summary1 = getDebtPayoffSummary(profile, { selectedDate: baseDate, extraPayment: 100 });
     const summary2 = calculateDebtPayoffSimulator(profile, baseDate, 100);

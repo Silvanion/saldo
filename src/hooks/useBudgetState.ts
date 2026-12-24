@@ -53,6 +53,11 @@ export function useBudgetState() {
   // Numer ostatnio rozpoczętego zapisu: starszy zapis, który skończy szyfrowanie później niż nowszy,
   // nie może nadpisać nowszego stanu (ani w UI, ani na dysku).
   const saveSeqRef = useRef(0);
+  // Najnowszy stan, o którego zapis poproszono. React pokazuje go dopiero po szyfrowaniu (await), więc
+  // akcja wywołana w tym oknie (np. drugie szybkie kliknięcie) musi liczyć zmianę od niego, a nie od
+  // `state` z domknięcia — inaczej nadpisze poprzednią zmianę.
+  const latestStateRef = useRef<AppState>(state);
+  const getLatestState = useCallback(() => latestStateRef.current, []);
 
   // Load from IndexedDB on mount with race-condition protection
   useEffect(() => {
@@ -74,6 +79,7 @@ export function useBudgetState() {
 
         // Apply loaded ONLY if loaded.updatedAt is strictly newer than current in-memory timestamp
         if (loadedTime > currentTime) {
+          latestStateRef.current = loaded;
           setState(loaded);
           localUpdatedAtRef.current = loadedTime;
         }
@@ -107,6 +113,7 @@ export function useBudgetState() {
       const cachedTime = new Date(cached?.updatedAt || 0).getTime();
       const localTime = new Date(localUpdatedAtRef.current || 0).getTime();
       if (cached && cachedTime > localTime) {
+        latestStateRef.current = cached;
         setState(cached);
         localUpdatedAtRef.current = cached.updatedAt || localUpdatedAtRef.current;
       }
@@ -121,6 +128,7 @@ export function useBudgetState() {
   // Zapis stanu: localStorage (synchronicznie) i IndexedDB.
   const saveState = useCallback(async (newState: AppState) => {
     const seq = ++saveSeqRef.current;
+    latestStateRef.current = newState;
     const timestamp = new Date().toISOString();
     const userEmail = "lokalny";
 
@@ -207,6 +215,7 @@ export function useBudgetState() {
   return {
     state,
     saveState,
+    getLatestState,
     isSyncing,
     apiError,
     setApiError,

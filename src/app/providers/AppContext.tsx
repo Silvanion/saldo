@@ -73,6 +73,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const actionsData = useAppActions({
     state: budgetData.state,
     saveState: budgetData.saveState,
+    getLatestState: budgetData.getLatestState,
     activeProfile,
     makeUndoBackup: budgetData.makeUndoBackup,
     unlockProfile: securityData.unlockProfile,

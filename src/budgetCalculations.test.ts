@@ -399,7 +399,7 @@ describe("KROK 8C — Alerty budżetowe (80% i 100%)", () => {
     expect(food?.status).toBe("warning");
   });
 
-  it("dokładnie 100% — status przekroczony", () => {
+  it("dokładnie 100% — limit wykorzystany (warning), nie przekroczony", () => {
     const profile = {
       ...baseProfile,
       transactions: [
@@ -410,8 +410,32 @@ describe("KROK 8C — Alerty budżetowe (80% i 100%)", () => {
     };
     const res = calculateBudgetWarnings(profile, "2026-07-15");
     const food = res.find(w => w.category === "Żywność");
-    expect(food?.status).toBe("exceeded");
+    expect(food?.status).toBe("warning");
     expect(food?.percent).toBe(100);
+  });
+
+  it("suma groszowa równa limitowi (błąd zmiennoprzecinkowy) — nie przekroczony", () => {
+    const profile = {
+      ...baseProfile,
+      budgets: { "Żywność": 0.3 },
+      transactions: [
+        { id: "1", name: "t1", type: "expense" as const, category: "Żywność", account: "X", amount: 0.1, isoDate: "2026-07-05", currency: "PLN" as const },
+        { id: "2", name: "t2", type: "expense" as const, category: "Żywność", account: "X", amount: 0.2, isoDate: "2026-07-06", currency: "PLN" as const }
+      ]
+    };
+    const food = calculateBudgetWarnings(profile, "2026-07-15").find(w => w.category === "Żywność");
+    expect(food?.status).toBe("warning");
+  });
+
+  it("1 grosz ponad limit — przekroczony", () => {
+    const profile = {
+      ...baseProfile,
+      transactions: [
+        { id: "1", name: "t1", type: "expense" as const, category: "Żywność", account: "X", amount: 1000.01, isoDate: "2026-07-05", currency: "PLN" as const }
+      ]
+    };
+    const food = calculateBudgetWarnings(profile, "2026-07-15").find(w => w.category === "Żywność");
+    expect(food?.status).toBe("exceeded");
   });
 
   it("ponad 100% — status przekroczony", () => {
@@ -426,7 +450,7 @@ describe("KROK 8C — Alerty budżetowe (80% i 100%)", () => {
     const res = calculateBudgetWarnings(profile, "2026-07-15");
     const food = res.find(w => w.category === "Żywność");
     expect(food?.status).toBe("exceeded");
-    expect(food?.percent).toBe(100);
+    expect(food?.percent).toBe(150);
     expect(food?.ratio).toBe(1.5);
   });
 
@@ -887,49 +911,36 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
       expect(calculateRunway(profile, 3).liquidAssets).toBe(6100);
     });
 
-    it("calculateDebtPayoffSimulator — computes snowball queue and acceleration savings", () => {
+    it("calculateDebtPayoffSimulator — plans payoff from active loans, not bills or unused limits", () => {
       const selectedDate = new Date("2026-08-15T12:00:00");
       const profileWithDebts: Profile = {
         id: "p1",
         name: "Test",
         kind: "personal",
-        transactions: [
-          { id: "t1", name: "Pensja", amount: 5000, type: "income", category: "Wynagrodzenie", account: "Główne", isoDate: "2026-08-01", currency: "PLN" },
-          { id: "t2", name: "Koszty", amount: 4000, type: "expense", category: "Żywność", account: "Główne", isoDate: "2026-08-05", currency: "PLN" }
-        ], // Surplus = 1000 PLN/mc
+        transactions: [],
         goals: [],
         payments: [
-          { id: "pay1", name: "Czynsz zaległy", amount: 2000, dueDate: "2026-08-30", status: "Do opłacenia", currency: "PLN" },
-          { id: "pay2", name: "Internet", amount: 150, dueDate: "2026-08-20", status: "Do opłacenia", currency: "PLN" },
-          { id: "pay3", name: "Opłacony rachunek", amount: 500, dueDate: "2026-08-10", status: "Opłacono", currency: "PLN" }
+          { id: "pay1", name: "Czynsz zaległy", amount: 2000, dueDate: "2026-08-30", status: "Do opłacenia", currency: "PLN" }
         ],
         accounts: [
           { id: "acc1", name: "Karta Kredytowa", bankName: "mBank", hasCreditLimit: true, creditLimit: 3850 }
+        ],
+        debts: [
+          { id: "d1", name: "Pożyczka", institution: "Bank", type: "cash_loan", currency: "PLN", balance: 6000, monthlyPayment: 1000, interestRate: 0, status: "active", createdAt: "2026-01-01T00:00:00.000Z" }
         ],
         budgets: {},
         investments: [],
         currency: "PLN"
       };
 
-      // Total Debt: 2000 (Czynsz) + 150 (Internet) + 3850 (Karta) = 6000 PLN
-      // Surplus = 1000 PLN/mc -> Baseline: 6000 / 1000 = 6 months
-      // With extraPayment = +1000 PLN/mc -> Total payment = 2000 PLN/mc -> Accelerated: 6000 / 2000 = 3 months
-      // Months saved = 6 - 3 = 3 months
       const result = calculateDebtPayoffSimulator(profileWithDebts, selectedDate, 1000);
 
       expect(result.totalDebt).toBe(6000);
-      expect(result.debtItemsCount).toBe(3);
-      expect(result.isDebtFree).toBe(false);
-      expect(result.monthlyAvailableSurplus).toBe(1000);
+      expect(result.debtItemsCount).toBe(1);
       expect(result.baselineMonths).toBe(6);
       expect(result.acceleratedMonths).toBe(3);
       expect(result.monthsSaved).toBe(3);
-
-      // Snowball queue check (sorted by amount ascending: Internet 150 -> Czynsz 2000 -> Karta 3850)
-      expect(result.snowballQueue[0].name).toBe("Internet");
-      expect(result.snowballQueue[0].amount).toBe(150);
-      expect(result.snowballQueue[1].name).toBe("Czynsz zaległy");
-      expect(result.snowballQueue[2].name).toBe("Karta Kredytowa (Limit kredytowy)");
+      expect(result.snowballQueue[0].name).toBe("Pożyczka");
     });
   });
 

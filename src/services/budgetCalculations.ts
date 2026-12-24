@@ -20,6 +20,22 @@ export interface BudgetWarning {
   status: "normal" | "warning" | "exceeded";
 }
 
+export type BudgetUsageStatus = "normal" | "warning" | "exceeded";
+
+/**
+ * Stan wykorzystania limitu kategorii. Limit jest przekroczony dopiero, gdy wydatki są WIĘKSZE od limitu
+ * (porównanie w groszach, żeby suma typu 276.93000000000006 nie dawała fałszywego przekroczenia).
+ * Wydanie dokładnie 100% limitu to „warning” (limit wykorzystany), nie przekroczenie.
+ */
+export function classifyBudgetUsage(spent: number, limit: number): BudgetUsageStatus {
+  if (!(limit > 0)) return "normal";
+  const spentCents = Math.round(roundCurrency(spent) * 100);
+  const limitCents = Math.round(roundCurrency(limit) * 100);
+  if (spentCents > limitCents) return "exceeded";
+  if (spentCents >= limitCents * 0.8) return "warning";
+  return "normal";
+}
+
 export function calculateBudgetWarnings(
   profile: Profile | null,
   todayIsoStr?: string
@@ -51,14 +67,9 @@ export function calculateBudgetWarnings(
 
     const spent = categorySpentMap[category] || 0;
     const ratio = spent / limit;
-    const percent = Math.min(100, Math.round(ratio * 100));
-
-    let status: "normal" | "warning" | "exceeded" = "normal";
-    if (ratio >= 1) {
-      status = "exceeded";
-    } else if (ratio >= 0.8) {
-      status = "warning";
-    }
+    // Rzeczywisty procent (np. 150%), żeby przekroczenie było widać w liczbie; pasek ogranicza szerokość sam.
+    const percent = Math.round(ratio * 100);
+    const status = classifyBudgetUsage(spent, limit);
 
     warnings.push({
       category,
