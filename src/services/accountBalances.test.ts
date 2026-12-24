@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { BankAccount, DebtItem, Profile, RecurringRule, Transaction } from "../types";
 import { calculateAccountBalance, calculateTotalBalance, openingBalanceFor } from "./accountBalances";
-import { calculateSafeToSpend, calculateMonthlyTotals, calculateRunway, findNextIncomeDate } from "./budgetCalculations";
+import { calculateSafeToSpend, calculateMonthlyTotals, calculateRunway, calculateEndOfMonthForecast, findNextIncomeDate } from "./budgetCalculations";
 import { calculateAssetBreakdown, generateNetWorthTimeline } from "./netWorthCalculations";
 import { calculateCashflowForecast } from "./cashflowForecast";
 import { generateCsvContent } from "../utils/csv";
@@ -130,6 +130,41 @@ describe("kwota do wydania do wypłaty", () => {
     expect(sum({ ...withDebt, payments: [{ id: "a", name: "Rata", amount: 2650, dueDate: "2027-01-05", status: "Do opłacenia", currency: "PLN" }] })).toBe(2350);
     expect(sum(withDebt, [rule({ amount: 2650, nextDueDate: "2027-01-04" })])).toBe(2350);
     expect(sum({ ...withDebt, transactions: [tx({ amount: 2650, debtId: "d", isoDate: "2026-12-28" })] })).toBe(2350);
+  });
+
+  it("rata wpisana jako rachunek o innej kwocie liczy się raz, ale tylko gdy rachunek dotyczy kredytu", () => {
+    const run = (name: string, amount: number, debts = [debt()]) =>
+      calculateSafeToSpend(
+        { ...base, debts, payments: [{ id: "a", name, amount, dueDate: "2027-01-03", status: "Do opłacenia", currency: "PLN" }] },
+        [salary],
+        today
+      );
+    expect(run("Rata kredytu + ubezpieczenie", 2790)).toMatchObject({ debtInstallmentsSum: 0, unpaidPaymentsSum: 2790 });
+    expect(run("Remont łazienki", 2790).debtInstallmentsSum).toBe(2650);
+    expect(run("Ubezpieczenie hipoteki", 100).debtInstallmentsSum).toBe(2650);
+    // Jeden rachunek pokrywa jedną ratę, a dokładna kwota ma pierwszeństwo.
+    const second = debt({ id: "d2", name: "Auto", monthlyPayment: 2600 });
+    expect(run("Rata za auto", 2600, [debt(), second]).debtInstallmentsSum).toBe(2650);
+  });
+
+  it("rata zapłacona zwykłym wydatkiem, bez powiązania z długiem, nie jest rezerwowana", () => {
+    const p = { ...base, debts: [debt({ nextPaymentDate: "2026-12-26" })], transactions: [tx({ name: "Rata kredytu", amount: 2650, isoDate: "2026-12-23" })] };
+    expect(calculateSafeToSpend(p, [salary], today).debtInstallmentsSum).toBe(0);
+  });
+
+  it("prognoza końca miesiąca odejmuje ratę z tego miesiąca", () => {
+    const p = { ...base, debts: [debt({ nextPaymentDate: "2026-12-28" })] };
+    expect(calculateEndOfMonthForecast(p, [], today)).toMatchObject({ debtInstallmentsSum: 2650, forecastedBalance: 2350 });
+  });
+
+  it("prognoza 90 dni ma każdą ratę raz, a limit budżetu na kredyt nie zdejmuje jej drugi raz", () => {
+    const p = { ...base, debts: [debt()], budgets: { "Kredyt hipoteczny": 2650, "Żywność": 900 } };
+    const res = calculateCashflowForecast(p, [], { todayIsoStr: today });
+    expect(res.upcomingEvents.filter((e) => e.source === "debt").map((e) => e.date)).toEqual(["2027-01-05", "2027-02-05", "2027-03-05"]);
+    expect(res.dailyBurnRate).toBe(30);
+    expect(res.summary30.projectedBalance).toBe(5000 - 2650 - 30 * 30);
+    const small = calculateCashflowForecast({ ...base, debts: [debt({ balance: 3000 })] }, [], { todayIsoStr: today });
+    expect(small.summary90.totalBills).toBe(3000);
   });
 
   it("przesuwa nieaktualną datę raty o pełne miesiące i pomija zamknięte długi", () => {

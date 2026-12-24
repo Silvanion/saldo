@@ -2,6 +2,7 @@ import { Profile, RecurringRule, Transaction, Payment, SupportedCurrency } from 
 import { getLocalDateIso, addMonthsClamped, roundCurrency, getMonthName } from "../utils";
 import { convertAmountToCurrency } from "./currencyService";
 import { calculateExcludedBalance, calculateTotalBalance } from "./accountBalances";
+import { addDaysIso, advanceDueDate, listDebtInstallments } from "./debtInstallments";
 
 export interface SafeToSpendBreakdown {
   /** Saldo wszystkich kont. */
@@ -100,6 +101,8 @@ export interface ForecastBreakdown {
   unpaidPaymentsSum: number;
   futureRecurringIncomesSum: number;
   futureRecurringExpensesSum: number;
+  /** Raty kredytów, których nie ma jeszcze wśród płatności ani reguł cyklicznych. */
+  debtInstallmentsSum: number;
   forecastedBalance: number;
   isNegative: boolean;
   forecastDate: string;
@@ -120,20 +123,6 @@ function buildExistingRecurringInstances(profile: Profile): Set<string> {
     }
   }
   return existingRecurringInstances;
-}
-
-function addDaysIso(isoDate: string, days: number): string {
-  const date = new Date(isoDate + "T00:00:00");
-  date.setDate(date.getDate() + days);
-  return getLocalDateIso(date);
-}
-
-function advanceDueDate(isoDate: string, frequency: RecurringRule["frequency"]): string {
-  if (frequency === "weekly") return addDaysIso(isoDate, 7);
-  if (frequency === "biweekly") return addDaysIso(isoDate, 14);
-  if (frequency === "quarterly") return addMonthsClamped(isoDate, 3);
-  if (frequency === "yearly") return addMonthsClamped(isoDate, 12);
-  return addMonthsClamped(isoDate, 1);
 }
 
 function calculateFutureRecurring(
@@ -203,6 +192,7 @@ export function calculateEndOfMonthForecast(
       unpaidPaymentsSum: 0,
       futureRecurringIncomesSum: 0,
       futureRecurringExpensesSum: 0,
+      debtInstallmentsSum: 0,
       forecastedBalance: 0,
       isNegative: false,
       forecastDate: endOfMonthStr
@@ -237,7 +227,10 @@ export function calculateEndOfMonthForecast(
   const futureRecurringIncomesSum = futureRecurring.incomesSum;
   const futureRecurringExpensesSum = futureRecurring.expensesSum;
 
-  const rawForecast = currentBalance - unpaidPaymentsSum - futureRecurringExpensesSum + futureRecurringIncomesSum;
+  const debtInstallmentsSum = sumDebtInstallments(profile, recurringRules, todayStr, endOfMonthStr);
+
+  const rawForecast =
+    currentBalance - unpaidPaymentsSum - futureRecurringExpensesSum - debtInstallmentsSum + futureRecurringIncomesSum;
   const forecastedBalance = Number.isFinite(rawForecast) ? rawForecast : 0;
 
   return {
@@ -245,6 +238,7 @@ export function calculateEndOfMonthForecast(
     unpaidPaymentsSum: roundCurrency(Number.isFinite(unpaidPaymentsSum) ? unpaidPaymentsSum : 0),
     futureRecurringIncomesSum: roundCurrency(Number.isFinite(futureRecurringIncomesSum) ? futureRecurringIncomesSum : 0),
     futureRecurringExpensesSum: roundCurrency(Number.isFinite(futureRecurringExpensesSum) ? futureRecurringExpensesSum : 0),
+    debtInstallmentsSum: roundCurrency(Number.isFinite(debtInstallmentsSum) ? debtInstallmentsSum : 0),
     forecastedBalance: roundCurrency(forecastedBalance),
     isNegative: forecastedBalance < 0,
     forecastDate: endOfMonthStr
@@ -278,71 +272,13 @@ export function findNextIncomeDate(
   return nearest;
 }
 
-/**
- * Suma rat aktywnych kredytów od dziś do `horizonDate`. Pomija ratę już zapłaconą (powiązany wydatek
- * do 10 dni przed terminem lub później) oraz ratę wpisaną jako płatność albo reguła cykliczna
- * (ta sama kwota, termin różny o najwyżej 5 dni), żeby nie policzyć jej dwa razy.
- */
 function sumDebtInstallments(
   profile: Profile,
   recurringRules: RecurringRule[],
   todayStr: string,
-  horizonDate: string
+  untilStr: string
 ): number {
-  const debts = (Array.isArray(profile.debts) ? profile.debts : []).filter(
-    (d) => d && d.status !== "closed" && d.nextPaymentDate && Number(d.monthlyPayment) > 0 && Number(d.balance) > 0
-  );
-  if (debts.length === 0) return 0;
-
-  const planned: { amount: number; date: string }[] = (profile.payments || []).map((p) => ({
-    amount: convertAmountToCurrency(Number(p.amount) || 0, p.currency, profile.currency),
-    date: p.dueDate
-  }));
-  const plannedUntil = addDaysIso(horizonDate, 5);
-  for (const rule of Array.isArray(recurringRules) ? recurringRules : []) {
-    if (!rule || rule.isActive === false || rule.type !== "expense") continue;
-    const amount = convertAmountToCurrency(Number(rule.amount) || 0, rule.currency, profile.currency);
-    let date = rule.nextDueDate;
-    for (let i = 0; date && date <= plannedUntil && i < 1000; i++) {
-      planned.push({ amount, date });
-      date = advanceDueDate(date, rule.frequency);
-    }
-  }
-  // Reguła cykliczna, która już dopisała transakcję, ma termin przesunięty dalej.
-  for (const tx of profile.transactions || []) {
-    if (tx.type !== "expense" || !tx.recurringRuleId) continue;
-    planned.push({
-      amount: convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency),
-      date: tx.isoDate
-    });
-  }
-
-  let sum = 0;
-  for (const debt of debts) {
-    const amount = convertAmountToCurrency(
-      Math.min(Number(debt.monthlyPayment), Number(debt.balance)),
-      debt.currency,
-      profile.currency
-    );
-    const firstDate = debt.nextPaymentDate as string;
-    for (let i = 0; i < 600; i++) {
-      const date = addMonthsClamped(firstDate, i);
-      if (date > horizonDate) break;
-      if (date < todayStr) continue;
-      const isPaid = (profile.transactions || []).some(
-        (tx) => tx.type === "expense" && tx.debtId === debt.id && tx.isoDate >= addDaysIso(date, -10) && tx.isoDate <= date
-      );
-      const isPlanned = planned.some(
-        (p) =>
-          p.date &&
-          Math.abs(p.amount - amount) < 0.01 &&
-          p.date >= addDaysIso(date, -5) &&
-          p.date <= addDaysIso(date, 5)
-      );
-      if (!isPaid && !isPlanned) sum += amount;
-    }
-  }
-  return sum;
+  return listDebtInstallments(profile, recurringRules, todayStr, untilStr).reduce((sum, i) => sum + i.amount, 0);
 }
 
 /**
