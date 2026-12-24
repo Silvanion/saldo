@@ -19,8 +19,12 @@ export const iconByCategory: Record<string, string> = {
   'Wynagrodzenie': '💰',
   'Premia': '🎁',
   'Działalność': '💼',
-  'Zwrot': '↩️'
+  'Zwrot': '↩️',
+  'Przelew własny': '🔁'
 };
+
+/** Kategoria przelewów własnych; ustawiana automatycznie, nie ma jej na listach wyboru. */
+export const TRANSFER_CATEGORY = 'Przelew własny';
 
 export function autoCategorizeTransaction(
   txName: string,

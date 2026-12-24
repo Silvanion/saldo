@@ -40,7 +40,7 @@ import {
   calculatePeriodComparison,
   classifyBudgetUsage
 } from "../services/budgetCalculations";
-import { formatMoney } from "../utils/format";
+import { formatMoney, transactionSign } from "../utils/format";
 import { convertAmountToCurrency } from "../services/currencyService";
 import { CashflowForecastSection } from "./analysis/CashflowForecastSection";
 import { FinancialHealthSection } from "./analysis/FinancialHealthSection";
@@ -1361,8 +1361,8 @@ export function AnalysisView({ profile, selectedDate, recurringRules = [], showT
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className={`font-black tabular-nums ${tx.type === "income" ? "text-brand" : "text-danger"}`}>
-                        {tx.type === "income" ? "+" : "-"}{formatMoney(tx.amount, tx.currency || profile.currency || "PLN")}
+                      <span className={`font-black tabular-nums ${tx.type === "income" ? "text-brand" : tx.type === "transfer" ? "text-text-muted" : "text-danger"}`}>
+                        {transactionSign(tx.type)}{formatMoney(tx.amount, tx.currency || profile.currency || "PLN")}
                       </span>
                     </div>
                   </div>

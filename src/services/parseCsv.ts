@@ -738,6 +738,8 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
   const debitCol = params.mapDebit || autoCols.mapDebit;
   const creditCol = params.mapCredit || autoCols.mapCredit;
   const dirIdx = dirCol ? headers.indexOf(dirCol) : -1;
+  const toAccountIdx = headers.indexOf("Konto docelowe");
+  const accountIdx = headers.indexOf("Konto");
   const debitIdx = debitCol ? headers.indexOf(debitCol) : -1;
   const creditIdx = creditCol ? headers.indexOf(creditCol) : -1;
 
@@ -912,7 +914,7 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
       rawName = zenName(row[zenLayout.description] || "", row[zenLayout.type] || "") || rawName;
     }
 
-    let type: "income" | "expense";
+    let type: Transaction["type"];
     let directionSource: ImportDirectionInfo["source"];
     let directionConfident: boolean;
 
@@ -969,6 +971,11 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
       }
     }
 
+    // Przelew własny z eksportu Saldo: oba konta są w pliku.
+    const toAccount = toAccountIdx !== -1 && row[toAccountIdx] ? row[toAccountIdx].trim() : "";
+    const isOwnTransfer = Boolean(toAccount) && dirIdx !== -1 && row[dirIdx] === "transfer";
+    if (isOwnTransfer) type = "transfer";
+
     const transactionId = generateEntityId('csv');
     const hint = aliorLayout
       ? aliorImportHint(row, aliorLayout)
@@ -984,7 +991,8 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
       isoDate: isoDateStr,
       category,
       categoryIcon,
-      account: defaultAcc,
+      account: isOwnTransfer && accountIdx !== -1 && row[accountIdx] ? row[accountIdx].trim() : defaultAcc,
+      ...(isOwnTransfer ? { toAccount } : {}),
       tags: [],
       currency: rowCurrency,
       balanceAfter,

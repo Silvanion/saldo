@@ -96,6 +96,7 @@ export function calculatePartnerSettlement(profile: Profile): SettlementResult {
 
   // 1. Transakcje (wydatek i przychód) -> historyNet
   for (const tx of profile.transactions || []) {
+    if (tx.type === "transfer") continue;
     const split = calculateItemSplit(tx.amount, tx.type, tx.paidBy, tx.splitMode);
     historyNet += split.delta;
     myPaidHistoryExpenses += split.myPaid;

@@ -1,6 +1,7 @@
 import { Profile, RecurringRule, Payment } from "../types";
 import { getLocalDateIso, addMonthsClamped, roundCurrency } from "../utils";
 import { convertAmountToCurrency } from "./currencyService";
+import { calculateTotalBalance } from "./accountBalances";
 
 export interface CashflowEvent {
   id: string;
@@ -129,14 +130,7 @@ export function calculateCashflowForecast(
 
   // 1. Initial starting balance from all transactions
   const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
-  const currentBalance = roundCurrency(
-    transactions.reduce((sum, tx) => {
-      const amt = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
-      if (tx.type === "income") return sum + amt;
-      if (tx.type === "expense") return sum - amt;
-      return sum;
-    }, 0)
-  );
+  const currentBalance = roundCurrency(calculateTotalBalance(profile));
 
   // 2. Compute daily variable burn-rate from active monthly budgets
   const budgets = profile.budgets || {};

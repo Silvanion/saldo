@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { Profile, Transaction, Payment } from "../../types";
-import { autoCategorizeTransaction, getLocalDateIso } from "../../utils";
+import { autoCategorizeTransaction, getLocalDateIso, iconByCategory, TRANSFER_CATEGORY } from "../../utils";
 import { calculateDebtPaymentBreakdown, calculateDebtPaymentReversal } from "../../services/debtCalculations";
 import { generateEntityId } from "../../utils/id";
 import { computeTransactionFingerprint } from "../../services/duplicateDetector";
@@ -25,7 +25,8 @@ export function useTransactionActions({
       category: string;
       categoryIcon?: string;
       account: string;
-      type: "income" | "expense";
+      type: Transaction["type"];
+      toAccount?: string;
       isoDate: string;
       paidBy?: "me" | "partner" | "joint";
       splitMode?: "none" | "equal";
@@ -36,7 +37,9 @@ export function useTransactionActions({
       if (!activeProfile) return;
 
       const rules = activeProfile.transactionRules || [];
-      const categorized = autoCategorizeTransaction(data.name, rules, data.category);
+      const categorized = data.type === "transfer"
+        ? { category: TRANSFER_CATEGORY, categoryIcon: iconByCategory[TRANSFER_CATEGORY] }
+        : autoCategorizeTransaction(data.name, rules, data.category);
 
       const newTx: Transaction = {
         id: generateEntityId('transaction'),

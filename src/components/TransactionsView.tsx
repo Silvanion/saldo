@@ -12,7 +12,7 @@ import { convertLegacyRulesToSmartRules } from "../services/smartRules";
 import { TransactionsTagsAnalysis } from "./TransactionsTagsAnalysis";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
-import { formatMoney } from "../utils/format";
+import { formatMoney, transactionAccountLabel, transactionSign } from "../utils/format";
 import { DelayedTooltip } from "./dashboard/DelayedTooltip";
 import {
   Plus,
@@ -59,7 +59,7 @@ export const TransactionsView = memo(function TransactionsView({
   pendingImportFile,
   onConsumePendingImportFile
 }: TransactionsViewProps) {
-  const [filterType, setFilterType] = useState<"all" | "expense" | "income">("all");
+  const [filterType, setFilterType] = useState<"all" | "expense" | "income" | "transfer">("all");
   const [paidByFilter, setPaidByFilter] = useState<"all" | "me" | "partner" | "joint">("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
@@ -151,8 +151,7 @@ export const TransactionsView = memo(function TransactionsView({
     const sTerm = debouncedSearchTerm ? debouncedSearchTerm.toLowerCase() : "";
     return [...profile.transactions]
       .filter((tx) => {
-        if (filterType === "expense" && tx.type !== "expense") return false;
-        if (filterType === "income" && tx.type !== "income") return false;
+        if (filterType !== "all" && tx.type !== filterType) return false;
 
         if (profile.kind === "shared" && paidByFilter !== "all") {
           if (tx.paidBy !== paidByFilter) return false;
@@ -180,6 +179,7 @@ export const TransactionsView = memo(function TransactionsView({
             (tx.name && tx.name.toLowerCase().includes(sTerm)) ||
             (tx.category && tx.category.toLowerCase().includes(sTerm)) ||
             (tx.account && tx.account.toLowerCase().includes(sTerm)) ||
+            (tx.toAccount && tx.toAccount.toLowerCase().includes(sTerm)) ||
             (tx.tags && tx.tags.some((t) => t.toLowerCase().includes(sTerm)));
           if (!matches) return false;
         }
@@ -333,6 +333,15 @@ export const TransactionsView = memo(function TransactionsView({
                     }`}
                   >
                     Przychody
+                  </button>
+                  <button
+                    onClick={() => setFilterType("transfer")}
+                    id="btn-filter-transfer"
+                    className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer shrink-0 ${
+                      filterType === "transfer" ? "bg-surface text-text-main shadow-xs border border-border/70" : "text-text-muted hover:text-text-main hover:bg-surface-offset"
+                    }`}
+                  >
+                    Przelewy
                   </button>
                 </div>
                 
@@ -614,11 +623,11 @@ export const TransactionsView = memo(function TransactionsView({
                           {tx.category}
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-xs text-text-faint max-w-[120px] truncate" title={tx.account}>
-                        {tx.account}
+                      <td className="py-3 px-3 text-xs text-text-faint max-w-[120px] truncate" title={transactionAccountLabel(tx)}>
+                        {transactionAccountLabel(tx)}
                       </td>
-                      <td className={`py-3 px-3 text-sm font-black text-right whitespace-nowrap tabular-nums ${tx.type === "income" ? "text-brand" : "text-text-main"}`} title={formatMoney(tx.amount, tx.currency || profile?.currency || 'PLN')}>
-                        {tx.type === "income" ? "+" : "-"}{formatMoney(tx.amount, tx.currency || profile?.currency || 'PLN')}
+                      <td className={`py-3 px-3 text-sm font-black text-right whitespace-nowrap tabular-nums ${tx.type === "income" ? "text-brand" : tx.type === "transfer" ? "text-text-muted" : "text-text-main"}`} title={formatMoney(tx.amount, tx.currency || profile?.currency || 'PLN')}>
+                        {transactionSign(tx.type)}{formatMoney(tx.amount, tx.currency || profile?.currency || 'PLN')}
                       </td>
                       <td className="py-3 px-3 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5">
@@ -701,8 +710,8 @@ export const TransactionsView = memo(function TransactionsView({
                         <p className="text-xs text-text-faint truncate" title={formatDate(tx.isoDate)}>{formatDate(tx.isoDate)}</p>
                       </div>
                     </div>
-                    <span className={`text-sm font-black tabular-nums whitespace-nowrap shrink-0 ${tx.type === "income" ? "text-brand" : "text-text-main"}`} title={formatMoney(tx.amount, tx.currency || profile?.currency || 'PLN')}>
-                      {tx.type === "income" ? "+" : "-"}{formatMoney(tx.amount, tx.currency || profile?.currency || 'PLN')}
+                    <span className={`text-sm font-black tabular-nums whitespace-nowrap shrink-0 ${tx.type === "income" ? "text-brand" : tx.type === "transfer" ? "text-text-muted" : "text-text-main"}`} title={formatMoney(tx.amount, tx.currency || profile?.currency || 'PLN')}>
+                      {transactionSign(tx.type)}{formatMoney(tx.amount, tx.currency || profile?.currency || 'PLN')}
                     </span>
                   </div>
 
@@ -711,8 +720,8 @@ export const TransactionsView = memo(function TransactionsView({
                       <span className="bg-surface border border-border px-2 py-0.5 rounded-md text-[10px] text-text-muted font-medium truncate max-w-[110px]" title={tx.category}>
                         {tx.category}
                       </span>
-                      <span className="bg-surface border border-border px-2 py-0.5 rounded-md text-[10px] text-text-faint truncate max-w-[110px]" title={tx.account}>
-                        {tx.account}
+                      <span className="bg-surface border border-border px-2 py-0.5 rounded-md text-[10px] text-text-faint truncate max-w-[110px]" title={transactionAccountLabel(tx)}>
+                        {transactionAccountLabel(tx)}
                       </span>
                       {/* SPRINT 35: Linked debt indicator in mobile card */}
                       {tx.debtId && (
@@ -865,8 +874,8 @@ export const TransactionsView = memo(function TransactionsView({
               <div className="bg-surface-2 rounded-xl p-4 border border-border text-sm mb-5">
                 <div className="flex justify-between items-start mb-2">
                   <span className="font-bold text-text-main">{transactionToDelete.name}</span>
-                  <span className={`font-black ${transactionToDelete.type === "income" ? "text-brand" : "text-danger"}`}>
-                    {transactionToDelete.type === "income" ? "+" : "-"} {formatMoney(transactionToDelete.amount, transactionToDelete.currency || profile?.currency || 'PLN')}
+                  <span className={`font-black ${transactionToDelete.type === "income" ? "text-brand" : transactionToDelete.type === "transfer" ? "text-text-muted" : "text-danger"}`}>
+                    {transactionSign(transactionToDelete.type)} {formatMoney(transactionToDelete.amount, transactionToDelete.currency || profile?.currency || 'PLN')}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-text-faint">

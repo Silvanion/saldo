@@ -13,7 +13,7 @@ export interface ReimportItemPreview {
     isoDate: string;
     name: string;
     amount: number;
-    type: "income" | "expense";
+    type: "income" | "expense" | "transfer";
     pattern: string;
   };
   matchedSourceRecord?: {
@@ -21,7 +21,7 @@ export interface ReimportItemPreview {
     isoDate: string;
     name: string;
     amount: number;
-    type: "income" | "expense";
+    type: "income" | "expense" | "transfer";
     balanceAfter?: number;
   };
   status: ReimportMatchStatus;

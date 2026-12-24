@@ -7,7 +7,15 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+### Nowości
+- **Saldo każdego konta** (Ustawienia → Konta): wpisz stan z banku, a Saldo aktualizuje go transakcjami. Konto może mieć własną walutę i może być wyłączone z kwoty do wydania (np. oszczędności). Konta bez podanego stanu liczą się jak dotąd, z samych transakcji.
+- **Przelew własny** jako trzeci typ wpisu obok wydatku i przychodu: przenosi pieniądze między kontami, nie wchodzi do przychodów, wydatków ani budżetów. Osobny filtr na liście transakcji; eksport CSV ma kolumnę „Konto docelowe”, a w Excelu przelew to dwa wiersze (minus i plus).
+
+### Zmienione
+- **Bezpieczna kwota do wydania liczy do najbliższej wypłaty** (cykliczny przychód, najpierw z kategorii Wynagrodzenie, do 35 dni naprzód), a nie do końca miesiąca. Odejmuje też raty aktywnych kredytów, o ile nie są już wpisane jako płatność, reguła lub zapłacony wydatek. Bez cyklicznej wypłaty okres nadal kończy się z końcem miesiąca.
+
 ### Naprawione
+- Edycja istniejącej transakcji nie jest już blokowana ostrzeżeniem o duplikacie jej samej.
 - **Transakcje cykliczne** (Ustawienia → Automatyzacja) naprawdę dopisują się do historii. Wcześniej reguły tylko trafiały do prognoz, a termin nigdy się nie przesuwał. Bez nadrabiania wstecz: przy pierwszym uruchomieniu reguły (i po jej ponownym włączeniu) terminy z przeszłości są tylko przesuwane, transakcja pojawia się od najbliższego terminu.
 - **Budżet przy dokładnie 100% limitu** pokazuje „Limit wykorzystany w całości” zamiast „Przekroczono budżet o 0,00 zł”; pulpit, kondycja finansowa, Budżet i Analiza oceniają przekroczenie tą samą regułą.
 - **Kwoty w obcych walutach** w widoku Budżet, w Analizie i na wykresie pulpitu są przeliczane na walutę profilu (wcześniej 100 EUR liczyło się jako 100 zł).

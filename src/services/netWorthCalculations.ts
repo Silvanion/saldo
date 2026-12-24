@@ -1,6 +1,7 @@
 import { Profile } from "../types";
 import { calculateRunway } from "./budgetCalculations";
 import { convertAmountToCurrency } from "./currencyService";
+import { calculateTotalBalance } from "./accountBalances";
 import { roundCurrency } from "../utils";
 
 export interface AssetBreakdown {
@@ -57,13 +58,7 @@ export function calculateAssetBreakdown(profile: Profile | null): AssetBreakdown
     };
   }
 
-  const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
-  const currentBalance = transactions.reduce((sum, tx) => {
-    const amt = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
-    if (tx.type === "income") return sum + amt;
-    if (tx.type === "expense") return sum - amt;
-    return sum;
-  }, 0);
+  const currentBalance = calculateTotalBalance(profile);
 
   const goals = Array.isArray(profile.goals) ? profile.goals : [];
   const savedGoals = goals.reduce(
@@ -173,21 +168,12 @@ export function generateNetWorthTimeline(
     }));
   }
 
-  const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
   const investments = Array.isArray(profile.investments) ? profile.investments : [];
 
   // Only dated ledger movements can be reconstructed historically; current debt, bill and property snapshots cannot.
   for (const m of months) {
     // Suma transakcji do końca danego miesiąca
-    let liquidAtMonth = 0;
-    for (const tx of transactions) {
-      if (tx.isoDate && tx.isoDate <= m.endIso) {
-        const amt = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
-        if (tx.type === "income") liquidAtMonth += amt;
-        else if (tx.type === "expense") liquidAtMonth -= amt;
-      }
-    }
-    liquidAtMonth = roundCurrency(liquidAtMonth);
+    const liquidAtMonth = roundCurrency(calculateTotalBalance(profile, m.endIso));
 
     const datedInvestments = investments.reduce((sum, investment) => {
       if (!investment.isoDate || investment.isoDate > m.endIso) return sum;

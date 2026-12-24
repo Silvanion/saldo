@@ -4,7 +4,7 @@ import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { motion } from "motion/react";
 import { useApp } from "../app/providers/AppContext";
-import { expenseCategories, incomeCategories, iconByCategory, getLocalDateIso, parseAmountInput } from "../utils";
+import { expenseCategories, incomeCategories, iconByCategory, getLocalDateIso, parseAmountInput, TRANSFER_CATEGORY } from "../utils";
 import { checkDuplicate } from "../services/duplicateDetector";
 import { Sparkles, X } from "lucide-react";
 import { generateSmartRuleSuggestion, SmartRuleSuggestion } from "../services/smartRules";
@@ -20,7 +20,8 @@ export interface TransactionModalProps {
     category: string;
     categoryIcon?: string;
     account: string;
-    type: "income" | "expense";
+    type: import("../types").Transaction["type"];
+    toAccount?: string;
     isoDate: string;
     tags?: string[];
     debtId?: string;
@@ -44,7 +45,7 @@ export function TransactionModal({
   const modalRef = useRef<HTMLDivElement>(null);
   useScrollLock(isOpen);
   useFocusTrap(modalRef, isOpen, onClose);
-  const [type, setType] = useState<"income" | "expense">("expense");
+  const [type, setType] = useState<import("../types").Transaction["type"]>("expense");
   const [amount, setAmount] = useState("");
   const appContext = useApp?.();
   const state = appContext?.state;
@@ -55,6 +56,7 @@ export function TransactionModal({
   const [category, setCategory] = useState("");
   const [categoryIcon, setCategoryIcon] = useState("🛒");
   const [account, setAccount] = useState(defaultAccount);
+  const [toAccount, setToAccount] = useState("");
   const [date, setDate] = useState(getLocalDateIso());
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
@@ -84,7 +86,7 @@ export function TransactionModal({
       setPendingSuggestion(null);
       if (hasPrefill) {
         // Payload może być częściowy (wypełnienie wstępne), więc każde pole ma wartość zapasową.
-        setType(initialData.type === "income" ? "income" : "expense");
+        setType(initialData.type === "income" || initialData.type === "transfer" ? initialData.type : "expense");
         setAmount(
           typeof initialData.amount === "number" && Number.isFinite(initialData.amount) && initialData.amount > 0
             ? String(initialData.amount)
@@ -94,6 +96,7 @@ export function TransactionModal({
         if (initialData.category) setCategory(initialData.category);
         setCategoryIcon(initialData.categoryIcon || "✨");
         setAccount(initialData.account || defaultAccount);
+        setToAccount(initialData.toAccount || "");
         setDate(initialData.isoDate || getLocalDateIso());
         setTags(initialData.tags || []);
         setDebtId(initialData.debtId || "");
@@ -108,6 +111,7 @@ export function TransactionModal({
         setAmount("");
         setName("");
         setAccount(defaultAccount);
+        setToAccount("");
         setDate(getLocalDateIso());
         setTags([]);
         setDebtId("");
@@ -119,7 +123,8 @@ export function TransactionModal({
   }, [isOpen, initialData, activeProfile]);
 
   useEffect(() => {
-    if (hasPrefill && initialData.category) return; // Nie nadpisuj kategorii z payloadu
+    if (type === "transfer") return; // Kategorię przelewu własnego ustawia zapis
+    if (hasPrefill && initialData.category && initialData.category !== TRANSFER_CATEGORY) return; // Nie nadpisuj kategorii z payloadu
     const defaultCats = type === "income" ? incomeCategories : expenseCategories;
     const initialCat = defaultCats[0];
     setCategory(initialCat);
@@ -131,13 +136,36 @@ export function TransactionModal({
     const numAmt = parseAmountInput(amount);
     if (numAmt === null || numAmt <= 0 || !name || !date) return null;
     const res = checkDuplicate(
-      { name, amount: numAmt, category, categoryIcon, account, type, isoDate: date, tags, currency },
-      activeProfile?.transactions || []
+      { name, amount: numAmt, category, categoryIcon, account, toAccount, type, isoDate: date, tags, currency },
+      (activeProfile?.transactions || []).filter((t: any) => !isEditing || t.id !== initialData.id)
     );
     return res.isLikelyDuplicate ? res : null;
-  }, [name, amount, type, date, category, currency, activeProfile, isOpen]);
+  }, [name, amount, type, date, category, currency, account, toAccount, activeProfile, isOpen]);
 
   if (!isOpen) return null;
+
+  const accountOptions: { value: string; label: string }[] =
+    activeProfile?.accounts?.length > 0
+      ? activeProfile.accounts.map((acc: any) => ({
+          value: acc.name,
+          label: `${acc.name}${acc.bankName ? ` (${acc.bankName})` : ""}`
+        }))
+      : [
+          { value: "Konto główne", label: "Konto główne" },
+          { value: "Gotówka", label: "Gotówka" },
+          { value: "Konto oszczędnościowe", label: "Oszczędnościowe" }
+        ];
+  const withCurrent = (value: string) =>
+    value && !accountOptions.some((o) => o.value === value) ? [...accountOptions, { value, label: value }] : accountOptions;
+  const targetOptions = withCurrent(toAccount).filter((o) => o.value !== account);
+  const isTransferValid = Boolean(toAccount) && toAccount !== account;
+
+  const handleTypeChange = (next: typeof type) => {
+    // Gotowa nazwa, żeby przelew własny dało się zapisać samą kwotą i kontami.
+    if (next === "transfer" && !name.trim()) setName(TRANSFER_CATEGORY);
+    if (next !== "transfer" && name === TRANSFER_CATEGORY) setName("");
+    setType(next);
+  };
 
   const handleCategoryChange = (newCat: string) => {
     setCategory(newCat);
@@ -171,8 +199,30 @@ export function TransactionModal({
     if (isSubmitting) return;
     const numAmt = parseAmountInput(amount);
     if (numAmt === null || numAmt <= 0) return;
+    if (type === "transfer" && !isTransferValid) return;
     setIsSubmitting(true);
+    if (type === "transfer") {
+      onSave({
+        name,
+        amount: numAmt,
+        category: TRANSFER_CATEGORY,
+        categoryIcon: iconByCategory[TRANSFER_CATEGORY],
+        account,
+        toAccount,
+        type,
+        isoDate: date,
+        tags,
+        currency,
+        // Przy zmianie wydatku na przelew zdejmujemy dane, które go nie dotyczą.
+        debtId: undefined,
+        paidBy: undefined,
+        splitMode: undefined
+      });
+      onClose();
+      return;
+    }
     const payload: any = { name, amount: numAmt, category, categoryIcon, account, type, isoDate: date, tags, currency };
+    if (isEditing) payload.toAccount = undefined;
     if (debtId && type === "expense") {
       payload.debtId = debtId;
     }
@@ -359,23 +409,33 @@ export function TransactionModal({
           <div className="flex rounded-xl bg-surface-2 p-1 border border-border">
             <button
               type="button"
-              className={`w-1/2 rounded-md py-2 text-sm font-bold transition-all active:scale-[0.98] ${
+              className={`flex-1 rounded-md py-2 text-sm font-bold transition-all active:scale-[0.98] ${
                 type === "expense" ? "bg-danger-subtle text-danger border border-danger/20 shadow-sm" : "text-text-muted hover:text-text-main hover:bg-surface-offset"
               }`}
-              onClick={() => setType("expense")}
+              onClick={() => handleTypeChange("expense")}
               id="btn-type-expense"
             >
               Wydatek
             </button>
             <button
               type="button"
-              className={`w-1/2 rounded-md py-2 text-sm font-bold transition-all active:scale-[0.98] ${
+              className={`flex-1 rounded-md py-2 text-sm font-bold transition-all active:scale-[0.98] ${
                 type === "income" ? "bg-brand-subtle text-brand border border-brand/20 shadow-sm" : "text-text-muted hover:text-text-main hover:bg-surface-offset"
               }`}
-              onClick={() => setType("income")}
+              onClick={() => handleTypeChange("income")}
               id="btn-type-income"
             >
               Przychód
+            </button>
+            <button
+              type="button"
+              className={`flex-1 rounded-md py-2 text-sm font-bold transition-all active:scale-[0.98] ${
+                type === "transfer" ? "bg-surface text-text-main border border-border shadow-sm" : "text-text-muted hover:text-text-main hover:bg-surface-offset"
+              }`}
+              onClick={() => handleTypeChange("transfer")}
+              id="btn-type-transfer"
+            >
+              Przelew własny
             </button>
           </div>
 
@@ -435,79 +495,90 @@ export function TransactionModal({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
+            {type !== "transfer" && (
+              <div>
+                <label className="block text-xs font-medium text-text-muted mb-1" htmlFor="select-tx-category">Kategoria</label>
+                <select
+                  value={category}
+                  onChange={(e) => handleCategoryChange(e.target.value)}
+                  className="w-full rounded-xl border border-border p-2.5 bg-surface text-text-main placeholder:text-text-faint focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors"
+                  id="select-tx-category"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
-              <label className="block text-xs font-medium text-text-muted mb-1" htmlFor="select-tx-category">Kategoria</label>
-              <select
-                value={category}
-                onChange={(e) => handleCategoryChange(e.target.value)}
-                className="w-full rounded-xl border border-border p-2.5 bg-surface text-text-main placeholder:text-text-faint focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors"
-                id="select-tx-category"
-              >
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-text-muted mb-1" htmlFor="select-tx-account">Konto / Portfel</label>
-
+              <label className="block text-xs font-medium text-text-muted mb-1" htmlFor="select-tx-account">
+                {type === "transfer" ? "Z konta" : "Konto / Portfel"}
+              </label>
               <select
                 value={account}
                 onChange={(e) => setAccount(e.target.value)}
                 className="w-full rounded-xl border border-border p-2.5 bg-surface text-text-main placeholder:text-text-faint focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors"
                 id="select-tx-account"
               >
-                {(activeProfile?.accounts && activeProfile.accounts.length > 0) ? (
-                  <>
-                    {activeProfile.accounts.map((acc: any) => (
-                      <option key={acc.id} value={acc.name}>
-                        {acc.name}{acc.bankName ? ` (${acc.bankName})` : ''}
-                      </option>
-                    ))}
-                    {account && !activeProfile.accounts.some((a: any) => a.name === account) && (
-                      <option value={account}>{account}</option>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <option value="Konto główne">Konto główne</option>
-                    <option value="Gotówka">Gotówka</option>
-                    <option value="Konto oszczędnościowe">Oszczędnościowe</option>
-                    {account && !["Konto główne", "Gotówka", "Konto oszczędnościowe"].includes(account) && (
-                      <option value={account}>{account}</option>
-                    )}
-                  </>
-                )}
+                {withCurrent(account).map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
               </select>
-
             </div>
+            {type === "transfer" && (
+              <div>
+                <label className="block text-xs font-medium text-text-muted mb-1" htmlFor="select-tx-to-account">Na konto</label>
+                <select
+                  required
+                  value={toAccount === account ? "" : toAccount}
+                  onChange={(e) => setToAccount(e.target.value)}
+                  className="w-full rounded-xl border border-border p-2.5 bg-surface text-text-main placeholder:text-text-faint focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors"
+                  id="select-tx-to-account"
+                >
+                  <option value="" disabled>Wybierz konto</option>
+                  {targetOptions.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-text-muted mb-1">Ikona kategorii</label>
-            <div className="flex items-start gap-3 p-2.5 border border-border rounded-xl">
-              <span className="text-2xl w-10 h-10 flex items-center justify-center bg-surface text-text-main rounded-xl border border-border font-bold shrink-0">
-                {categoryIcon}
-              </span>
-              <div className="flex-1 flex flex-wrap gap-1.5 p-1 min-w-0 max-h-28 overflow-y-auto custom-scrollbar">
-                {availableIcons.map((ico) => (
-                  <button
-                    key={ico}
-                    type="button"
-                    onClick={() => setCategoryIcon(ico)}
-                    aria-label={`Wybierz ikonę kategorii ${ico}`}
-                    className={`text-lg p-1 w-8 h-8 flex items-center justify-center rounded-xl hover:bg-surface-2 transition shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                      categoryIcon === ico ? "bg-surface-2 border-2 border-text-main" : "border border-transparent"
-                    }`}
-                  >
-                    {ico}
-                  </button>
-                ))}
+          {type === "transfer" && (
+            <p className="text-xs text-text-muted" id="tx-transfer-hint">
+              {targetOptions.length === 0
+                ? "Przelew własny wymaga dwóch kont. Dodaj drugie w Ustawieniach, w sekcji kont."
+                : "Przelew między własnymi kontami nie jest wydatkiem ani przychodem i nie zmienia łącznego salda."}
+            </p>
+          )}
+
+          {type !== "transfer" && (
+            <div>
+              <label className="block text-xs font-medium text-text-muted mb-1">Ikona kategorii</label>
+              <div className="flex items-start gap-3 p-2.5 border border-border rounded-xl">
+                <span className="text-2xl w-10 h-10 flex items-center justify-center bg-surface text-text-main rounded-xl border border-border font-bold shrink-0">
+                  {categoryIcon}
+                </span>
+                <div className="flex-1 flex flex-wrap gap-1.5 p-1 min-w-0 max-h-28 overflow-y-auto custom-scrollbar">
+                  {availableIcons.map((ico) => (
+                    <button
+                      key={ico}
+                      type="button"
+                      onClick={() => setCategoryIcon(ico)}
+                      aria-label={`Wybierz ikonę kategorii ${ico}`}
+                      className={`text-lg p-1 w-8 h-8 flex items-center justify-center rounded-xl hover:bg-surface-2 transition shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                        categoryIcon === ico ? "bg-surface-2 border-2 border-text-main" : "border border-transparent"
+                      }`}
+                    >
+                      {ico}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           <div>
             <label className="block text-xs font-medium text-text-muted mb-1" htmlFor="input-tx-date">Data</label>
@@ -626,7 +697,7 @@ export function TransactionModal({
             </div>
           )}
 
-          {activeProfile?.kind === "shared" && (
+          {activeProfile?.kind === "shared" && type !== "transfer" && (
             <div className="border-t border-border pt-3">
               {!activeProfile.partnerName ? (
                 <div className="text-xs text-text-muted bg-surface-2 border border-border rounded p-3 text-center font-medium">
@@ -689,7 +760,7 @@ export function TransactionModal({
 
             <button
               type="submit"
-              disabled={!amount || !name || isSubmitting || !!duplicateWarning}
+              disabled={!amount || !name || isSubmitting || !!duplicateWarning || (type === "transfer" && !isTransferValid)}
               className="w-full bg-brand text-text-inverse hover:bg-brand-hover active:scale-[0.98] transition-all font-bold py-3.5 px-4 rounded-xl shadow-md flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus-ring"
               id="btn-tx-submit"
             >
