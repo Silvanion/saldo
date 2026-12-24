@@ -17,6 +17,7 @@ import {
   MoMTrend
 } from '../services/budgetCalculations';
 import { budgetCategories, monthsPl } from '../utils';
+import { convertAmountToCurrency } from '../services/currencyService';
 
 export interface DashboardChartPoint {
   year: number;
@@ -33,7 +34,7 @@ export interface DashboardRecentTransaction {
   id: string;
   name: string;
   amount: number;
-  type: "income" | "expense";
+  type: "income" | "expense" | "transfer";
   category: string;
   account: string;
   isoDate: string;
@@ -106,8 +107,9 @@ export function calculateDashboardMetrics(profile: Profile, selectedDate: Date, 
     const key = t.isoDate.slice(0, 7);
     const target = targetMonthsMap.get(key);
     if (target) {
-      if (t.type === "income") target.income += t.amount;
-      else if (t.type === "expense") target.expense += t.amount;
+      const amount = convertAmountToCurrency(Number(t.amount) || 0, t.currency, profile.currency);
+      if (t.type === "income") target.income += amount;
+      else if (t.type === "expense") target.expense += amount;
     }
   }
 

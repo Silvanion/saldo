@@ -12,7 +12,9 @@ export interface Transaction {
   categoryIcon?: string;
   account: string;
   amount: number;
-  type: "income" | "expense";
+  /** "transfer" = przelew własny z `account` na `toAccount`; nie jest przychodem ani wydatkiem. */
+  type: "income" | "expense" | "transfer";
+  toAccount?: string;
   isoDate: string;
   tags?: string[];
   isRecurring?: boolean;
@@ -82,6 +84,8 @@ export interface RecurringRule {
   frequency: "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly";
   nextDueDate: string;
   lastGeneratedDate?: string;
+  /** Od tego dnia reguła dopisuje transakcje; terminy wcześniejsze są pomijane (bez nadrabiania wstecz). */
+  generationStartDate?: string;
   tags?: string[];
   isActive: boolean;
   paidBy?: "me" | "partner" | "joint";
@@ -137,6 +141,12 @@ export interface BankAccount {
   bankName: string;
   hasCreditLimit: boolean;
   creditLimit: number;
+  /** Stan konta przed pierwszą zapisaną transakcją, w walucie konta. Brak = 0. */
+  openingBalance?: number;
+  /** Brak = waluta profilu. */
+  currency?: SupportedCurrency;
+  /** Konto nie wchodzi do kwoty do wydania (np. oszczędnościowe). */
+  excludeFromSpending?: boolean;
 }
 
 export interface SettlementEntry {

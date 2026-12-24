@@ -1,5 +1,6 @@
 import { Profile, RecurringRule } from "../types";
 import { getLocalDateIso, roundCurrency } from "../utils";
+import { formatMoney } from "../utils/format";
 import { calculateBudgetWarnings } from "./budgetCalculations";
 import { calculateCashflowForecast } from "./cashflowForecast";
 import { getFixedCostHubData, normalizeRecurringAmounts } from "./subscriptionHub";
@@ -97,6 +98,7 @@ export function getFinancialHealthSummary(
   // ==========================================
   // 1. PILLAR: Dyscyplina Budżetowa (0-25 pts)
   // ==========================================
+  const money = (value: number) => formatMoney(value, profile.currency || "PLN");
   let budgetScore = 25;
   let budgetSummary = "Wszystkie kategorie w normie";
   const budgetWarnings = calculateBudgetWarnings(profile, todayStr);
@@ -119,7 +121,7 @@ export function getFinancialHealthSummary(
           id: `budget_exceeded_${w.category}`,
           severity: "critical",
           title: `Przekroczony budżet: ${w.category}`,
-          description: `Wydano ${w.spent} zł z limitu ${w.limit} zł (${w.percent}% limitu).`,
+          description: `Wydano ${money(w.spent)} z limitu ${money(w.limit)} (${w.percent}% limitu).`,
           pillar: "budget",
         });
       });
@@ -133,7 +135,7 @@ export function getFinancialHealthSummary(
           id: `budget_warning_${w.category}`,
           severity: "warning",
           title: `Ostrzeżenie budżetu: ${w.category}`,
-          description: `Wykorzystano ${w.percent}% limitu (${w.spent} zł z ${w.limit} zł).`,
+          description: `Wykorzystano ${w.percent}% limitu (${money(w.spent)} z ${money(w.limit)}).`,
           pillar: "budget",
         });
       });
@@ -184,7 +186,7 @@ export function getFinancialHealthSummary(
         id: `payment_soon_${p.id}`,
         severity: "warning",
         title: `Płatność na dziś/jutro: ${p.name}`,
-        description: `Termin płatności (${p.amount} zł) upływa ${diffDays === 0 ? "dzisiaj" : "jutro"}.`,
+        description: `Termin płatności (${formatMoney(Number(p.amount) || 0, p.currency || profile.currency || "PLN")}) upływa ${diffDays === 0 ? "dzisiaj" : "jutro"}.`,
         pillar: "payments",
       });
     }
@@ -228,7 +230,7 @@ export function getFinancialHealthSummary(
       id: "liquidity_deficit_30d",
       severity: "critical",
       title: "Zagrożenie deficytem płynności",
-      description: `W horyzoncie 30 dni prognozowane saldo spada do ${summary30.lowestPoint.amount} zł (${summary30.lowestPoint.date}).`,
+      description: `W horyzoncie 30 dni prognozowane saldo spada do ${money(summary30.lowestPoint.amount)} (${summary30.lowestPoint.date}).`,
       pillar: "liquidity",
     });
   } else if (summary30.riskDaysCount > 0 && hasTransactions) {
@@ -313,7 +315,7 @@ export function getFinancialHealthSummary(
         id: "fixed_costs_moderate",
         severity: "warning",
         title: "Umiarkowany ciężar kosztów stałych",
-        description: `Koszty stałe (${fixedCostHub.monthlyTotal} zł/mc) pochłaniają ${ratioPercent}% przychodów.`,
+        description: `Koszty stałe (${money(fixedCostHub.monthlyTotal)}/mc) pochłaniają ${ratioPercent}% przychodów.`,
         pillar: "fixed_costs",
       });
     } else {

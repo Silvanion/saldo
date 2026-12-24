@@ -2,6 +2,7 @@ import React, { memo } from "react";
 import { DelayedTooltip } from "./DelayedTooltip";
 import { SafeToSpendBreakdown, RunwayCalculation, MoMTrend } from "../../services/budgetCalculations";
 import { formatMoney } from "../../utils/format";
+import { formatDate } from "../../utils/date";
 import { TrendingUp, TrendingDown, Wallet, CalendarClock, ShieldCheck, Hourglass, AlertTriangle, ArrowRight, ChevronRight } from "lucide-react";
 import { ReasonCard } from "../shared/ReasonCard";
 import type { CalculationReason } from "../../types";
@@ -35,6 +36,16 @@ export const StatsWidget = memo(function StatsWidget({
   onChangeView,
   middleRowSlot
 }: StatsWidgetProps) {
+  const safeHorizonLabel = safeBreakdown.nextIncomeDate
+    ? `Do wypłaty ${formatDate(safeBreakdown.nextIncomeDate)}, po opłatach, ratach i celach`
+    : "Do końca miesiąca, po opłatach, ratach i celach. Dodaj cykliczną wypłatę, aby liczyć do niej.";
+  const forecastBillsSum =
+    endOfMonthForecast.unpaidPaymentsSum +
+    endOfMonthForecast.futureRecurringExpensesSum +
+    (endOfMonthForecast.debtInstallmentsSum || 0);
+  const reservedBillsSum =
+    safeBreakdown.unpaidPaymentsSum + safeBreakdown.futureRecurringExpensesSum + safeBreakdown.debtInstallmentsSum;
+
   return (
     <div className="flex flex-col gap-4 w-full">
       {/* LEVEL 1: Core Financial Metrics (3-column grid) */}
@@ -195,7 +206,7 @@ export const StatsWidget = memo(function StatsWidget({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4 pt-4 border-t border-border/60 relative z-10">
               <div className="bg-surface-2/60 p-3 rounded-lg border border-border/50 shadow-2xs min-w-0 flex flex-col">
                 <span className="text-[11px] uppercase font-semibold text-text-muted block mb-0.5 truncate" title="Planowane Wydatki">Planowane Wydatki</span>
-                <span className={`text-base font-semibold tabular-nums truncate ${(endOfMonthForecast.unpaidPaymentsSum + endOfMonthForecast.futureRecurringExpensesSum) > 0 ? "text-danger" : "text-text-main"}`} title={formatMoney(endOfMonthForecast.unpaidPaymentsSum + endOfMonthForecast.futureRecurringExpensesSum, currency)}>{formatMoney(endOfMonthForecast.unpaidPaymentsSum + endOfMonthForecast.futureRecurringExpensesSum, currency)}</span>
+                <span className={`text-base font-semibold tabular-nums truncate ${(forecastBillsSum) > 0 ? "text-danger" : "text-text-main"}`} title={formatMoney(forecastBillsSum, currency)}>{formatMoney(forecastBillsSum, currency)}</span>
               </div>
 
               <div className="bg-surface-2/60 p-3 rounded-lg border border-border/50 shadow-2xs min-w-0 flex flex-col">
@@ -241,8 +252,8 @@ export const StatsWidget = memo(function StatsWidget({
                   <h3 className={`text-sm font-semibold tracking-tight truncate ${safeBreakdown.isNegative ? "text-danger" : "text-text-main"} `} title="Bezpieczna Kwota do Wydania">
                     Bezpieczna Kwota do Wydania
                   </h3>
-                  <p className={`text-xs font-medium mt-0.5 truncate ${safeBreakdown.isNegative ? "text-danger/70" : "text-text-muted"}`} title="Po odliczeniu nadchodzących opłat i celów">
-                    Po odliczeniu nadchodzących opłat i celów
+                  <p className={`text-xs font-medium mt-0.5 ${safeBreakdown.isNegative ? "text-danger/70" : "text-text-muted"}`} title={safeHorizonLabel} id="safe-horizon-label">
+                    {safeHorizonLabel}
                   </p>
                 </div>
               </div>
@@ -273,7 +284,7 @@ export const StatsWidget = memo(function StatsWidget({
                   <div className="h-5 flex items-end mb-0.5 min-w-0">
                     <DelayedTooltip
                       className="flex min-w-0 max-w-full"
-                      label="Środki przypisane do Twoich celów oszczędnościowych. Nie są uwzględniane w bezpiecznej kwocie do wydania."
+                      label="Środki przypisane do celów, których nie pokrywają konta wyłączone z kwoty do wydania."
                       tooltipClassName="w-48 bg-surface border-border text-text-main"
                     >
                       <span className="text-xs font-medium text-text-muted cursor-help border-b border-dashed border-border pb-0.5 truncate max-w-full block">
@@ -287,7 +298,7 @@ export const StatsWidget = memo(function StatsWidget({
                   <div className="h-5 flex items-end mb-0.5 max-w-full">
                     <span className="text-xs font-medium text-text-muted border-b border-transparent pb-0.5 truncate block" title="Rezerwa opłat">Rezerwa opłat</span>
                   </div>
-                  <span className="text-sm font-semibold text-text-main tabular-nums truncate block max-w-full" title={formatMoney(safeBreakdown.futureRecurringExpensesSum + safeBreakdown.unpaidPaymentsSum, currency)}>{formatMoney(safeBreakdown.futureRecurringExpensesSum + safeBreakdown.unpaidPaymentsSum, currency)}</span>
+                  <span className="text-sm font-semibold text-text-main tabular-nums truncate block max-w-full" title={formatMoney(reservedBillsSum, currency)}>{formatMoney(reservedBillsSum, currency)}</span>
                 </div>
               </div>
             </div>

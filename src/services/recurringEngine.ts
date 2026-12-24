@@ -7,10 +7,20 @@ export interface RecurringEngineResult {
   hasChanges: boolean;
 }
 
+export interface RecurringEngineOptions {
+  /**
+   * Bez nadrabiania wstecz: reguła bez `generationStartDate` dostaje dzisiejszą datę jako początek
+   * i terminy sprzed niej tylko przesuwa, nie tworząc zaległych transakcji. Później (np. po tygodniu bez
+   * uruchomienia aplikacji) dopisuje wszystkie terminy od tego początku.
+   */
+  noBackfill?: boolean;
+}
+
 export function applyRecurringRules(
   rules: RecurringRule[],
   existingTransactions: Transaction[],
-  todayStr: string
+  todayStr: string,
+  options: RecurringEngineOptions = {}
 ): RecurringEngineResult {
   if (!rules || rules.length === 0) {
     return { updatedRules: [], generatedTransactions: [], hasChanges: false };
@@ -24,6 +34,11 @@ export function applyRecurringRules(
     if (!rule.isActive) return rule;
 
     const currentRule = { ...rule };
+    if (options.noBackfill && !currentRule.generationStartDate) {
+      currentRule.generationStartDate = todayStr;
+      stateChanged = true;
+    }
+    const startDate = options.noBackfill ? currentRule.generationStartDate! : "";
     let occurrences = 0;
     const MAX_OCCURRENCES = 365; // Safeguard against infinite loops
 
@@ -32,7 +47,8 @@ export function applyRecurringRules(
       const generatedId = `tx-rec-${currentRule.id}-${currentRule.nextDueDate}`;
 
       // Prevent duplicate insertion if it somehow already exists
-      if (!existingTxIds.has(generatedId)) {
+      const isBeforeStart = currentRule.nextDueDate < startDate;
+      if (!isBeforeStart && !existingTxIds.has(generatedId)) {
         const splitMode = currentRule.splitMode ?? (currentRule.type === "expense" && currentRule.paidBy ? "equal" : undefined);
         const newTx: Transaction = {
           id: generatedId,
@@ -53,7 +69,7 @@ export function applyRecurringRules(
         generatedTransactions.push(newTx);
       }
 
-      currentRule.lastGeneratedDate = currentRule.nextDueDate;
+      if (!isBeforeStart) currentRule.lastGeneratedDate = currentRule.nextDueDate;
 
       if (currentRule.frequency === "weekly") {
         const nextDate = new Date(currentRule.nextDueDate + "T00:00:00");

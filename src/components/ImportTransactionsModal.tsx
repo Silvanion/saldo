@@ -1,5 +1,5 @@
 
-import { formatMoney } from "../utils/format";
+import { formatMoney, transactionSign } from "../utils/format";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { parseStatementText } from "../services/localParsers";
@@ -1059,14 +1059,14 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                               {tx.currency || activeProfile?.currency || "PLN"}
                             </span>
                           </td>
-                          <td className={`py-2 px-3 text-right font-bold ${tx.type === "income" ? "text-brand" : "text-danger"}`}>
+                          <td className={`py-2 px-3 text-right font-bold ${tx.type === "income" ? "text-brand" : tx.type === "transfer" ? "text-text-muted" : "text-danger"}`}>
                             <span className="inline-flex items-center gap-1.5 justify-end">
                               {tx.validationStatus === "VALIDATION_ERROR" && (
                                 <DelayedTooltip label="Błąd walidacji: niepoprawne lub uszkodzone dane rekordu">
                                   <AlertTriangle className="w-3.5 h-3.5 text-danger shrink-0" />
                                 </DelayedTooltip>
                               )}
-                              {tx.type === "income" ? "+" : "-"} {formatMoney(tx.amount, tx.currency || activeProfile?.currency || "PLN")}
+                              {transactionSign(tx.type)} {formatMoney(tx.amount, tx.currency || activeProfile?.currency || "PLN")}
                             </span>
                           </td>
                           {mappedTransactions.some((t) => t.balanceAfter !== undefined) && (
