@@ -6,7 +6,7 @@ import path from "path";
 import { createRequire } from "module";
 
 const require = createRequire(import.meta.url);
-const { backupFileName, writeDailyBackup, listBackups, readBackup, MAX_BACKUP_BYTES } = require("../electron/autoBackup.cjs");
+const { backupFileName, writeDailyBackup, listBackups, readBackup, deleteAllBackups, writePreMigrationBackup, MAX_BACKUP_BYTES } = require("../electron/autoBackup.cjs");
 
 const dirs: string[] = [];
 // Katalog roboczy testu; sprzątamy dokładnie ten katalog (NIGDY jego rodzica — to byłby os.tmpdir()).
@@ -73,6 +73,16 @@ describe("kopia automatyczna (UX-01)", () => {
     const dir = tmp();
     writeDailyBackup(dir, state(2), day(10));
     expect(fs.readdirSync(dir).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+  });
+
+  it("deleteAllBackups kasuje kopie dzienne i sprzed szyfrowania, obce pliki zostawia", () => {
+    const dir = tmp();
+    writeDailyBackup(dir, state(1), day(1));
+    writePreMigrationBackup(dir, state(1), day(1));
+    fs.writeFileSync(path.join(dir, "notatki.json"), "{}");
+    expect(deleteAllBackups(dir).removed).toHaveLength(2);
+    expect(fs.readdirSync(dir)).toEqual(["notatki.json"]);
+    expect(deleteAllBackups(path.join(dir, "brak"))).toEqual({ removed: [] });
   });
 
   it("listBackups dla nieistniejącego katalogu zwraca pustą listę", () => {

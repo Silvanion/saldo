@@ -127,4 +127,13 @@ function purgePlaintextBackups(dir, now = new Date(), graceMs = PLAINTEXT_GRACE_
   return { removed, kept, reason: null };
 }
 
-module.exports = { NAME_RE, PRE_MIGRATION_RE, KEEP_DAYS, MAX_BACKUP_BYTES, PLAINTEXT_GRACE_MS, backupFileName, writeDailyBackup, writePreMigrationBackup, listBackups, readBackup, classifyBackup, purgePlaintextBackups };
+/** Kasuje wszystkie kopie utworzone przez aplikację (dzienne i sprzed szyfrowania). Obcych plików nie rusza. */
+function deleteAllBackups(dir) {
+  let names;
+  try { names = fs.readdirSync(dir); } catch { return { removed: [] }; }
+  const removed = names.filter((n) => NAME_RE.test(n) || PRE_MIGRATION_RE.test(n));
+  for (const name of removed) fs.rmSync(path.join(dir, name), { force: true });
+  return { removed };
+}
+
+module.exports = { NAME_RE, PRE_MIGRATION_RE, KEEP_DAYS, MAX_BACKUP_BYTES, PLAINTEXT_GRACE_MS, backupFileName, writeDailyBackup, writePreMigrationBackup, listBackups, readBackup, classifyBackup, purgePlaintextBackups, deleteAllBackups };

@@ -20,12 +20,27 @@ type Options = { iterations?: number };
 /** Pola profilu, które trafiają do zaszyfrowanego payloadu — te same co w formacie v1 (crypto.ts). */
 const DATA_FIELDS = [
   "transactions", "payments", "goals", "investments", "budgets", "recurringRules", "transactionRules",
-  "settlements", "accounts", "smartRules", "debts", "debtPayoffScenarios"
+  "settlements", "accounts", "smartRules", "debts", "debtPayoffScenarios", "financialPlans"
 ] as const;
 
 const EMPTY_DATA: Record<(typeof DATA_FIELDS)[number], unknown> = {
   transactions: [], payments: [], goals: [], investments: [], budgets: {}, recurringRules: [], transactionRules: [],
-  settlements: [], accounts: [], smartRules: [], debts: [], debtPayoffScenarios: []
+  settlements: [], accounts: [], smartRules: [], debts: [], debtPayoffScenarios: [], financialPlans: []
+};
+
+/** Dane osobowe profilu: w kopercie zostaje nazwa zastępcza, prawdziwe wartości są w payloadzie. */
+const META_FIELDS = ["name", "partnerName", "avatar"] as const;
+const SEALED_META = { name: "Profil", partnerName: undefined, avatar: undefined };
+
+type Fields = Record<string, unknown>;
+
+/** Zawartość payloadu: dane profilu i `meta`. Brakujące pola danych = puste wartości domyślne. */
+const payloadOf = (profile: Profile): Fields => {
+  const source = profile as unknown as Fields;
+  const data: Fields = {};
+  for (const field of DATA_FIELDS) data[field] = source[field] ?? EMPTY_DATA[field];
+  data.meta = Object.fromEntries(META_FIELDS.map((field) => [field, source[field]]));
+  return data;
 };
 
 async function requireKeyring(): Promise<Keyring> {
@@ -78,27 +93,24 @@ export async function changeVaultPassword(oldPassword: string, newPassword: stri
 /** Profil „w kopercie”: metadane + payload v2, zero danych jawnych. */
 export async function encryptProfileV2(profile: Profile): Promise<Profile> {
   const key = requireKey();
-  const data: Record<string, unknown> = {};
-  for (const field of DATA_FIELDS) data[field] = (profile as unknown as Record<string, unknown>)[field] ?? EMPTY_DATA[field];
-  const encryptedPayload = await encryptPayload(key, profile.id, data);
-  return { ...profile, ...EMPTY_DATA, encryptedPayload, cryptoVersion: 2 } as Profile;
+  const encryptedPayload = await encryptPayload(key, profile.id, payloadOf(profile));
+  return { ...profile, ...EMPTY_DATA, ...SEALED_META, encryptedPayload, cryptoVersion: 2 } as Profile;
 }
 
 /** `key` tylko dla kopii z innego skarbca; domyślnie klucz bieżącej sesji. */
 export async function decryptProfileV2(profile: Profile, key?: CryptoKey): Promise<Profile> {
   if (!profile.encryptedPayload) return profile;
-  const data = await decryptPayload<Partial<Profile>>(key ?? requireKey(), profile.id, profile.encryptedPayload);
-  const opened: Record<string, unknown> = { ...profile };
-  for (const field of DATA_FIELDS) opened[field] = (data as Record<string, unknown>)[field] ?? EMPTY_DATA[field];
+  const data = await decryptPayload<Fields>(key ?? requireKey(), profile.id, profile.encryptedPayload);
+  const opened: Fields = { ...profile };
+  // Payloady sprzed dodania pola go nie zawierają: zostaje wtedy to, co jest w kopercie.
+  for (const field of DATA_FIELDS) opened[field] = data[field] ?? opened[field] ?? EMPTY_DATA[field];
+  // Starsze koperty trzymały nazwę, partnera i awatar jawnie, bez `meta`.
+  if (data.meta) for (const field of META_FIELDS) opened[field] = (data.meta as Fields)[field];
   return opened as unknown as Profile;
 }
 
 /** Dane profilu w postaci porównywalnej (brakujące pola = puste wartości domyślne). */
-export const profileDataSnapshot = (profile: Profile): string => {
-  const data: Record<string, unknown> = {};
-  for (const field of DATA_FIELDS) data[field] = (profile as unknown as Record<string, unknown>)[field] ?? EMPTY_DATA[field];
-  return JSON.stringify(data);
-};
+export const profileDataSnapshot = (profile: Profile): string => JSON.stringify(payloadOf(profile));
 
 /**
  * Szyfruje profil v2 i od razu sprawdza odczytem zwrotnym, że szyfrogram odtwarza te same dane.

@@ -26,9 +26,12 @@ test("fuses: RunAsNode, NODE_OPTIONS i --inspect są wyłączone w binarce", asy
   const { getCurrentFuseWire, FuseV1Options } = require("@electron/fuses");
   const wire = await getCurrentFuseWire(BIN!);
   const DISABLED = 0x30;
+  const ENABLED = 0x31;
   expect(wire[FuseV1Options.RunAsNode]).toBe(DISABLED);
   expect(wire[FuseV1Options.EnableNodeOptionsEnvironmentVariable]).toBe(DISABLED);
   expect(wire[FuseV1Options.EnableNodeCliInspectArguments]).toBe(DISABLED);
+  expect(wire[FuseV1Options.OnlyLoadAppFromAsar]).toBe(ENABLED);
+  expect(wire[FuseV1Options.EnableEmbeddedAsarIntegrityValidation]).toBe(ENABLED);
 });
 
 test("ELECTRON_RUN_AS_NODE nie zamienia aplikacji w interpreter Node", () => {

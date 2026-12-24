@@ -3,15 +3,22 @@ import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { motion } from "motion/react";
 import { useApp } from "../app/providers/AppContext";
-import { getLocalDateIso, parseAmountInput } from "../utils";
+import { DEFAULT_PAYMENT_CATEGORY, expenseCategories, getLocalDateIso, parseAmountInput } from "../utils";
+import { PAYMENT_REPEAT_OPTIONS } from "../utils/paymentRepeat";
+import { Payment } from "../types";
 import { X, ClipboardPaste, Check, ChevronDown, ChevronUp } from "lucide-react";
 import { parseInvoiceText } from "../services/invoiceParser";
+
+type PaymentFormData = Pick<
+  Payment,
+  "name" | "amount" | "dueDate" | "category" | "account" | "repeat" | "paidBy" | "splitMode"
+>;
 
 export interface PaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialData?: any;
-  onSave: (data: { name: string; amount: number; dueDate: string; paidBy?: "me" | "partner" | "joint"; splitMode?: "none" | "equal" }) => void;
+  onSave: (data: PaymentFormData) => void;
 }
 
 export function PaymentModal({ isOpen, onClose, initialData, onSave }: PaymentModalProps) {
@@ -24,6 +31,10 @@ export function PaymentModal({ isOpen, onClose, initialData, onSave }: PaymentMo
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [dueDate, setDueDate] = useState(getLocalDateIso());
+  const [category, setCategory] = useState(DEFAULT_PAYMENT_CATEGORY);
+  const [account, setAccount] = useState("");
+  // "" = rachunek sprzed tego pola; częstotliwość pozostaje nieznana, dopóki ktoś jej nie wybierze.
+  const [repeat, setRepeat] = useState<NonNullable<Payment["repeat"]> | "">("none");
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   const [paidBy, setPaidBy] = useState<"me" | "partner" | "joint">("me");
@@ -65,12 +76,18 @@ export function PaymentModal({ isOpen, onClose, initialData, onSave }: PaymentMo
             : ""
         );
         setDueDate(initialData.dueDate || getLocalDateIso());
+        setCategory(initialData.category || DEFAULT_PAYMENT_CATEGORY);
+        setAccount(initialData.account || "");
+        setRepeat(initialData.repeat || (initialData.isRecurring ? "monthly" : initialData.id ? "" : "none"));
         if (initialData.paidBy) setPaidBy(initialData.paidBy);
         if (initialData.splitMode) setSplitMode(initialData.splitMode);
       } else {
         setName("");
         setAmount("");
         setDueDate(getLocalDateIso());
+        setCategory(DEFAULT_PAYMENT_CATEGORY);
+        setAccount("");
+        setRepeat("none");
         setPaidBy("me");
         setSplitMode("equal");
       }
@@ -79,13 +96,25 @@ export function PaymentModal({ isOpen, onClose, initialData, onSave }: PaymentMo
 
   if (!isOpen) return null;
 
+  const accountNames = (activeProfile?.accounts || []).map((acc) => acc.name);
+  const categoryOptions = expenseCategories.includes(category) ? expenseCategories : [...expenseCategories, category];
+  const selectClass =
+    "w-full text-sm rounded-xl border border-border p-2.5 focus-visible:ring-2 focus-visible:ring-focus-ring bg-surface text-text-main transition-colors cursor-pointer";
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
     const numAmt = parseAmountInput(amount);
     if (numAmt === null || numAmt <= 0) return;
     setIsSubmitting(true);
-    const payload: { name: string; amount: number; dueDate: string; paidBy?: "me" | "partner" | "joint"; splitMode?: "none" | "equal" } = { name, amount: numAmt, dueDate };
+    const payload: PaymentFormData = {
+      name,
+      amount: numAmt,
+      dueDate,
+      category,
+      account: account || undefined,
+      repeat: repeat || undefined
+    };
     if (activeProfile?.kind === "shared") {
       payload.paidBy = paidBy;
       payload.splitMode = splitMode;
@@ -224,6 +253,63 @@ export function PaymentModal({ isOpen, onClose, initialData, onSave }: PaymentMo
             />
           </div>
           
+          <div>
+            <label className="block text-xs font-bold text-text-main mb-1.5" htmlFor="select-payment-repeat">
+              Powtarzanie
+            </label>
+            <select
+              value={repeat}
+              onChange={(e) => setRepeat(e.target.value as typeof repeat)}
+              className={selectClass}
+              id="select-payment-repeat"
+              aria-describedby="payment-repeat-hint"
+            >
+              {repeat === "" && <option value="">Nie określono</option>}
+              {PAYMENT_REPEAT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+            <p id="payment-repeat-hint" className="text-xs text-text-muted mt-1">
+              Po opłaceniu rachunku, który się powtarza, Saldo doda następny z kolejnym terminem.
+            </p>
+          </div>
+          <div className={accountNames.length > 1 ? "grid grid-cols-1 sm:grid-cols-2 gap-4" : ""}>
+            <div>
+              <label className="block text-xs font-bold text-text-main mb-1.5" htmlFor="select-payment-category">
+                Kategoria
+              </label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className={selectClass}
+                id="select-payment-category"
+              >
+                {categoryOptions.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            {accountNames.length > 1 && (
+              <div>
+                <label className="block text-xs font-bold text-text-main mb-1.5" htmlFor="select-payment-account">
+                  Płacone z konta
+                </label>
+                <select
+                  value={account}
+                  onChange={(e) => setAccount(e.target.value)}
+                  className={selectClass}
+                  id="select-payment-account"
+                >
+                  <option value="">Wybiorę przy opłacaniu</option>
+                  {accountNames.map((accountName) => (
+                    <option key={accountName} value={accountName}>{accountName}</option>
+                  ))}
+                  {account && !accountNames.includes(account) && <option value={account}>{account}</option>}
+                </select>
+              </div>
+            )}
+          </div>
+
           {activeProfile?.kind === "shared" && (
             <div className="p-4 bg-surface-2/60 border border-border/80 rounded-2xl space-y-3" id="payment-shared-section">
               <div className="flex items-center justify-between gap-2 min-w-0">

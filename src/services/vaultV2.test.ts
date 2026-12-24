@@ -7,7 +7,7 @@ import {
 } from "./vaultV2";
 import { getMasterKey } from "./masterKey";
 import { clearState, loadKeyringLocal } from "./localDb";
-import { MIN_KDF_ITERATIONS } from "./cryptoV2";
+import { encryptPayload, MIN_KDF_ITERATIONS } from "./cryptoV2";
 import { validateAndMigrateState } from "../utils/stateMigration";
 
 const PW = "correct horse battery";
@@ -61,6 +61,22 @@ describe("skarbiec v2 (SEC-02 faza 2b)", () => {
     expect(opened.transactions[0].name).toBe("TAJNE");
     expect(opened.budgets).toEqual({ Jedzenie: 100 });
     expect(opened.name).toBe("Rodzina");
+  });
+
+  it("profil: plany działań, nazwa, partner i awatar też są tylko w szyfrogramie", async () => {
+    await createVault(PW, FAST);
+    const source = { ...profile(), name: "NAZWA-JAWNA", partnerName: "PARTNER-JAWNY", avatar: "cat", financialPlans: [{ id: "plan-1", title: "PLAN-JAWNY" }] };
+    const sealed = await encryptProfileV2(source);
+    expect(JSON.stringify(sealed)).not.toMatch(/JAWN|"cat"/);
+    const opened = await decryptProfileV2(sealed);
+    expect(opened).toMatchObject({ name: "NAZWA-JAWNA", partnerName: "PARTNER-JAWNY", avatar: "cat", financialPlans: source.financialPlans });
+  });
+
+  it("koperta sprzed szyfrowania nazwy i planów: zostają wartości z koperty", async () => {
+    await createVault(PW, FAST);
+    const encryptedPayload = await encryptPayload(getMasterKey()!, "p1", { transactions: [] });
+    const old = { ...profile(), name: "Dawna nazwa", financialPlans: [{ id: "plan-1" }], encryptedPayload };
+    expect(await decryptProfileV2(old)).toMatchObject({ name: "Dawna nazwa", financialPlans: [{ id: "plan-1" }] });
   });
 
   it("zaszyfrowanie wymaga odblokowanego skarbca", async () => {

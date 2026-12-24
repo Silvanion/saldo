@@ -226,7 +226,7 @@ describe("Integration: Core Transaction, Recurring & Derived Data Pipelines", ()
     );
 
     act(() => {
-      result.current.handleTogglePaymentStatus("pay-internet-1");
+      result.current.handlePayPayment("pay-internet-1");
     });
 
     expect(saveState).toHaveBeenCalled();

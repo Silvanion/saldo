@@ -57,7 +57,7 @@ export function AppViewRouter({
     activeView, setActiveView,
     activeProfile,
     selectedDate, handlePrevMonth, handleNextMonth,
-    handleTogglePaymentStatus,
+    handleUndoPayPayment,
     handleDeleteTransaction,
     handleUpdateTransaction,
     handleImportTransactions,
@@ -96,7 +96,29 @@ export function AppViewRouter({
 
   const onPrevMonth = handlePrevMonth;
   const onNextMonth = handleNextMonth;
-  const onTogglePaymentStatus = handleTogglePaymentStatus;
+  const onTogglePaymentStatus = (paymentId: string) => {
+    const payment = activeProfile?.payments.find((p) => p.id === paymentId);
+    if (!payment) return;
+    if (payment.status !== "Opłacono") {
+      openModal("payPayment", payment);
+      return;
+    }
+    const hasTransaction = activeProfile?.transactions.some((tx) => tx.sourcePaymentId === paymentId);
+    const hasNextPayment = activeProfile?.payments.some(
+      (p) => p.previousPaymentId === paymentId && p.status === "Do opłacenia"
+    );
+    openModal("confirm", {
+      title: "Cofnąć opłacenie?",
+      message: [
+        `Rachunek „${payment.name}” wróci na listę do opłacenia.`,
+        hasTransaction ? "Powiązana transakcja zostanie usunięta, a saldo konta wróci do poprzedniego stanu." : "",
+        hasNextPayment ? "Zniknie też kolejny rachunek, który powstał przy opłaceniu." : ""
+      ].filter(Boolean).join(" "),
+      confirmLabel: "Cofnij opłacenie",
+      tone: "warning",
+      onConfirm: () => handleUndoPayPayment(paymentId)
+    });
+  };
   const onChangeView = setActiveView;
   const onDeleteTransaction = handleDeleteTransaction;
   const onImportTransactions = handleImportTransactions;

@@ -26,7 +26,7 @@ export interface DeviceKeyStatus {
   reason?: string;
 }
 
-/** `ok: true` zawsze z `secret`; `ok: false` zawsze z `error`. */
+/** `ok: true` z `secret` (poza `setPin`, który sekretu nie zwraca); `ok: false` zawsze z `error`. */
 export interface DeviceKeyResult {
   ok: boolean;
   secret?: Uint8Array;
@@ -41,6 +41,8 @@ export interface DeviceKeyStore {
   /** Tworzy nowy sekret (zastępuje stary). PIN obsługuje tylko Electron. */
   enroll(opts?: { pin?: string }): Promise<DeviceKeyResult>;
   unlock(opts?: { pin?: string }): Promise<DeviceKeyResult>;
+  /** Zmiana PIN-u bez zmiany sekretu; `newPin: null` zdejmuje PIN. Tylko Electron. */
+  setPin?(opts: { pin?: string; newPin: string | null }): Promise<DeviceKeyResult>;
   remove(): Promise<void>;
 }
 
@@ -90,6 +92,10 @@ export function createElectronDeviceKeyStore(api: ElectronApi): DeviceKeyStore {
     },
     async enroll(opts) { return wrap(await api.deviceKeyEnroll!(opts)); },
     async unlock(opts) { return wrap(await api.deviceKeyUnlock!(opts)); },
+    async setPin(opts) {
+      const res = await api.deviceKeySetPin!(opts);
+      return res.ok ? { ok: true } : { ok: false, error: toError(res.error), lockoutUntil: res.lockoutUntil ?? null, failed: res.failed };
+    },
     async remove() { await api.deviceKeyRemove!(); }
   };
 }
