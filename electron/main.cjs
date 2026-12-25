@@ -483,8 +483,8 @@ handleFromMain('storage-scrub-restart', DENIED, (event, json) => {
     return { ok: false, error: err.message };
   }
   // AppImage i wersja przenośna na Windows działają z tymczasowego katalogu, który znika z zamknięciem programu.
-  // `portable.unpackDirName: true` w package.json daje każdemu uruchomieniu własny katalog. Przy wspólnym
-  // zamykany program kasował pliki temu, który właśnie startował, i Saldo nie wstawało po restarcie.
+  // `portable.unpackDirName: true` w package.json daje każdemu uruchomieniu własny katalog. Przy wspólnym drugie
+  // uruchomienie (np. przeciągnięcie wyciągu na plik .exe) kasowało pliki już działającego Saldo.
   const original = process.env.APPIMAGE || process.env.PORTABLE_EXECUTABLE_FILE;
   // Sam `execPath` gubi parametry uruchomienia, np. własny katalog danych, i Saldo otworzyłoby pustą bazę.
   app.relaunch(original ? { execPath: original, args: process.argv.slice(1) } : undefined);
@@ -1089,8 +1089,9 @@ async function createWindow(port) {
   });
 
   // Nowe okno albo przeładowanie strony: poprzedni odbiorca plików już nie istnieje.
+  // Nie `did-start-loading`, bo to zdarzenie wywołuje też zwykły eksport pliku.
   importListenerReady = false;
-  mainWindow.webContents.on('did-start-loading', () => { importListenerReady = false; });
+  mainWindow.webContents.on('did-navigate', () => { importListenerReady = false; });
 
   // Load the web app served by our embedded Express server
   mainWindow.loadURL(`http://localhost:${port}`);
