@@ -645,6 +645,11 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
       expect(res.totalPlannedBudget).toBe(700);
       expect(res.totalActualSpentInBudget).toBe(300);
     });
+
+    it("calculateBudgetSummary — wydatki w kategorii bez limitu nie zużywają planu", () => {
+      const res = calculateBudgetSummary({ "Jedzenie": 500, "Zdrowie": 0 }, { "Jedzenie": 300, "Zdrowie": 400 }, ["Jedzenie", "Zdrowie"]);
+      expect(res).toEqual({ totalPlannedBudget: 500, totalActualSpentInBudget: 300, totalSpentWithoutLimit: 400 });
+    });
   });
 
   describe("EPIC 2 — Analytics Foundation (Runway, MoM, 50/30/20)", () => {
@@ -760,22 +765,22 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
         // Wants: 600 zł (Rozrywka) + 600 zł (Restauracje) = 1200 zł
         { id: "t3", name: "Kino", amount: 600, type: "expense", category: "Rozrywka", account: "Konto", isoDate: "2026-08-10", currency: "PLN" },
         { id: "t4", name: "Kolacja", amount: 600, type: "expense", category: "Restauracje", account: "Konto", isoDate: "2026-08-12", currency: "PLN" },
-        // Savings/Debt: 800 zł (Rata kredytu)
+        // Needs: 800 zł (rata kredytu to wydatek obowiązkowy)
         { id: "t5", name: "Rata", amount: 800, type: "expense", category: "Kredyt hipoteczny", account: "Konto", isoDate: "2026-08-15", currency: "PLN" }
       ];
 
-      // Total = 2000 + 1200 + 800 = 4000 zł
+      // Total = 2800 + 1200 = 4000 zł
       // Shares are measured against 10000 zł of monthly income.
       const res = calculate503020(transactions, new Date("2026-08-20T12:00:00"));
 
       expect(res.totalExpense).toBe(4000);
       expect(res.monthlyIncome).toBe(10000);
-      expect(res.needs.amount).toBe(2000);
-      expect(res.needs.percentage).toBe(20);
+      expect(res.needs.amount).toBe(2800);
+      expect(res.needs.percentage).toBe(28);
       expect(res.wants.amount).toBe(1200);
       expect(res.wants.percentage).toBe(12);
-      expect(res.savings.amount).toBe(6800);
-      expect(res.savings.percentage).toBe(68);
+      expect(res.savings.amount).toBe(6000);
+      expect(res.savings.percentage).toBe(60);
     });
 
     it("calculateNetWorth — calculates total assets, liabilities and net worth accurately", () => {

@@ -76,8 +76,7 @@ test("główne widoki i zapis transakcji działają offline po pierwszym uruchom
   await context.setOffline(true);
   await setupApp(page, { profileName: "Profil offline E2E" });
   for (const view of ["dashboard", "transactions", "payments", "budget", "goals", "analysis", "debts", "settings", "help"] as const) {
-    await navigateToView(page, view);
-    await expect(page.locator(`#nav-${view}`)).toHaveAttribute("aria-current", "page");
+    await navigateToView(page, view); // sprawdza też aria-current działu i zakładki
   }
   await page.locator("#nav-transactions").click();
   await expect(page.locator("#tx-search-input")).toBeVisible();

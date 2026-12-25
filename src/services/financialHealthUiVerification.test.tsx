@@ -40,7 +40,6 @@ describe("WERYFIKACJA KOŃCOWA UI - KONDYCJA FINANSOWA (FAZA 13)", () => {
     cleanup();
     const monthly = calculateMonthlyTotals(profile.transactions, new Date(todayIsoStr));
     const balance = monthly.totalIncome - monthly.totalExpense;
-    const forecast = calculateEndOfMonthForecast(profile, []);
 
     return render(
       <div>
@@ -51,8 +50,6 @@ describe("WERYFIKACJA KOŃCOWA UI - KONDYCJA FINANSOWA (FAZA 13)", () => {
           balance={balance}
           emergencyLimit={0}
           investmentCushion={0}
-          endOfMonthForecast={forecast}
-          safeBreakdown={{ safeToSpend: 0, balance: 0, unpaidBills: 0, plannedBudgetsLeft: 0, monthlyGoalTargets: 0, emergencyLimit: 0, investmentCushion: 0 }}
           onChangeView={() => {}}
         />
         <FinancialHealthBridgeCard

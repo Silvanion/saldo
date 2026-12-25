@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { setupApp } from "./helpers";
+import { navigateToView, setupApp } from "./helpers";
 
 test.describe("Business E2E Critical Flows", () => {
   test("A. Add transaction: fills form, submits, and verifies item in list without duplicates", async ({ page }) => {
@@ -40,7 +40,7 @@ test.describe("Business E2E Critical Flows", () => {
     await setupApp(page);
 
     // Navigate to payments view
-    await page.locator("#nav-payments").click();
+    await navigateToView(page, "payments");
     await expect(page.locator("#btn-add-payment")).toBeVisible({ timeout: 5000 });
 
     // Open add payment modal

@@ -82,8 +82,8 @@ describe("GoalModals — GoalModal & GoalDepositModal UI Unification", () => {
         />
       );
 
-      expect(screen.getByText("Transfer Celu")).toBeTruthy();
-      expect(screen.getByText("Transfer: Wakacje 2027")).toBeTruthy();
+      expect(screen.getByText("Wpłata lub wypłata")).toBeTruthy();
+      expect(screen.getByText("Wakacje 2027")).toBeTruthy();
 
       const closeBtn = screen.getByRole("button", { name: "Zamknij" });
       expect(closeBtn).toBeTruthy();
@@ -95,7 +95,7 @@ describe("GoalModals — GoalModal & GoalDepositModal UI Unification", () => {
       expect(onClose).toHaveBeenCalled();
     });
 
-    it("handles positive and negative transfer amounts with 44px touch targets", () => {
+    it("handles deposits with 44px touch targets", () => {
       const onSave = vi.fn();
       const onClose = vi.fn();
       render(
@@ -120,5 +120,50 @@ describe("GoalModals — GoalModal & GoalDepositModal UI Unification", () => {
       expect(onSave).toHaveBeenCalledWith(500);
       expect(onClose).toHaveBeenCalled();
     });
+
+    it("saves a withdrawal as a negative amount and never above the saved sum", () => {
+      const onSave = vi.fn();
+      render(<GoalDepositModal isOpen={true} goalName="Wakacje" saved={300} target={1000} onClose={vi.fn()} onSave={onSave} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Wypłata" }));
+      fireEvent.change(screen.getByLabelText(/Kwota/i), { target: { value: "300.01" } });
+      expect(screen.getByText(/najwyżej/)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Zapisz wypłatę" }));
+      expect(onSave).not.toHaveBeenCalled();
+
+      fireEvent.change(screen.getByLabelText(/Kwota/i), { target: { value: "120.50" } });
+      fireEvent.click(screen.getByRole("button", { name: "Zapisz wypłatę" }));
+      expect(onSave).toHaveBeenCalledWith(-120.5);
+    });
+
+    it("warns, without blocking, when a deposit leaves nothing to spend", () => {
+      const onSave = vi.fn();
+      render(
+        <GoalDepositModal isOpen={true} goalName="Wakacje" saved={0} getSafeToSpendAfter={(amount) => 100 - amount} onClose={vi.fn()} onSave={onSave} />
+      );
+      fireEvent.change(screen.getByLabelText(/Kwota/i), { target: { value: "50" } });
+      expect(screen.queryByText(/kwota do wydania spadnie/)).toBeNull();
+      fireEvent.change(screen.getByLabelText(/Kwota/i), { target: { value: "150" } });
+      expect(screen.getByText(/kwota do wydania spadnie/)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Zapisz wpłatę" }));
+      expect(onSave).toHaveBeenCalledWith(150);
+    });
+  });
+
+  it("GoalModal edits an existing goal with a deadline in its own currency", () => {
+    const onSave = vi.fn();
+    render(
+      <GoalModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onSave={onSave}
+        currency="EUR"
+        initialData={{ id: "g1", name: "Wakacje", target: 1000, targetDate: "2999-06-01" }}
+      />
+    );
+    expect(screen.getByLabelText("Kwota docelowa (EUR)")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Termin/), { target: { value: "2999-07-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(onSave).toHaveBeenCalledWith({ name: "Wakacje", target: 1000, targetDate: "2999-07-01" });
   });
 });

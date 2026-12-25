@@ -708,7 +708,7 @@ export const helpSectionsData: HelpSectionData[] = [
         </div>
 
         <p className="text-xs text-text-muted leading-relaxed">
-          Oznaczając rachunek jako <strong>opłacony</strong>, aplikacja automatycznie tworzy powiązaną transakcję wyjściową w Księdze Transakcji, oszczędzając Twój czas.
+          Przycisk <strong>Opłać</strong> pyta o kwotę, datę, konto i kategorię, a potem zapisuje powiązaną transakcję. Spłatę własnej karty możesz zapisać jako przelew własny. Pomyłkę odwraca przycisk <strong>Cofnij</strong>.
         </p>
 
         <Screenshot

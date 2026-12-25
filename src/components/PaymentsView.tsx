@@ -24,6 +24,7 @@ import { getHorizonSummary } from "./dashboard/PaymentsTimelineWidget";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { formatMoney } from "../utils/format";
+import { PAYMENT_REPEAT_OPTIONS } from "../utils/paymentRepeat";
 import { getFixedCostHubData, FixedCostItem } from "../services/subscriptionHub";
 
 interface PaymentsViewProps {
@@ -487,6 +488,10 @@ export function PaymentsView({
           ) : (
             sortedPayments.map((p) => {
               const isPaid = p.status === "Opłacono";
+              const repeatLabel =
+                p.repeat && p.repeat !== "none"
+                  ? PAYMENT_REPEAT_OPTIONS.find((option) => option.value === p.repeat)?.label.toLowerCase()
+                  : undefined;
               return (
                 <div
                   key={p.id}
@@ -528,7 +533,7 @@ export function PaymentsView({
                           return null;
                         })()}
                       </div>
-                      <p className="text-xs text-text-muted truncate" title={`Termin płatności: ${formatDate(p.dueDate)}`}>Termin płatności: {formatDate(p.dueDate)}</p>
+                      <p className="text-xs text-text-muted truncate" title={`Termin płatności: ${formatDate(p.dueDate)}`}>Termin płatności: {formatDate(p.dueDate)}{repeatLabel ? ` • ${repeatLabel}` : ""}</p>
                     </div>
                   </div>
                   
@@ -554,9 +559,10 @@ export function PaymentsView({
                             : "bg-surface border border-border/70 text-text-main hover:bg-brand-subtle hover:text-brand hover:border-brand/20 focus-visible:ring-focus-ring"
                         }`}
                         id={`btn-toggle-payment-${p.id}`}
-                        title={isPaid ? "Opłacono" : "Zaznacz jako opłacone"}
+                        title={isPaid ? "Cofnij opłacenie" : "Oznacz jako opłacony"}
+                        aria-label={`${isPaid ? "Cofnij opłacenie" : "Opłać"}: ${p.name}`}
                       >
-                        {isPaid ? "Opłacono" : "Zaznacz jako opłacone"}
+                        {isPaid ? "Cofnij" : "Opłać"}
                       </button>
                       <button
                         onClick={() => onOpenPaymentModal(p)}
@@ -650,7 +656,7 @@ export function PaymentsView({
               <p className="text-[10px] text-text-muted truncate">
                 {fixedCostHub.nextUpcomingItem
                   ? `Termin: ${formatDate(fixedCostHub.nextUpcomingItem.nextDueDate)}`
-                  : "Wszystkie opłaty uregulowane"}
+                  : "Brak zaplanowanych opłat"}
               </p>
             </div>
           </div>
@@ -661,7 +667,7 @@ export function PaymentsView({
               <div>
                 <h3 className="text-base font-bold text-text-main">Wykryte subskrypcje i koszty stałe</h3>
                 <p className="text-xs text-text-muted mt-0.5">
-                  Zestawienie stałych zobowiązań z podziałem na subskrypcje, rachunki stałe i opłaty cykliczne
+                  Rachunki, które się powtarzają, reguły cykliczne i raty aktywnych kredytów. Rachunki jednorazowe nie wchodzą do sumy.
                 </p>
               </div>
               <span className="text-xs font-bold text-text-faint bg-surface-2 px-2.5 py-1 rounded-lg border border-border self-start sm:self-auto">
@@ -741,7 +747,7 @@ export function PaymentsView({
                                   : "bg-surface-2 text-text-muted border-border"
                               }`}
                             >
-                              {isSubscription ? "Subskrypcja" : isFixedBill ? "Rachunek stały" : "Koszt cykliczny"}
+                              {item.source === "debt" ? "Rata" : isSubscription ? "Subskrypcja" : isFixedBill ? "Rachunek stały" : "Koszt cykliczny"}
                             </span>
 
                             {item.category && (
@@ -752,7 +758,7 @@ export function PaymentsView({
                           </div>
 
                           <p className="text-xs text-text-muted mt-1">
-                            {freqLabel} • Termin: <strong className="text-text-main">{formatDate(item.nextDueDate)}</strong>
+                            {freqLabel} • Termin: <strong className="text-text-main">{item.nextDueDate ? formatDate(item.nextDueDate) : "nie podano"}</strong>
                           </p>
                         </div>
                       </div>

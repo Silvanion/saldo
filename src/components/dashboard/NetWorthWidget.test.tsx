@@ -26,7 +26,7 @@ describe("NetWorthWidget", () => {
   it("renderuje widget dla pustego profilu z wartością 0,00 zł", () => {
     render(<NetWorthWidget profile={baseProfile} />);
     expect(screen.getByTestId("net-worth-widget")).toBeTruthy();
-    expect(screen.getByText("Majątek Netto")).toBeTruthy();
+    expect(screen.getByText("Majątek netto")).toBeTruthy();
     expect(screen.getByTestId("net-worth-value").textContent).toContain("0,00");
   });
 
@@ -69,8 +69,8 @@ describe("NetWorthWidget", () => {
     // Majątek netto: 35000
     const valueEl = screen.getByTestId("net-worth-value");
     expect(valueEl.textContent).toContain("35");
-    expect(screen.getByText(/Zadłużenie \/ Aktywa/i)).toBeTruthy();
-    expect(screen.getByText("30.0%")).toBeTruthy(); // 15000 / 50000 * 100%
+    expect(screen.getByText("Zobowiązania do aktywów")).toBeTruthy();
+    expect(screen.getByText("30%")).toBeTruthy(); // 15000 / 50000 * 100%
   });
 
   it("wywołuje onOpenNetWorthModal po kliknięciu w przycisk Szczegóły", () => {

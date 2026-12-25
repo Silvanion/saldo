@@ -3,7 +3,15 @@ import { autoCategorizeDetailed } from "../services/autoCategorizer";
 
 export const expenseCategories = ['Żywność', 'Dom i rachunki', 'Transport', 'Zdrowie', 'Rozrywka', 'Kredyt konsumencki', 'Raty', 'Kredyt hipoteczny', 'Spłata karty kredytowej', 'Inne'];
 export const incomeCategories = ['Wynagrodzenie', 'Premia', 'Działalność', 'Zwrot', 'Inne'];
-export const budgetCategories = ['Żywność', 'Dom i rachunki', 'Transport', 'Rozrywka', 'Kredyt konsumencki', 'Raty', 'Kredyt hipoteczny', 'Spłata karty kredytowej'];
+
+/** Kategoria wpisu, którego nie udało się rozpoznać. */
+export const FALLBACK_CATEGORY = 'Inne';
+
+/** Kategorie do wyboru dla wydatku albo przychodu. */
+export const categoriesForType = (type: "expense" | "income") => (type === "income" ? incomeCategories : expenseCategories);
+
+/** Limit można ustawić dla każdej kategorii wydatków. */
+export const budgetCategories = [...expenseCategories];
 
 export const iconByCategory: Record<string, string> = {
   'Żywność': '🛒',
@@ -22,6 +30,9 @@ export const iconByCategory: Record<string, string> = {
   'Zwrot': '↩️',
   'Przelew własny': '🔁'
 };
+
+/** Kategoria rachunku, dla którego nie wybrano innej. Musi być na liście budżetu. */
+export const DEFAULT_PAYMENT_CATEGORY = 'Dom i rachunki';
 
 /** Kategoria przelewów własnych; ustawiana automatycznie, nie ma jej na listach wyboru. */
 export const TRANSFER_CATEGORY = 'Przelew własny';

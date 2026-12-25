@@ -1,73 +1,8 @@
 import React, { useState } from "react";
-import { motion } from "motion/react";
-import type { LucideIcon } from "lucide-react";
-import {
-  LayoutDashboard,
-  History,
-  Clock,
-  WalletCards,
-  Target,
-  LineChart,
-  Settings,
-  X,
-  Sparkles,
-  Landmark,
-  Info,
-  Bug,
-  PiggyBank,
-  Calculator,
-  PanelLeftClose,
-  PanelLeftOpen
-} from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, WalletCards } from "lucide-react";
 import { useApp } from "./providers/AppContext";
-import type { AppView, ModalType } from "../uiTypes";
-
-interface NavEntry {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  // Dokładnie jedno z dwóch: widok w miejscu lub modal otwierany z menu.
-  view?: AppView;
-  modal?: ModalType;
-}
-
-interface NavGroup {
-  title: string;
-  items: NavEntry[];
-}
-
-// Jedno źródło prawdy dla całej nawigacji. Id `nav-<widok>` są używane przez testy e2e.
-const NAV_GROUPS: NavGroup[] = [
-  {
-    title: "Codzienne",
-    items: [
-      { id: "nav-dashboard", label: "Przegląd", icon: LayoutDashboard, view: "dashboard" },
-      { id: "nav-transactions", label: "Historia", icon: History, view: "transactions" },
-      { id: "nav-payments", label: "Płatności", icon: Clock, view: "payments" }
-    ]
-  },
-  {
-    title: "Planowanie",
-    items: [
-      { id: "nav-budget", label: "Budżet", icon: WalletCards, view: "budget" },
-      { id: "nav-goals", label: "Cele i oszczędności", icon: Target, view: "goals" },
-      { id: "nav-analysis", label: "Analiza", icon: LineChart, view: "analysis" }
-    ]
-  },
-  {
-    title: "Majątek",
-    items: [
-      { id: "nav-networth", label: "Majątek netto", icon: PiggyBank, view: "netWorth" },
-      { id: "nav-debts", label: "Kredyty i Hipoteka", icon: Landmark, view: "debts" },
-      { id: "nav-b2b-tax", label: "Podatki B2B", icon: Calculator, modal: "b2bTax" }
-    ]
-  }
-];
-
-const FOOTER_ITEMS: NavEntry[] = [
-  { id: "nav-help", label: "Pomoc", icon: Info, view: "help" },
-  { id: "nav-settings", label: "Ustawienia", icon: Settings, view: "settings" }
-];
+import { getUnpaidAndUrgentPayments } from "../services/budgetCalculations";
+import { NAV_SECTIONS, SETTINGS_SECTION, getSectionForView, type NavSection } from "./navigation";
 
 const COLLAPSED_STORAGE_KEY = "saldo.sidebarCollapsed";
 
@@ -79,15 +14,27 @@ function readCollapsed(): boolean {
   }
 }
 
-// Etykiety znikają płynnie tylko na desktopie (lg+); w szufladzie mobilnej
-// menu jest zawsze rozwinięte.
 const labelClass = (collapsed: boolean) =>
   `overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-200 motion-reduce:transition-none ${
-    collapsed ? "lg:max-w-0 lg:opacity-0" : "max-w-[200px] opacity-100"
+    collapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
   }`;
 
+/** Wspólny stan obu menu: bieżący dział i liczba rachunków wymagających uwagi. */
+function useNavigation() {
+  const { activeView, setActiveView, activeProfile } = useApp();
+  const urgentCount = activeProfile ? getUnpaidAndUrgentPayments(activeProfile.payments).urgentPaymentsCount : 0;
+  return {
+    activeSection: getSectionForView(activeView).id,
+    openSection: (section: NavSection) => setActiveView(section.views[0].view),
+    badgeFor: (section: NavSection) => (section.id === "plan" ? urgentCount : 0)
+  };
+}
+
+const urgentLabel = (count: number) => `, pilne rachunki: ${count}`;
+
+/** Menu boczne na szerokim ekranie. Na telefonie zastępuje je BottomNav. */
 export function Sidebar({ isElectron }: { isElectron: boolean }) {
-  const { activeView, setActiveView, activeProfile, isMobileMenuOpen, setIsMobileMenuOpen, openModal } = useApp();
+  const { activeSection, openSection, badgeFor } = useNavigation();
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsed);
 
   const toggleCollapsed = () => {
@@ -100,43 +47,30 @@ export function Sidebar({ isElectron }: { isElectron: boolean }) {
     }
   };
 
-  const unpaidCount = activeProfile ? activeProfile.payments.filter((p) => p.status !== "Opłacono").length : 0;
-
-  const renderEntry = (entry: NavEntry) => {
-    const Icon = entry.icon;
-    const isActive = entry.view !== undefined && activeView === entry.view;
-    const badge = entry.view === "payments" && unpaidCount > 0 ? unpaidCount : 0;
+  const renderSection = (section: NavSection) => {
+    const Icon = section.icon;
+    const isActive = activeSection === section.id;
+    const badge = badgeFor(section);
     return (
       <button
-        key={entry.id}
-        id={entry.id}
-        title={collapsed ? entry.label : undefined}
-        aria-label={entry.label}
+        key={section.id}
+        id={`nav-${section.id}`}
+        title={collapsed ? section.label : undefined}
+        aria-label={`${section.label}${badge > 0 ? urgentLabel(badge) : ""}`}
         aria-current={isActive ? "page" : undefined}
-        onClick={() => {
-          if (entry.view) setActiveView(entry.view);
-          else if (entry.modal) openModal(entry.modal as Exclude<ModalType, null>);
-          setIsMobileMenuOpen(false);
-        }}
-        className={`relative flex items-center justify-between w-full px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-bold active:scale-[0.98] transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring ${
-          collapsed ? "lg:justify-center lg:px-0" : ""
-        } ${isActive ? "text-brand" : "text-text-muted hover:text-text-main hover:bg-surface-2"}`}
+        onClick={() => openSection(section)}
+        className={`relative flex items-center w-full min-h-[46px] rounded-xl text-base font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-accent ${
+          collapsed ? "justify-center" : "justify-between px-3.5"
+        } ${isActive ? "bg-white/15 text-white" : "text-sidebar-text hover:bg-white/10"}`}
       >
-        {isActive && (
-          <motion.span
-            layoutId="activeSidebarPill"
-            className="absolute inset-0 bg-brand-subtle rounded-xl border border-brand/20 -z-0"
-            transition={{ type: "spring", stiffness: 420, damping: 35 }}
-          />
-        )}
-        <span className="relative z-10 flex items-center gap-3">
-          <Icon className="w-4 h-4 shrink-0" />
-          <span className={labelClass(collapsed)}>{entry.label}</span>
+        <span className={`flex items-center ${collapsed ? "" : "gap-3"}`}>
+          <Icon className="w-5 h-5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+          <span className={labelClass(collapsed)}>{section.label}</span>
         </span>
         {badge > 0 && (
           <span
-            className={`relative z-10 bg-danger-subtle text-danger text-xs font-black px-2 py-0.5 rounded-full shrink-0 ${
-              collapsed ? "lg:absolute lg:top-1 lg:right-1 lg:px-1.5 lg:text-[10px]" : ""
+            className={`bg-[#f0a35e] text-[#2b1500] text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${
+              collapsed ? "absolute top-0.5 right-0.5 px-1.5" : ""
             }`}
           >
             {badge}
@@ -146,94 +80,115 @@ export function Sidebar({ isElectron }: { isElectron: boolean }) {
     );
   };
 
-  const renderQuickAction = (id: string, label: string, Icon: LucideIcon, tone: string, modal: "bugReport" | "changelog") => (
-    <button
-      key={id}
-      id={id}
-      title={label}
-      aria-label={label}
-      onClick={() => {
-        openModal(modal);
-        setIsMobileMenuOpen(false);
-      }}
-      className="flex items-center justify-center flex-1 h-9 bg-surface-2/60 border border-border/70 rounded-xl hover:bg-surface-2 active:scale-[0.98] transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
-    >
-      <span className={`w-6 h-6 rounded-lg flex items-center justify-center border ${tone}`}>
-        <Icon className="w-3.5 h-3.5" strokeWidth={1.75} />
-      </span>
-    </button>
-  );
-
   return (
-    <>
-      {/* Mobile Drawer Backdrop */}
-      {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
-      )}
-
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-bg-base/95 backdrop-blur-2xl border-r border-border/50 p-6 transition-[transform,width,padding] duration-200 motion-reduce:transition-none lg:static lg:translate-x-0 ${
-          isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-        } ${collapsed ? "lg:w-[76px] lg:p-3" : "lg:w-64"} ${isElectron ? "pt-12 lg:pt-12" : ""}`}
-        id="sidebar-panel"
-        data-collapsed={collapsed}
+    <aside
+      className={`hidden lg:flex flex-col shrink-0 bg-sidebar text-sidebar-text py-6 transition-[width,padding] duration-200 motion-reduce:transition-none ${
+        collapsed ? "w-[76px] px-3" : "w-60 px-3.5"
+      } ${isElectron ? "pt-12" : ""}`}
+      id="sidebar-panel"
+      data-collapsed={collapsed}
+    >
+      <div
+        className={`flex items-center mb-6 ${collapsed ? "flex-col gap-3" : "justify-between pl-3.5"} ${
+          isElectron ? "[-webkit-app-region:drag]" : ""
+        }`}
       >
-        {/* Brand */}
-        <div
-          className={`flex items-center justify-between ${collapsed ? "mb-4 lg:flex-col lg:gap-2" : "mb-8"} ${
-            isElectron ? "[-webkit-app-region:drag]" : ""
-          }`}
+        <div className={`flex items-center text-2xl font-bold text-white tracking-tight ${collapsed ? "" : "gap-2.5"}`}>
+          <span className="flex items-center justify-center bg-hero-accent text-[#113a2f] rounded-lg w-8 h-8 shrink-0">
+            <WalletCards className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <span className={labelClass(collapsed)}>saldo</span>
+        </div>
+        <button
+          className="flex p-2 rounded-lg text-sidebar-text hover:bg-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-accent [-webkit-app-region:no-drag]"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? "Rozwiń menu boczne" : "Zwiń menu boczne"}
+          aria-expanded={!collapsed}
+          id="sidebar-collapse-toggle"
         >
-          <div className="flex items-center gap-2 text-2xl font-black text-text-main tracking-tight">
-            <span className="flex items-center justify-center bg-brand-subtle text-brand rounded-xl w-8 h-8 shadow-sm border border-brand/20 shrink-0">
-              <WalletCards className="w-5 h-5" />
-            </span>
-            <span className={labelClass(collapsed)}>saldo</span>
-          </div>
-          <button
-            className="lg:hidden p-1 rounded-xl hover:bg-surface-2 active:scale-[0.98] transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring [-webkit-app-region:no-drag]"
-            onClick={() => setIsMobileMenuOpen(false)}
-            aria-label="Zamknij menu"
-          >
-            <X className="w-5 h-5 text-text-muted" />
-          </button>
-          <button
-            className="hidden lg:flex p-1.5 rounded-xl text-text-muted hover:text-text-main hover:bg-surface-2 active:scale-[0.98] transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring [-webkit-app-region:no-drag]"
-            onClick={toggleCollapsed}
-            aria-label={collapsed ? "Rozwiń menu boczne" : "Zwiń menu boczne"}
-            aria-expanded={!collapsed}
-            id="sidebar-collapse-toggle"
-          >
-            {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
-          </button>
-        </div>
+          {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+        </button>
+      </div>
 
-        {/* Navigation Items */}
-        <nav className="flex-1 overflow-y-auto overflow-x-hidden" aria-label="Główna nawigacja">
-          {NAV_GROUPS.map((group, index) => (
-            <div key={group.title} className={index > 0 ? "mt-4" : ""} role="group" aria-label={group.title}>
-              <p
-                className={`px-4 mb-1 text-[11px] font-bold uppercase tracking-wider text-text-muted ${labelClass(collapsed)} ${
-                  collapsed ? "lg:hidden" : ""
-                }`}
-              >
-                {group.title}
-              </p>
-              {collapsed && index > 0 && <div className="hidden lg:block mx-3 mb-2 border-t border-border/50" />}
-              <div className="space-y-1">{group.items.map(renderEntry)}</div>
-            </div>
-          ))}
-        </nav>
-
-        {/* Sidebar Footer */}
-        <div className="border-t border-border pt-4 mt-4">
-          <div className="space-y-1 mb-2">{FOOTER_ITEMS.map(renderEntry)}</div>
-          <div className={`flex gap-2 ${collapsed ? "lg:flex-col" : ""}`}>
-            {renderQuickAction("nav-bug-report", "Zgłoś błąd", Bug, "bg-orange-500/10 text-orange-500 border-orange-500/20", "bugReport")}
-            {renderQuickAction("nav-changelog", "Co nowego?", Sparkles, "bg-brand-subtle text-brand border-brand/20", "changelog")}
-          </div>
-        </div>
-      </aside>
-    </>
+      <nav className="flex-1 flex flex-col overflow-y-auto overflow-x-hidden p-0.5" aria-label="Główna nawigacja">
+        <div className="space-y-1">{NAV_SECTIONS.map(renderSection)}</div>
+        <div className="mt-auto pt-4">{renderSection(SETTINGS_SECTION)}</div>
+      </nav>
+    </aside>
   );
 }
+
+/** Dolne menu na telefonie i wąskim oknie. */
+export function BottomNav() {
+  const { activeSection, openSection, badgeFor } = useNavigation();
+  return (
+    <nav className="lg:hidden flex shrink-0 bg-surface border-t border-border px-1 z-20" id="bottom-nav" aria-label="Główna nawigacja">
+      {NAV_SECTIONS.map((section) => {
+        const Icon = section.icon;
+        const isActive = activeSection === section.id;
+        const badge = badgeFor(section);
+        return (
+          <button
+            key={section.id}
+            id={`bottom-nav-${section.id}`}
+            aria-label={`${section.label}${badge > 0 ? urgentLabel(badge) : ""}`}
+            aria-current={isActive ? "page" : undefined}
+            onClick={() => openSection(section)}
+            className={`relative flex-1 min-w-0 min-h-[60px] flex flex-col items-center justify-center gap-1 text-xs cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+              isActive ? "text-brand font-bold" : "text-text-muted font-medium"
+            }`}
+          >
+            <span className="relative">
+              <Icon className="w-[22px] h-[22px]" strokeWidth={1.9} aria-hidden="true" />
+              {badge > 0 && (
+                <span className="absolute -top-1.5 -right-3 bg-[#f0a35e] text-[#2b1500] text-[11px] leading-none font-bold px-1.5 py-0.5 rounded-full">
+                  {badge}
+                </span>
+              )}
+            </span>
+            <span>{section.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Zakładki działu, który ma więcej niż jeden widok (np. Plan: Budżet, Płatności, Cele). */
+export function SectionTabs() {
+  const { activeView, setActiveView, openModal } = useApp();
+  const section = getSectionForView(activeView);
+  if (section.views.length < 2) return null;
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <nav className="flex max-w-full overflow-x-auto bg-surface-offset/60 rounded-xl p-1 gap-0.5" aria-label={`Widoki działu ${section.label}`}>
+        {section.views.map(({ view, label }) => {
+          const isActive = activeView === view;
+          return (
+            <button
+              key={view}
+              id={`tab-${view}`}
+              aria-current={isActive ? "page" : undefined}
+              onClick={() => setActiveView(view)}
+              className={`min-h-[44px] px-4 rounded-lg text-[15px] whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                isActive ? "bg-surface text-text-main font-semibold shadow-xs" : "text-text-muted font-medium hover:text-text-main"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+      {section.id === "settings" && (
+        <div className="flex gap-1">
+          <button id="btn-changelog" onClick={() => openModal("changelog")} className={textButtonClass}>Co nowego</button>
+          <button id="btn-bug-report" onClick={() => openModal("bugReport")} className={textButtonClass}>Zgłoś błąd</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const textButtonClass =
+  "min-h-[44px] px-3 rounded-lg text-sm font-semibold text-brand hover:bg-brand-subtle cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";

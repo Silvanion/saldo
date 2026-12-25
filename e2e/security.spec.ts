@@ -53,7 +53,7 @@ test.describe("Security & Privacy E2E Flows", () => {
     // Verify footer status bar exists
     const statusBanner = page.locator("#offline-worker-status-banner");
     await expect(statusBanner).toBeVisible({ timeout: 5000 });
-    await expect(statusBanner.getByText(/System (Online|Offline)/i)).toBeVisible();
+    await expect(statusBanner.getByText("Dane są tylko na tym urządzeniu")).toBeVisible();
 
     // Verify security details button triggers modal
     const securityDetailsBtn = page.locator("#btn-security-details");

@@ -4,7 +4,8 @@ import { Camera, Loader2, Lock, AlertTriangle, Download, X, Fingerprint } from "
 import { useApp } from "../app/providers/AppContext";
 import React, { useState, useEffect, useRef } from "react";
 import { motion } from "motion/react";
-import { Profile } from "../types";
+import { Profile, SupportedCurrency } from "../types";
+import { formatMoney } from "../utils/format";
 import { expenseCategories, incomeCategories, budgetCategories, iconByCategory, getLocalDateIso, parseAmountInput } from "../utils";
 import { checkDuplicate } from "../services/duplicateDetector";
 import { isValidNewProfilePin, PROFILE_PIN_HINT, PROFILE_PIN_MIN, PROFILE_PIN_MAX } from "../services/pinPolicy";
@@ -17,16 +18,20 @@ export * from "./PaymentModal";
 interface GoalModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (data: { name: string; target: number }) => void;
-  initialData?: { name?: string; target?: number };
+  onSave: (data: { name: string; target: number; targetDate?: string }) => void;
+  /** Dane z "id" oznaczają edycję istniejącego celu. */
+  initialData?: { id?: string; name?: string; target?: number; targetDate?: string };
+  currency?: string;
 }
 
-export function GoalModal({ isOpen, onClose, onSave, initialData }: GoalModalProps) {
+export function GoalModal({ isOpen, onClose, onSave, initialData, currency = "PLN" }: GoalModalProps) {
+  const isEditing = Boolean(initialData?.id);
   const modalRef = useRef<HTMLDivElement>(null);
   useScrollLock(isOpen);
   useFocusTrap(modalRef, isOpen, onClose);
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
+  const [targetDate, setTargetDate] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -34,6 +39,7 @@ export function GoalModal({ isOpen, onClose, onSave, initialData }: GoalModalPro
       setIsSubmitting(false);
       setName(initialData?.name || "");
       setTarget(initialData?.target ? String(initialData.target) : "");
+      setTargetDate(initialData?.targetDate || "");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -44,12 +50,10 @@ export function GoalModal({ isOpen, onClose, onSave, initialData }: GoalModalPro
     e.preventDefault();
     if (isSubmitting) return;
     const numTgt = parseAmountInput(target);
-    if (numTgt === null || numTgt <= 0) return;
+    if (!name.trim() || numTgt === null || numTgt <= 0) return;
     setIsSubmitting(true);
-    onSave({ name, target: numTgt });
+    onSave({ name: name.trim(), target: numTgt, targetDate: targetDate || undefined });
     onClose();
-    setName("");
-    setTarget("");
   };
 
   return (
@@ -73,7 +77,7 @@ export function GoalModal({ isOpen, onClose, onSave, initialData }: GoalModalPro
         <div className="shrink-0 p-6 pb-4 border-b border-border flex items-start justify-between min-w-0">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-text-muted truncate" title="Oszczędności">Oszczędności</p>
-            <h2 id="goal-modal-title" className="text-2xl font-bold text-text-main truncate" title="Nowy cel oszczędnościowy">Nowy cel oszczędnościowy</h2>
+            <h2 id="goal-modal-title" className="text-2xl font-bold text-text-main truncate" >{isEditing ? "Edytuj cel" : "Nowy cel oszczędnościowy"}</h2>
           </div>
           <button
             onClick={onClose}
@@ -101,17 +105,32 @@ export function GoalModal({ isOpen, onClose, onSave, initialData }: GoalModalPro
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1 truncate" title="Kwota docelowa (zł)" htmlFor="input-goal-target">Kwota docelowa (zł)</label>
+              <label className="block text-xs font-semibold text-text-muted mb-1 truncate" htmlFor="input-goal-target">Kwota docelowa ({currency})</label>
               <input
                 required
                 type="number"
-                min="1"
+                min="0.01"
+                step="0.01"
                 placeholder="np. 15000"
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
                 className="w-full min-h-[44px] rounded-xl border border-border bg-surface px-3 py-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none text-text-main placeholder-text-faint transition-colors"
                 id="input-goal-target"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-text-muted mb-1 truncate" htmlFor="input-goal-target-date">Termin (opcjonalnie)</label>
+              <input
+                type="date"
+                // Przy edycji zostaje dozwolony termin, który już minął, żeby dało się zmienić resztę pól.
+                min={initialData?.targetDate && initialData.targetDate < getLocalDateIso() ? initialData.targetDate : getLocalDateIso()}
+                value={targetDate}
+                onChange={(e) => setTargetDate(e.target.value)}
+                className="w-full min-h-[44px] rounded-xl border border-border bg-surface px-3 py-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none text-text-main transition-colors"
+                id="input-goal-target-date"
+              />
+              <p className="text-xs text-text-muted mt-1">Z terminem zobaczysz, ile odkładać co miesiąc.</p>
             </div>
           </form>
         </div>
@@ -124,7 +143,7 @@ export function GoalModal({ isOpen, onClose, onSave, initialData }: GoalModalPro
             className="w-full min-h-[44px] rounded-xl bg-brand py-2.5 px-4 text-xs font-bold text-text-inverse shadow-sm hover:bg-brand-hover active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
             id="btn-goal-submit"
           >
-            {isSubmitting ? "Tworzenie..." : "Utwórz cel"}
+            {isEditing ? "Zapisz zmiany" : isSubmitting ? "Tworzenie..." : "Utwórz cel"}
           </button>
         </div>
       </motion.div>
@@ -135,11 +154,30 @@ export function GoalModal({ isOpen, onClose, onSave, initialData }: GoalModalPro
 interface GoalDepositModalProps {
   isOpen: boolean;
   goalName: string;
+  /** Kwota odłożona dotąd na cel; górna granica wypłaty. */
+  saved?: number;
+  target?: number;
+  currency?: SupportedCurrency;
+  /** Kwota do wydania po wpłacie, w walucie profilu. Ujemna = wpłata bez pokrycia. */
+  getSafeToSpendAfter?: (depositAmount: number) => number;
+  profileCurrency?: SupportedCurrency;
   onClose: () => void;
+  /** Wpłata jest dodatnia, wypłata ujemna. */
   onSave: (amount: number) => void;
 }
 
-export function GoalDepositModal({ isOpen, goalName, onClose, onSave }: GoalDepositModalProps) {
+export function GoalDepositModal({
+  isOpen,
+  goalName,
+  saved = 0,
+  target,
+  currency = "PLN",
+  getSafeToSpendAfter,
+  profileCurrency = "PLN",
+  onClose,
+  onSave
+}: GoalDepositModalProps) {
+  const [direction, setDirection] = useState<"deposit" | "withdraw">("deposit");
   const modalRef = useRef<HTMLDivElement>(null);
   useScrollLock(isOpen);
   useFocusTrap(modalRef, isOpen, onClose);
@@ -149,20 +187,27 @@ export function GoalDepositModal({ isOpen, goalName, onClose, onSave }: GoalDepo
   useEffect(() => {
     if (isOpen) {
       setIsSubmitting(false);
+      setDirection("deposit");
+      setAmount("");
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
+  const isWithdrawal = direction === "withdraw";
+  const numericAmount = parseAmountInput(amount);
+  const isPositive = numericAmount !== null && numericAmount > 0;
+  const exceedsSaved = isWithdrawal && isPositive && Math.round(numericAmount * 100) > Math.round(saved * 100);
+  const safeAfter = !isWithdrawal && isPositive && getSafeToSpendAfter ? getSafeToSpendAfter(numericAmount) : null;
+  const missing = typeof target === "number" ? Math.max(0, target - saved) : null;
+  const exceedsTarget = !isWithdrawal && isPositive && missing !== null && missing > 0 && numericAmount > missing;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
-    const numAmt = parseAmountInput(amount);
-    if (numAmt === null || numAmt === 0) return; // allow negative
+    if (isSubmitting || !isPositive || exceedsSaved) return;
     setIsSubmitting(true);
-    onSave(numAmt);
+    onSave(isWithdrawal ? -numericAmount : numericAmount);
     onClose();
-    setAmount("");
   };
 
   return (
@@ -185,8 +230,8 @@ export function GoalDepositModal({ isOpen, goalName, onClose, onSave }: GoalDepo
        ref={modalRef}>
         <div className="shrink-0 p-6 pb-4 border-b border-border flex items-start justify-between min-w-0">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-text-muted truncate" title="Transfer Celu">Transfer Celu</p>
-            <h2 id="goal-deposit-modal-title" className="text-2xl font-bold text-text-main truncate" title={`Transfer: ${goalName}`}>Transfer: {goalName}</h2>
+            <p className="text-xs font-semibold text-text-muted ">Wpłata lub wypłata</p>
+            <h2 id="goal-deposit-modal-title" className="text-2xl font-bold text-text-main break-words">{goalName}</h2>
           </div>
           <button
             onClick={onClose}
@@ -200,18 +245,53 @@ export function GoalDepositModal({ isOpen, goalName, onClose, onSave }: GoalDepo
 
         <div className="flex-1 overflow-y-auto min-w-0 p-6 custom-scrollbar">
           <form id="goal-deposit-modal-form" onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Rodzaj operacji">
+              {([["deposit", "Wpłata"], ["withdraw", "Wypłata"]] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={direction === value}
+                  disabled={value === "withdraw" && saved <= 0}
+                  onClick={() => setDirection(value)}
+                  className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none ${
+                    direction === value ? "bg-brand-subtle text-brand border-brand/40" : "bg-surface text-text-muted border-border"
+                  }`}
+                  id={`btn-goal-${value}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-text-muted">
+              Odłożono dotąd <strong className="text-text-main tabular-nums">{formatMoney(saved, currency)}</strong>
+              {missing !== null && missing > 0 && <>, do celu brakuje <strong className="text-text-main tabular-nums">{formatMoney(missing, currency)}</strong></>}.
+            </p>
             <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1 truncate" title="Kwota (wpłata lub wypłata)" htmlFor="input-goal-deposit-amount">Kwota (wpłata lub wypłata)</label>
+              <label className="block text-xs font-semibold text-text-muted mb-1 truncate" htmlFor="input-goal-deposit-amount">Kwota ({currency})</label>
               <input
                 required
                 type="number"
+                min="0.01"
                 step="0.01"
-                placeholder="np. 100 (wpłata) lub -50 (wypłata)"
+                placeholder="np. 100"
+                aria-invalid={exceedsSaved}
+                aria-describedby="goal-deposit-hint"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 className="w-full min-h-[44px] rounded-xl border border-border bg-surface px-3 py-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none text-text-main placeholder-text-faint transition-colors"
                 id="input-goal-deposit-amount"
               />
+              <div id="goal-deposit-hint" aria-live="polite" className="text-xs mt-2 space-y-1">
+                {exceedsSaved && (
+                  <p className="text-danger font-semibold">Możesz wypłacić najwyżej {formatMoney(saved, currency)}.</p>
+                )}
+                {safeAfter !== null && safeAfter < 0 && (
+                  <p className="text-warning font-semibold">
+                    Po tej wpłacie kwota do wydania spadnie do {formatMoney(safeAfter, profileCurrency)}: zabraknie na opłaty lub inne cele.
+                  </p>
+                )}
+                {exceedsTarget && <p className="text-text-muted">To więcej, niż brakuje do celu.</p>}
+              </div>
             </div>
           </form>
         </div>
@@ -220,11 +300,11 @@ export function GoalDepositModal({ isOpen, goalName, onClose, onSave }: GoalDepo
           <button
             type="submit"
             form="goal-deposit-modal-form"
-            disabled={isSubmitting}
+            disabled={isSubmitting || exceedsSaved}
             className="w-full min-h-[44px] rounded-xl bg-brand py-2.5 px-4 text-xs font-bold text-text-inverse shadow-sm hover:bg-brand-hover active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
             id="btn-goal-deposit-submit"
           >
-            {isSubmitting ? "Zapisywanie..." : "Zapisz wpłatę"}
+            {isWithdrawal ? "Zapisz wypłatę" : "Zapisz wpłatę"}
           </button>
         </div>
       </motion.div>
@@ -236,10 +316,11 @@ interface BudgetModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentBudgets: Record<string, number>;
+  currency?: string;
   onSave: (budgets: Record<string, number>) => void;
 }
 
-export function BudgetModal({ isOpen, onClose, currentBudgets, onSave }: BudgetModalProps) {
+export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN", onSave }: BudgetModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   useScrollLock(isOpen);
   useFocusTrap(modalRef, isOpen, onClose);
@@ -252,9 +333,14 @@ export function BudgetModal({ isOpen, onClose, currentBudgets, onSave }: BudgetM
     }
   }, [isOpen]);
 
+  const categories = [
+    ...budgetCategories,
+    ...Object.keys(currentBudgets).filter((cat) => currentBudgets[cat] > 0 && !budgetCategories.includes(cat))
+  ];
+
   useEffect(() => {
     const initialized: Record<string, string> = {};
-    budgetCategories.forEach((cat) => {
+    categories.forEach((cat) => {
       initialized[cat] = currentBudgets[cat] ? String(currentBudgets[cat]) : "";
     });
     setBudgets(initialized);
@@ -270,7 +356,7 @@ export function BudgetModal({ isOpen, onClose, currentBudgets, onSave }: BudgetM
     e.preventDefault();
     if (isSubmitting) return;
     const finalBudgets: Record<string, number> = {};
-    budgetCategories.forEach((cat) => {
+    categories.forEach((cat) => {
       const num = parseAmountInput(budgets[cat]);
       finalBudgets[cat] = num === null || num < 0 ? 0 : num;
     });
@@ -314,9 +400,9 @@ export function BudgetModal({ isOpen, onClose, currentBudgets, onSave }: BudgetM
 
         <div className="flex-1 overflow-y-auto min-w-0 p-6 custom-scrollbar">
           <form id="budget-modal-form" onSubmit={handleSubmit} className="space-y-3">
-            {budgetCategories.map((category) => (
+            {categories.map((category) => (
               <div key={category}>
-                <label className="block text-xs font-medium text-text-muted mb-1 truncate" title={`${category} (zł)`} htmlFor={`input-budget-${category}`}>{category} (zł)</label>
+                <label className="block text-xs font-medium text-text-muted mb-1 truncate" title={`${category} (${currency})`} htmlFor={`input-budget-${category}`}>{category} ({currency})</label>
                 <input
                   type="number"
                   min="0"

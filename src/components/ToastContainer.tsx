@@ -8,7 +8,7 @@ export function ToastContainer() {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full sm:w-auto px-4 sm:px-0 pointer-events-none"
+      className="fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom))] lg:bottom-12 right-0 sm:right-4 z-50 flex flex-col gap-2 max-w-sm w-full sm:w-auto px-4 sm:px-0 pointer-events-none"
       aria-live="polite"
     >
       <AnimatePresence>
@@ -45,6 +45,18 @@ export function ToastContainer() {
               <div className="flex-1 text-sm font-medium pt-0.5">
                 {toast.message}
               </div>
+
+              {toast.action && (
+                <button
+                  onClick={() => {
+                    toast.action?.onClick();
+                    dismissToast(toast.id);
+                  }}
+                  className="shrink-0 min-h-[44px] -my-2.5 px-2 rounded-lg text-sm font-semibold text-brand underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                >
+                  {toast.action.label}
+                </button>
+              )}
 
               <button
                 onClick={() => dismissToast(toast.id)}

@@ -2,6 +2,7 @@ import { test, expect, Page, BrowserContext } from "@playwright/test";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { navigateToView } from "../e2e/helpers";
 
 // Tryb w pełni lokalny: bez AI, bez chmury, bez żadnej sieci poza własnym serwerem aplikacji.
 // Testy przechodzą prawdziwą ścieżkę „Rozpocznij” (nie tryb demo, którego używają pozostałe e2e)
@@ -86,8 +87,8 @@ test.afterEach(async () => {
 test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
   test("onboarding „Rozpocznij” tworzy lokalny profil i otwiera wszystkie widoki bez sieci zewnętrznej", async ({ page }) => {
     await onboardLocal(page, "Profil lokalny E2E");
-    for (const view of ["dashboard", "transactions", "payments", "budget", "goals", "analysis", "debts", "settings", "help"]) {
-      await page.locator(`#nav-${view}`).click();
+    for (const view of ["dashboard", "transactions", "payments", "budget", "goals", "analysis", "debts", "settings", "help"] as const) {
+      await navigateToView(page, view);
       await expect(page.locator("main")).toBeVisible();
     }
     // Odśwież: profil bez PIN otwiera się od razu z IndexedDB, bez ekranu powitalnego.
@@ -102,14 +103,14 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     await expect(page.locator("#header-sync-status")).toHaveAttribute("title", /tylko na tym urządzeniu/);
     await addTransaction(page, "E2E lokalne zakupy", "123");
 
-    await page.locator("#nav-payments").click();
+    await navigateToView(page, "payments");
     await page.locator("#btn-add-payment").click();
     await page.locator("#input-payment-name").fill("E2E lokalny rachunek");
     await page.locator("#input-payment-amount").fill("89");
     await page.locator("#btn-payment-submit").click();
     await expect(page.locator("#payments-view-container").getByText("E2E lokalny rachunek").first()).toBeVisible();
 
-    await page.locator("#nav-goals").click();
+    await navigateToView(page, "goals");
     await page.locator("#btn-add-goal").click();
     await page.locator("#input-goal-name").fill("E2E lokalny cel");
     await page.locator("#input-goal-target").fill("5000");
@@ -125,9 +126,9 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
     await page.locator("#nav-transactions").click();
     await expect(page.locator("#tx-table").getByText("E2E lokalne zakupy")).toBeVisible();
-    await page.locator("#nav-payments").click();
+    await navigateToView(page, "payments");
     await expect(page.locator("#payments-view-container").getByText("E2E lokalny rachunek").first()).toBeVisible();
-    await page.locator("#nav-goals").click();
+    await navigateToView(page, "goals");
     await expect(page.locator("#goals-view-container").getByText("E2E lokalny cel").first()).toBeVisible();
   });
 
@@ -140,7 +141,7 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     expect(stored.ls).not.toContain("E2E tajna transakcja");
 
     // Zaszyfrowana kopia: osobne hasło eksportu, bez jawnego tekstu.
-    await page.locator("#nav-settings").click();
+    await navigateToView(page, "settings");
     await page.locator("#btn-settings-tab-backup").click();
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Eksport zaszyfrowanej kopii" }).click();
@@ -165,7 +166,7 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     await onboardLocal(page, "Kopia E2E");
     await addTransaction(page, "E2E transakcja w kopii", "250");
 
-    await page.locator("#nav-settings").click();
+    await navigateToView(page, "settings");
     await page.locator("#btn-settings-tab-backup").click();
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Eksport czytelnych danych" }).click();
@@ -228,7 +229,7 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     await onboardLocal(page, "Waluty offline E2E");
     await addTransaction(page, "E2E kawa offline", "10", "EUR");
     await expect.poll(() => nbpCalls.length).toBe(1);
-    await page.locator("#nav-dashboard").click();
+    await navigateToView(page, "dashboard");
     await page.locator("#nav-analysis").click();
     await expect(page.locator("main")).toBeVisible();
     await page.locator("#btn-quick-add-tx").click();
@@ -244,7 +245,7 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
     // Hosting statyczny i Capacitor nie mają endpointu /api: reset nie może go wołać.
     const apiCalls: string[] = [];
     await page.route("**/api/**", (route) => { apiCalls.push(route.request().url()); return route.fulfill({ status: 404, body: "Not Found" }); });
-    await page.locator("#nav-settings").click();
+    await navigateToView(page, "settings");
     await page.locator("#btn-settings-tab-backup").click();
     await page.locator("#btn-reset-db-data").click();
     await page.locator("#confirm-modal").getByRole("button", { name: "Zresetuj dane" }).click();
@@ -261,7 +262,7 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
     await onboardLocal(page, "Eksport E2E");
     const downloads: string[] = [];
     page.on("download", (d) => downloads.push(d.suggestedFilename()));
-    await page.locator("#nav-settings").click();
+    await navigateToView(page, "settings");
     await page.locator("#btn-settings-tab-backup").click();
     await page.getByRole("button", { name: "Eksport czytelnych danych" }).click();
     await page.locator("#confirm-modal").getByRole("button", { name: "Eksportuj" }).click();
@@ -272,7 +273,7 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
   test("zaszyfrowana kopia profilu bez PIN-u: hasło eksportu, zero jawnego tekstu, przywrócenie na nowym urządzeniu", async ({ page, browser }, testInfo) => {
     await onboardLocal(page, "Szyfr E2E");
     await addTransaction(page, "E2E jawny tekst", "13");
-    await page.locator("#nav-settings").click();
+    await navigateToView(page, "settings");
     await page.locator("#btn-settings-tab-backup").click();
 
     const downloadPromise = page.waitForEvent("download");
@@ -306,7 +307,7 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
 
   test("przypomnienie o płatności pobiera plik .ics bez konta i bez sieci", async ({ page }) => {
     await onboardLocal(page, "Kalendarz E2E");
-    await page.locator("#nav-payments").click();
+    await navigateToView(page, "payments");
     await page.locator("#btn-add-payment").click();
     await page.locator("#input-payment-name").fill("E2E czynsz");
     await page.locator("#input-payment-amount").fill("1500");
@@ -351,7 +352,7 @@ test.describe("Tryb w pełni lokalny — trwałość zapisu", () => {
   test("reset danych przetrwa przeładowanie zaraz po potwierdzeniu", async ({ page }) => {
     await onboardLocal(page, "Reset natychmiast E2E");
     await addTransaction(page, "E2E reset natychmiast", "5");
-    await page.locator("#nav-settings").click();
+    await navigateToView(page, "settings");
     await page.locator("#btn-settings-tab-backup").click();
     await page.locator("#btn-reset-db-data").click();
     await page.locator("#confirm-modal").getByRole("button", { name: "Zresetuj dane" }).click();

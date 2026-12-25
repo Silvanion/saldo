@@ -9,6 +9,7 @@ import { Profile, Transaction } from "../types";
 import { MAX_IMPORT_ROWS } from "../services/parseCsv";
 
 let mockAppState = {};
+const mockShowToast = vi.fn();
 
 let mockActiveProfile: Profile = {
   id: "prof-1",
@@ -48,6 +49,7 @@ vi.mock("../app/providers/AppContext", () => ({
   useApp: () => ({
     state: mockAppState,
     activeProfile: mockActiveProfile,
+    showToast: mockShowToast,
   }),
 }));
 
@@ -285,5 +287,86 @@ invalid_date;100;Błędna data;PLN
     // Obie pozycje są poprawnie rozpoznane
     expect(screen.getByText("Sklep Spożywczy Biedronka")).toBeTruthy();
     expect(screen.getByText("Apteka Gemini")).toBeTruthy();
+  });
+
+  const openPreview = (csv: string, onImport = vi.fn()) => {
+    render(<ImportTransactionsModal isOpen={true} onClose={vi.fn()} onImport={onImport} />);
+    fireEvent.change(screen.getByPlaceholderText(/Tutaj możesz wkleić skopiowane wiersze/i), { target: { value: csv } });
+    fireEvent.click(screen.getByRole("button", { name: /Przetwórz wklejony tekst CSV/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Generuj podgląd/i }));
+    return onImport;
+  };
+  const confirmButton = () => screen.getByRole("button", { name: /Zaimportuj wybrane/i }) as HTMLButtonElement;
+
+  it("przy kilku kontach nie zapisuje bez wyboru konta i zapisuje na wybrane", () => {
+    const original = mockActiveProfile;
+    mockActiveProfile = {
+      ...original,
+      accounts: [...original.accounts!, { id: "acc-2", name: "Karta", bankName: "ING", hasCreditLimit: true, creditLimit: 1000 }]
+    };
+    try {
+      const onImport = openPreview("Data;Kwota;Tytuł\n2026-08-01;-12,00;Kawa\n2026-08-01;-12,00;Kawa");
+      expect(confirmButton().disabled).toBe(true);
+
+      fireEvent.change(screen.getByLabelText("Konto, z którego pochodzi wyciąg"), { target: { value: "Karta" } });
+      fireEvent.click(confirmButton());
+
+      // Dwie identyczne operacje z jednego wyciągu to dwie osobne transakcje.
+      expect(onImport.mock.calls[0][0].map((tx: Transaction) => tx.account)).toEqual(["Karta", "Karta"]);
+      expect(mockShowToast).toHaveBeenCalledWith("Zapisane operacje: 2 (konto „Karta”). Bez kategorii: 2 wpisy (zakładka „Do sprawdzenia”).", "success");
+    } finally {
+      mockActiveProfile = original;
+    }
+  });
+
+  it("pozwala zmienić rodzaj i kategorię wiersza przed zapisem", () => {
+    const onImport = openPreview("Data;Kwota;Tytuł\n2026-08-01;-12,00;Abcd\n2026-08-02;-15,00;Efgh");
+    fireEvent.change(screen.getByLabelText("Kategoria: Abcd"), { target: { value: "Zdrowie" } });
+    fireEvent.change(screen.getByLabelText("Rodzaj: Efgh"), { target: { value: "income" } });
+    fireEvent.click(confirmButton());
+
+    const [first, second] = onImport.mock.calls[0][0];
+    expect(first).toMatchObject({ name: "Abcd", category: "Zdrowie", type: "expense" });
+    expect(first).not.toHaveProperty("needsReview");
+    expect(second).toMatchObject({ name: "Efgh", category: "Inne", type: "income", needsReview: true });
+  });
+
+  it("po wskazaniu konta odznacza operację zapisaną już jako przelew własny", () => {
+    const original = mockActiveProfile;
+    mockActiveProfile = {
+      ...original,
+      accounts: [...original.accounts!, { ...original.accounts![0], id: "acc-2", name: "Oszczędności" }],
+      transactions: [
+        {
+          id: "tr",
+          name: "Odkładanie",
+          amount: 300,
+          type: "transfer",
+          category: "Przelew własny",
+          account: "Konto główne",
+          toAccount: "Oszczędności",
+          isoDate: "2026-08-01",
+          currency: "PLN"
+        }
+      ]
+    };
+    try {
+      openPreview("Data;Kwota;Tytuł\n2026-08-02;300,00;Wpływ z konta");
+      const row = screen.getByLabelText("Zaznacz transakcję Wpływ z konta") as HTMLInputElement;
+      const chooseAccount = (value: string) =>
+        fireEvent.change(screen.getByLabelText("Konto, z którego pochodzi wyciąg"), { target: { value } });
+      chooseAccount("Oszczędności");
+      expect(row.checked).toBe(false);
+      chooseAccount("Konto główne");
+      expect(row.checked).toBe(true);
+    } finally {
+      mockActiveProfile = original;
+    }
+  });
+
+  it("nie zaznacza niczego, gdy wszystkie operacje są już w profilu", () => {
+    openPreview("Data;Kwota;Tytuł\n2026-07-20;-150,50;Zakupy Biedronka");
+    expect(confirmButton().disabled).toBe(true);
+    expect(screen.getByText(/wyglądają na już zapisane/i)).toBeTruthy();
   });
 });

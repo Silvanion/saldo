@@ -57,14 +57,16 @@ export function AppViewRouter({
     activeView, setActiveView,
     activeProfile,
     selectedDate, handlePrevMonth, handleNextMonth,
-    handleTogglePaymentStatus,
-    handleDeleteTransaction,
+    handleUndoPayPayment,
+    handleReplaceTransactions,
     handleUpdateTransaction,
     handleImportTransactions,
     makeUndoBackup,
     handleDeletePayment,
     handleAddPayment,
     handleAddInvestment,
+    handleUpdateInvestment,
+    handleDeleteInvestment,
     handleDeleteGoal,
     handleSelectProfile,
     handleDeleteProfile,
@@ -94,9 +96,30 @@ export function AppViewRouter({
 
   const onPrevMonth = handlePrevMonth;
   const onNextMonth = handleNextMonth;
-  const onTogglePaymentStatus = handleTogglePaymentStatus;
+  const onTogglePaymentStatus = (paymentId: string) => {
+    const payment = activeProfile?.payments.find((p) => p.id === paymentId);
+    if (!payment) return;
+    if (payment.status !== "Opłacono") {
+      openModal("payPayment", payment);
+      return;
+    }
+    const hasTransaction = activeProfile?.transactions.some((tx) => tx.sourcePaymentId === paymentId);
+    const hasNextPayment = activeProfile?.payments.some(
+      (p) => p.previousPaymentId === paymentId && p.status === "Do opłacenia"
+    );
+    openModal("confirm", {
+      title: "Cofnąć opłacenie?",
+      message: [
+        `Rachunek „${payment.name}” wróci na listę do opłacenia.`,
+        hasTransaction ? "Powiązana transakcja zostanie usunięta, a saldo konta wróci do poprzedniego stanu." : "",
+        hasNextPayment ? "Zniknie też kolejny rachunek, który powstał przy opłaceniu." : ""
+      ].filter(Boolean).join(" "),
+      confirmLabel: "Cofnij opłacenie",
+      tone: "warning",
+      onConfirm: () => handleUndoPayPayment(paymentId)
+    });
+  };
   const onChangeView = setActiveView;
-  const onDeleteTransaction = handleDeleteTransaction;
   const onImportTransactions = handleImportTransactions;
   const onDeletePayment = handleDeletePayment;
 
@@ -257,7 +280,7 @@ export function AppViewRouter({
           <TransactionsView
             profile={activeProfile}
             onOpenTxModal={onOpenTxModal}
-            onDeleteTransaction={onDeleteTransaction}
+            onReplaceTransactions={handleReplaceTransactions}
             onImportTransactions={onImportTransactions}
             onBeforeImport={makeUndoBackup}
             onApplySmartRulesBulk={handleApplySmartRulesBulk}
@@ -296,7 +319,10 @@ export function AppViewRouter({
             onOpenGoalModal={onOpenGoalModal}
             onOpenGoalDepositModal={onOpenGoalDepositModal}
             onDeleteGoal={onDeleteGoal}
+            onEditGoal={(goal) => openModal("goal", goal)}
             onAddInvestment={onAddInvestment}
+            onUpdateInvestment={handleUpdateInvestment}
+            onDeleteInvestment={handleDeleteInvestment}
           />
         );
       case "debts":

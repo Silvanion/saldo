@@ -166,7 +166,7 @@ export function NetWorthView({ profile, onChangeView }: NetWorthViewProps) {
                 <div className="bg-surface p-3 rounded-xl border border-border/60 min-w-[130px]">
                   <div className="flex items-center gap-1.5 text-text-muted mb-1">
                     <Flame className="w-3.5 h-3.5 text-brand" />
-                    <span className="text-[11px] font-semibold">Poduszka (Runway)</span>
+                    <span className="text-[11px] font-semibold">Poduszka finansowa</span>
                   </div>
                   <span className="text-base font-bold text-text-main tabular-nums">
                     {summary.liquidRunwayMonths >= 99

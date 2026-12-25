@@ -1,20 +1,80 @@
 import { useCallback } from "react";
 import { Profile, Transaction, Payment } from "../../types";
-import { autoCategorizeTransaction, getLocalDateIso, iconByCategory, TRANSFER_CATEGORY } from "../../utils";
+import { autoCategorizeTransaction, getLocalDateIso, iconByCategory, DEFAULT_PAYMENT_CATEGORY, TRANSFER_CATEGORY } from "../../utils";
 import { calculateDebtPaymentBreakdown, calculateDebtPaymentReversal } from "../../services/debtCalculations";
 import { generateEntityId } from "../../utils/id";
-import { computeTransactionFingerprint } from "../../services/duplicateDetector";
+import { advanceDueDate } from "../../services/debtInstallments";
+import type { ReplaceTransactions } from "../../utils/transactionUndo";
+
+export interface PaymentSettlement {
+  isoDate: string;
+  amount: number;
+  account: string;
+  category: string;
+  /** Własne konto, na które trafiają pieniądze (np. karta kredytowa). Zapis jest wtedy przelewem, nie wydatkiem. */
+  toAccount?: string;
+}
+
+/** Salda długów po usunięciu wydatków, które je wcześniej zmniejszyły. */
+function restoreDebtsAfterRemoval(debts: Profile["debts"], removed: Transaction[]): Profile["debts"] {
+  const now = new Date().toISOString();
+  return removed.reduce((current, tx) => {
+    if (!tx.debtId || tx.type !== "expense" || !(tx.amount > 0)) return current;
+    return current?.map((d) =>
+      d.id === tx.debtId ? { ...d, balance: calculateDebtPaymentReversal(d, tx.amount), updatedAt: now } : d
+    );
+  }, debts);
+}
+
+/** Salda długów po dodaniu wydatków, które je spłacają. */
+function applyDebtPayments(debts: Profile["debts"], added: Transaction[]): Profile["debts"] {
+  const now = new Date().toISOString();
+  return added.reduce((current, tx) => {
+    if (!tx.debtId || tx.type !== "expense" || !(tx.amount > 0)) return current;
+    return current?.map((d) =>
+      d.id === tx.debtId && d.status !== "closed"
+        ? { ...d, balance: calculateDebtPaymentBreakdown(d, tx.amount).closingBalance, updatedAt: now }
+        : d
+    );
+  }, debts);
+}
+
+const hasSameDebtEffect = (a: Transaction, b: Transaction) =>
+  a.debtId === b.debtId && a.type === b.type && a.amount === b.amount;
+
+/** Usuwa z profilu transakcje opłacające rachunek i przywraca salda długów, które spłacały. */
+function removeLinkedTransactions(p: Profile, paymentId: string): Partial<Profile> {
+  const transactions = p.transactions || [];
+  const removed = transactions.filter((tx) => tx.sourcePaymentId === paymentId);
+  return {
+    transactions: transactions.filter((tx) => tx.sourcePaymentId !== paymentId),
+    ...(p.debts ? { debts: restoreDebtsAfterRemoval(p.debts, removed) } : {})
+  };
+}
+
+const samePaymentName = (a: Payment, b: Payment) => a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+
+/** Kolejny rachunek po opłaceniu powtarzalnego albo null, gdy się nie powtarza lub następny już jest na liście. */
+function buildNextPayment(payment: Payment, payments: Payment[]): Payment | null {
+  if (!payment.repeat || payment.repeat === "none" || !payment.dueDate) return null;
+  if (payments.some((other) => samePaymentName(other, payment) && other.dueDate > payment.dueDate)) return null;
+  return {
+    ...payment,
+    id: generateEntityId("payment"),
+    dueDate: advanceDueDate(payment.dueDate, payment.repeat),
+    status: "Do opłacenia",
+    previousPaymentId: payment.id
+  };
+}
 
 interface UseTransactionActionsProps {
   activeProfile: Profile | null;
   updateActiveProfile: (updater: (profile: Profile) => Partial<Profile>) => void;
-  setApiError?: (message: string | null) => void;
 }
 
 export function useTransactionActions({
   activeProfile,
-  updateActiveProfile,
-  setApiError
+  updateActiveProfile
 }: UseTransactionActionsProps) {
   
   // === TRANSACTIONS ===
@@ -90,6 +150,8 @@ export function useTransactionActions({
         updated.isRecurring = existing.isRecurring;
         updated.recurringRuleId = existing.recurringRuleId;
         updated.sourcePaymentId = existing.sourcePaymentId;
+        // Zapisanie kategorii w formularzu kończy sprawdzanie wpisu z importu.
+        if (data.category) delete updated.needsReview;
 
         const newTransactions = [...p.transactions];
         newTransactions[index] = updated;
@@ -134,11 +196,12 @@ export function useTransactionActions({
     [updateActiveProfile]
   );
 
+  // Zapisuje wszystko, co zaznaczono w podglądzie. O duplikatach decyduje osoba w oknie importu, bo dwie
+  // identyczne operacje jednego dnia (np. dwie kawy) to nie pomyłka. Tutaj odpada tylko powtórzone id.
   const handleImportTransactions = useCallback(
     (newTransactions: Transaction[]) => {
       updateActiveProfile((p) => {
         const existingIds = new Set(p.transactions.map((t) => t.id));
-        const existingFingerprints = new Set(p.transactions.map(computeTransactionFingerprint));
         const validAndUnique: Transaction[] = [];
 
         for (const tx of newTransactions) {
@@ -147,12 +210,6 @@ export function useTransactionActions({
           }
           const numAmount = Number(tx.amount);
           if (!Number.isFinite(numAmount)) {
-            continue;
-          }
-
-          const fp = computeTransactionFingerprint(tx);
-          if (existingFingerprints.has(fp)) {
-            // Idempotencja: transakcja o identycznych danych już istnieje w profilu
             continue;
           }
 
@@ -166,7 +223,6 @@ export function useTransactionActions({
           }
 
           existingIds.add(tx.id);
-          existingFingerprints.add(fp);
           validAndUnique.push(enrichedTx);
         }
 
@@ -180,33 +236,35 @@ export function useTransactionActions({
     [updateActiveProfile]
   );
 
-  const handleDeleteTransaction = useCallback(
-    (txId: string) => {
+  const handleReplaceTransactions: ReplaceTransactions = useCallback(
+    (profileId, removedIds, added) => {
       updateActiveProfile((p) => {
-        const existingTx = p.transactions.find((t) => t.id === txId);
-        const patch: Partial<Profile> = {
-          transactions: p.transactions.filter((t) => t.id !== txId)
+        // „Cofnij” kliknięte po przełączeniu profilu nie może dopisać wpisów do innego.
+        if (p.id !== profileId) return {};
+        const removedSet = new Set(removedIds);
+        const addedById = new Map<string, Transaction>(added.map((tx) => [tx.id, tx]));
+        const currentById = new Map<string, Transaction>(p.transactions.map((tx) => [tx.id, tx]));
+
+        const replaced = p.transactions.flatMap((tx) => {
+          const replacement = addedById.get(tx.id);
+          if (replacement) return [replacement];
+          return removedSet.has(tx.id) ? [] : [tx];
+        });
+        const inserted = added.filter((tx) => !currentById.has(tx.id));
+
+        const removed = p.transactions.filter((tx) => {
+          const replacement = addedById.get(tx.id);
+          return replacement ? !hasSameDebtEffect(tx, replacement) : removedSet.has(tx.id);
+        });
+        const applied = added.filter((tx) => {
+          const current = currentById.get(tx.id);
+          return !current || !hasSameDebtEffect(current, tx);
+        });
+
+        return {
+          transactions: [...inserted, ...replaced],
+          ...(p.debts ? { debts: applyDebtPayments(restoreDebtsAfterRemoval(p.debts, removed), applied) } : {})
         };
-
-        if (
-          existingTx &&
-          existingTx.debtId &&
-          existingTx.type === "expense" &&
-          existingTx.amount > 0 &&
-          Array.isArray(p.debts)
-        ) {
-          const debt = p.debts.find((d) => d.id === existingTx.debtId);
-          if (debt) {
-            const restoredBalance = calculateDebtPaymentReversal(debt, existingTx.amount);
-            patch.debts = p.debts.map((d) =>
-              d.id === debt.id
-                ? { ...d, balance: restoredBalance, updatedAt: new Date().toISOString() }
-                : d
-            );
-          }
-        }
-
-        return patch;
       });
     },
     [updateActiveProfile]
@@ -214,13 +272,16 @@ export function useTransactionActions({
 
   // === PAYMENTS ===
   const handleAddPayment = useCallback(
-    (data: { name: string; amount: number; dueDate: string; paidBy?: "me" | "partner" | "joint"; splitMode?: "none" | "equal"; currency?: import("../../types").SupportedCurrency }) => {
+    (data: Pick<Payment, "name" | "amount" | "dueDate" | "category" | "account" | "repeat" | "paidBy" | "splitMode"> & { currency?: Payment["currency"] }) => {
       const newPayment: Payment = {
         id: generateEntityId('payment'),
         name: data.name,
         amount: data.amount,
         dueDate: data.dueDate,
         status: "Do opłacenia",
+        category: data.category,
+        account: data.account,
+        repeat: data.repeat,
         paidBy: data.paidBy,
         splitMode: data.splitMode,
         currency: data.currency || activeProfile?.currency || "PLN"
@@ -263,8 +324,7 @@ export function useTransactionActions({
         const newPayments = p.payments.filter((pay) => pay.id !== payId);
 
         if (mode === "payment-and-linked-transaction") {
-          const newTransactions = p.transactions.filter((tx) => tx.sourcePaymentId !== payId);
-          return { payments: newPayments, transactions: newTransactions };
+          return { payments: newPayments, ...removeLinkedTransactions(p, payId) };
         }
 
         return { payments: newPayments };
@@ -273,65 +333,74 @@ export function useTransactionActions({
     [updateActiveProfile]
   );
 
-  const handleTogglePaymentStatus = useCallback(
-    (paymentId: string) => {
+  const handlePayPayment = useCallback(
+    (paymentId: string, settlement?: PaymentSettlement) => {
       updateActiveProfile((p) => {
         const payment = p.payments.find((pay) => pay.id === paymentId);
-        if (!payment) return {};
-        if (payment.status === "Opłacono") {
-          console.warn("Cofanie statusu 'Opłacono' jest zablokowane.");
-          setApiError?.("Nie można cofnąć statusu „Opłacono”. Usuń powiązaną transakcję ręcznie, jeśli to pomyłka.");
-          return {};
+        if (!payment || payment.status === "Opłacono") return {};
+
+        const nextPayment = buildNextPayment(payment, p.payments);
+        const payments = [
+          ...p.payments.map((pay) => (pay.id === paymentId ? { ...pay, status: "Opłacono" as const } : pay)),
+          ...(nextPayment ? [nextPayment] : [])
+        ];
+
+        if ((p.transactions || []).some((tx) => tx.sourcePaymentId === paymentId)) {
+          return { payments };
         }
 
-        const updatedPayments = p.payments.map((pay) => {
-          if (pay.id === paymentId) {
-            return {
-              ...pay,
-              status: "Opłacono" as const
-            };
-          }
-          return pay;
-        });
-
-        const existingTx = (p.transactions || []).find((tx) => tx.sourcePaymentId === paymentId);
-        if (existingTx) {
-          return {
-            payments: updatedPayments
-          };
-        }
-
+        const isTransfer = Boolean(settlement?.toAccount);
+        const category = isTransfer
+          ? TRANSFER_CATEGORY
+          : settlement?.category || payment.category || DEFAULT_PAYMENT_CATEGORY;
         const newTx: Transaction = {
           id: generateEntityId('transaction'),
           name: payment.name,
-          amount: payment.amount,
-          category: payment.category || "Rachunki",
-          account: p.accounts?.[0]?.name || "Konto Główne",
-          type: "expense",
-          isoDate: getLocalDateIso(),
+          amount: settlement?.amount ?? payment.amount,
+          category,
+          categoryIcon: iconByCategory[category] || "✨",
+          account: settlement?.account || payment.account || p.accounts?.[0]?.name || "Konto główne",
+          type: isTransfer ? "transfer" : "expense",
+          isoDate: settlement?.isoDate || getLocalDateIso(),
           sourcePaymentId: payment.id,
-          paidBy: payment.paidBy,
-          splitMode: payment.splitMode,
-          currency: payment.currency
+          currency: payment.currency,
+          ...(isTransfer
+            ? { toAccount: settlement?.toAccount }
+            : { paidBy: payment.paidBy, splitMode: payment.splitMode })
         };
 
-        return { 
-          payments: updatedPayments,
-          transactions: [newTx, ...(p.transactions || [])]
+        return { payments, transactions: [newTx, ...(p.transactions || [])] };
+      });
+    },
+    [updateActiveProfile]
+  );
+
+  /** Cofa opłacenie: usuwa powiązaną transakcję i nieopłacony kolejny rachunek, który przy nim powstał. */
+  const handleUndoPayPayment = useCallback(
+    (paymentId: string) => {
+      updateActiveProfile((p) => {
+        const payment = p.payments.find((pay) => pay.id === paymentId);
+        if (!payment || payment.status !== "Opłacono") return {};
+        return {
+          payments: p.payments
+            .filter((pay) => !(pay.previousPaymentId === paymentId && pay.status === "Do opłacenia"))
+            .map((pay) => (pay.id === paymentId ? { ...pay, status: "Do opłacenia" as const } : pay)),
+          ...removeLinkedTransactions(p, paymentId)
         };
       });
     },
-    [updateActiveProfile, setApiError]
+    [updateActiveProfile]
   );
 
   return {
     handleAddTransaction,
     handleUpdateTransaction,
     handleImportTransactions,
-    handleDeleteTransaction,
+    handleReplaceTransactions,
     handleAddPayment,
     handleUpdatePayment,
     handleDeletePayment,
-    handleTogglePaymentStatus
+    handlePayPayment,
+    handleUndoPayPayment
   };
 }

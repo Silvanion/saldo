@@ -2,7 +2,7 @@ import { Profile, RecurringRule, Transaction, Payment, SupportedCurrency } from 
 import { getLocalDateIso, addMonthsClamped, roundCurrency, getMonthName } from "../utils";
 import { convertAmountToCurrency } from "./currencyService";
 import { calculateExcludedBalance, calculateTotalBalance } from "./accountBalances";
-import { addDaysIso, advanceDueDate, listDebtInstallments } from "./debtInstallments";
+import { addDaysIso, advanceDueDate, listDebtInstallments, listDebtsWithoutDueDate } from "./debtInstallments";
 
 export interface SafeToSpendBreakdown {
   /** Saldo wszystkich kont. */
@@ -13,6 +13,8 @@ export interface SafeToSpendBreakdown {
   futureRecurringExpensesSum: number;
   /** Raty kredytów, których nie ma jeszcze wśród płatności ani reguł cyklicznych. */
   debtInstallmentsSum: number;
+  /** Miesięczna suma rat bez terminu: nie są odjęte od kwoty do wydania. */
+  undatedInstallmentsSum?: number;
   /** Część celów, której nie pokrywają konta wyłączone z wydawania. */
   reservedGoalsSum: number;
   /** Data najbliższej wypłaty; null = brak, liczymy do końca miesiąca. */
@@ -335,6 +337,10 @@ export function calculateSafeToSpend(
   ).expensesSum;
 
   const debtInstallmentsSum = sumDebtInstallments(profile, recurringRules, todayStr, horizonDate);
+  const undatedInstallmentsSum = listDebtsWithoutDueDate(profile, recurringRules, todayStr).reduce(
+    (sum, d) => sum + convertAmountToCurrency(Number(d.monthlyPayment), d.currency, profile.currency),
+    0
+  );
 
   // Cele pokrywają najpierw konta wyłączone z wydawania; rezerwujemy tylko resztę.
   const goals = Array.isArray(profile.goals) ? profile.goals : [];
@@ -359,6 +365,7 @@ export function calculateSafeToSpend(
     unpaidPaymentsSum: roundCurrency(Number.isFinite(unpaidPaymentsSum) ? unpaidPaymentsSum : 0),
     futureRecurringExpensesSum: roundCurrency(Number.isFinite(futureRecurringExpensesSum) ? futureRecurringExpensesSum : 0),
     debtInstallmentsSum: roundCurrency(Number.isFinite(debtInstallmentsSum) ? debtInstallmentsSum : 0),
+    undatedInstallmentsSum: roundCurrency(undatedInstallmentsSum),
     reservedGoalsSum: roundCurrency(Number.isFinite(reservedGoalsSum) ? reservedGoalsSum : 0),
     nextIncomeDate,
     horizonDate,
@@ -449,18 +456,29 @@ export function getUnpaidAndUrgentPayments(payments: Payment[] = []): { unpaidPa
   return { unpaidPayments, urgentPaymentsCount };
 }
 
+/**
+ * Porównuje limity z wydatkami tylko w kategoriach, które mają limit. Wydatki bez limitu są osobno,
+ * bo doliczone do wykorzystania planu pokazywałyby przekroczenie, którego nie ma.
+ */
 export function calculateBudgetSummary(
   budgets: Record<string, number> = {},
   categorySpentMap: Record<string, number> = {},
   categories: readonly string[]
-): { totalPlannedBudget: number; totalActualSpentInBudget: number } {
+): { totalPlannedBudget: number; totalActualSpentInBudget: number; totalSpentWithoutLimit: number } {
   let totalPlannedBudget = 0;
   let totalActualSpentInBudget = 0;
-  categories.forEach((cat) => {
-    totalPlannedBudget += Number(budgets[cat]) || 0;
+  for (const cat of categories) {
+    const limit = Number(budgets[cat]) || 0;
+    if (limit <= 0) continue;
+    totalPlannedBudget += limit;
     totalActualSpentInBudget += Number(categorySpentMap[cat]) || 0;
-  });
-  return { totalPlannedBudget, totalActualSpentInBudget };
+  }
+  const totalSpent = Object.values(categorySpentMap).reduce((sum, spent) => sum + (Number(spent) || 0), 0);
+  return {
+    totalPlannedBudget,
+    totalActualSpentInBudget,
+    totalSpentWithoutLimit: roundCurrency(totalSpent - totalActualSpentInBudget)
+  };
 }
 
 export interface RunwayCalculation {
@@ -622,8 +640,9 @@ export function calculate503020(
   let savingsAmount = 0;
   let monthlyIncome = 0;
 
-  const NEEDS_PATTERN = /żywność|jedzenie|zakupy spożywcze|dom|mieszkanie|rachunki|opłaty|czynsz|prąd|gaz|woda|transport|paliwo|bilet|zdrowie|leki|apteka|edukacja|dzieci|ubezpieczenie|podatki/i;
-  const SAVINGS_PATTERN = /kredyt|raty|spłata|pożyczka|oszczędn|inwestycj|lokata|emerytur/i;
+  // Raty to obowiązkowe wydatki, więc należą do potrzeb, a nie do oszczędności.
+  const NEEDS_PATTERN = /kredyt|raty|spłata|pożyczk|leasing|żywność|jedzenie|zakupy spożywcze|dom|mieszkanie|rachunki|opłaty|czynsz|prąd|gaz|woda|transport|paliwo|bilet|zdrowie|leki|apteka|edukacja|dzieci|ubezpieczenie|podatki/i;
+  const SAVINGS_PATTERN = /oszczędn|inwestycj|lokata|emerytur/i;
 
   for (const tx of transactions) {
     if (!tx.isoDate || !tx.isoDate.startsWith(curPrefix)) continue;

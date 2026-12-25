@@ -371,6 +371,8 @@ describe("useAppActions - Debt Transaction Balance Integration (Sprint 21)", () 
       }
     ];
     currentState.profiles[0].debts![0].balance = 9550;
+    const profileId = currentState.profiles[0].id;
+    const [payment] = currentState.profiles[0].transactions;
 
     const saveState = vi.fn().mockImplementation(async (newState) => {
       currentState = newState;
@@ -379,6 +381,7 @@ describe("useAppActions - Debt Transaction Balance Integration (Sprint 21)", () 
     const { result } = renderHook(() =>
       useAppActions({
         state: currentState,
+        getLatestState: () => currentState,
         saveState,
         activeProfile: currentState.profiles[0],
         makeUndoBackup: vi.fn(),
@@ -392,14 +395,30 @@ describe("useAppActions - Debt Transaction Balance Integration (Sprint 21)", () 
     );
 
     act(() => {
-      result.current.handleDeleteTransaction("tx-pay-1");
+      result.current.handleReplaceTransactions(profileId, [payment.id], []);
     });
 
-    const updatedProfile = currentState.profiles[0];
-    expect(updatedProfile.transactions.length).toBe(0);
+    const debtBalance = () => currentState.profiles[0].debts?.find((d) => d.id === "debt-hipo-1")?.balance;
+    expect(currentState.profiles[0].transactions.length).toBe(0);
+    expect(debtBalance()).toBe(10000); // restored!
 
-    const debt = updatedProfile.debts?.find((d) => d.id === "debt-hipo-1");
-    expect(debt?.balance).toBe(10000); // restored!
+    // „Cofnij” przywraca wpis i ponownie zalicza ratę.
+    act(() => {
+      result.current.handleReplaceTransactions(profileId, [], [payment]);
+    });
+    expect(currentState.profiles[0].transactions).toEqual([payment]);
+    expect(debtBalance()).toBe(9550);
+
+    // Zmiana kategorii nie rusza salda długu, a inny profil niż aktywny zostaje nietknięty.
+    act(() => {
+      result.current.handleReplaceTransactions(profileId, [payment.id], [{ ...payment, category: "Raty" }]);
+    });
+    expect(currentState.profiles[0].transactions[0].category).toBe("Raty");
+    expect(debtBalance()).toBe(9550);
+    act(() => {
+      result.current.handleReplaceTransactions("inny-profil", [payment.id], []);
+    });
+    expect(currentState.profiles[0].transactions).toHaveLength(1);
   });
 
   it("maintains strict profile isolation during debt updates", () => {

@@ -112,6 +112,20 @@ describe("financialHealth service", () => {
     expect(liquidityAlert?.title).toContain("Zagrożenie deficytem płynności");
   });
 
+  it("nie daje oceny dobrej, gdy cele i opłaty przekraczają saldo", () => {
+    const transactions: Transaction[] = [
+      { id: "tx1", name: "Wypłata", amount: 6000, type: "income", category: "Wynagrodzenie", isoDate: "2026-07-01", account: "Konto", currency: "PLN" },
+    ];
+    const result = getFinancialHealthSummary(
+      { ...baseProfile, transactions, goals: [{ id: "g", name: "Wakacje", target: 9000, saved: 7000 }] },
+      [],
+      { todayIsoStr }
+    );
+    expect(result.score).toBeLessThan(70);
+    expect(result.gradeLabel).toBe("Umiarkowana kondycja");
+    expect(result.alerts[0].id).toBe("liquidity_safe_to_spend_negative");
+  });
+
   it("penalizes fixed costs when subscriptions & bills exceed 70% of monthly income", () => {
     const transactions: Transaction[] = [
       { id: "tx_inc", name: "Pensja", amount: 3000, type: "income", category: "Praca", isoDate: "2026-07-01", account: "Konto", currency: "PLN" },

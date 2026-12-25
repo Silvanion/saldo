@@ -34,7 +34,7 @@ test.describe("Smoke: Core Application Flow", () => {
 
     // 8. Help
     await navigateToView(page, "help");
-    await expect(page.getByText("Centrum Pomocy")).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole("heading", { name: "Centrum Pomocy" })).toBeVisible({ timeout: 5000 });
 
     // Return to Dashboard
     await navigateToView(page, "dashboard");
@@ -95,9 +95,9 @@ test.describe("Smoke: Core Application Flow", () => {
 
     // Verify Net Worth widget is present on Dashboard
     await expect(page.locator("#dashboard-scroll-area")).toBeVisible({ timeout: 5000 });
-    const netWorthWidget = page.locator('[data-testid="net-worth-widget"]');
+    const netWorthWidget = page.locator("#dashboard-net-worth-widget");
     await expect(netWorthWidget).toBeVisible({ timeout: 5000 });
-    await expect(netWorthWidget.getByText("Majątek Netto")).toBeVisible();
+    await expect(netWorthWidget.getByText("Majątek netto")).toBeVisible();
 
     // Szczegóły przenoszą do widoku Majątku netto (nie ma już modalu)
     const detailsBtn = page.locator("#btn-open-net-worth-modal");
@@ -112,8 +112,8 @@ test.describe("Smoke: Core Application Flow", () => {
     await expect(page.locator("#net-worth-empty-state")).toBeVisible();
 
     // Ten sam widok jest osiągalny z menu bocznego
-    await page.locator("#nav-dashboard").click();
-    await page.locator("#nav-networth").click();
+    await navigateToView(page, "dashboard");
+    await navigateToView(page, "netWorth");
     await expect(page.locator("#net-worth-title")).toBeVisible({ timeout: 5000 });
   });
 

@@ -84,7 +84,7 @@ export function SettlementWidget({ profile, onAddSettlement, onDeleteSettlement,
   const settlementsList: SettlementEntry[] = profile.settlements || [];
 
   return (
-    <div className={`p-4 sm:p-5 rounded-xl border ${containerClass} shadow-xs mb-6 relative overflow-hidden`} id="settlement-widget">
+    <div className={`p-4 sm:p-5 rounded-xl border ${containerClass} shadow-xs relative overflow-hidden`} id="settlement-widget">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10 min-w-0">
         <div className="min-w-0 flex-1">
           <DelayedTooltip

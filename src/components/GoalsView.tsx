@@ -1,16 +1,30 @@
 import React, { useState } from "react";
 import { Profile, Goal, Investment } from "../types";
-import { formatDate } from "../utils";
+import type { InvestmentInput } from "../hooks/useAppActions";
+import { formatDate, getLocalDateIso } from "../utils";
+import { convertAmountToCurrency } from "../services/currencyService";
 import { formatMoney, parseAmountInput } from "../utils/format";
 import { calculateNetWorthSummary } from "../services/netWorthCalculations";
 import { NetWorthHeroCard } from "./wealth/NetWorthHeroCard";
-import { Plus, Trash2, ArrowLeftRight, Target, TrendingUp, Trophy } from "lucide-react";
+import { Plus, Pencil, Trash2, ArrowLeftRight, Target, TrendingUp, Trophy } from "lucide-react";
+
+const INVESTMENT_TYPES = [
+  "Poduszka finansowa",
+  "IKE / IKZE (Emerytura)",
+  "Lokaty / Obligacje",
+  "Akcje / ETF",
+  "Kryptowaluty",
+  "Inne"
+];
 
 interface GoalsViewProps {
   profile: Profile;
   onOpenGoalModal: () => void;
   onOpenGoalDepositModal: (goal: Goal) => void;
-  onAddInvestment: (name: string, amount: number, type?: string) => void;
+  onEditGoal: (goal: Goal) => void;
+  onAddInvestment: (data: InvestmentInput) => void;
+  onUpdateInvestment: (investmentId: string, data: InvestmentInput) => void;
+  onDeleteInvestment: (investmentId: string) => void;
   onDeleteGoal: (goalId: string) => void;
 }
 
@@ -18,22 +32,47 @@ export function GoalsView({
   profile,
   onOpenGoalModal,
   onOpenGoalDepositModal,
+  onEditGoal,
   onAddInvestment,
+  onUpdateInvestment,
+  onDeleteInvestment,
   onDeleteGoal
 }: GoalsViewProps) {
   const [invName, setInvName] = useState("");
   const [invAmount, setInvAmount] = useState("");
   const [invType, setInvType] = useState("Poduszka finansowa");
+  const [invDate, setInvDate] = useState(getLocalDateIso());
+  const [editedInvestment, setEditedInvestment] = useState<Investment | null>(null);
 
   const netWorthData = calculateNetWorthSummary(profile);
+
+  const resetInvestmentForm = () => {
+    setEditedInvestment(null);
+    setInvName("");
+    setInvAmount("");
+    setInvDate(getLocalDateIso());
+  };
+
+  const startEditingInvestment = (investment: Investment) => {
+    setEditedInvestment(investment);
+    setInvName(investment.name);
+    setInvAmount(String(investment.amount));
+    setInvType(investment.type || "Inne");
+    setInvDate(investment.isoDate);
+    document.getElementById("input-inv-name")?.focus();
+  };
 
   const handleInvSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const amountNum = parseAmountInput(invAmount);
     if (!invName.trim() || amountNum === null || amountNum <= 0) return;
-    onAddInvestment(invName.trim(), amountNum, invType);
-    setInvName("");
-    setInvAmount("");
+    const data: InvestmentInput = { name: invName.trim(), amount: amountNum, isoDate: invDate || getLocalDateIso(), type: invType };
+    if (editedInvestment) {
+      onUpdateInvestment(editedInvestment.id, data);
+    } else {
+      onAddInvestment(data);
+    }
+    resetInvestmentForm();
   };
 
   return (
@@ -138,6 +177,15 @@ export function GoalsView({
                           </span>
                         )}
                         <button
+                          onClick={() => onEditGoal(g)}
+                          className="text-text-muted hover:text-brand hover:bg-brand-subtle/50 active:scale-[0.98] transition-all min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none rounded-xl"
+                          title="Edytuj cel"
+                          aria-label={`Edytuj cel ${g.name}`}
+                          id={`btn-edit-goal-${g.id}`}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => onDeleteGoal(g.id)}
                           className="text-text-muted hover:text-danger hover:bg-danger-subtle/50 text-xs active:scale-[0.98] transition-all min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none rounded-xl border border-transparent hover:border-danger/20"
                           title="Usuń cel"
@@ -177,10 +225,10 @@ export function GoalsView({
                         onClick={() => onOpenGoalDepositModal(g)}
                         className="text-xs font-semibold text-brand hover:text-brand-hover bg-brand-subtle hover:bg-brand-subtle/80 border border-brand/20 active:scale-[0.98] transition-all shrink-0 truncate cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none rounded-xl px-3 py-2 min-h-[44px] flex items-center gap-1.5 shadow-xs"
                         id={`btn-deposit-goal-${g.id}`}
-                        aria-label={`Transfer na cel ${g.name}`}
+                        aria-label={`Wpłata lub wypłata: ${g.name}`}
                       >
                         <ArrowLeftRight className="w-3.5 h-3.5" />
-                        <span>Transfer</span>
+                        <span>Wpłać lub wypłać</span>
                       </button>
                     </div>
                   </div>
@@ -226,12 +274,10 @@ export function GoalsView({
                   className="w-full min-h-[44px] rounded-xl border bg-surface border-border/70 px-3 py-2.5 text-xs font-medium focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none text-text-main placeholder-text-faint transition-shadow cursor-pointer"
                   id="select-inv-type"
                 >
-                  <option value="Poduszka finansowa">Poduszka finansowa</option>
-                  <option value="IKE / IKZE (Emerytura)">IKE / IKZE (Emerytura)</option>
-                  <option value="Lokaty / Obligacje">Lokaty / Obligacje</option>
-                  <option value="Akcje / ETF">Akcje / ETF</option>
-                  <option value="Kryptowaluty">Kryptowaluty</option>
-                  <option value="Inne">Inne</option>
+                  {INVESTMENT_TYPES.map((type) => (
+                    <option key={type} value={type}>{type}</option>
+                  ))}
+                  {!INVESTMENT_TYPES.includes(invType) && <option value={invType}>{invType}</option>}
                 </select>
               </div>
               <div>
@@ -246,11 +292,11 @@ export function GoalsView({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-text-muted mb-1" htmlFor="input-inv-amount">Wpłacona kwota (zł)</label>
+                <label className="block text-xs font-semibold text-text-muted mb-1" htmlFor="input-inv-amount">Wpłacona kwota ({editedInvestment?.currency || profile.currency || "PLN"})</label>
                 <input
                   required
                   type="number"
-                  min="1"
+                  min="0.01"
                   step="0.01"
                   placeholder="0,00"
                   value={invAmount}
@@ -259,14 +305,35 @@ export function GoalsView({
                   id="input-inv-amount"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1" htmlFor="input-inv-date">Data wpłaty</label>
+                <input
+                  required
+                  type="date"
+                  max={getLocalDateIso()}
+                  value={invDate}
+                  onChange={(e) => setInvDate(e.target.value)}
+                  className="w-full min-h-[44px] rounded-xl border bg-surface border-border/70 px-3 py-2.5 text-xs font-medium focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none text-text-main transition-shadow"
+                  id="input-inv-date"
+                />
+              </div>
               <button
                 type="submit"
                 className="w-full min-h-[44px] bg-brand text-text-inverse font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-hover active:scale-[0.98] transition-all text-xs shadow-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none flex items-center justify-center gap-1.5"
                 id="btn-inv-submit"
               >
-                <Plus className="w-4 h-4" />
-                <span>Dodaj wpłatę</span>
+                {editedInvestment ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                <span>{editedInvestment ? "Zapisz zmiany" : "Dodaj wpłatę"}</span>
               </button>
+              {editedInvestment && (
+                <button
+                  type="button"
+                  onClick={resetInvestmentForm}
+                  className="w-full min-h-[44px] bg-surface text-text-muted border border-border font-semibold py-2.5 px-4 rounded-xl hover:bg-surface-2 text-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
+                >
+                  Anuluj edycję
+                </button>
+              )}
             </form>
           </div>
 
@@ -278,7 +345,7 @@ export function GoalsView({
                 {Object.entries(
                   profile.investments.reduce((acc, inv) => {
                     const t = inv.type || "Inne";
-                    acc[t] = (acc[t] || 0) + inv.amount;
+                    acc[t] = (acc[t] || 0) + convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, profile.currency);
                     return acc;
                   }, {} as Record<string, number>)
                 ).map(([type, total]) => (
@@ -316,6 +383,27 @@ export function GoalsView({
                           </div>
                         </div>
                         <strong className="text-sm font-bold text-text-main tabular-nums shrink-0 whitespace-nowrap" title={formatMoney(inv.amount, inv.currency || profile?.currency || 'PLN')}>{formatMoney(inv.amount, inv.currency || profile?.currency || 'PLN')}</strong>
+                        <div className="flex shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => startEditingInvestment(inv)}
+                            aria-label={`Edytuj wpis ${inv.name}`}
+                            className="text-text-muted hover:text-brand min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (editedInvestment?.id === inv.id) resetInvestmentForm();
+                              onDeleteInvestment(inv.id);
+                            }}
+                            aria-label={`Usuń wpis ${inv.name}`}
+                            className="text-text-muted hover:text-danger min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     ))
                 )}

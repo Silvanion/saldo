@@ -29,6 +29,8 @@ export interface TransactionModalProps {
     splitMode?: "none" | "equal";
     currency?: import("../types").SupportedCurrency;
   }) => void;
+  /** Usunięcie edytowanego wpisu. */
+  onDelete?: () => void;
   onAddSmartRule?: (ruleData: Omit<import("../types").SmartRule, "id" | "createdAt">) => void;
   onShowToast?: (msg: string, type?: "success" | "error" | "info") => void;
 }
@@ -39,6 +41,7 @@ export function TransactionModal({
   activeProfile,
   initialData,
   onSave,
+  onDelete,
   onAddSmartRule,
   onShowToast,
 }: TransactionModalProps) {
@@ -400,8 +403,9 @@ export function TransactionModal({
           <button onClick={onClose} aria-label="Zamknij" className="absolute top-5 right-5 text-text-muted hover:text-text-main hover:bg-surface-offset p-2 rounded-xl transition-colors active:scale-95 shrink-0 w-10 h-10 flex items-center justify-center focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer" id="close-tx-modal">
             <X className="w-5 h-5" />
           </button>
-          <p className="text-xs font-medium text-text-muted truncate" title="Nowy Wpis">Nowy Wpis</p>
-          <h2 id="tx-modal-title" className="text-2xl font-bold text-text-main min-w-0 truncate" title="Dodaj transakcję">Dodaj transakcję</h2>
+          <h2 id="tx-modal-title" className="pr-12 text-2xl font-bold text-text-main">
+            {isEditing ? "Edytuj wpis" : "Dodaj wpis"}
+          </h2>
         </div>
         
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 min-w-0">
@@ -749,18 +753,30 @@ export function TransactionModal({
 
           <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base/95 backdrop-blur-2xl rounded-b-3xl">
             {isEditing ? (
-              <button
-                type="button"
-                onClick={() => onClose()}
-                className="w-full bg-surface border border-border text-text-main hover:bg-surface-2 active:scale-[0.98] transition-all font-bold py-3.5 px-4 rounded-xl mb-3 flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus-ring"
-              >
-                Anuluj
-              </button>
+              <div className="mb-3 flex gap-3">
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={onDelete}
+                    id="btn-tx-delete"
+                    className="flex-1 bg-surface border border-danger/30 text-danger hover:bg-danger-subtle active:scale-[0.98] transition-all font-bold py-3.5 px-4 rounded-xl focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  >
+                    Usuń
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onClose()}
+                  className="flex-1 bg-surface border border-border text-text-main hover:bg-surface-2 active:scale-[0.98] transition-all font-bold py-3.5 px-4 rounded-xl focus-visible:ring-2 focus-visible:ring-focus-ring"
+                >
+                  Anuluj
+                </button>
+              </div>
             ) : null}
 
             <button
               type="submit"
-              disabled={!amount || !name || isSubmitting || !!duplicateWarning || (type === "transfer" && !isTransferValid)}
+              disabled={!amount || !name || isSubmitting || (!!duplicateWarning && !isEditing) || (type === "transfer" && !isTransferValid)}
               className="w-full bg-brand text-text-inverse hover:bg-brand-hover active:scale-[0.98] transition-all font-bold py-3.5 px-4 rounded-xl shadow-md flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus-ring"
               id="btn-tx-submit"
             >

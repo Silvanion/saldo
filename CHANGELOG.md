@@ -12,9 +12,25 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Przelew własny** jako trzeci typ wpisu obok wydatku i przychodu: przenosi pieniądze między kontami, nie wchodzi do przychodów, wydatków ani budżetów. Osobny filtr na liście transakcji; eksport CSV ma kolumnę „Konto docelowe”, a w Excelu przelew to dwa wiersze (minus i plus).
 - PIN skarbca można ustawić, zmienić i zdjąć w Ustawieniach.
 - Desktop: przełącznik „Sprawdzaj aktualizacje przy starcie”.
+- **Opłacanie rachunku** pyta o datę, kwotę, konto i kategorię, a opłacenie można cofnąć. Rachunek może się powtarzać: po opłaceniu powstaje następny. Spłatę własnej karty można zapisać jako przelew.
+- **Cele**: termin, edycja i osobna wypłata, która nie może przekroczyć odłożonej kwoty. Wpłata bez pokrycia daje ostrzeżenie.
+- **Inwestycje**: data wpłaty, edycja i usuwanie. **Reguły cykliczne** można edytować.
+- Wyszukiwarki znajdują polskie słowa wpisane bez polskich znaków.
+- **Nowe menu**: Start, Transakcje, Plan (budżet, płatności, cele), Majątek (majątek netto, kredyty) i Analizy, a osobno „Dane i ustawienia” z pomocą. Na telefonie jest na dole ekranu zamiast wysuwanej szuflady.
+- **Nowy ekran Start** zaczyna się od kwoty do wydania: z wykresem opłat do najbliższej wypłaty i rozpisanym rachunkiem („Jak to policzyliśmy?”).
+- **Transakcje**: filtry miesiąca, konta i kategorii z sumą wpływów i wydatków, zaznaczanie wielu wpisów (kategoria, konto, tag, usunięcie) i „Cofnij” po każdej takiej zmianie. Na telefonie zwarta lista podzielona na dni.
+- **„Do sprawdzenia”** w Transakcjach: Saldo wskazuje wpisy, które wyglądają na dwie strony przelewu między Twoimi kontami, i łączy je po potwierdzeniu. Zbiera też zaimportowane wpisy bez rozpoznanej kategorii.
+- **Import**: kategorię i rodzaj wpisu można poprawić już w podglądzie, a operacje zapisane wcześniej jako przelew własny są domyślnie odznaczone.
 
 ### Zmienione
+- **Nowe kolory** w trybie jasnym i ciemnym, większe napisy i przyciski na Starcie. Kafelki zdrowia finansowego, prognozy, osi płatności i wykresu są domyślnie ukryte; włącza się je w układzie ekranu Start.
 - **Bezpieczna kwota do wydania liczy do najbliższej wypłaty** (cykliczny przychód, najpierw z kategorii Wynagrodzenie, do 35 dni naprzód), a nie do końca miesiąca. Odejmuje też raty aktywnych kredytów, o ile nie są już wpisane jako płatność, reguła lub zapłacony wydatek. Bez cyklicznej wypłaty okres nadal kończy się z końcem miesiąca.
+- **Opłacone rachunki wchodzą do budżetu.** Dawna kategoria „Rachunki” spoza listy zmienia się w istniejących danych na „Dom i rachunki”, więc wydatki budżetowe za minione miesiące mogą wzrosnąć.
+- **Koszty stałe** liczą też raty kredytów, a rachunek jednorazowy nie jest już traktowany jak miesięczny.
+- **Budżet obejmuje wszystkie kategorie wydatków**, także Zdrowie i Inne. Wydatki w kategoriach bez limitu są pokazane osobno.
+- **50/30/20**: raty kredytów są w „Potrzebach”, a nie w „Oszczędnościach”.
+- Zmiana waluty profilu przelicza limity budżetu; pozostałe dane zachowują swoje waluty.
+- Kalkulator B2B ma stawki ZUS na 2027 r. (od 1 stycznia). Zdrowotna na ryczałcie zostaje z 2026 r. do czasu ogłoszenia nowych kwot.
 
 ### Bezpieczeństwo
 - **Android szyfruje wszystkie dane**, tak jak komputer. Klucz leży w sejfie telefonu i działa dopiero po odcisku palca albo blokadzie ekranu; przy pierwszym uruchomieniu Saldo pokazuje klucz odzyskiwania. Telefon bez blokady ekranu musi ją najpierw włączyć.
@@ -25,7 +41,13 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ### Naprawione
 - **Prognoza na koniec miesiąca i prognoza 30/60/90 dni uwzględniają raty kredytów** z modułu Kredyty i Hipoteka. Rata wpisana też jako rachunek (także o nieco innej kwocie) liczy się raz.
-- Edycja istniejącej transakcji nie jest już blokowana ostrzeżeniem o duplikacie jej samej.
+- Edycja istniejącej transakcji nie jest już blokowana ostrzeżeniem o duplikacie jej samej ani podobnego wpisu.
+- Raport tagów przelicza waluty.
+- **Import wyciągu** wymaga wyboru konta, gdy jest ich kilka, i nie gubi dwóch jednakowych operacji z jednego dnia. Podejrzane duplikaty są odznaczone, ale można je zaznaczyć.
+- **Majątek netto** liczy tę samą kartę raz, także gdy jest wpisana jako konto, dług i rachunek.
+- Raty bez terminu, których nie da się odjąć od kwoty do wydania, są wskazane na pulpicie i w Kredytach.
+- Analiza nie chwali budżetu przy deficycie, a ocena kondycji uwzględnia ujemną kwotę do wydania.
+- Usunięcie celu, inwestycji i reguły cyklicznej wymaga potwierdzenia.
 - **Transakcje cykliczne** (Ustawienia → Automatyzacja) naprawdę dopisują się do historii. Wcześniej reguły tylko trafiały do prognoz, a termin nigdy się nie przesuwał. Bez nadrabiania wstecz: przy pierwszym uruchomieniu reguły (i po jej ponownym włączeniu) terminy z przeszłości są tylko przesuwane, transakcja pojawia się od najbliższego terminu.
 - **Budżet przy dokładnie 100% limitu** pokazuje „Limit wykorzystany w całości” zamiast „Przekroczono budżet o 0,00 zł”; pulpit, kondycja finansowa, Budżet i Analiza oceniają przekroczenie tą samą regułą.
 - **Kwoty w obcych walutach** w widoku Budżet, w Analizie i na wykresie pulpitu są przeliczane na walutę profilu (wcześniej 100 EUR liczyło się jako 100 zł).

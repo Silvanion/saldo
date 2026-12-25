@@ -19,7 +19,7 @@ export async function applyMobileStatusBar(
   if (!isNative) return false;
 
   const isDark = config.theme === "dark";
-  const darkBg = config.darkBackgroundColor || "#181a1d";
+  const darkBg = config.darkBackgroundColor || "#161e1b";
   const lightBg = config.lightBackgroundColor || "#ffffff";
 
   try {

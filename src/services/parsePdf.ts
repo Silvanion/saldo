@@ -1,6 +1,5 @@
 import { SupportedCurrency, Transaction, TransactionRule } from "../types";
 import { autoCategorizeTransaction, iconByCategory } from "../utils";
-import { checkDuplicate } from "./duplicateDetector";
 import { parseCsvAmount, parseCsvDate } from "./parseCsv";
 import { detectDirection, matchDirectionValue, type ImportDirectionInfo } from "./directionDetector";
 import { generateEntityId } from "../utils/id";
@@ -478,13 +477,4 @@ export function parsePdfTransactions(
   const { stats: balanceStats } = validateTransactionsBalanceContinuity(transactions);
 
   return { transactions, rejectedRows, extractedText: text, directions, balanceStats };
-}
-
-export function findPdfDuplicates(
-  transactions: Transaction[],
-  existing: Transaction[]
-): Set<string> {
-  return new Set(transactions
-    .filter((transaction) => checkDuplicate(transaction, existing).isLikelyDuplicate)
-    .map((transaction) => transaction.id));
 }

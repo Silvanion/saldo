@@ -293,6 +293,51 @@ describe("netWorthCalculations", () => {
     });
   });
 
+  describe("ten sam dług wpisany w kilku miejscach", () => {
+    const card = {
+      id: "card", name: "Visa", institution: "Bank", type: "credit_card" as const, currency: "PLN" as const,
+      balance: 2000, monthlyPayment: 100, interestRate: 18, status: "active" as const, createdAt: "2025-01-01",
+    };
+    const cardAccount = { id: "acc", name: "Karta Visa", bankName: "Bank", hasCreditLimit: true, creditLimit: 5000, openingBalance: -2000 };
+    const cardBill = { id: "bill", name: "Spłata karty kredytowej", amount: 2000, dueDate: "2026-03-20", status: "Do opłacenia" as const, currency: "PLN" as const };
+
+    it("kartę z konta, długu i rachunku liczy raz", () => {
+      const summary = calculateNetWorthSummary(createBaseProfile({ accounts: [cardAccount], debts: [card], payments: [cardBill] }));
+      expect(summary.netWorth).toBe(-2000);
+    });
+
+    it("dolicza różnicę, gdy dług jest większy niż ujemne saldo konta", () => {
+      const summary = calculateNetWorthSummary(createBaseProfile({ accounts: [cardAccount], debts: [{ ...card, balance: 2300 }] }));
+      expect(summary.netWorth).toBe(-2300);
+    });
+
+    it("nie łączy dwóch różnych kart", () => {
+      const summary = calculateNetWorthSummary(
+        createBaseProfile({ accounts: [cardAccount], debts: [{ ...card, name: "Mastercard", balance: 6000 }] })
+      );
+      expect(summary.netWorth).toBe(-8000);
+    });
+
+    it("ratę znanego kredytu pomija, a ratę niewpisanego kredytu i zwykły rachunek liczy", () => {
+      const loan = { ...card, id: "loan", name: "Hipoteka", type: "mortgage" as const, balance: 100000, monthlyPayment: 1500 };
+      const breakdown = calculateLiabilityBreakdown(
+        createBaseProfile({
+          debts: [loan],
+          payments: [
+            { ...cardBill, id: "b1", name: "Rata kredytu", amount: 1520 },
+            { ...cardBill, id: "b2", name: "Rata pożyczki", amount: 300 },
+            { ...cardBill, id: "b3", name: "Czynsz", amount: 700 },
+          ],
+        })
+      );
+      expect(breakdown.unpaidBills).toBe(1000);
+    });
+
+    it("rachunek na spłatę karty liczy, gdy karty nie ma nigdzie indziej", () => {
+      expect(calculateLiabilityBreakdown(createBaseProfile({ payments: [cardBill] })).unpaidBills).toBe(2000);
+    });
+  });
+
   describe("calculateNetWorthSummary", () => {
     it("zwraca bezpieczną strukturę dla profilu null", () => {
       const summary = calculateNetWorthSummary(null);

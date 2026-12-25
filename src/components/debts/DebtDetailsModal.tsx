@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
+import { includesText } from "../../utils/text";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -2760,9 +2761,9 @@ export function DebtDetailsModal({
                       if (tx.debtId === debt.id) return false;
                       if (linkSearchQuery.trim()) {
                         const q = linkSearchQuery.toLowerCase();
-                        const matchName = (tx.name || "").toLowerCase().includes(q);
-                        const matchCat = (tx.category || "").toLowerCase().includes(q);
-                        const matchAccount = (tx.account || "").toLowerCase().includes(q);
+                        const matchName = includesText(tx.name, q);
+                        const matchCat = includesText(tx.category, q);
+                        const matchAccount = includesText(tx.account, q);
                         const matchAmt = String(tx.amount).includes(q);
                         return matchName || matchCat || matchAccount || matchAmt;
                       }

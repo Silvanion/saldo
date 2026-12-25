@@ -30,6 +30,12 @@ export interface Transaction {
   sourceRow?: number;
   validationStatus?: "VALID" | "NEEDS_REVIEW" | "VALIDATION_ERROR";
   balanceContinuity?: BalanceContinuityStatus;
+  /** Wpis z importu bez rozpoznanej kategorii, czeka w „Do sprawdzenia”. */
+  needsReview?: boolean;
+  /** Id wpływów, o których wiadomo, że nie są drugą stroną tego wydatku. */
+  notTransferWith?: string[];
+  /** Data wpływu na konto docelowe w przelewie połączonym z dwóch wpisów. Rozpoznaje tę stronę przy ponownym imporcie. */
+  incomeSideDate?: string;
 }
 
 export type BalanceContinuityStatus =
@@ -46,6 +52,12 @@ export interface Payment {
   dueDate: string;
   status: "Opłacono" | "Do opłacenia";
   category?: string;
+  /** Nazwa konta, z którego rachunek jest zwykle płacony. */
+  account?: string;
+  /** Jak często rachunek się powtarza. Brak = rachunek sprzed tego pola, częstotliwość nieznana. */
+  repeat?: "none" | RecurringRule["frequency"];
+  /** Rachunek, po którego opłaceniu ten powstał. */
+  previousPaymentId?: string;
   isRecurring?: boolean;
   recurringRuleId?: string;
   paidBy?: "me" | "partner" | "joint";
