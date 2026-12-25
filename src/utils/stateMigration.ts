@@ -226,6 +226,8 @@ export function validateAndMigrateState(raw: unknown, defaultEmail = "użytkowni
         isoDate: String(invObj.isoDate || getLocalDateIso()),
         ...(invObj.type ? { type: String(invObj.type) } : {}),
         ...(invObj.notes ? { notes: String(invObj.notes) } : {}),
+        ...(typeof invObj.currentValue === "number" ? { currentValue: invObj.currentValue } : {}),
+        ...(invObj.valueDate ? { valueDate: String(invObj.valueDate) } : {}),
         currency: (invObj.currency || (typeof profileObj.currency === "string" ? profileObj.currency : (data.currencyPreference ?? "PLN"))) as import("../types").SupportedCurrency
       };
     });

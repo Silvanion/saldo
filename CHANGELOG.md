@@ -21,6 +21,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Transakcje**: filtry miesiąca, konta i kategorii z sumą wpływów i wydatków, zaznaczanie wielu wpisów (kategoria, konto, tag, usunięcie) i „Cofnij” po każdej takiej zmianie. Na telefonie zwarta lista podzielona na dni.
 - **„Do sprawdzenia”** w Transakcjach: Saldo wskazuje wpisy, które wyglądają na dwie strony przelewu między Twoimi kontami, i łączy je po potwierdzeniu. Zbiera też zaimportowane wpisy bez rozpoznanej kategorii.
 - **Import**: kategorię i rodzaj wpisu można poprawić już w podglądzie, a operacje zapisane wcześniej jako przelew własny są domyślnie odznaczone.
+- **Budżet jako zwarta lista** z nazwą i przełącznikiem miesiąca: kategorie najbliżej limitu na górze, wpisy po rozwinięciu, puste kategorie w jednym zdaniu. Okno limitów podpowiada średnią z 3 ostatnich pełnych miesięcy.
+- **Cele** pokazują sumę, brakującą kwotę i potrzebną wpłatę miesięczną, mają osobne przyciski „Wpłać” i „Wypłać” oraz historię.
+- **Wartość inwestycji dziś**, wpisywana ręcznie. Liczy się do majątku od dnia wpisania; wcześniej liczy się wpłacony kapitał.
 - **Import MT940, CAMT.053 i OFX** bez wskazywania kolumn. Saldo sprawdza, czy operacje z pliku dają saldo końcowe podane przez bank, i pokazuje końcówkę numeru rachunku. Odczytuje też kodowania CP852 i ISO 8859-2.
 - **Podział wpisu na kilka kategorii** (np. paragon z marketu) i podpowiedź kategorii podczas wpisywania opisu, na podstawie reguł i historii.
 
@@ -52,6 +55,8 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Windows, wersja przenośna: wyciąg przeciągnięty na plik .exe działającego Saldo nie otwierał importu, bo drugie uruchomienie kasowało pliki pierwszego. Restart po włączeniu szyfrowania zachowuje teraz parametry uruchomienia, np. własny katalog danych.
 - **Prognoza na koniec miesiąca i prognoza 30/60/90 dni uwzględniają raty kredytów** z modułu Kredyty i Hipoteka. Rata wpisana też jako rachunek (także o nieco innej kwocie) liczy się raz.
 - Edycja istniejącej transakcji nie jest już blokowana ostrzeżeniem o duplikacie jej samej ani podobnego wpisu.
+- Raty, opłacone rachunki i wpisy cykliczne nie wywołują ostrzeżenia „blisko limitu”, bo są zaplanowane. Przekroczenie limitu nadal jest zgłaszane.
+- Powiadomienia obejmują rachunki po terminie i mówią wprost, że działają tylko przy otwartej aplikacji. Sumy w Płatnościach przeliczają waluty, a przyciski rachunku mieszczą się na telefonie.
 - Podobny wpis można dodać mimo ostrzeżenia o duplikacie, a powiązanie z kredytem lub długiem da się zdjąć w edycji.
 - Raport tagów przelicza waluty.
 - **Import wyciągu** wymaga wyboru konta, gdy jest ich kilka, i nie gubi dwóch jednakowych operacji z jednego dnia. Podejrzane duplikaty są odznaczone, ale można je zaznaczyć.

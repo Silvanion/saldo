@@ -1,5 +1,6 @@
 import { Payment, Profile, SupportedCurrency } from "../types";
-import { resolveCurrency } from "./format";
+import { formatMoney, resolveCurrency } from "./format";
+import { formatDate } from "./date";
 
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
   if (typeof window === "undefined" || !("Notification" in window)) {
@@ -22,8 +23,8 @@ export function checkAndNotifyPayments(profile: Profile, appCurrency?: Supported
     const pDate = new Date(`${p.dueDate}T00:00:00`);
     const diffTime = pDate.getTime() - today.getTime();
     const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-    // Notify if due today, tomorrow, or in the next 3 days
-    return diffDays >= 0 && diffDays <= 3;
+    // Zaległe, dzisiejsze i przypadające w ciągu 3 dni.
+    return diffDays <= 3;
   });
 
   if (upcoming.length === 0) return;
@@ -52,8 +53,8 @@ export function checkAndNotifyPayments(profile: Profile, appCurrency?: Supported
     else timeLabel = `za ${diffDays} dni`;
 
     const resolvedCur = resolveCurrency(p.currency, profile.currency, appCurrency);
-    const title = "Zbliżający się termin płatności!";
-    const body = `Rachunek "${p.name}" na kwotę ${p.amount.toFixed(2)} ${resolvedCur} jest do opłacenia ${timeLabel} (${p.dueDate}).`;
+    const title = diffDays < 0 ? "Rachunek po terminie" : "Zbliża się termin płatności";
+    const body = `Rachunek "${p.name}" na kwotę ${formatMoney(p.amount, resolvedCur)} ${diffDays < 0 ? "jest po terminie" : `jest do opłacenia ${timeLabel}`} (${formatDate(p.dueDate)}).`;
     
     if (window.electronAPI) {
       window.electronAPI.showNotification(title, body);
@@ -62,8 +63,8 @@ export function checkAndNotifyPayments(profile: Profile, appCurrency?: Supported
     }
   } else {
     const listNames = toNotify.map((p) => p.name).join(", ");
-    const title = "Masz zbliżające się płatności!";
-    const body = `Do opłacenia masz ${toNotify.length} rachunki: ${listNames}.`;
+    const title = "Płatności do opłacenia";
+    const body = `Do opłacenia (${toNotify.length}): ${listNames}.`;
     
     if (window.electronAPI) {
       window.electronAPI.showNotification(title, body);

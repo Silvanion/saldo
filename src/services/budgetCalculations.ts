@@ -1,3 +1,5 @@
+import { isPlannedExpense } from "./budgetPlanning";
+import { investmentValue } from "./investmentValue";
 import { Profile, RecurringRule, Transaction, Payment, SupportedCurrency } from "../types";
 import { getLocalDateIso, addMonthsClamped, roundCurrency, getMonthName } from "../utils";
 import { convertAmountToCurrency } from "./currencyService";
@@ -40,13 +42,19 @@ export type BudgetUsageStatus = "normal" | "warning" | "exceeded";
  * Stan wykorzystania limitu kategorii. Limit jest przekroczony dopiero, gdy wydatki są WIĘKSZE od limitu
  * (porównanie w groszach, żeby suma typu 276.93000000000006 nie dawała fałszywego przekroczenia).
  * Wydanie dokładnie 100% limitu to „warning” (limit wykorzystany), nie przekroczenie.
+ *
+ * `planned` to część wydatków znana z góry (raty, rachunki, reguły cykliczne). Ostrzeżenie dotyczy tylko reszty:
+ * rata zajmująca 98% limitu jest zgodna z planem, a nie ryzykiem przekroczenia.
  */
-export function classifyBudgetUsage(spent: number, limit: number): BudgetUsageStatus {
+export function classifyBudgetUsage(spent: number, limit: number, planned = 0): BudgetUsageStatus {
   if (!(limit > 0)) return "normal";
   const spentCents = Math.round(roundCurrency(spent) * 100);
   const limitCents = Math.round(roundCurrency(limit) * 100);
   if (spentCents > limitCents) return "exceeded";
-  if (spentCents >= limitCents * 0.8) return "warning";
+  const plannedCents = Math.min(spentCents, Math.round(roundCurrency(planned) * 100));
+  const flexibleSpent = spentCents - plannedCents;
+  if (plannedCents > 0 && flexibleSpent === 0) return "normal";
+  if (flexibleSpent >= (limitCents - plannedCents) * 0.8) return "warning";
   return "normal";
 }
 
@@ -67,9 +75,11 @@ export function calculateBudgetWarnings(
   });
 
   const categorySpentMap: Record<string, number> = {};
+  const plannedByCategory: Record<string, number> = {};
   for (const t of thisMonthExpenses) {
     const amount = convertAmountToCurrency(Number(t.amount) || 0, t.currency, profile.currency);
     categorySpentMap[t.category] = (categorySpentMap[t.category] || 0) + amount;
+    if (isPlannedExpense(t)) plannedByCategory[t.category] = (plannedByCategory[t.category] || 0) + amount;
   }
 
   const warnings: BudgetWarning[] = [];
@@ -83,7 +93,7 @@ export function calculateBudgetWarnings(
     const ratio = spent / limit;
     // Rzeczywisty procent (np. 150%), żeby przekroczenie było widać w liczbie; pasek ogranicza szerokość sam.
     const percent = Math.round(ratio * 100);
-    const status = classifyBudgetUsage(spent, limit);
+    const status = classifyBudgetUsage(spent, limit, plannedByCategory[category]);
 
     warnings.push({
       category,
@@ -432,7 +442,7 @@ export function calculateInvestmentCushion(
   let investmentCushion = 0;
   (investments || []).forEach((inv) => {
     if (inv.type === "Poduszka finansowa") {
-      investmentCushion += convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, targetCurrency);
+      investmentCushion += convertAmountToCurrency(investmentValue(inv), inv.currency, targetCurrency);
     }
   });
   return investmentCushion;
@@ -493,7 +503,7 @@ function sumCushionInvestments(profile: Profile): number {
   const investments = Array.isArray(profile.investments) ? profile.investments : [];
   return investments.reduce((sum, inv) => {
     if (inv.type === "Poduszka finansowa" || /poduszka|oszczędn/i.test(inv.name || "")) {
-      return sum + convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, profile.currency);
+      return sum + convertAmountToCurrency(investmentValue(inv), inv.currency, profile.currency);
     }
     return sum;
   }, 0);
@@ -722,7 +732,7 @@ export function calculateNetWorth(profile: Profile | null): NetWorthBreakdown {
   // 3. Investments capital:
   const investmentsAssets = roundCurrency(
     (profile.investments || []).reduce(
-      (sum, inv) => sum + convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, profile.currency),
+      (sum, inv) => sum + convertAmountToCurrency(investmentValue(inv), inv.currency, profile.currency),
       0
     )
   );
@@ -757,7 +767,7 @@ export function calculateNetWorth(profile: Profile | null): NetWorthBreakdown {
   for (const inv of (profile.investments || [])) {
     const typeName = inv.type || "Inne inwestycje";
     classMap[typeName] = (classMap[typeName] || 0) +
-      convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, profile.currency);
+      convertAmountToCurrency(investmentValue(inv), inv.currency, profile.currency);
   }
 
   const assetClasses: NetWorthAssetClass[] = Object.entries(classMap).map(([name, amount]) => ({

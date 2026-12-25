@@ -5,7 +5,8 @@ import { useApp } from "../app/providers/AppContext";
 import React, { useState, useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import { Profile, SupportedCurrency } from "../types";
-import { formatMoney } from "../utils/format";
+import { formatMoney, pluralize } from "../utils/format";
+import { suggestLimit, type SpendingAverage } from "../services/budgetPlanning";
 import { expenseCategories, incomeCategories, budgetCategories, iconByCategory, getLocalDateIso, parseAmountInput } from "../utils";
 import { checkDuplicate } from "../services/duplicateDetector";
 import { isValidNewProfilePin, PROFILE_PIN_HINT, PROFILE_PIN_MIN, PROFILE_PIN_MAX } from "../services/pinPolicy";
@@ -153,6 +154,7 @@ export function GoalModal({ isOpen, onClose, onSave, initialData, currency = "PL
 
 interface GoalDepositModalProps {
   isOpen: boolean;
+  initialDirection?: "deposit" | "withdraw";
   goalName: string;
   /** Kwota odłożona dotąd na cel; górna granica wypłaty. */
   saved?: number;
@@ -168,6 +170,7 @@ interface GoalDepositModalProps {
 
 export function GoalDepositModal({
   isOpen,
+  initialDirection = "deposit",
   goalName,
   saved = 0,
   target,
@@ -177,7 +180,7 @@ export function GoalDepositModal({
   onClose,
   onSave
 }: GoalDepositModalProps) {
-  const [direction, setDirection] = useState<"deposit" | "withdraw">("deposit");
+  const [direction, setDirection] = useState<"deposit" | "withdraw">(initialDirection);
   const modalRef = useRef<HTMLDivElement>(null);
   useScrollLock(isOpen);
   useFocusTrap(modalRef, isOpen, onClose);
@@ -187,10 +190,10 @@ export function GoalDepositModal({
   useEffect(() => {
     if (isOpen) {
       setIsSubmitting(false);
-      setDirection("deposit");
+      setDirection(initialDirection);
       setAmount("");
     }
-  }, [isOpen]);
+  }, [isOpen, initialDirection]);
 
   if (!isOpen) return null;
 
@@ -317,10 +320,12 @@ interface BudgetModalProps {
   onClose: () => void;
   currentBudgets: Record<string, number>;
   currency?: string;
+  /** Średnie wydatki z poprzednich miesięcy; podpowiedź przy każdym limicie. */
+  averages?: SpendingAverage;
   onSave: (budgets: Record<string, number>) => void;
 }
 
-export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN", onSave }: BudgetModalProps) {
+export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN", averages, onSave }: BudgetModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   useScrollLock(isOpen);
   useFocusTrap(modalRef, isOpen, onClose);
@@ -347,6 +352,14 @@ export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN",
   }, [currentBudgets, isOpen]);
 
   if (!isOpen) return null;
+
+  const averageOf = (cat: string) => averages?.byCategory[cat] || 0;
+  const emptyWithAverage = categories.filter((cat) => !parseAmountInput(budgets[cat]) && averageOf(cat) >= 1);
+  const fillEmpty = () =>
+    setBudgets((prev) => ({
+      ...prev,
+      ...Object.fromEntries(emptyWithAverage.map((cat) => [cat, String(suggestLimit(averageOf(cat)))]))
+    }));
 
   const handleChange = (cat: string, val: string) => {
     setBudgets((prev) => ({ ...prev, [cat]: val }));
@@ -385,8 +398,7 @@ export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN",
        ref={modalRef}>
         <div className="shrink-0 p-6 pb-4 border-b border-border flex items-start justify-between min-w-0">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-text-muted truncate" title="Limity Miesięczne">Limity Miesięczne</p>
-            <h2 id="budget-modal-title" className="text-2xl font-bold text-text-main truncate" title="Ustaw limity wydatków">Ustaw limity wydatków</h2>
+            <h2 id="budget-modal-title" className="text-2xl font-bold text-text-main">Limity miesięczne</h2>
           </div>
           <button
             onClick={onClose}
@@ -400,6 +412,21 @@ export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN",
 
         <div className="flex-1 overflow-y-auto min-w-0 p-6 custom-scrollbar">
           <form id="budget-modal-form" onSubmit={handleSubmit} className="space-y-3">
+            {averages && averages.months > 0 && (
+              <div className="space-y-2 text-sm text-text-muted">
+                <p>Średnie pochodzą z {pluralize(averages.months, "ostatniego pełnego miesiąca", "ostatnich pełnych miesięcy", "ostatnich pełnych miesięcy")}.</p>
+                {emptyWithAverage.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={fillEmpty}
+                    className="min-h-[44px] cursor-pointer rounded-xl border border-border bg-surface px-4 font-medium text-brand hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    id="btn-budget-fill-averages"
+                  >
+                    Wypełnij puste średnimi
+                  </button>
+                )}
+              </div>
+            )}
             {categories.map((category) => (
               <div key={category}>
                 <label className="block text-xs font-medium text-text-muted mb-1 truncate" title={`${category} (${currency})`} htmlFor={`input-budget-${category}`}>{category} ({currency})</label>
@@ -413,6 +440,19 @@ export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN",
                   className="w-full min-h-[44px] rounded-xl border border-border bg-surface px-3 py-2.5 text-xs font-semibold text-text-main placeholder:text-text-faint focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none transition-colors"
                   id={`input-budget-${category}`}
                 />
+                {averageOf(category) >= 1 && (
+                  <p className="mt-1 flex items-center justify-between gap-2 text-sm text-text-muted">
+                    <span className="tabular-nums">Średnio {formatMoney(averageOf(category), currency as SupportedCurrency)}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleChange(category, String(suggestLimit(averageOf(category))))}
+                      aria-label={`${category}: ustaw limit ${suggestLimit(averageOf(category))}`}
+                      className="min-h-[44px] shrink-0 cursor-pointer rounded-lg px-2 font-medium text-brand hover:underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    >
+                      Ustaw {suggestLimit(averageOf(category))}
+                    </button>
+                  </p>
+                )}
               </div>
             ))}
           </form>

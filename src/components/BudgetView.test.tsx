@@ -39,16 +39,16 @@ describe("BudgetView (Header metrics, CTA, Alert banners & Category cards)", () 
       <BudgetView
         profile={mockProfile}
         selectedDate={selectedDate}
+        onPrevMonth={vi.fn()}
+        onNextMonth={vi.fn()}
         onOpenBudgetModal={onOpenBudgetModal}
       />
     );
 
-    expect(screen.getByText("Plan Kontroli Kosztów")).toBeTruthy();
-    expect(screen.getByText("Budżety miesięczne")).toBeTruthy();
-    expect(screen.getByText(/Zaplanowano:/)).toBeTruthy();
-    expect(screen.getByText(/Wydano:/)).toBeTruthy();
+    expect(screen.getByText("Zostało w limitach")).toBeTruthy();
+    expect(document.getElementById("budget-total")!.textContent).toMatch(/1\s?700,00/);
 
-    const cta = screen.getByRole("button", { name: /Modyfikuj limity/i });
+    const cta = screen.getByRole("button", { name: /Zmień limity/i });
     expect(cta).toBeTruthy();
     fireEvent.click(cta);
     expect(onOpenBudgetModal).toHaveBeenCalled();
@@ -85,17 +85,17 @@ describe("BudgetView (Header metrics, CTA, Alert banners & Category cards)", () 
       <BudgetView
         profile={profileWithExpenses}
         selectedDate={selectedDate}
+        onPrevMonth={vi.fn()}
+        onNextMonth={vi.fn()}
         onOpenBudgetModal={vi.fn()}
       />
     );
 
-    // Over budget banner
-    const alertOver = screen.getByText(/Przekroczono zaplanowany budżet o/i);
-    expect(alertOver).toBeTruthy();
-
-    // Close to limit banner
-    const alertClose = screen.getByText(/Blisko limitu. Pozostało/i);
-    expect(alertClose).toBeTruthy();
+    const over = screen.getByText(/ponad limit$/);
+    expect(over.textContent).toMatch(/^100,00/);
+    expect(over.className).toContain("text-danger");
+    const close = screen.getByText(/^Zostało 20,00/);
+    expect(close.className).toContain("text-warning");
   });
 
   it("renders recent expenses inside category cards and empty state for unused categories", () => {
@@ -119,19 +119,36 @@ describe("BudgetView (Header metrics, CTA, Alert banners & Category cards)", () 
       <BudgetView
         profile={profileWithExpense}
         selectedDate={selectedDate}
+        onPrevMonth={vi.fn()}
+        onNextMonth={vi.fn()}
         onOpenBudgetModal={vi.fn()}
       />
     );
 
     // Recent expense item and count
     expect(screen.getByText("Prąd Enea")).toBeTruthy();
-    expect(screen.getByText("1 wpis")).toBeTruthy();
-
-    // Contextual remaining amount under progress bar for normal budget state
-    expect(screen.getAllByText("Pozostało do limitu:").length).toBeGreaterThan(0);
 
     // Empty state for categories with no expenses
     expect(screen.getAllByText("Brak wydatków w tym miesiącu").length).toBeGreaterThan(0);
+    expect(document.getElementById("budget-unused")!.textContent).toContain("Zdrowie");
+  });
+
+  it("shows the month and lets the user change it", () => {
+    const onPrevMonth = vi.fn();
+    render(<BudgetView profile={mockProfile} selectedDate={selectedDate} onPrevMonth={onPrevMonth} onNextMonth={vi.fn()} onOpenBudgetModal={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: /^sierpień 2026$/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Poprzedni miesiąc" }));
+    expect(onPrevMonth).toHaveBeenCalled();
+  });
+
+  it("does not warn about a limit filled by a planned instalment", () => {
+    const instalment: Transaction = {
+      id: "rata", name: "Rata", amount: 490, type: "expense", category: "Dom i rachunki",
+      account: "Konto Główne", isoDate: "2026-08-05", currency: "PLN", debtId: "d1"
+    };
+    render(<BudgetView profile={{ ...mockProfile, transactions: [instalment] }} selectedDate={selectedDate} onPrevMonth={vi.fn()} onNextMonth={vi.fn()} onOpenBudgetModal={vi.fn()} />);
+    expect(screen.getByText(/^Zostało 10,00/).className).not.toContain("text-warning");
+    expect(screen.getByText(/W tym zaplanowane raty/)).toBeTruthy();
   });
 });
 
@@ -154,7 +171,7 @@ describe("BudgetModal (UI unification, inputs, close & submission)", () => {
       />
     );
 
-    expect(screen.getByText("Ustaw limity wydatków")).toBeTruthy();
+    expect(screen.getByText("Limity miesięczne")).toBeTruthy();
 
     // Check close button has min 44px touch target
     const closeBtn = screen.getByLabelText("Zamknij");
@@ -167,5 +184,21 @@ describe("BudgetModal (UI unification, inputs, close & submission)", () => {
     expect(submitBtn.className).toContain("min-h-[44px]");
     fireEvent.click(submitBtn);
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ "Żywność": 1000 }));
+  });
+
+  it("fills only empty limits with rounded averages", () => {
+    const onSave = vi.fn();
+    render(
+      <BudgetModal
+        isOpen
+        onClose={vi.fn()}
+        currentBudgets={{ "Żywność": 1000 }}
+        averages={{ months: 3, byCategory: { "Żywność": 1234, Transport: 203.2 } }}
+        onSave={onSave}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Wypełnij puste średnimi" }));
+    fireEvent.click(screen.getByRole("button", { name: /Zapisz limity/i }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ "Żywność": 1000, Transport: 210, Zdrowie: 0 }));
   });
 });

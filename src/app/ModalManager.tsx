@@ -8,6 +8,7 @@ import { calculateSafeToSpend } from "../services/budgetCalculations";
 import { ModalState } from "../uiTypes";
 import { replaceWithUndo } from "../utils/transactionUndo";
 import { splitTransaction, type SplitPart } from "../services/transactionSplit";
+import { averageMonthlySpending } from "../services/budgetPlanning";
 import { countEntries } from "../utils/format";
 import { generateEntityId } from "../utils/id";
 import {
@@ -159,14 +160,15 @@ export function ModalManager() {
       {modalState.type === "goalDeposit" && (
         <GoalDepositModal
           isOpen={true}
-          goalName={modalState.payload.name}
-          saved={modalState.payload.saved}
-          target={modalState.payload.target}
-          currency={modalState.payload.currency || activeProfile?.currency}
+          initialDirection={modalState.payload.direction}
+          goalName={modalState.payload.goal.name}
+          saved={modalState.payload.goal.saved}
+          target={modalState.payload.goal.target}
+          currency={modalState.payload.goal.currency || activeProfile?.currency}
           profileCurrency={activeProfile?.currency}
-          getSafeToSpendAfter={(amount) => getSafeToSpendAfterDeposit(modalState.payload.id, amount)}
+          getSafeToSpendAfter={(amount) => getSafeToSpendAfterDeposit(modalState.payload.goal.id, amount)}
           onClose={closeModal}
-          onSave={(amount) => onSaveGoalDeposit(amount, modalState.payload)}
+          onSave={(amount) => onSaveGoalDeposit(amount, modalState.payload.goal)}
         />
       )}
       {modalState.type === "profile" && (
@@ -190,6 +192,7 @@ export function ModalManager() {
           isOpen={true}
           currentBudgets={activeProfile.budgets}
           currency={activeProfile.currency}
+          averages={averageMonthlySpending(activeProfile, new Date())}
           onClose={closeModal}
           onSave={onSaveBudgets}
         />

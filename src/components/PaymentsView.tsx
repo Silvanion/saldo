@@ -69,10 +69,10 @@ export function PaymentsView({
       const permission = await requestNotificationPermission();
       setNotificationPermission(permission);
       if (permission === "granted") {
-        setNotificationStatusMsg("Powiadomienia zostały pomyślnie aktywowane!");
+        setNotificationStatusMsg("Powiadomienia włączone.");
         // Instantly trigger a confirmation notification
         new Notification("Aplikacja Saldo", {
-          body: "Powiadomienia przeglądarkowe zostały włączone! Będziemy Cię informować o zbliżających się płatnościach. 👍",
+          body: "Powiadomienia o rachunkach są włączone.",
         });
         setTimeout(() => setNotificationStatusMsg(""), 5000);
       } else if (permission === "denied") {
@@ -120,21 +120,11 @@ export function PaymentsView({
     };
   };
 
-  const { unpaidCount, totalUnpaidSum } = React.useMemo(() => {
-    let count = 0;
-    let sum = 0;
-    for (const p of profile.payments) {
-      if (p.status !== "Opłacono") {
-        count++;
-        sum += p.amount;
-      }
-    }
-    return { unpaidCount: count, totalUnpaidSum: sum };
-  }, [profile.payments]);
+  const unpaidCount = profile.payments.filter((p) => p.status !== "Opłacono").length;
 
   const horizonSummary = React.useMemo(() => {
-    return getHorizonSummary(profile.payments);
-  }, [profile.payments]);
+    return getHorizonSummary(profile.payments, profile.currency);
+  }, [profile.payments, profile.currency]);
 
   const filteredPayments = React.useMemo(() => {
     const todayDate = new Date();
@@ -176,12 +166,9 @@ export function PaymentsView({
       {/* Top Header & Action */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-xs font-bold text-text-faint uppercase tracking-wider mb-0.5">
-            Harmonogram Płatności
-          </p>
           <div className="flex items-center gap-2 mb-1.5">
-            <h2 className="text-xl sm:text-2xl font-bold text-text-main truncate" title="Rachunki i Subskrypcje">
-              Rachunki i Subskrypcje
+            <h2 className="text-xl sm:text-2xl font-bold text-text-main truncate" title="Rachunki i subskrypcje">
+              Rachunki i subskrypcje
             </h2>
             {unpaidCount > 0 && (
               <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-danger-subtle text-danger border border-danger/30 shrink-0">
@@ -189,9 +176,6 @@ export function PaymentsView({
               </span>
             )}
           </div>
-          <p className="text-sm text-text-muted mt-1 truncate">
-            Śledź okresowe opłaty, abonamenty i kredyty, by nigdy nie zalegać z płatnościami.
-          </p>
         </div>
         
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0 w-full md:w-auto mt-3 md:mt-0 md:justify-end">
@@ -250,6 +234,7 @@ export function PaymentsView({
         {/* Overdue */}
         <button
           onClick={() => setTimeFilter(timeFilter === "overdue" ? "all" : "overdue")}
+          aria-pressed={timeFilter === "overdue"}
           className={`p-3.5 sm:p-4 rounded-xl border text-left transition-all cursor-pointer shadow-xs ${
             timeFilter === "overdue"
               ? "bg-danger-subtle border-danger ring-1 ring-danger/30"
@@ -263,12 +248,13 @@ export function PaymentsView({
           <div className="text-base sm:text-lg font-black text-danger truncate" title={formatMoney(horizonSummary.overdue.total, profile.currency || "PLN")}>
             {formatMoney(horizonSummary.overdue.total, profile.currency || "PLN")}
           </div>
-          <p className="text-[10px] text-text-faint mt-1 truncate">Wymagają natychmiastowej spłaty</p>
+          <p className="text-[10px] text-text-faint mt-1 truncate">Po terminie</p>
         </button>
 
         {/* Today */}
         <button
           onClick={() => setTimeFilter(timeFilter === "today" ? "all" : "today")}
+          aria-pressed={timeFilter === "today"}
           className={`p-3.5 sm:p-4 rounded-xl border text-left transition-all cursor-pointer shadow-xs ${
             timeFilter === "today"
               ? "bg-warning-subtle border-warning ring-1 ring-warning/30"
@@ -288,6 +274,7 @@ export function PaymentsView({
         {/* Next 7 Days */}
         <button
           onClick={() => setTimeFilter(timeFilter === "week" ? "all" : "week")}
+          aria-pressed={timeFilter === "week"}
           className={`p-3.5 sm:p-4 rounded-xl border text-left transition-all cursor-pointer shadow-xs ${
             timeFilter === "week"
               ? "bg-brand-subtle border-brand ring-1 ring-brand/30"
@@ -301,12 +288,13 @@ export function PaymentsView({
           <div className="text-base sm:text-lg font-black text-brand truncate" title={formatMoney(horizonSummary.week.total, profile.currency || "PLN")}>
             {formatMoney(horizonSummary.week.total, profile.currency || "PLN")}
           </div>
-          <p className="text-[10px] text-text-faint mt-1 truncate">Obciążenie tego tygodnia</p>
+          <p className="text-[10px] text-text-faint mt-1 truncate">Razem z dzisiejszymi</p>
         </button>
 
         {/* Next 30 Days */}
         <button
           onClick={() => setTimeFilter(timeFilter === "month" ? "all" : "month")}
+          aria-pressed={timeFilter === "month"}
           className={`p-3.5 sm:p-4 rounded-xl border text-left transition-all cursor-pointer shadow-xs ${
             timeFilter === "month"
               ? "bg-surface-2 border-text-main ring-1 ring-border"
@@ -320,7 +308,7 @@ export function PaymentsView({
           <div className="text-base sm:text-lg font-black text-text-main truncate" title={formatMoney(horizonSummary.month.total, profile.currency || "PLN")}>
             {formatMoney(horizonSummary.month.total, profile.currency || "PLN")}
           </div>
-          <p className="text-[10px] text-text-faint mt-1 truncate">Miesięczny horyzont płynności</p>
+          <p className="text-[10px] text-text-faint mt-1 truncate">Razem z najbliższym tygodniem</p>
         </button>
       </div>
 
@@ -342,18 +330,18 @@ export function PaymentsView({
           </div>
           <div className="min-w-0">
             <h4 className="text-xs sm:text-sm font-semibold text-text-main truncate" title="Powiadomienia o płatnościach">Powiadomienia o płatnościach</h4>
-            <p className="text-xs text-text-muted mt-0.5 leading-relaxed truncate" title={
+            <p className="text-xs text-text-muted mt-0.5" title={
               notificationPermission === "granted"
-                ? "Włączone! Otrzymasz natychmiastowe powiadomienie na pulpicie, gdy zbliży się termin płatności rachunku (do 3 dni wstecz)."
+                ? "Włączone. Przypomną o rachunkach po terminie i płatnych w ciągu 3 dni, ale tylko gdy Saldo jest otwarte."
                 : notificationPermission === "denied"
-                  ? "Powiadomienia są wyłączone lub zablokowane. Aby otrzymywać przypomnienia o rachunkach, odblokuj uprawnienia w pasku adresu przeglądarki."
-                  : "Chcesz dostawać powiadomienia na pulpicie o zbliżających się rachunkach? Włącz powiadomienia jednym kliknięciem."
+                  ? "Zablokowane. Możesz je odblokować w ustawieniach przeglądarki lub systemu."
+                  : "Przypomną o rachunkach po terminie i płatnych w ciągu 3 dni. Działają tylko, gdy Saldo jest otwarte."
             }>
               {notificationPermission === "granted"
-                ? "Włączone! Otrzymasz natychmiastowe powiadomienie na pulpicie, gdy zbliży się termin płatności rachunku (do 3 dni wstecz)."
+                ? "Włączone. Przypomną o rachunkach po terminie i płatnych w ciągu 3 dni, ale tylko gdy Saldo jest otwarte."
                 : notificationPermission === "denied"
-                  ? "Powiadomienia są wyłączone lub zablokowane. Aby otrzymywać przypomnienia o rachunkach, odblokuj uprawnienia w pasku adresu przeglądarki."
-                  : "Chcesz dostawać powiadomienia na pulpicie o zbliżających się rachunkach? Włącz powiadomienia jednym kliknięciem."}
+                  ? "Zablokowane. Możesz je odblokować w ustawieniach przeglądarki lub systemu."
+                  : "Przypomną o rachunkach po terminie i płatnych w ciągu 3 dni. Działają tylko, gdy Saldo jest otwarte."}
             </p>
             {notificationStatusMsg && (
               <p className={`text-xs font-semibold mt-1 ${notificationPermission === "granted" ? "text-brand" : "text-danger"}`}>
@@ -385,41 +373,19 @@ export function PaymentsView({
 
       <div className="bg-surface rounded-xl border border-border/70 shadow-xs p-4 sm:p-5 min-w-0">
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-4 gap-3 sm:gap-4 min-w-0">
-          <h3 className="text-base font-bold text-text-main shrink-0 truncate" title="Lista Twoich opłat">Lista Twoich opłat</h3>
+          <h3 className="text-base font-bold text-text-main shrink-0 truncate" title="Rachunki">Rachunki</h3>
           
           <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto min-w-0">
-            <div className="flex items-center bg-surface-2/60 p-1 rounded-xl w-full sm:w-auto max-w-full border border-border/70 overflow-x-auto no-scrollbar">
+            {timeFilter !== "all" && (
               <button
+                type="button"
                 onClick={() => setTimeFilter("all")}
-                className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer shrink-0 ${
-                  timeFilter === "all" ? "bg-surface text-text-main shadow-xs border border-border/70" : "text-text-muted hover:text-text-main hover:bg-surface-offset"
-                }`}
-              >Wszystkie</button>
-              <button
-                onClick={() => setTimeFilter("overdue")}
-                className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer shrink-0 ${
-                  timeFilter === "overdue" ? "bg-danger-subtle text-danger shadow-xs border border-danger/30" : "text-text-muted hover:text-danger hover:bg-danger-subtle"
-                }`}
-              >Zaległe</button>
-              <button
-                onClick={() => setTimeFilter("today")}
-                className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer shrink-0 ${
-                  timeFilter === "today" ? "bg-warning-subtle text-warning shadow-xs border border-warning/30" : "text-text-muted hover:text-warning hover:bg-warning-subtle"
-                }`}
-              >Dzisiaj</button>
-              <button
-                onClick={() => setTimeFilter("week")}
-                className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer shrink-0 ${
-                  timeFilter === "week" ? "bg-brand-subtle text-brand shadow-xs border border-brand/30" : "text-text-muted hover:text-brand hover:bg-brand-subtle"
-                }`}
-              >7 dni</button>
-              <button
-                onClick={() => setTimeFilter("month")}
-                className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer shrink-0 ${
-                  timeFilter === "month" ? "bg-surface-2 text-text-main shadow-xs border border-border" : "text-text-muted hover:text-text-main hover:bg-surface-offset"
-                }`}
-              >30 dni</button>
-            </div>
+                className="min-h-[44px] cursor-pointer rounded-xl border border-border px-4 text-sm font-medium text-brand hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-focus-ring"
+                id="btn-clear-time-filter"
+              >
+                Pokaż wszystkie
+              </button>
+            )}
 
             {/* Payer Filter (Shared profile only) */}
             {profile.kind === "shared" && (
@@ -539,21 +505,21 @@ export function PaymentsView({
                   
                   <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 mt-3 sm:mt-0">
                     <span className="text-sm font-bold text-text-main whitespace-nowrap shrink-0 tabular-nums" title={formatMoney(p.amount, p.currency || profile?.currency || 'PLN')}>{formatMoney(p.amount, p.currency || profile?.currency || 'PLN')}</span>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                       {!isPaid && (
                         <button
                           onClick={() => onTriggerCalendarReminder(p)}
-                          className="bg-surface hover:bg-surface-2 text-text-main font-semibold px-2.5 py-1.5 rounded-lg active:scale-[0.98] transition-all text-xs flex items-center gap-1.5 cursor-pointer border border-border/70 shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring"
+                          className="bg-surface hover:bg-surface-2 text-text-main font-semibold min-h-[44px] min-w-[44px] justify-center px-2.5 rounded-lg active:scale-[0.98] transition-all text-xs flex items-center gap-1.5 cursor-pointer border border-border/70 shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring"
                           title="Pobierz przypomnienie do kalendarza (.ics)"
                           id={`btn-calendar-reminder-${p.id}`}
                         >
                           <Calendar className="w-3.5 h-3.5 text-brand shrink-0" />
-                          <span className="truncate max-w-[120px]">Kalendarz</span>
+                          <span className="sr-only sm:not-sr-only">Kalendarz</span>
                         </button>
                       )}
                       <button
                         onClick={() => onTogglePaymentStatus(p.id)}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.98] transition-all shrink-0 max-w-[120px] truncate focus-visible:ring-2 cursor-pointer ${
+                        className={`min-h-[44px] px-3.5 rounded-lg text-xs font-semibold active:scale-[0.98] transition-all shrink-0 max-w-[120px] truncate focus-visible:ring-2 cursor-pointer ${
                           isPaid
                             ? "bg-brand-subtle text-brand hover:bg-brand/20 focus-visible:ring-focus-ring"
                             : "bg-surface border border-border/70 text-text-main hover:bg-brand-subtle hover:text-brand hover:border-brand/20 focus-visible:ring-focus-ring"
@@ -566,7 +532,7 @@ export function PaymentsView({
                       </button>
                       <button
                         onClick={() => onOpenPaymentModal(p)}
-                        className="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-2 rounded-lg active:scale-[0.98] transition-all shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
+                        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-text-muted hover:text-text-main hover:bg-surface-2 rounded-lg active:scale-[0.98] transition-all shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
                         title="Edytuj rachunek"
                         aria-label="Edytuj rachunek"
                         id={`btn-edit-payment-${p.id}`}
@@ -575,7 +541,7 @@ export function PaymentsView({
                       </button>
                       <button
                         onClick={() => setPaymentToDelete(p)}
-                        className="p-1.5 text-text-muted hover:text-danger hover:bg-danger-subtle rounded-lg active:scale-[0.98] transition-all shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
+                        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-text-muted hover:text-danger hover:bg-danger-subtle rounded-lg active:scale-[0.98] transition-all shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
                         title="Usuń rachunek"
                         aria-label="Usuń rachunek"
                         id={`btn-delete-payment-${p.id}`}
