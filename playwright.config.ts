@@ -24,5 +24,7 @@ export default defineConfig({
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 30000,
+    // Te testy sprawdzają widoki i tryb PIN profilu (używa go Android). Hasło do danych testuje e2e-prod.
+    env: { VITE_DEVICE_VAULT: "false" },
   },
 });

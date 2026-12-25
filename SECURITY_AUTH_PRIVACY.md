@@ -29,10 +29,16 @@ Dokument opisuje, jak Saldo chroni dane na urządzeniu, i czego ta ochrona nie g
 
 Dokument opisuje to, co działa; poniżej to, czego **nie** gwarantuje:
 
-- **Siła klucza = siła PIN-u (tryb bez skarbca: Android, przeglądarka, Linux bez keyringa).** Klucz AES wynika z PBKDF2-SHA256 ×100 000 nad PIN-em. Przy dostępie do zaszyfrowanych danych (pliki aplikacji, kopia) PIN można odgadnąć offline: zmierzone ok. 21 ms na próbę na jednym rdzeniu, czyli minuty (4 cyfry) do godzin (6 cyfr). Nowe PIN-y mają co najmniej 6 cyfr, stare 4-cyfrowe nadal działają. Na desktopie ze skarbcem klucz danych jest losowy i trzymany w sejfie systemu, więc PIN nie jest kluczem, tylko bramką (limit prób w procesie głównym).
-- **Profile bez PIN nie są szyfrowane** na Androidzie, w przeglądarce i na Linuksie bez keyringa (PRIV-01). Na desktopie ze skarbcem szyfrowane są wszystkie profile.
+- **Siła klucza = siła PIN-u (tryb bez skarbca: Android).** Klucz AES wynika z PBKDF2-SHA256 ×100 000 nad PIN-em. Przy dostępie do zaszyfrowanych danych (pliki aplikacji, kopia) PIN można odgadnąć offline: zmierzone ok. 21 ms na próbę na jednym rdzeniu, czyli minuty (4 cyfry) do godzin (6 cyfr). Nowe PIN-y mają co najmniej 6 cyfr, stare 4-cyfrowe nadal działają. Na desktopie ze skarbcem klucz danych jest losowy i trzymany w sejfie systemu, więc PIN nie jest kluczem, tylko bramką (limit prób w procesie głównym).
+- **Profile bez PIN nie są szyfrowane** na Androidzie (PRIV-01) oraz w przeglądarce otwartej po HTTP spoza `localhost`, gdzie nie ma Web Crypto. Wszędzie indziej szyfrowane są wszystkie profile.
+- **Skarbiec z hasłem (przeglądarka, Linux bez keyringa) jest tak silny jak hasło.** Klucz danych jest losowy, ale opakowuje go klucz z hasła (`PBKDF2-SHA256`, 600 000 iteracji). Kto skopiuje pliki, może zgadywać hasło offline. Wymóg to 12 znaków; aplikacja nie ocenia, czy hasło jest łatwe do odgadnięcia.
 - **Biometria:** na desktopie działa tylko Touch ID (macOS). Na Androidzie PIN profilu jest szyfrowany kluczem z Keystore, ale odczyt nie jest kryptograficznie związany z odciskiem palca: monit sprawdza aplikacja.
-- **Włączenie skarbca nie wymazuje starych bloków dysku:** jawne dane sprzed szyfrowania mogą przez jakiś czas zostać w plikach LevelDB, a na SSD także po usunięciu. Pewną ochronę daje szyfrowanie całego dysku (FileVault, BitLocker, LUKS).
+- **Resztki danych sprzed szyfrowania.** Pliki LevelDB przeglądarki tylko dopisują, więc jawne dane zostawały w nich po włączeniu skarbca. Aplikacja desktopowa po zaszyfrowaniu danych uruchamia się raz ponownie i kasuje stare pliki bazy (`electron/storageScrub.cjs`). Nie obejmuje to:
+  - wersji przeglądarkowej: strona nie może skasować plików przeglądarki, więc resztki znikają dopiero, gdy przeglądarka sama uporządkuje bazę;
+  - bloków dysku: usunięcie pliku ich nie nadpisuje, zwłaszcza na SSD;
+  - baz z innych portów (Saldo uruchomione kiedyś na innym porcie) i jawnej kopii sprzed szyfrowania, która zostaje co najmniej 3 dni.
+
+  Pewną ochronę daje szyfrowanie całego dysku (FileVault, BitLocker, LUKS).
 - **Automatyczna kopia lokalna** (desktop) leży w folderze danych aplikacji w takiej postaci jak baza: w trybie skarbca dane profili są zaszyfrowane, a kopia zawiera klucz danych opakowany kluczem odzyskiwania (`vaultBackup.ts`), więc otworzy ją klucz odzyskiwania także na innym komputerze. Nazwa profilu, imię partnera i awatar też są zaszyfrowane; jawne zostają waluta, rodzaj profilu i daty zapisu. Jawne kopie sprzed włączenia skarbca są usuwane po 3 dniach (gdy istnieje kopia zaszyfrowana); usunięcie pliku nie nadpisuje bloków na SSD.
 - **Brak podpisu kodu** na Windows i notaryzacji na macOS: integralność aktualizacji opiera się na koncie GitHub projektu.
 - Passkeys/WebAuthn jako metoda odblokowania **nie są zaimplementowane** (wykrywana jest tylko dostępność autentykatora).
