@@ -12,6 +12,8 @@ export interface VaultLock {
   lock: () => Promise<void>;
   /** Ustawia, zmienia lub (newPin = null) zdejmuje PIN skarbca. Brak = skarbiec niedostępny. Rzuca DeviceVaultError. */
   changePin?: (currentPin: string | undefined, newPin: string | null) => Promise<void>;
+  /** Zmiana hasła skarbca. Jest tylko w skarbcu otwieranym hasłem (przeglądarka, Linux bez magazynu haseł). */
+  changePassword?: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 const NO_VAULT: VaultLock = { canLock: false, systemPrompt: false, lock: async () => undefined };

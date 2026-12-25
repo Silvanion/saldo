@@ -3,6 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
+import { createVaultPassword, unlockVault } from "../e2e/helpers";
 
 // Prawdziwy proces główny + preload + okno (SEC-07/11/12, UX-01, ARCH-01). Każdy test dostaje własny userData.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -127,53 +128,55 @@ test("start aplikacji nie łączy się z Google Fonts i nie łamie CSP (okno ła
   } finally { await app.close(); }
 });
 
-// Trwałość zapisu: zamknięcie aplikacji zaraz po zmianie nie może jej zgubić. Proces główny wstrzymuje
-// zamknięcie okna, aż renderer skończy zapis (szyfrowanie profilu z PIN + zatwierdzenie IndexedDB).
-for (const variant of [{ name: "bez PIN", pin: undefined }, { name: "z PIN (szyfrowanie)", pin: "246813" }] as const) {
-  test(`zamknięcie aplikacji zaraz po dodaniu transakcji nie gubi jej (${variant.name})`, async () => {
-    const first = await launch();
-    const txName = `E2E zamknięcie ${variant.pin ? "PIN" : "jawny"}`;
-    try {
-      const page = first.page;
-      await page.locator("#btn-onboarding-start").click({ timeout: 30_000 });
-      await page.locator("#input-onboarding-name").fill("Zamknięcie E2E");
-      await page.locator("#btn-onboarding-profile-next").click();
-      const wizard = page.locator("#onboarding-wizard");
-      if (variant.pin) {
-        for (const round of [0, 1]) {
-          for (const digit of variant.pin) await wizard.getByRole("button", { name: digit, exact: true }).click();
-          if (round === 0) await expect(page.getByRole("heading", { name: "Powtórz kod PIN" })).toBeVisible();
-        }
-      } else {
-        await page.locator("#btn-onboarding-skip-pin").click();
-      }
-      await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
-      await page.locator("#nav-transactions").click();
-      await page.locator("#btn-quick-add-tx").click();
-      await page.locator("#input-tx-name").fill(txName);
-      await page.locator("#input-tx-amount").fill("42");
-      await page.locator("#btn-tx-submit").click();
-      await expect(page.locator("#tx-table").getByText(txName)).toBeVisible();
-    } finally {
-      await first.app.close(); // od razu, bez czekania na zapis
-    }
+// CI uruchamia Electrona bez systemowego magazynu haseł, więc dane chroni hasło, tak jak w przeglądarce.
+async function onboard(page: Page, name: string) {
+  await createVaultPassword(page);
+  await page.locator("#btn-onboarding-start").click({ timeout: 30_000 });
+  await page.locator("#input-onboarding-name").fill(name);
+  await page.locator("#btn-onboarding-profile-next").click();
+  await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
+}
 
-    const second = await launch({}, first.userData);
-    try {
-      const page = second.page;
-      if (variant.pin) {
-        await expect(page.locator("#unlock-modal")).toBeVisible({ timeout: 30_000 });
-        await page.locator("#input-unlock-pin").fill(variant.pin);
-        await page.locator("#btn-unlock-submit").click();
-      }
-      await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 30_000 });
-      await page.locator("#nav-transactions").click();
-      await expect(page.locator("#tx-table").getByText(txName)).toBeVisible();
-    } finally {
-      await second.app.close();
-    }
+/** Czy tekst występuje w którymkolwiek pliku profilu aplikacji (LevelDB zapisuje go w UTF-8 albo UTF-16). */
+function isOnDisk(dir: string, text: string): boolean {
+  return fs.readdirSync(dir, { recursive: true, withFileTypes: true }).some((entry) => {
+    if (!entry.isFile()) return false;
+    const content = fs.readFileSync(path.join(entry.parentPath, entry.name));
+    return content.includes(text) || content.includes(Buffer.from(text, "utf16le"));
   });
 }
+
+// Trwałość zapisu: zamknięcie aplikacji zaraz po zmianie nie może jej zgubić. Proces główny wstrzymuje
+// zamknięcie okna, aż renderer skończy zapis (szyfrowanie i zatwierdzenie IndexedDB).
+test("zamknięcie aplikacji zaraz po dodaniu transakcji nie gubi jej, a na dysku nie ma jawnego tekstu", async () => {
+  const first = await launch();
+  const txName = "ZamkniecieE2E";
+  try {
+    const page = first.page;
+    await onboard(page, "Zamknięcie E2E");
+    await page.locator("#nav-transactions").click();
+    await page.locator("#btn-quick-add-tx").click();
+    await page.locator("#input-tx-name").fill(txName);
+    await page.locator("#input-tx-amount").fill("42");
+    await page.locator("#btn-tx-submit").click();
+    await expect(page.locator("#tx-table").getByText(txName)).toBeVisible();
+  } finally {
+    await first.app.close(); // od razu, bez czekania na zapis
+  }
+  expect(isOnDisk(first.userData, "indexeddb")).toBe(true); // samo szukanie działa
+  expect(isOnDisk(first.userData, txName)).toBe(false);
+
+  const second = await launch({}, first.userData);
+  try {
+    const page = second.page;
+    await unlockVault(page);
+    await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 30_000 });
+    await page.locator("#nav-transactions").click();
+    await expect(page.locator("#tx-table").getByText(txName)).toBeVisible();
+  } finally {
+    await second.app.close();
+  }
+});
 
 // Najgorszy przypadek: localStorage pełny (kopia zapasowa niemożliwa), a IndexedDB odpowiada z opóźnieniem 1,5 s.
 // Bez wstrzymania zamknięcia w procesie głównym zmiana by zginęła.
@@ -182,11 +185,7 @@ test("zamknięcie aplikacji w trakcie wolnego zapisu przy pełnym localStorage c
   const txName = "E2E wolny zapis";
   try {
     const page = first.page;
-    await page.locator("#btn-onboarding-start").click({ timeout: 30_000 });
-    await page.locator("#input-onboarding-name").fill("Wolny dysk E2E");
-    await page.locator("#btn-onboarding-profile-next").click();
-    await page.locator("#btn-onboarding-skip-pin").click();
-    await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
+    await onboard(page, "Wolny dysk E2E");
     await page.evaluate(() => {
       const realSetItem = Storage.prototype.setItem;
       Storage.prototype.setItem = function (key: string, value: string) {
@@ -218,6 +217,7 @@ test("zamknięcie aplikacji w trakcie wolnego zapisu przy pełnym localStorage c
 
   const second = await launch({}, first.userData);
   try {
+    await unlockVault(second.page);
     await expect(second.page.locator("#app-root-shell")).toBeVisible({ timeout: 30_000 });
     await second.page.locator("#nav-transactions").click();
     await expect(second.page.locator("#tx-table").getByText(txName)).toBeVisible();

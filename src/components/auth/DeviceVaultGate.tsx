@@ -2,8 +2,8 @@
  * Bramka skarbca urządzenia (SEC-02, komputer i Android; domyślnie włączona od 13.12.2026).
  *
  * Renderuje aplikację dopiero, gdy klucz danych (DEK) jest w pamięci, więc useBudgetState startuje już
- * w trybie skarbca. Szyfrowania nie da się pominąć. Bez sejfu systemu (np. Linux bez keyringa) albo
- * z VITE_DEVICE_VAULT=false przepuszcza aplikację bez zmian (dotychczasowy tryb PIN v1).
+ * w trybie skarbca. Szyfrowania nie da się pominąć. Bez sejfu systemu (przeglądarka, Linux bez keyringa)
+ * oddaje sterowanie PasswordVaultGate, a z VITE_DEVICE_VAULT=false przepuszcza aplikację bez zmian (tryb PIN v1).
  *
  * Na Androidzie zamiast PIN-u skarbca jest okno systemu (odcisk palca albo blokada ekranu). Telefon bez
  * blokady ekranu nie ma czym chronić klucza, więc aplikacja prosi o jej włączenie.
@@ -11,7 +11,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEVICE_VAULT_ENABLED, getDeviceKeyStore, type DeviceKeyStore } from "../../services/deviceKey";
 import {
-  vaultExists, lockVault, prepareDeviceVault, unlockVaultWithDevice, recoverVaultOnThisDevice, unlockVaultWithRecoveryOnly,
+  vaultExists, isPasswordVault, prepareDeviceVault, unlockVaultWithDevice, recoverVaultOnThisDevice, unlockVaultWithRecoveryOnly,
   DeviceVaultError
 } from "../../services/vaultV2";
 import { setVaultMode } from "../../services/masterKey";
@@ -20,9 +20,11 @@ import {
   exportPreVaultBackup, hasPreVaultBackup, keepPreVaultBackup, purgePreVaultBackups, writePreVaultBackup
 } from "../../services/preVaultBackup";
 import { loadState } from "../../services/localDb";
-import { clearActiveKeys } from "../../services/crypto";
-import { drainPendingSaves } from "../../services/pendingSaves";
+import { closeVaultSession } from "../../services/vaultSession";
 import { VaultLockContext } from "./VaultLockContext";
+import { PasswordVaultGate } from "./PasswordVaultGate";
+import { SCRUB_LABEL, VaultScreen, input, primary, secondary } from "./vaultScreen";
+import { restoreScrubbedStorage, scrubOldStorage } from "../../services/storageScrub";
 import { isValidNewVaultPin, VAULT_PIN_HINT } from "../../services/pinPolicy";
 
 type Phase =
@@ -47,14 +49,9 @@ export interface DeviceVaultGateProps {
   purgePlaintextBackupsOverride?: () => Promise<unknown>;
 }
 
-const card = "w-full max-w-md bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-4";
-const primary = "w-full px-4 py-2.5 rounded-xl bg-brand text-text-inverse font-bold text-sm hover:bg-brand-hover active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring";
-const secondary = "w-full px-4 py-2.5 rounded-xl border border-border text-text-muted text-sm hover:text-text-main cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring";
-const input = "w-full px-3 py-2 rounded-xl border border-border bg-bg-base text-text-main font-mono focus-visible:ring-2 focus-visible:ring-focus-ring";
-
 export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, enabledOverride, purgePlaintextBackupsOverride }: DeviceVaultGateProps) {
   const enabled = enabledOverride ?? DEVICE_VAULT_ENABLED;
-  // Sejf wybieramy synchronicznie: web od razu dostaje aplikację,
+  // Sejf wybieramy synchronicznie: przeglądarka od razu dostaje PasswordVaultGate,
   // bez mignięcia ekranu „Sprawdzanie zabezpieczeń…”.
   const [initialStore] = useState<DeviceKeyStore | null>(() => (enabled ? (storeOverride !== undefined ? storeOverride : getDeviceKeyStore()) : null));
   const storeRef = useRef<DeviceKeyStore | null>(initialStore);
@@ -99,6 +96,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       const purge = purgePlaintextBackupsOverride ?? (isPhone ? purgePreVaultBackups : window.electronAPI?.purgePlaintextBackups);
       if (purge) void purge().catch(() => { /* sprzątanie nie może blokować startu */ });
     }
+    if (await scrubOldStorage(() => setPhase({ kind: "working", label: SCRUB_LABEL }))) return;
     setPhase({ kind: "open", canLock: opts.canLock });
   }, [writeBackup, purgePlaintextBackupsOverride, isPhone]);
 
@@ -115,10 +113,8 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     setError(null);
     setPhase({ kind: "working", label: "Blokowanie…" });
     try {
-      await drainPendingSaves();
+      await closeVaultSession();
     } finally {
-      lockVault();
-      clearActiveKeys();
       lockingRef.current = false;
     }
     const status = await storeRef.current?.status().catch(() => null);
@@ -154,12 +150,15 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     if (!vaultApplies) return;
     let cancelled = false;
     (async () => {
+      await restoreScrubbedStorage();
       const store = storeRef.current!;
+      // Skarbiec z hasłem założony, gdy system nie miał sejfu: otwiera go PasswordVaultGate.
+      if (!isPhone && await isPasswordVault()) { if (!cancelled) setPhase({ kind: "pass" }); return; }
       const [exists, status] = await Promise.all([vaultExists(), store.status()]);
       if (cancelled) return;
       if (!exists) {
         if (status.available) setPhase({ kind: "setup" });
-        // Bez sejfu systemu (np. Linux bez keyringa) nie ma czym chronić klucza: zostaje tryb PIN v1.
+        // Bez sejfu systemu (np. Linux bez keyringa) dane chroni hasło: PasswordVaultGate. Telefon ma włączyć blokadę ekranu.
         else setPhase({ kind: isPhone ? "screenLock" : "pass" });
         return;
       }
@@ -186,15 +185,12 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     hasPreVaultBackup().then(setCanSaveBackup).catch(() => setCanSaveBackup(false));
   }, [phase.kind, isPhone]);
 
-  if (phase.kind === "pass" || phase.kind === "open") {
+  if (phase.kind === "pass") return <PasswordVaultGate enabled={enabled}>{children}</PasswordVaultGate>;
+  if (phase.kind === "open") {
     return <VaultLockContext.Provider value={vaultLock}>{children}</VaultLockContext.Provider>;
   }
 
-  const wrap = (body: React.ReactNode) => (
-    <div className="min-h-screen bg-bg-base text-text-main flex items-center justify-center p-4">
-      <div className={card} role="dialog" aria-labelledby="vault-title">{body}</div>
-    </div>
-  );
+  const wrap = (body: React.ReactNode) => <VaultScreen>{body}</VaultScreen>;
   const errorLine = error ? <p role="alert" className="text-sm text-danger">{error}</p> : null;
 
   if (phase.kind === "checking" || phase.kind === "working") {

@@ -2,7 +2,7 @@ import { test, expect, Page, BrowserContext } from "@playwright/test";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { navigateToView } from "../e2e/helpers";
+import { createVaultPassword, navigateToView, readStoredState, unlockVault } from "../e2e/helpers";
 
 // Tryb w pełni lokalny: bez AI, bez chmury, bez żadnej sieci poza własnym serwerem aplikacji.
 // Testy przechodzą prawdziwą ścieżkę „Rozpocznij” (nie tryb demo, którego używają pozostałe e2e)
@@ -26,23 +26,18 @@ async function installNetworkGuard(context: BrowserContext, page: Page): Promise
   return guard;
 }
 
-async function onboardLocal(page: Page, name: string, opts: { pin?: string } = {}) {
+async function onboardLocal(page: Page, name: string) {
   await page.goto("/");
+  await createVaultPassword(page);
   await page.locator("#btn-onboarding-start").click();
   await page.locator("#input-onboarding-name").fill(name);
   await page.locator("#btn-onboarding-profile-next").click();
-  const wizard = page.locator("#onboarding-wizard");
-  if (opts.pin) {
-    for (const round of [0, 1]) {
-      for (const digit of opts.pin) {
-        await wizard.getByRole("button", { name: digit, exact: true }).click();
-      }
-      if (round === 0) await expect(page.getByRole("heading", { name: "Powtórz kod PIN" })).toBeVisible();
-    }
-  } else {
-    await page.locator("#btn-onboarding-skip-pin").click();
-  }
   await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
+}
+
+async function reloadAndUnlock(page: Page) {
+  await page.reload();
+  await unlockVault(page);
 }
 
 async function addTransaction(page: Page, name: string, amount: string, currency?: string) {
@@ -56,22 +51,6 @@ async function addTransaction(page: Page, name: string, amount: string, currency
 }
 
 const EXPORT_PASSWORD = "haslo-eksportu-e2e-123";
-
-async function readStoredState(page: Page): Promise<{ idb: string; ls: string }> {
-  return page.evaluate(
-    () =>
-      new Promise<{ idb: string; ls: string }>((resolve, reject) => {
-        const open = indexedDB.open("saldo-app-db");
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const get = open.result.transaction("app_state").objectStore("app_state").get("current");
-          get.onsuccess = () =>
-            resolve({ idb: JSON.stringify(get.result ?? null), ls: localStorage.getItem("saldo-local-fallback-v2") ?? "" });
-          get.onerror = () => reject(get.error);
-        };
-      })
-  );
-}
 
 let guard: Guard;
 
@@ -91,8 +70,8 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
       await navigateToView(page, view);
       await expect(page.locator("main")).toBeVisible();
     }
-    // Odśwież: profil bez PIN otwiera się od razu z IndexedDB, bez ekranu powitalnego.
-    await page.reload();
+    // Po przeładowaniu i podaniu hasła wraca profil, bez ekranu powitalnego.
+    await reloadAndUnlock(page);
     await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("#onboarding-wizard")).toHaveCount(0);
   });
@@ -117,12 +96,14 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     await page.locator("#btn-goal-submit").click();
     await expect(page.locator("#goals-view-container").getByText("E2E lokalny cel").first()).toBeVisible();
 
+    // Na dysku nie ma ani danych, ani nazwy profilu, w żadnym z dwóch miejsc zapisu.
     const stored = await readStoredState(page);
-    for (const needle of ["E2E lokalne zakupy", "E2E lokalny rachunek", "E2E lokalny cel"]) {
-      expect(stored.idb).toContain(needle);
+    for (const needle of ["E2E lokalne zakupy", "E2E lokalny rachunek", "E2E lokalny cel", "Trwałość E2E"]) {
+      expect(stored.idb).not.toContain(needle);
+      expect(stored.ls).not.toContain(needle);
     }
 
-    await page.reload();
+    await reloadAndUnlock(page);
     await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
     await page.locator("#nav-transactions").click();
     await expect(page.locator("#tx-table").getByText("E2E lokalne zakupy")).toBeVisible();
@@ -132,8 +113,8 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     await expect(page.locator("#goals-view-container").getByText("E2E lokalny cel").first()).toBeVisible();
   });
 
-  test("profil z PIN z onboardingu: dane na dysku są zaszyfrowane, po przeładowaniu wymagany PIN", async ({ page }) => {
-    await onboardLocal(page, "PIN E2E", { pin: "135792" });
+  test("hasło do danych: zaszyfrowana kopia bez jawnego tekstu, a po przeładowaniu dane otwiera tylko hasło", async ({ page }) => {
+    await onboardLocal(page, "Hasło E2E");
     await addTransaction(page, "E2E tajna transakcja", "77");
 
     const stored = await readStoredState(page);
@@ -154,10 +135,11 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     expect(fs.readFileSync(encryptedPath, "utf8")).not.toContain("E2E tajna transakcja");
 
     await page.reload();
-    await expect(page.locator("#unlock-modal")).toBeVisible({ timeout: 15_000 });
-    await page.locator("#input-unlock-pin").fill("135792");
-    await page.locator("#btn-unlock-submit").click();
-    await expect(page.locator("#unlock-modal")).not.toBeVisible();
+    await page.getByLabel("Hasło", { exact: true }).fill("niepoprawne haslo");
+    await page.getByRole("button", { name: "Odblokuj", exact: true }).click();
+    await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("#app-root-shell")).toHaveCount(0);
+    await unlockVault(page);
     await page.locator("#nav-transactions").click();
     await expect(page.locator("#tx-table").getByText("E2E tajna transakcja")).toBeVisible();
   });
@@ -183,6 +165,7 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     const freshPage = await fresh.newPage();
     const freshGuard = await installNetworkGuard(fresh, freshPage);
     await freshPage.goto("/");
+    await createVaultPassword(freshPage);
     await expect(freshPage.locator("#btn-onboarding-start")).toBeVisible({ timeout: 15_000 });
 
     await freshPage.locator("#onboarding-backup-input").setInputFiles(backupPath);
@@ -190,7 +173,7 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     await freshPage.locator("#nav-transactions").click();
     await expect(freshPage.locator("#tx-table").getByText("E2E transakcja w kopii")).toBeVisible();
     // Po przeładowaniu przywrócone dane nadal są na „nowym urządzeniu”.
-    await freshPage.reload();
+    await reloadAndUnlock(freshPage);
     await freshPage.locator("#nav-transactions").click();
     await expect(freshPage.locator("#tx-table").getByText("E2E transakcja w kopii")).toBeVisible();
     expect(freshGuard.external).toEqual([]);
@@ -251,10 +234,10 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
     await page.locator("#confirm-modal").getByRole("button", { name: "Zresetuj dane" }).click();
     await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 5_000 });
     expect(apiCalls).toEqual([]);
-    // IndexedDB jest asynchroniczne: czekamy na zatwierdzenie (kopia w localStorage jest już zapisana synchronicznie).
-    await expect.poll(async () => (await readStoredState(page)).idb).not.toContain("E2E do usunięcia");
+    // Dane są zaszyfrowane, więc o usunięciu świadczy brak profilu, nie brak tekstu.
+    await expect.poll(async () => JSON.parse((await readStoredState(page)).idb)?.profiles ?? []).toEqual([]);
     // Po przeładowaniu dane nadal są usunięte.
-    await page.reload();
+    await reloadAndUnlock(page);
     await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 15_000 });
   });
 
@@ -292,6 +275,7 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
     const fresh = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
     const freshPage = await fresh.newPage();
     await freshPage.goto("/");
+    await createVaultPassword(freshPage);
     await expect(freshPage.locator("#btn-onboarding-start")).toBeVisible({ timeout: 15_000 });
     await freshPage.locator("#onboarding-backup-input").setInputFiles(backupPath);
     await freshPage.getByLabel("Hasło", { exact: true }).fill(EXPORT_PASSWORD + "x");
@@ -321,18 +305,6 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
     expect(ics).toContain("BEGIN:VEVENT");
     expect(ics).toMatch(/SUMMARY:.*E2E czynsz/);
   });
-
-  test("szybkie wpisanie PIN w onboardingu nie gubi cyfr", async ({ page }) => {
-    await page.goto("/");
-    await page.locator("#btn-onboarding-start").click();
-    await page.locator("#input-onboarding-name").fill("Szybki PIN E2E");
-    await page.locator("#btn-onboarding-profile-next").click();
-    await expect(page.locator("#btn-onboarding-skip-pin")).toBeVisible();
-    // Dwanaście stuknięć jedno po drugim, bez czekania na ekran „Powtórz kod PIN” (pojawia się 150 ms po 6. cyfrze).
-    const wizard = page.locator("#onboarding-wizard");
-    for (const digit of "135792135792") await wizard.getByRole("button", { name: digit, exact: true }).click();
-    await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 5_000 });
-  });
 });
 
 test.describe("Tryb w pełni lokalny — trwałość zapisu", () => {
@@ -342,7 +314,7 @@ test.describe("Tryb w pełni lokalny — trwałość zapisu", () => {
     await onboardLocal(page, "Trwałość E2E");
     for (let i = 1; i <= 3; i++) {
       await addTransaction(page, `E2E natychmiast ${i}`, String(10 + i));
-      await page.reload();
+      await reloadAndUnlock(page);
       await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
       await page.locator("#nav-transactions").click();
       for (let j = 1; j <= i; j++) await expect(page.locator("#tx-table").getByText(`E2E natychmiast ${j}`)).toBeVisible();
@@ -357,7 +329,7 @@ test.describe("Tryb w pełni lokalny — trwałość zapisu", () => {
     await page.locator("#btn-reset-db-data").click();
     await page.locator("#confirm-modal").getByRole("button", { name: "Zresetuj dane" }).click();
     await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 5_000 });
-    await page.reload();
+    await reloadAndUnlock(page);
     await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 15_000 });
   });
 });
@@ -392,6 +364,8 @@ test.describe("Tryb w pełni lokalny — zamknięcie karty w trakcie zapisu", ()
     expect(shown.type()).toBe("beforeunload");
     await shown.dismiss(); // użytkownik zostaje na stronie
     await expect(page.locator("#header-sync-status")).toHaveAttribute("data-saving", "false", { timeout: 5_000 });
-    expect((await readStoredState(page)).idb).toContain("E2E karta");
+    await reloadAndUnlock(page);
+    await page.locator("#nav-transactions").click();
+    await expect(page.locator("#tx-table").getByText("E2E karta")).toBeVisible();
   });
 });

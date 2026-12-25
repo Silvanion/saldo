@@ -18,6 +18,7 @@ import { getDeviceKeyStore } from "../../services/deviceKey";
 import { deletePreVaultBackups } from "../../services/preVaultBackup";
 import { useVaultLock } from "../auth/VaultLockContext";
 import { VaultPinForm } from "./VaultPinForm";
+import { VaultPasswordForm } from "./VaultPasswordForm";
 
 interface SettingsSecuritySectionProps {
   state: AppState;
@@ -146,9 +147,11 @@ export function SettingsSecuritySection({
             <div>
               <h3 className="text-base font-bold text-text-main">{vaultLock.systemPrompt ? "Dane zaszyfrowane na tym telefonie" : "Dane zaszyfrowane na tym komputerze"}</h3>
               <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
-                Wszystkie profile są zaszyfrowane kluczem trzymanym w sejfie systemu. {vaultLock.systemPrompt
-                  ? "Aplikację odblokowuje odcisk palca albo blokada ekranu, a gdy sejf straci klucz (np. po wyłączeniu blokady ekranu), klucz odzyskiwania. Na nowy telefon dane przeniesiesz eksportem kopii."
-                  : "Aplikację odblokowuje PIN skarbca (jeśli go ustawiłeś), a na nowym komputerze klucz odzyskiwania."}{" "}
+                {vaultLock.changePassword
+                  ? "Wszystkie profile są zaszyfrowane kluczem, który chroni Twoje hasło. Gdy je zapomnisz, dane otworzy klucz odzyskiwania."
+                  : vaultLock.systemPrompt
+                    ? "Wszystkie profile są zaszyfrowane kluczem trzymanym w sejfie telefonu. Aplikację odblokowuje odcisk palca albo blokada ekranu, a gdy sejf straci klucz (np. po wyłączeniu blokady ekranu), klucz odzyskiwania. Na nowy telefon dane przeniesiesz eksportem kopii."
+                    : "Wszystkie profile są zaszyfrowane kluczem trzymanym w sejfie systemu. Aplikację odblokowuje PIN skarbca (jeśli go ustawiłeś), a na nowym komputerze klucz odzyskiwania."}{" "}
                 Osobny PIN profilu nie jest tu potrzebny.
               </p>
             </div>
@@ -317,7 +320,7 @@ export function SettingsSecuritySection({
               <div className="flex items-start gap-3">
                 <Lock className="w-5 h-5 text-text-muted shrink-0" />
                 <div className="w-full">
-                  <h4 className="text-sm font-bold text-text-main">{vaultLock.systemPrompt ? "Odcisk palca lub blokada ekranu" : isVaultMode() ? "PIN skarbca" : "Zabezpieczenie profilu (PIN)"}</h4>
+                  <h4 className="text-sm font-bold text-text-main">{vaultLock.changePassword ? "Hasło do danych" : vaultLock.systemPrompt ? "Odcisk palca lub blokada ekranu" : isVaultMode() ? "PIN skarbca" : "Zabezpieczenie profilu (PIN)"}</h4>
                   <div className="mt-1 flex justify-between items-center">
                     {vaultLock.canLock ? (
                       <>
@@ -373,6 +376,7 @@ export function SettingsSecuritySection({
                   )}
 
                   <VaultPinForm showToast={showToast} />
+                  <VaultPasswordForm showToast={showToast} />
 
                   <div className="mt-3 pt-3 border-t border-border/30">
                     <div className="flex items-center justify-between gap-2">

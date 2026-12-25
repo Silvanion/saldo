@@ -34,6 +34,11 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ### Bezpieczeństwo
 - **Android szyfruje wszystkie dane**, tak jak komputer. Klucz leży w sejfie telefonu i działa dopiero po odcisku palca albo blokadzie ekranu; przy pierwszym uruchomieniu Saldo pokazuje klucz odzyskiwania. Telefon bez blokady ekranu musi ją najpierw włączyć.
+- **Przeglądarka i Linux bez systemowego magazynu haseł szyfrują wszystkie dane** kluczem chronionym hasłem (co najmniej 12 znaków). Hasło wpisuje się przy każdym otwarciu i przeładowaniu strony, a zapomniane zastępuje klucz odzyskiwania. Istniejące dane są szyfrowane przy pierwszym otwarciu.
+- **Desktop i Android usuwają jawne resztki po zaszyfrowaniu danych.** Stare pliki bazy zachowywały dane sprzed szyfrowania. Saldo uruchamia się raz ponownie i zapisuje bazę od nowa. Czego to nie obejmuje: `SECURITY_AUTH_PRIVACY.md`.
+- „Zresetuj urządzenie” zgłasza błąd, gdy danych nie udało się usunąć z bazy.
+- Desktop: przy zajętym porcie Saldo z założonym skarbcem nie proponuje już innego portu, bo nowy skarbiec mógłby zastąpić klucz w sejfie systemu.
+- Zaktualizowane zależności, w tym Electron 44.13.3; `npm audit` nie zgłasza podatności w paczkach, które trafiają do aplikacji.
 - W skarbcu szyfrowane są także nazwa profilu, imię partnera i awatar.
 - Desktop: wyłączone sprawdzanie pisowni (Chromium pobierał słownik z serwera Google), żadnych okien potomnych, IPC tylko z okna głównego, narzędzia deweloperskie tylko w wersji deweloperskiej, `.env` z katalogu roboczego ignorowany, kontrola integralności pakietu aplikacji (fuses ASAR), macOS bez uprawnienia `allow-dyld-environment-variables`.
 - Android i hosting statyczny mają CSP w samym `index.html`. Android ukrywa zawartość na ekranie ostatnich aplikacji.

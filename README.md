@@ -122,7 +122,7 @@ Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która n
 - 📱 **Android:** eksport kopii, CSV, Excela i PDF zapisuje plik w `Documents/Saldo` (w 1.6.7 plik nie powstawał), dane aplikacji są wyłączone z kopii Google, a APK jest podpisany stałym kluczem wydania i budowany w CI.
 - 📊 Eksport do Excela, obsługa CHF i przywracanie kopii na ekranie powitalnym.
 - 🔢 **Nowe kody PIN mają co najmniej 6 cyfr.** Dawne 4-cyfrowe PIN-y nadal otwierają profil.
-- 🔐 **Aplikacja desktopowa szyfruje wszystkie dane** kluczem z sejfu systemu (Keychain na macOS, DPAPI na Windows, libsecret na Linuksie) z obowiązkowym kluczem odzyskiwania; opcjonalny PIN odblokowania ma 6–12 cyfr. Linux bez keyringa (backend `basic_text`) zostaje przy dotychczasowym trybie (szyfrowane tylko profile z PIN-em). Android i wersja przeglądarkowa: szyfrowane są profile z PIN-em (nowy PIN: 6–8 cyfr); pełne szyfrowanie jest w planie.
+- 🔐 **Aplikacja desktopowa szyfruje wszystkie dane** kluczem z sejfu systemu (Keychain na macOS, DPAPI na Windows, libsecret na Linuksie) z obowiązkowym kluczem odzyskiwania; opcjonalny PIN odblokowania ma 6–12 cyfr. Wersja przeglądarkowa i Linux bez keyringa (backend `basic_text`) też szyfrują wszystkie dane, ale kluczem chronionym hasłem (co najmniej 12 znaków), które wpisujesz przy każdym otwarciu. Android szyfruje wszystkie dane kluczem z sejfu telefonu, który działa po odcisku palca albo blokadzie ekranu.
 
 Pełna lista: [CHANGELOG.md](CHANGELOG.md).
 
@@ -189,7 +189,7 @@ Wyciągi są przetwarzane lokalnie, w aplikacji. Przed zapisaniem widzisz podgl�
 
 Szczegóły: **[SECURITY_AUTH_PRIVACY.md](SECURITY_AUTH_PRIVACY.md)** · **[SECURITY.md](SECURITY.md)** (zgłaszanie podatności) · **[SIGNPATH_SETUP.md](SIGNPATH_SETUP.md)**
 
-- **Szyfrowanie na urządzeniu:** od 1.8.0 aplikacja desktopowa szyfruje wszystkie dane kluczem z sejfu systemu (wyjątek: Linux bez keyringa). Android w następnym wydaniu szyfruje wszystko tak samo: klucz z sejfu telefonu działa po odcisku palca albo blokadzie ekranu. W przeglądarce (i na Androidzie do 1.8.0) szyfrowane są tylko profile z PIN-em (AES-GCM, klucz z PIN-u przez PBKDF2); **profile bez PIN-u są tam zapisywane jawnym tekstem**. Zwykły eksport `.json` jest zawsze jawny.
+- **Szyfrowanie na urządzeniu:** Saldo szyfruje wszystkie dane (AES-GCM). Na komputerze i na Androidzie klucz leży w sejfie systemu (na telefonie działa po odcisku palca albo blokadzie ekranu), a w przeglądarce i na Linuksie bez keyringa chroni go Twoje hasło. Zwykły eksport `.json` jest zawsze jawny.
 - **Szyfrowanie eksportu:** zaszyfrowany eksport (od 1.8.0) chroni całą bazę osobnym hasłem eksportu, niezależnie od PIN-ów.
 - **Połączenia z internetem:** tylko tabela kursów NBP (tylko przy obcych walutach) i, na desktopie, sprawdzanie aktualizacji na GitHubie. Brak konta, chmury, analityki i skryptów śledzących. Od 1.8.0 logowanie Google, synchronizacja Firestore, kopia na Dysku Google i Kalendarz Google są usunięte.
 - **Odporność na awarie:** zapis do IndexedDB czeka na zatwierdzenie transakcji, kopia w localStorage powstaje synchronicznie, a zamknięcie w trakcie zapisu jest wstrzymywane (przeglądarka pyta, desktop czeka do 5 s). Nagłego zabicia procesu przez system nie da się wykluczyć.
