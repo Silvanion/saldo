@@ -16,8 +16,9 @@ test("dwie strony przelewu z wyciągów łączą się w jeden wpis, a ponowny im
   await navigateToView(page, "settings", { tab: "accounts" });
   const card = page.locator("#settings-bank-accounts-card");
   for (const name of ["E2E Osobiste", "E2E Oszczędności"]) {
-    await card.getByPlaceholder("np. Konto bieżące, Gotówka").fill(name);
-    await card.getByRole("button", { name: "+ Dodaj konto" }).click();
+    await page.locator("#btn-open-add-account").click();
+    await page.locator("#input-account-name").fill(name);
+    await card.getByRole("button", { name: "Zapisz konto" }).click();
   }
 
   await navigateToView(page, "transactions");

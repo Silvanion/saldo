@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { Goal, Payment, AppState, Profile } from "../../types";
 import { AppView } from "../../uiTypes";
+import type { SettingsTab } from "../../components/settings/settingsTabs";
 import { useBudgetState } from "../../hooks/useBudgetState";
 import { useProfileSecurity } from "../../hooks/useProfileSecurity";
 import { useAppActions } from "../../hooks/useAppActions";
@@ -24,6 +25,8 @@ export interface AppContextType extends ThemeData, BudgetData, ProfileSecurityDa
   handleNextMonth: () => void;
   activeView: AppView;
   setActiveView: (view: AppView) => void;
+  settingsTab: SettingsTab | null;
+  setSettingsTab: (tab: SettingsTab | null) => void;
   pendingImportFile: File | null;
   setPendingImportFile: (file: File | null) => void;
   isOnline: boolean;
@@ -37,6 +40,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [activeView, setActiveView] = useState<AppView>("dashboard");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
 
@@ -93,6 +97,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     isDemoMode, setIsDemoMode,
     selectedDate, setSelectedDate, handlePrevMonth, handleNextMonth,
     activeView, setActiveView,
+    settingsTab, setSettingsTab,
     pendingImportFile, setPendingImportFile,
     isOnline, setIsOnline,
     activeProfile,

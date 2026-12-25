@@ -8,7 +8,6 @@ import {
   Receipt,
   Target,
   FileSpreadsheet,
-  Download,
   Moon,
   Sun,
   LayoutDashboard,
@@ -30,6 +29,7 @@ import {
 } from "lucide-react";
 import { Payment, Profile, Transaction, SupportedCurrency } from "../types";
 import { AppView } from "../uiTypes";
+import { SETTINGS_TABS, type SettingsTab } from "./settings/settingsTabs";
 import { formatMoney, transactionAccountLabel, transactionSign } from "../utils/format";
 import { formatDate, getLocalDateIso } from "../utils/date";
 import { parseQuickEntry } from "../services/localParsers";
@@ -52,7 +52,7 @@ export interface CommandPaletteModalProps {
   onOpenSmartRulesManager?: () => void;
   onOpenExportReports?: (tab?: "pdf" | "csv" | "backup") => void;
   onOpenImportCsvModal?: () => void;
-  onExportData?: () => void;
+  onOpenSettings?: (tab: SettingsTab) => void;
   theme?: "dark" | "light";
   onToggleTheme?: () => void;
 }
@@ -85,7 +85,7 @@ export function CommandPaletteModal({
   onOpenSmartRulesManager,
   onOpenExportReports,
   onOpenImportCsvModal,
-  onExportData,
+  onOpenSettings,
   theme = "dark",
   onToggleTheme
 }: CommandPaletteModalProps) {
@@ -305,16 +305,18 @@ export function CommandPaletteModal({
       });
     }
 
-    if (onExportData) {
-      items.push({
-        id: "action-export-json",
-        category: "actions",
-        title: "Eksportuj kopię zapasową JSON",
-        subtitle: "Pobierz czytelny plik z całą bazą danych",
-        icon: <Download className="w-4 h-4 text-brand" />,
-        keywords: ["eksport", "kopia", "backup", "json", "pobierz", "zapisz"],
-        onSelect: () => onExportData()
-      });
+    if (onOpenSettings) {
+      items.push(
+        ...SETTINGS_TABS.map(({ id, label, hint, keywords, icon: Icon }): PaletteItem => ({
+          id: `settings-${id}`,
+          category: "actions",
+          title: `Ustawienia: ${label}`,
+          subtitle: hint,
+          icon: <Icon className="w-4 h-4 text-brand" />,
+          keywords,
+          onSelect: () => onOpenSettings(id)
+        }))
+      );
     }
 
     if (onToggleTheme) {
@@ -330,7 +332,7 @@ export function CommandPaletteModal({
     }
 
     return items;
-  }, [onOpenTransactionModal, onOpenPaymentModal, onOpenGoalModal, onOpenExportReports, onOpenImportCsvModal, onExportData, theme, onToggleTheme, setActiveView]);
+  }, [onOpenTransactionModal, onOpenPaymentModal, onOpenGoalModal, onOpenExportReports, onOpenImportCsvModal, onOpenSettings, theme, onToggleTheme, setActiveView]);
 
   // Build profile items
   const profileItems: PaletteItem[] = useMemo(() => {

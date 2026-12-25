@@ -29,11 +29,10 @@ export function AppShell({
 }) {
   const {
     state,
-    activeView, setActiveView,
+    activeView, setActiveView, setSettingsTab,
     activeProfile,
     handleSwitchProfile,
     handleSelectProfile,
-    handleExportData,
     theme,
     handleThemeChange,
     setPendingImportFile,
@@ -407,7 +406,10 @@ export function AppShell({
               onOpenFinancialSkills={() => openModal("financialSkills")}
               onOpenSmartRulesManager={() => openModal("smartRulesManager")}
               onOpenExportReports={(tab) => openModal("exportReports", { initialTab: tab })}
-              onExportData={handleExportData}
+              onOpenSettings={(tab) => {
+                setSettingsTab(tab);
+                setActiveView("settings");
+              }}
               theme={theme === "dark" ? "dark" : "light"}
               onToggleTheme={() => handleThemeChange(theme === "dark" ? "light" : "dark")}
             />

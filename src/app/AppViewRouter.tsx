@@ -55,6 +55,7 @@ export function AppViewRouter({
   const {
     state, saveState,
     activeView, setActiveView,
+    settingsTab, setSettingsTab,
     activeProfile,
     selectedDate, handlePrevMonth, handleNextMonth,
     handleUndoPayPayment,
@@ -380,12 +381,13 @@ export function AppViewRouter({
       case "settings":
         return (
           <SettingsView
+            tab={settingsTab}
+            onTabChange={setSettingsTab}
             showToast={showToast}
             state={state}
             saveState={saveState}
             profiles={profiles}
             activeProfileId={activeProfileId}
-            selectedDate={selectedDate}
             onSelectProfile={onSelectProfile}
             onUpdateProfile={handleUpdateProfile}
             onDeleteProfile={handleDeleteProfile}

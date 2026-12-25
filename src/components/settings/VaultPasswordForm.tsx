@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import { MIN_PASSWORD_LENGTH, validateMasterPassword } from "../../services/cryptoV2";
 import { useVaultLock } from "../auth/VaultLockContext";
+import { fieldClass, labelClass, primaryButtonClass, secondaryButtonClass } from "./settingsUi";
 
-const inputClass = "w-full px-3 py-2 text-sm rounded-xl border border-border bg-surface text-text-main focus-visible:ring-2 focus-visible:ring-focus-ring";
-const linkClass = "text-xs font-bold text-brand hover:underline rounded cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring";
 
 interface VaultPasswordFormProps {
   showToast: (msg: string, type?: "success" | "error" | "info") => void;
@@ -48,25 +47,29 @@ export function VaultPasswordForm({ showToast }: VaultPasswordFormProps) {
   };
 
   if (!isOpen) {
-    return <button type="button" id="btn-change-vault-password" className={`mt-2 ${linkClass}`} onClick={() => setIsOpen(true)}>Zmień hasło</button>;
+    return (
+      <div className="py-3">
+        <button type="button" id="btn-change-vault-password" className={secondaryButtonClass} onClick={() => setIsOpen(true)}>Zmień hasło</button>
+      </div>
+    );
   }
 
   const field = (label: string, value: string, onChange: (value: string) => void, autoComplete: string) => (
-    <label className="block text-xs font-medium text-text-muted">
-      {label}
-      <input className={inputClass} type="password" autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} />
+    <label className="block">
+      <span className={labelClass}>{label}</span>
+      <input className={fieldClass} type="password" autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 
   return (
-    <form onSubmit={submit} className="mt-3 space-y-3" id="vault-password-form">
+    <form onSubmit={submit} className="max-w-md space-y-4 py-3" id="vault-password-form">
       {field("Obecne hasło", current, setCurrent, "current-password")}
       {field(`Nowe hasło (co najmniej ${MIN_PASSWORD_LENGTH} znaków)`, next, setNext, "new-password")}
       {field("Powtórz nowe hasło", repeated, setRepeated, "new-password")}
-      {error && <p role="alert" className="text-xs text-danger font-semibold">{error}</p>}
-      <div className="flex gap-4">
-        <button type="submit" disabled={isSaving} className={`${linkClass} disabled:opacity-50`}>Zapisz hasło</button>
-        <button type="button" className={linkClass} onClick={close}>Anuluj</button>
+      {error && <p role="alert" className="text-sm font-medium text-danger">{error}</p>}
+      <div className="flex gap-2">
+        <button type="submit" disabled={isSaving} className={primaryButtonClass}>Zapisz hasło</button>
+        <button type="button" className={secondaryButtonClass} onClick={close}>Anuluj</button>
       </div>
     </form>
   );

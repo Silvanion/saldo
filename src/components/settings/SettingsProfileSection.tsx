@@ -1,8 +1,10 @@
 import React, { useState } from "react";
-import { Users, Edit2, Trash2, ArrowRight, Plus, X, AlertTriangle } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Profile, SupportedCurrency } from "../../types";
 import { AvatarPicker } from "../avatar/AvatarPicker";
 import { ModernAvatar } from "../avatar/ModernAvatar";
+import { ConfirmModal } from "../ConfirmModal";
+import { SettingsCard, fieldClass, iconButtonClass, labelClass, primaryButtonClass, secondaryButtonClass } from "./settingsUi";
 import { DEFAULT_AVATAR_ICON, DEFAULT_AVATAR_COLOR } from "../../constants/avatars";
 
 interface SettingsProfileSectionProps {
@@ -83,27 +85,22 @@ export function SettingsProfileSection({
     setEditProfileData(null);
   };
 
+  const profileToDeleteName = profiles.find((p) => p.id === profileToDelete)?.name;
+
   return (
     <>
-      <div className="bg-surface rounded-xl border border-border/70 shadow-xs p-5 sm:p-6" id="settings-profiles-card">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-4 border-b border-border/40">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0 shadow-xs">
-              <Users className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-text-main">Zarządzanie profilami budżetu</h3>
-              <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
-                Każdy profil posiada niezależne transakcje, limity, salda bankowe oraz cele oszczędnościowe.
-              </p>
-            </div>
-          </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-brand-subtle text-brand border border-brand/20 shrink-0 self-start sm:self-auto">
-            {profiles.length} {profiles.length === 1 ? "profil" : profiles.length < 5 ? "profile" : "profili"}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5" id="profiles-grid">
+      <SettingsCard
+        id="settings-profiles-card"
+        title="Profile"
+        description="Każdy profil ma osobne konta, wpisy, budżet i cele. Osobno możesz prowadzić na przykład budżet własny i domowy."
+        action={
+          <button type="button" onClick={onOpenProfileModal} id="btn-add-profile-settings" className={secondaryButtonClass}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nowy profil
+          </button>
+        }
+      >
+        <ul className="divide-y divide-border/60" id="profiles-grid">
           {profiles.map((p) => {
             const isActive = p.id === activeProfileId;
             const isShared = p.kind === "shared";
@@ -111,27 +108,21 @@ export function SettingsProfileSection({
 
             if (isEditing && editProfileData) {
               return (
-                <div key={p.id} className="col-span-1 sm:col-span-2 bg-surface rounded-2xl border border-brand/20 p-5 shadow-md ring-2 ring-brand/20">
-                  <div className="flex items-center justify-between mb-4 pb-2 border-b border-border/30">
-                    <div className="flex items-center gap-2">
-                      <Edit2 className="w-4 h-4 text-brand" />
-                      <h4 className="text-sm font-extrabold text-text-main">Edycja profilu: {p.name}</h4>
-                    </div>
-                    <button onClick={cancelEditingProfile} className="text-text-muted hover:text-text-main p-1.5 rounded-xl hover:bg-surface-2 active:scale-95 transition-colors cursor-pointer" aria-label="Zamknij edycję">
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
+                <li key={p.id} className="py-4">
+                  <h4 className="mb-4 text-base font-semibold text-text-main">Edycja: {p.name}</h4>
                   <form onSubmit={handleSaveEditedProfile} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-bold text-text-main mb-1">Nazwa profilu</label>
-                        <input
-                          type="text"
-                          value={editProfileData.name}
-                          onChange={(e) => setEditProfileData(prev => prev ? { ...prev, name: e.target.value } : null)}
-                          className="w-full rounded-xl border border-border p-2.5 bg-surface focus:bg-surface focus-visible:ring-2 focus-visible:ring-focus-ring text-sm font-medium"
-                          required
-                        />
+                        <label className="block">
+                          <span className={labelClass}>Nazwa profilu</span>
+                          <input
+                            type="text"
+                            value={editProfileData.name}
+                            onChange={(e) => setEditProfileData(prev => prev ? { ...prev, name: e.target.value } : null)}
+                            className={fieldClass}
+                            required
+                          />
+                        </label>
                       </div>
 
                       <AvatarPicker
@@ -143,32 +134,36 @@ export function SettingsProfileSection({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-text-main mb-1">Rodzaj profilu</label>
-                      <select
-                        value={editProfileData.kind}
-                        onChange={(e) => setEditProfileData(prev => prev ? { ...prev, kind: e.target.value as "personal" | "shared" } : null)}
-                        className="w-full rounded-xl border border-border p-2.5 bg-surface focus:bg-surface focus-visible:ring-2 focus-visible:ring-focus-ring text-sm font-medium"
-                      >
-                        <option value="personal">👤 Osobisty (budżet prywatny)</option>
-                        <option value="shared">👪 Wspólny (budżet domowy / z partnerem)</option>
-                      </select>
+                      <label className="block">
+                        <span className={labelClass}>Rodzaj profilu</span>
+                        <select
+                          value={editProfileData.kind}
+                          onChange={(e) => setEditProfileData(prev => prev ? { ...prev, kind: e.target.value as "personal" | "shared" } : null)}
+                          className={fieldClass}
+                        >
+                          <option value="personal">Osobisty</option>
+                          <option value="shared">Wspólny, z partnerem</option>
+                        </select>
+                      </label>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-text-main mb-1">Waluta bazowa</label>
-                      <select
-                        value={editProfileData.currency}
-                        onChange={(e) => setEditProfileData(prev => prev ? { ...prev, currency: e.target.value as SupportedCurrency } : null)}
-                        className="w-full rounded-xl border border-border p-2.5 bg-surface focus:bg-surface focus-visible:ring-2 focus-visible:ring-focus-ring text-sm font-medium"
-                      >
-                        <option value="PLN">PLN (Polski Złoty)</option>
-                        <option value="EUR">EUR (Euro)</option>
-                        <option value="USD">USD (Dolar amerykański)</option>
-                        <option value="GBP">GBP (Funt brytyjski)</option>
-                        <option value="CHF">CHF (Frank szwajcarski)</option>
-                      </select>
+                      <label className="block">
+                        <span className={labelClass}>Waluta</span>
+                        <select
+                          value={editProfileData.currency}
+                          onChange={(e) => setEditProfileData(prev => prev ? { ...prev, currency: e.target.value as SupportedCurrency } : null)}
+                          className={fieldClass}
+                        >
+                          <option value="PLN">PLN (Polski Złoty)</option>
+                          <option value="EUR">EUR (Euro)</option>
+                          <option value="USD">USD (Dolar amerykański)</option>
+                          <option value="GBP">GBP (Funt brytyjski)</option>
+                          <option value="CHF">CHF (Frank szwajcarski)</option>
+                        </select>
+                      </label>
                       {editProfileData.currency !== (p.currency || "PLN") && (
-                        <p className="text-xs text-text-muted mt-1.5" role="status">
+                        <p className="mt-1.5 text-sm text-text-muted" role="status">
                           Limity budżetu zostaną przeliczone po zapisanym kursie NBP. Transakcje, konta, cele i kredyty zachowają swoje waluty, a sumy pokażemy w {editProfileData.currency}.
                         </p>
                       )}
@@ -176,17 +171,19 @@ export function SettingsProfileSection({
 
                     {editProfileData.kind === "shared" && (
                       <div>
-                        <label className="block text-xs font-bold text-text-main mb-1">Imię partnera/współdzielącego</label>
-                        <input
-                          type="text"
-                          value={editProfileData.partnerName}
-                          onChange={(e) => setEditProfileData(prev => prev ? { ...prev, partnerName: e.target.value } : null)}
-                          className="w-full rounded-xl border border-border p-2.5 bg-surface focus:bg-surface focus-visible:ring-2 focus-visible:ring-focus-ring text-sm font-medium"
-                          placeholder="np. Anna"
-                          required
-                          pattern=".*\S+.*"
-                          title="Imię partnera nie może składać się z samych spacji"
-                        />
+                        <label className="block">
+                          <span className={labelClass}>Imię partnera</span>
+                          <input
+                            type="text"
+                            value={editProfileData.partnerName}
+                            onChange={(e) => setEditProfileData(prev => prev ? { ...prev, partnerName: e.target.value } : null)}
+                            className={fieldClass}
+                            placeholder="np. Anna"
+                            required
+                            pattern=".*\S+.*"
+                            title="Imię partnera nie może składać się z samych spacji"
+                          />
+                        </label>
                       </div>
                     )}
 
@@ -194,7 +191,7 @@ export function SettingsProfileSection({
                       <button
                         type="button"
                         onClick={cancelEditingProfile}
-                        className="bg-surface border border-border text-text-muted font-bold py-2.5 px-4 rounded-xl text-xs hover:bg-surface-offset active:scale-[0.98] transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+                        className={secondaryButtonClass}
                       >
                         Anuluj
                       </button>
@@ -208,120 +205,73 @@ export function SettingsProfileSection({
                           editProfileData.color === (p.color || DEFAULT_AVATAR_COLOR) &&
                           editProfileData.currency === (p.currency || "PLN")
                         }
-                        className="bg-brand-subtle text-brand border border-brand/20 hover:bg-brand-subtle font-bold py-2.5 px-6 rounded-xl text-xs active:scale-[0.98] transition-all shadow-sm disabled:opacity-50 disabled:active:scale-100 disabled:cursor-not-allowed cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+                        className={primaryButtonClass}
                       >
                         Zapisz zmiany
                       </button>
                     </div>
                   </form>
-                </div>
+                </li>
               );
             }
 
             return (
-              <div
-                key={p.id}
-                className={`p-4 rounded-xl border transition-all flex flex-col justify-between ${
-                  isActive
-                    ? "bg-brand-subtle/30 border-brand/30 ring-1 ring-brand/20 shadow-xs"
-                    : "bg-surface border-border/70 hover:border-brand/30 hover:bg-surface-2"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3 mb-3">
-                  <div className="flex items-center gap-3">
-                    <ModernAvatar iconId={p.avatar} colorId={p.color} size="md" className="border border-border/70 shadow-xs" />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <strong className="text-sm font-bold text-text-main">{p.name}</strong>
-                        {isActive && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider bg-brand text-text-inverse px-1.5 py-0.5 rounded shadow-xs">
-                            Aktywny
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-xs text-text-muted mt-0.5 block">
-                        {isShared ? `Wspólny z: ${p.partnerName || "Partner"}` : "Profil osobisty"} • {p.currency || "PLN"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => startEditingProfile(p)}
-                      className="text-text-muted hover:text-text-main p-1.5 rounded-lg hover:bg-surface-2 active:scale-95 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
-                      title="Edytuj profil"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setProfileToDelete(p.id)}
-                      disabled={profiles.length <= 1}
-                      className="text-text-muted hover:text-danger p-1.5 rounded-lg hover:bg-danger-subtle active:scale-95 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
-                      title={profiles.length <= 1 ? "Nie możesz usunąć jedynego profilu" : "Usuń profil"}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+              <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
+                <ModernAvatar iconId={p.avatar} colorId={p.color} size="md" className="border border-border/70" />
+                <div className="min-w-0 flex-1 basis-40">
+                  <p className="flex flex-wrap items-center gap-2 text-base font-medium text-text-main">
+                    <span className="min-w-0 break-words">{p.name}</span>
+                    {isActive && <span className="rounded-full bg-brand-subtle px-2 py-0.5 text-sm font-medium text-brand">Otwarty</span>}
+                  </p>
+                  <p className="text-sm text-text-muted">
+                    {isShared ? `Wspólny, ${p.partnerName || "z partnerem"}` : "Osobisty"} · {p.currency || "PLN"}
+                  </p>
                 </div>
-
-                {!isActive && (
-                  <button
-                    onClick={() => onSelectProfile(p.id)}
-                    className="w-full py-2 px-3 bg-brand hover:bg-brand-hover text-text-inverse font-bold text-xs rounded-xl active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs mt-1 focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    id={`btn-select-profile-${p.id}`}
-                  >
-                    <span>Otwórz ten profil</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                <div className="ml-auto flex items-center">
+                  {!isActive && (
+                    <button type="button" onClick={() => onSelectProfile(p.id)} className={`${secondaryButtonClass} mr-1`} id={`btn-select-profile-${p.id}`}>
+                      Otwórz
+                    </button>
+                  )}
+                  <button type="button" onClick={() => startEditingProfile(p)} className={iconButtonClass} title="Edytuj profil" aria-label={`Edytuj profil ${p.name}`}>
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
                   </button>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => setProfileToDelete(p.id)}
+                    disabled={profiles.length <= 1}
+                    className={iconButtonClass}
+                    title={profiles.length <= 1 ? "Nie możesz usunąć jedynego profilu" : "Usuń profil"}
+                    aria-label={`Usuń profil ${p.name}`}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
             );
           })}
+        </ul>
+      </SettingsCard>
 
-          <button
-            onClick={onOpenProfileModal}
-            id="btn-add-profile-settings"
-            className="col-span-1 sm:col-span-2 flex items-center justify-center gap-2.5 p-4 rounded-xl border border-dashed border-border/70 hover:border-brand/40 hover:bg-brand-subtle/40 text-text-main font-bold text-xs active:scale-[0.98] transition-all cursor-pointer group shadow-xs focus-visible:ring-2 focus-visible:ring-focus-ring"
-          >
-            <div className="p-2 bg-brand-subtle text-brand rounded-lg group-hover:scale-110 transition-transform">
-              <Plus className="w-4 h-4" />
-            </div>
-            <span> Utwórz nowy profil budżetu</span>
-          </button>
-        </div>
-      </div>
-
-      {profileToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-surface rounded-2xl max-w-sm w-full p-6 shadow-xl border border-border/30 animate-in fade-in zoom-in-95 duration-200">
-            <div className="w-12 h-12 rounded-full bg-danger-subtle text-danger flex items-center justify-center mb-4">
-              <AlertTriangle className="w-6 h-6" />
-            </div>
-            <h3 className="text-xl font-bold text-text-main mb-2">Usuwanie profilu</h3>
-            <p className="text-sm text-text-muted mb-6">
-              Czy na pewno chcesz usunąć ten profil? <strong>Wszystkie transakcje, cele i płatności zostaną bezpowrotnie usunięte.</strong>
-              Ta operacja jest nieodwracalna.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setProfileToDelete(null)}
-                className="flex-1 bg-surface hover:bg-surface-2 border border-border text-text-muted font-bold py-3 rounded-xl active:scale-[0.98] transition-colors focus-visible:ring-2 focus-visible:ring-focus-ring"
-              >
-                Anuluj
-              </button>
-              <button
-                onClick={() => {
+      <ConfirmModal
+        isOpen={profileToDelete !== null}
+        onClose={() => setProfileToDelete(null)}
+        payload={
+          profileToDelete
+            ? {
+                title: `Usunąć profil „${profileToDeleteName}”?`,
+                message: "Znikną wszystkie jego konta, wpisy, cele i płatności. Bez zapisanej kopii nie da się ich odzyskać.",
+                confirmLabel: "Usuń profil",
+                cancelLabel: "Anuluj",
+                tone: "danger",
+                onConfirm: () => {
                   onDeleteProfile(profileToDelete);
                   setProfileToDelete(null);
-                }}
-                className="flex-1 bg-danger hover:bg-danger/90 text-text-inverse font-bold py-3 rounded-xl shadow-sm active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-focus-ring"
-              >
-                Usuń profil
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                }
+              }
+            : null
+        }
+      />
     </>
   );
 }
