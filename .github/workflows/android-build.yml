@@ -157,6 +157,11 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon
 
+      - name: "Test: native unit tests"
+        if: env.MODE == 'test'
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
       # Zatrzymaj wydanie, jeśli APK jest podpisany kluczem debug albo innym kluczem niż
       # oczekiwany. ANDROID_CERT_SHA256 to zmienna repozytorium (nie sekret: odcisk certyfikatu
       # jest publiczny), np. "AB:CD:...". Bez niej sprawdzany jest tylko brak klucza debug.

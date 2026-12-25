@@ -12,9 +12,15 @@ public class MainActivity extends BridgeActivity {
     // użytkownika zostają dozwolone, dlatego FLAG_SECURE działa tylko w tle (Android 12L i starsze).
     private static final boolean CAN_HIDE_RECENTS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
 
+    // Otwarta baza WebView żyje tyle co proces, więc stare pliki wolno kasować tylko przy pierwszym starcie.
+    private static boolean webViewStarted = false;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        if (!webViewStarted) StorageScrubPlugin.scrub(this).removeOldStorage();
+        webViewStarted = true;
         registerPlugin(DeviceVaultPlugin.class);
+        registerPlugin(StorageScrubPlugin.class);
         super.onCreate(savedInstanceState);
         if (CAN_HIDE_RECENTS) setRecentsScreenshotEnabled(false);
     }
