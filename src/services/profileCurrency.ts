@@ -23,6 +23,7 @@ export function changeProfileCurrency(profile: Profile, currency: SupportedCurre
     goals: keepCurrency(profile.goals || []),
     investments: keepCurrency(profile.investments || []),
     accounts: profile.accounts && keepCurrency(profile.accounts),
+    ownedAssets: profile.ownedAssets && keepCurrency(profile.ownedAssets),
     debts: profile.debts && keepCurrency(profile.debts),
     recurringRules: profile.recurringRules && keepCurrency(profile.recurringRules),
     settlements: profile.settlements?.map((s) => ({ ...s, amount: convert(s.amount) })),

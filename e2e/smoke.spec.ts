@@ -95,11 +95,18 @@ test.describe("Smoke: Core Application Flow", () => {
     await detailsBtn.click();
 
     await expect(page.locator("#net-worth-title")).toBeVisible({ timeout: 5000 });
-    await expect(page.getByText("Struktura Aktywów")).toBeVisible();
-    await expect(page.getByText("Struktura Zobowiązań")).toBeVisible();
     // Świeży profil nie ma aktywów ani zobowiązań — zamiast wykresu samych zer jest stan pusty
     // (wykres z danymi pokrywa test jednostkowy NetWorthView).
     await expect(page.locator("#net-worth-empty-state")).toBeVisible();
+
+    // Samochód dopisany do listy liczy się do majątku i przetrwa odświeżenie
+    await page.getByRole("button", { name: "Dodaj mieszkanie lub samochód" }).click();
+    await page.getByLabel("Rodzaj").selectOption("vehicle");
+    await page.getByLabel("Nazwa").fill("Skoda Fabia");
+    await page.getByLabel("Wartość", { exact: true }).fill("25000");
+    await page.locator("#btn-asset-submit").click();
+    await expect(page.getByTestId("net-worth-total")).toContainText(/25\s000,00/);
+    await expect(page.locator("#net-worth-history")).toBeVisible();
 
     // Ten sam widok jest osiągalny z menu bocznego
     await navigateToView(page, "dashboard");

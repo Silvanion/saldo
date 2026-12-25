@@ -15,6 +15,7 @@ vi.mock("recharts", () => ({
   XAxis: () => null,
   YAxis: () => null,
   CartesianGrid: () => null,
+  ReferenceLine: () => null,
   Tooltip: () => null,
 }));
 
@@ -68,36 +69,51 @@ describe("NetWorthView", () => {
     ],
   };
 
-  it("renderuje się poprawnie z wszystkimi sekcjami", () => {
-    render(<NetWorthView profile={mockProfile} />);
-    expect(screen.getByText("Bilans Majątku Netto")).toBeTruthy();
-    expect(screen.getByText("Struktura Aktywów")).toBeTruthy();
-    expect(screen.getByText("Struktura Zobowiązań")).toBeTruthy();
-    expect(screen.getByTestId("area-chart")).toBeTruthy();
+  it("pokazuje, co jest w majątku i co do spłaty", () => {
+    render(<NetWorthView profile={mockProfile} onSaveAsset={vi.fn()} />);
+    // 20 000 na kontach + 15 000 inwestycji + 300 000 nieruchomości - 100 000 kredytu - 300 rachunku
+    expect(screen.getByTestId("net-worth-total").textContent).toMatch(/234\s700,00/);
+    expect(screen.getByText("Co masz")).toBeTruthy();
+    expect(screen.getByText("Co masz do spłaty")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Konta i inwestycje" })).toBeTruthy();
   });
 
-  it("pozwala zmienić okres na osi czasu (3M, 6M, 12M)", () => {
-    render(<NetWorthView profile={mockProfile} />);
-    const btn12m = screen.getByRole("button", { name: "12M" });
-    fireEvent.click(btn12m);
-    expect(btn12m.className).toContain("bg-brand");
+  it("z zapisanymi miesiącami rysuje historię majątku", () => {
+    const netWorthHistory = [{ month: "2026-01", isoDate: "2026-01-31", assets: 1000, liabilities: 0, currency: "PLN" as const }];
+    render(<NetWorthView profile={{ ...mockProfile, netWorthHistory }} />);
+    expect(screen.getByRole("heading", { name: "Historia majątku" })).toBeTruthy();
   });
 
-  it("działa symulator spłaty długu", () => {
-    render(<NetWorthView profile={mockProfile} />);
-    const select = screen.getByLabelText(/Wybierz dług do symulacji/i);
-    expect(select).toBeTruthy();
-
-    fireEvent.change(select, { target: { value: "d1" } });
-    expect(screen.getByText(/Po spłacie/i)).toBeTruthy();
-    expect(screen.getByText(/Wskaźnik długu spadnie/i)).toBeTruthy();
+  it("nieruchomość z kredytu trafia na listę razem z powiązaniem", () => {
+    const onSaveAsset = vi.fn();
+    render(<NetWorthView profile={mockProfile} onSaveAsset={onSaveAsset} />);
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj do listy: Kredyt hipoteczny" }));
+    fireEvent.change(screen.getByLabelText("Nazwa"), { target: { value: "Mieszkanie" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
+    expect(onSaveAsset).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Mieszkanie", type: "property", value: 300000, debtId: "d1" }),
+      undefined
+    );
   });
 
-  it("przekierowuje do widoku długów z karty zobowiązań", () => {
-    const onChangeView = vi.fn();
-    render(<NetWorthView profile={mockProfile} onChangeView={onChangeView} />);
-    fireEvent.click(screen.getByText("Zarządzaj długami i strategią spłat"));
-    expect(onChangeView).toHaveBeenCalledWith("debts");
+  it("samochód nie dostaje podpowiedzi kredytu na mieszkanie", () => {
+    const onSaveAsset = vi.fn();
+    render(<NetWorthView profile={mockProfile} onSaveAsset={onSaveAsset} />);
+    fireEvent.click(screen.getByRole("button", { name: /Dodaj mieszkanie, samochód/ }));
+    expect((screen.getByLabelText("Kredyt na tę rzecz") as HTMLSelectElement).value).toBe("d1");
+    fireEvent.change(screen.getByLabelText("Rodzaj"), { target: { value: "vehicle" } });
+    fireEvent.change(screen.getByLabelText("Nazwa"), { target: { value: "Skoda" } });
+    fireEvent.change(screen.getByLabelText("Wartość"), { target: { value: "25 000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
+    expect(onSaveAsset.mock.calls[0][0]).toMatchObject({ type: "vehicle", value: 25000 });
+    expect(onSaveAsset.mock.calls[0][0]).not.toHaveProperty("debtId");
+  });
+
+  it("otwiera wybrany kredyt", () => {
+    const onOpenDebt = vi.fn();
+    render(<NetWorthView profile={mockProfile} onOpenDebt={onOpenDebt} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Kredyt hipoteczny/ }));
+    expect(onOpenDebt).toHaveBeenCalledWith("d1");
   });
 
   it("pusty profil pokazuje stan pusty zamiast wykresu zer i kieruje do celów/kredytów", () => {

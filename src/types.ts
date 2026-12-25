@@ -237,6 +237,31 @@ export interface FinancialActionPlan {
   items: FinancialActionPlanItem[];
 }
 
+export type OwnedAssetType = "property" | "vehicle" | "other";
+
+/** Rzecz liczona do majątku: mieszkanie, samochód, inne. Wartość wpisywana ręcznie. */
+export interface OwnedAsset {
+  id: string;
+  name: string;
+  type: OwnedAssetType;
+  value: number;
+  currency?: SupportedCurrency;
+  /** Dzień, z którego pochodzi wartość. */
+  valueDate: string;
+  /** Kredyt na tę rzecz; jej wartość z kredytu nie liczy się wtedy drugi raz. */
+  debtId?: string;
+}
+
+/** Stan majątku zapisany raz w miesiącu. */
+export interface NetWorthSnapshot {
+  /** „RRRR-MM” */
+  month: string;
+  isoDate: string;
+  assets: number;
+  liabilities: number;
+  currency: SupportedCurrency;
+}
+
 export interface Profile {
   id: string;
   name: string;
@@ -267,6 +292,8 @@ export interface Profile {
   debts?: DebtItem[];
   debtPayoffScenarios?: DebtPayoffScenario[];
   financialPlans?: FinancialActionPlan[];
+  ownedAssets?: OwnedAsset[];
+  netWorthHistory?: NetWorthSnapshot[];
   currency: SupportedCurrency;
 }
 

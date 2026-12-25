@@ -20,12 +20,14 @@ type Options = { iterations?: number };
 /** Pola profilu, które trafiają do zaszyfrowanego payloadu — te same co w formacie v1 (crypto.ts). */
 const DATA_FIELDS = [
   "transactions", "payments", "goals", "investments", "budgets", "recurringRules", "transactionRules",
-  "settlements", "accounts", "smartRules", "debts", "debtPayoffScenarios", "financialPlans"
+  "settlements", "accounts", "smartRules", "debts", "debtPayoffScenarios", "financialPlans",
+  "ownedAssets", "netWorthHistory"
 ] as const;
 
 const EMPTY_DATA: Record<(typeof DATA_FIELDS)[number], unknown> = {
   transactions: [], payments: [], goals: [], investments: [], budgets: {}, recurringRules: [], transactionRules: [],
-  settlements: [], accounts: [], smartRules: [], debts: [], debtPayoffScenarios: [], financialPlans: []
+  settlements: [], accounts: [], smartRules: [], debts: [], debtPayoffScenarios: [], financialPlans: [],
+  ownedAssets: [], netWorthHistory: []
 };
 
 /** Dane osobowe profilu: w kopercie zostaje nazwa zastępcza, prawdziwe wartości są w payloadzie. */

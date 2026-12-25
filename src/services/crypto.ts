@@ -70,7 +70,9 @@ export function toEncryptedEnvelope(profile: Profile): Profile {
     smartRules: [],
     debts: [],
     debtPayoffScenarios: [],
-    financialPlans: []
+    financialPlans: [],
+    ownedAssets: [],
+    netWorthHistory: []
   };
 }
 
@@ -125,7 +127,9 @@ export async function encryptProfile(profile: Profile, key: CryptoKey): Promise<
     smartRules: profile.smartRules || [],
     debts: profile.debts || [],
     debtPayoffScenarios: profile.debtPayoffScenarios || [],
-    financialPlans: profile.financialPlans || []
+    financialPlans: profile.financialPlans || [],
+    ownedAssets: profile.ownedAssets || [],
+    netWorthHistory: profile.netWorthHistory || []
   };
 
   const cryptoObj = getCrypto();
@@ -153,7 +157,9 @@ export async function encryptProfile(profile: Profile, key: CryptoKey): Promise<
     smartRules: [],
     debts: [],
     debtPayoffScenarios: [],
-    financialPlans: []
+    financialPlans: [],
+    ownedAssets: [],
+    netWorthHistory: []
   };
 }
 
@@ -186,7 +192,9 @@ export async function decryptProfile(profile: Profile, key: CryptoKey): Promise<
       smartRules: plaintext.smartRules || profile.smartRules || [],
       debts: plaintext.debts || profile.debts || [],
       debtPayoffScenarios: plaintext.debtPayoffScenarios || profile.debtPayoffScenarios || [],
-      financialPlans: plaintext.financialPlans || profile.financialPlans || []
+      financialPlans: plaintext.financialPlans || profile.financialPlans || [],
+      ownedAssets: plaintext.ownedAssets || profile.ownedAssets || [],
+      netWorthHistory: plaintext.netWorthHistory || profile.netWorthHistory || []
     };
   } catch (err) {
     console.error("Failed to decrypt profile:", profile.id, err);
@@ -208,7 +216,9 @@ function hasSensitiveProfileData(profile: Profile): boolean {
     (profile.smartRules && profile.smartRules.length > 0) ||
     (profile.debts && profile.debts.length > 0) ||
     (profile.debtPayoffScenarios && profile.debtPayoffScenarios.length > 0) ||
-    (profile.financialPlans && profile.financialPlans.length > 0)
+    (profile.financialPlans && profile.financialPlans.length > 0) ||
+    (profile.ownedAssets && profile.ownedAssets.length > 0) ||
+    (profile.netWorthHistory && profile.netWorthHistory.length > 0)
   );
 }
 
