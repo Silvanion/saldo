@@ -35,56 +35,56 @@ if (typeof window !== "undefined" && (typeof window.localStorage === "undefined"
 }
 
 const setActiveView = vi.fn();
-const setIsMobileMenuOpen = vi.fn();
 const openModal = vi.fn();
+let activeView = "dashboard";
+const isoInDays = (days: number) => getLocalDateIso(new Date(Date.now() + days * 86_400_000));
 
 vi.mock("./providers/AppContext", () => ({
   useApp: () => ({
-    activeView: "dashboard",
+    activeView,
     setActiveView,
-    activeProfile: { payments: [{ status: "Oczekuje" }, { status: "Opłacono" }, { status: "Oczekuje" }] },
-    isMobileMenuOpen: false,
-    setIsMobileMenuOpen,
+    activeProfile: {
+      payments: [
+        { status: "Do opłacenia", dueDate: isoInDays(-1) },
+        { status: "Opłacono", dueDate: isoInDays(-1) },
+        { status: "Do opłacenia", dueDate: isoInDays(30) }
+      ]
+    },
     openModal
   })
 }));
 
-import { Sidebar } from "./Sidebar";
+import { getLocalDateIso } from "../utils";
+import { BottomNav, SectionTabs, Sidebar } from "./Sidebar";
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.clearAllMocks();
+  activeView = "dashboard";
+});
+afterEach(cleanup);
 
 describe("Sidebar", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    vi.clearAllMocks();
-  });
-  afterEach(cleanup);
-
-  it("grupuje pozycje i zachowuje id #nav-<widok> używane przez e2e", () => {
+  it("ma pięć działów oraz Dane i ustawienia, a bieżący jest oznaczony", () => {
     render(<Sidebar isElectron={false} />);
-    for (const group of ["Codzienne", "Planowanie", "Majątek"]) {
-      expect(screen.getByRole("group", { name: group })).toBeTruthy();
-    }
-    for (const view of ["dashboard", "transactions", "payments", "budget", "goals", "debts", "analysis", "help", "settings"]) {
-      expect(document.getElementById(`nav-${view}`)).toBeTruthy();
-    }
-    expect(document.getElementById("nav-dashboard")!.getAttribute("aria-current")).toBe("page");
+    const labels = [...document.querySelectorAll("nav button")].map((b) => b.textContent!.replace(/\d/g, ""));
+    expect(labels).toEqual(["Start", "Transakcje", "Plan", "Majątek", "Analizy", "Dane i ustawienia"]);
+    expect(document.getElementById("nav-start")!.getAttribute("aria-current")).toBe("page");
   });
 
-  it("przełącza widok, a pozycje modalowe otwierają modal bez zmiany widoku", () => {
+  it("dział z kilkoma widokami otwiera pierwszy z nich i zostaje zaznaczony w pozostałych", () => {
+    activeView = "goals";
     render(<Sidebar isElectron={false} />);
-    fireEvent.click(document.getElementById("nav-budget")!);
+    expect(document.getElementById("nav-plan")!.getAttribute("aria-current")).toBe("page");
+    fireEvent.click(document.getElementById("nav-plan")!);
     expect(setActiveView).toHaveBeenCalledWith("budget");
-
-    fireEvent.click(document.getElementById("nav-networth")!);
+    fireEvent.click(document.getElementById("nav-wealth")!);
     expect(setActiveView).toHaveBeenLastCalledWith("netWorth");
-
-    fireEvent.click(document.getElementById("nav-b2b-tax")!);
-    expect(openModal).toHaveBeenCalledWith("b2bTax");
-    expect(setActiveView).toHaveBeenCalledTimes(2);
   });
 
-  it("pokazuje licznik nieopłaconych płatności", () => {
+  it("przy Planie liczy tylko pilne rachunki, nie wszystkie nieopłacone", () => {
     render(<Sidebar isElectron={false} />);
-    expect(document.getElementById("nav-payments")!.textContent).toContain("2");
+    expect(screen.getByRole("button", { name: "Plan, pilne rachunki: 1" })).toBeTruthy();
   });
 
   it("zwija menu do ikon i zapamiętuje stan", () => {
@@ -95,7 +95,7 @@ describe("Sidebar", () => {
     fireEvent.click(screen.getByLabelText("Zwiń menu boczne"));
     expect(aside.getAttribute("data-collapsed")).toBe("true");
     expect(localStorage.getItem("saldo.sidebarCollapsed")).toBe("1");
-    expect(document.getElementById("nav-budget")!.getAttribute("title")).toBe("Budżet");
+    expect(document.getElementById("nav-plan")!.getAttribute("title")).toBe("Plan");
 
     unmount();
     render(<Sidebar isElectron={false} />);
@@ -103,11 +103,41 @@ describe("Sidebar", () => {
   });
 
   it("w Electronie zostawia miejsce na przyciski okna także po zwinięciu menu", () => {
-    // lg:p-3 (zwinięte) nadpisywało pt-12 i logo wjeżdżało pod przyciski zamknij/minimalizuj macOS.
     localStorage.setItem("saldo.sidebarCollapsed", "1");
     render(<Sidebar isElectron={true} />);
-    const aside = document.getElementById("sidebar-panel")!;
-    expect(aside.className).toContain("lg:p-3");
-    expect(aside.className).toContain("lg:pt-12");
+    expect(document.getElementById("sidebar-panel")!.className).toContain("pt-12");
+  });
+});
+
+describe("BottomNav", () => {
+  it("ma na telefonie tych samych pięć działów", () => {
+    activeView = "debts";
+    render(<BottomNav />);
+    expect(document.querySelectorAll("#bottom-nav button")).toHaveLength(5);
+    expect(document.getElementById("bottom-nav-wealth")!.getAttribute("aria-current")).toBe("page");
+    fireEvent.click(document.getElementById("bottom-nav-transactions")!);
+    expect(setActiveView).toHaveBeenCalledWith("transactions");
+  });
+});
+
+describe("SectionTabs", () => {
+  it("pokazuje zakładki tylko w dziale z kilkoma widokami", () => {
+    const { unmount } = render(<SectionTabs />);
+    expect(document.querySelector("nav")).toBeNull();
+    unmount();
+
+    activeView = "budget";
+    render(<SectionTabs />);
+    expect(document.getElementById("tab-budget")!.getAttribute("aria-current")).toBe("page");
+    fireEvent.click(screen.getByRole("button", { name: "Płatności" }));
+    expect(setActiveView).toHaveBeenCalledWith("payments");
+  });
+
+  it("w Ustawieniach daje dostęp do listy zmian i zgłoszenia błędu", () => {
+    activeView = "help";
+    render(<SectionTabs />);
+    fireEvent.click(screen.getByRole("button", { name: "Co nowego" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zgłoś błąd" }));
+    expect(openModal.mock.calls).toEqual([["changelog"], ["bugReport"]]);
   });
 });

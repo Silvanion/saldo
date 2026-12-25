@@ -847,7 +847,7 @@ async function createWindow(port) {
   // this early), so the flash blends in for most users most of the time.
   const currentHour = new Date().getHours();
   const isLikelyDark = currentHour >= 18 || currentHour < 6;
-  const backgroundColor = isLikelyDark ? "#121315" : "#f5f5f5";
+  const backgroundColor = isLikelyDark ? "#101614" : "#f6f8f7";
 
   mainWindow = new BrowserWindow({
     x: mainWindowState.x,

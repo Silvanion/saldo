@@ -97,7 +97,7 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
     expect(screen.getByText("100% celu")).toBeTruthy();
 
     // Test deposit / transfer button
-    const depositBtn = screen.getByRole("button", { name: "Transfer na cel Wakacje Grecja" });
+    const depositBtn = screen.getByRole("button", { name: "Wpłata lub wypłata: Wakacje Grecja" });
     expect(depositBtn).toBeTruthy();
     fireEvent.click(depositBtn);
     expect(onOpenGoalDepositModal).toHaveBeenCalledWith(goal1);

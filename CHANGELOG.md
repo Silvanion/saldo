@@ -16,8 +16,11 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Cele**: termin, edycja i osobna wypłata, która nie może przekroczyć odłożonej kwoty. Wpłata bez pokrycia daje ostrzeżenie.
 - **Inwestycje**: data wpłaty, edycja i usuwanie. **Reguły cykliczne** można edytować.
 - Wyszukiwarki znajdują polskie słowa wpisane bez polskich znaków.
+- **Nowe menu**: Start, Transakcje, Plan (budżet, płatności, cele), Majątek (majątek netto, kredyty) i Analizy, a osobno „Dane i ustawienia” z pomocą. Na telefonie jest na dole ekranu zamiast wysuwanej szuflady.
+- **Nowy ekran Start** zaczyna się od kwoty do wydania: z wykresem opłat do najbliższej wypłaty i rozpisanym rachunkiem („Jak to policzyliśmy?”).
 
 ### Zmienione
+- **Nowe kolory** w trybie jasnym i ciemnym, większe napisy i przyciski na Starcie. Kafelki zdrowia finansowego, prognozy, osi płatności i wykresu są domyślnie ukryte; włącza się je w układzie ekranu Start.
 - **Bezpieczna kwota do wydania liczy do najbliższej wypłaty** (cykliczny przychód, najpierw z kategorii Wynagrodzenie, do 35 dni naprzód), a nie do końca miesiąca. Odejmuje też raty aktywnych kredytów, o ile nie są już wpisane jako płatność, reguła lub zapłacony wydatek. Bez cyklicznej wypłaty okres nadal kończy się z końcem miesiąca.
 - **Opłacone rachunki wchodzą do budżetu.** Dawna kategoria „Rachunki” spoza listy zmienia się w istniejących danych na „Dom i rachunki”, więc wydatki budżetowe za minione miesiące mogą wzrosnąć.
 - **Koszty stałe** liczą też raty kredytów, a rachunek jednorazowy nie jest już traktowany jak miesięczny.

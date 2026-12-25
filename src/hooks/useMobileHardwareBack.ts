@@ -7,7 +7,6 @@ export interface HardwareBackState {
   isTopUserMenuOpen?: boolean;
   isSecurityInfoOpen?: boolean;
   isModalOpen: boolean;
-  isMobileMenuOpen: boolean;
   activeView: string;
 }
 
@@ -16,7 +15,6 @@ export interface HardwareBackActions {
   closeTopUserMenu?: () => void;
   closeSecurityInfo?: () => void;
   closeModal: () => void;
-  closeMobileMenu: () => void;
   goToDashboard: () => void;
   showToast: (msg: string, type?: "info" | "success" | "error" | "warning") => void;
   exitApp?: () => void;
@@ -27,7 +25,6 @@ export type HardwareBackResult =
   | "userMenu"
   | "securityInfo"
   | "modal"
-  | "mobileMenu"
   | "toDashboard"
   | "exitToast"
   | "exitApp";
@@ -61,11 +58,6 @@ export function handleHardwareBackAction(
   if (state.isModalOpen) {
     actions.closeModal();
     return { actionTaken: "modal", nextBackPress: 0 };
-  }
-
-  if (state.isMobileMenuOpen) {
-    actions.closeMobileMenu();
-    return { actionTaken: "mobileMenu", nextBackPress: 0 };
   }
 
   if (state.activeView !== "dashboard") {

@@ -33,7 +33,7 @@ test("saldo kont i przelew własny: konta się zmieniają, przychody i wydatki n
   await expect(card.getByText(/800,00/)).toBeVisible();
 
   // Pulpit: brak przychodu, a kwota do wydania pomija konto oszczędnościowe.
-  await page.locator("#nav-dashboard").click();
+  await navigateToView(page, "dashboard");
   await expect(page.locator("#dash-income-total")).toHaveText(/^0,00/);
   await expect(page.locator("#safe-amount-to-spend-card")).toContainText(/1[\s\u00a0]?700,00/);
 });

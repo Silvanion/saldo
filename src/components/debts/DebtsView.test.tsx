@@ -93,7 +93,10 @@ const mockProfile: Profile = {
 };
 
 describe("DebtsView (Sprint 1 MVP)", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
 
   it("renders empty state when no debts exist", () => {
     const emptyProfile: Profile = { ...mockProfile, debts: [] };
@@ -1216,6 +1219,8 @@ describe("DebtsView (Sprint 1 MVP)", () => {
   });
 
   it("Sprint 15: renders DashboardView debt bridge insight when active debts exist and navigates to debts view", () => {
+    // Kafelek „Zdrowie finansowe” jest domyślnie ukryty; użytkownik włącza go w układzie Startu.
+    localStorage.setItem("dashboard_widgets_v8", JSON.stringify([{ id: "health", visible: true }]));
     const onChangeView = vi.fn();
     render(
       <DashboardView

@@ -82,8 +82,8 @@ describe("GoalModals — GoalModal & GoalDepositModal UI Unification", () => {
         />
       );
 
-      expect(screen.getByText("Transfer Celu")).toBeTruthy();
-      expect(screen.getByText("Transfer: Wakacje 2027")).toBeTruthy();
+      expect(screen.getByText("Wpłata lub wypłata")).toBeTruthy();
+      expect(screen.getByText("Wakacje 2027")).toBeTruthy();
 
       const closeBtn = screen.getByRole("button", { name: "Zamknij" });
       expect(closeBtn).toBeTruthy();

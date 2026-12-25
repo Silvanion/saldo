@@ -4,7 +4,6 @@ import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowLeftRight,
   FileSpreadsheet,
-  Database,
   ShieldCheck,
   ChevronDown
 } from "lucide-react";
@@ -18,8 +17,6 @@ export interface ProfileDropdownProps {
   onToggle: () => void;
   onSwitchProfile: () => void;
   onExportReports: () => void;
-  isDemoMode: boolean;
-  onToggleDemoMode: () => void;
   onOpenSecurityInfo: () => void;
   triggerId?: string;
 }
@@ -35,8 +32,6 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
   onToggle,
   onSwitchProfile,
   onExportReports,
-  isDemoMode,
-  onToggleDemoMode,
   onOpenSecurityInfo,
   triggerId = "btn-top-user-menu"
 }) => {
@@ -211,20 +206,6 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5 text-brand shrink-0" strokeWidth={1.75} />
                       <span>Raporty i eksport</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onToggleDemoMode();
-                      }}
-                      role="menuitem"
-                      className="flex items-center gap-2.5 w-full px-4 py-2 text-xs font-medium text-text-main hover:bg-surface-2 transition-colors cursor-pointer focus-visible:ring-1 focus-visible:ring-focus-ring text-left"
-                      id="btn-header-toggle-demo"
-                    >
-                      <Database className="w-3.5 h-3.5 text-brand shrink-0" strokeWidth={1.75} />
-                      <span>{isDemoMode ? "Tryb: Lokalne Saldo" : "Tryb: Chmura"}</span>
                     </button>
 
                     <button

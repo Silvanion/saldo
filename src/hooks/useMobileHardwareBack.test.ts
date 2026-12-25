@@ -7,7 +7,6 @@ describe("handleHardwareBackAction", () => {
     closeTopUserMenu: vi.fn(),
     closeSecurityInfo: vi.fn(),
     closeModal: vi.fn(),
-    closeMobileMenu: vi.fn(),
     goToDashboard: vi.fn(),
     showToast: vi.fn(),
     exitApp: vi.fn(),
@@ -18,7 +17,6 @@ describe("handleHardwareBackAction", () => {
     isTopUserMenuOpen: false,
     isSecurityInfoOpen: false,
     isModalOpen: false,
-    isMobileMenuOpen: false,
     activeView: "dashboard",
   };
 
@@ -46,34 +44,23 @@ describe("handleHardwareBackAction", () => {
 
   it("prioritizes closing Security Info modal when active", () => {
     const actions = createMockActions();
-    const state: HardwareBackState = { ...baseState, isSecurityInfoOpen: true, isMobileMenuOpen: true };
+    const state: HardwareBackState = { ...baseState, isSecurityInfoOpen: true, activeView: "transactions" };
 
     const result = handleHardwareBackAction(state, actions, 0);
 
     expect(result.actionTaken).toBe("securityInfo");
     expect(actions.closeSecurityInfo).toHaveBeenCalledTimes(1);
-    expect(actions.closeMobileMenu).not.toHaveBeenCalled();
+    expect(actions.goToDashboard).not.toHaveBeenCalled();
   });
 
   it("closes general Modal when open", () => {
     const actions = createMockActions();
-    const state: HardwareBackState = { ...baseState, isModalOpen: true, isMobileMenuOpen: true };
+    const state: HardwareBackState = { ...baseState, isModalOpen: true, activeView: "transactions" };
 
     const result = handleHardwareBackAction(state, actions, 0);
 
     expect(result.actionTaken).toBe("modal");
     expect(actions.closeModal).toHaveBeenCalledTimes(1);
-    expect(actions.closeMobileMenu).not.toHaveBeenCalled();
-  });
-
-  it("closes mobile menu drawer when open", () => {
-    const actions = createMockActions();
-    const state: HardwareBackState = { ...baseState, isMobileMenuOpen: true, activeView: "transactions" };
-
-    const result = handleHardwareBackAction(state, actions, 0);
-
-    expect(result.actionTaken).toBe("mobileMenu");
-    expect(actions.closeMobileMenu).toHaveBeenCalledTimes(1);
     expect(actions.goToDashboard).not.toHaveBeenCalled();
   });
 

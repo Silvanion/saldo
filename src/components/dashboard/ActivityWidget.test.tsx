@@ -45,11 +45,11 @@ describe("ActivityWidget", () => {
 
     render(<ActivityWidget {...defaultProps} onChangeView={onChangeView} onOpenTxModal={onOpenTxModal} />);
 
-    const bookBtn = screen.getByRole("button", { name: /Księga/i });
+    const bookBtn = screen.getByRole("button", { name: /Wszystkie transakcje/i });
     fireEvent.click(bookBtn);
     expect(onChangeView).toHaveBeenCalledWith("transactions");
 
-    const quickAddBtn = screen.getByRole("button", { name: "Szybki zapis" });
+    const quickAddBtn = screen.getByRole("button", { name: "Dodaj transakcję" });
     fireEvent.click(quickAddBtn);
     expect(onOpenTxModal).toHaveBeenCalled();
   });
