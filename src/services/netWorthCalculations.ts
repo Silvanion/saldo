@@ -1,3 +1,4 @@
+import { investmentValue, investmentValueAt } from "./investmentValue";
 import { DebtItem, Payment, Profile } from "../types";
 import { calculateRunway } from "./budgetCalculations";
 import { convertAmountToCurrency } from "./currencyService";
@@ -72,7 +73,7 @@ export function calculateAssetBreakdown(profile: Profile | null): AssetBreakdown
   const investments = Array.isArray(profile.investments) ? profile.investments : [];
   const investmentsTotal = roundCurrency(
     investments.reduce(
-      (sum, i) => sum + convertAmountToCurrency(Number(i.amount) || 0, i.currency, profile.currency),
+      (sum, i) => sum + convertAmountToCurrency(investmentValue(i), i.currency, profile.currency),
       0
     )
   );
@@ -242,7 +243,7 @@ export function generateNetWorthTimeline(
 
     const datedInvestments = investments.reduce((sum, investment) => {
       if (!investment.isoDate || investment.isoDate > m.endIso) return sum;
-      return sum + convertAmountToCurrency(Number(investment.amount) || 0, investment.currency, profile.currency);
+      return sum + convertAmountToCurrency(investmentValueAt(investment, m.endIso), investment.currency, profile.currency);
     }, 0);
     const monthAssets = roundCurrency(liquidAtMonth + datedInvestments);
     const monthNetWorth = monthAssets;

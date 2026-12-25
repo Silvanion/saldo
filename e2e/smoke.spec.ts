@@ -73,21 +73,11 @@ test.describe("Smoke: Core Application Flow", () => {
     await navigateToView(page, "budget");
     await expect(page.locator("#budget-view-container")).toBeVisible({ timeout: 5000 });
 
-    // Open budget configuration modal
-    const editBudgetBtn = page.getByRole("button", { name: /Zaplanuj budżety|Dostosuj limity/i }).first();
-    if (await editBudgetBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await editBudgetBtn.click();
-      const budgetModalTitle = page.getByText("Zarządzanie limitami budżetowymi");
-      await expect(budgetModalTitle).toBeVisible({ timeout: 5000 });
-
-      // Save budgets
-      const saveBtn = page.getByRole("button", { name: /Zapisz budżety/i });
-      await saveBtn.click();
-      await expect(budgetModalTitle).not.toBeVisible({ timeout: 5000 });
-    }
-
-    // Verify budget view is intact
-    await expect(page.locator("#budget-view-container")).toBeVisible();
+    await page.locator("#btn-edit-budget-limits").click();
+    await page.getByLabel(/^Transport \(/).fill("321");
+    await page.locator("#btn-budget-submit").click();
+    await expect(page.locator("#budget-modal")).toBeHidden();
+    await expect(page.locator('#budget-view-container [data-category="Transport"]')).toContainText("321,00");
   });
 
   test("D. Net Worth Tracker: displays Net Worth widget and opens the Net Worth view", async ({ page }) => {

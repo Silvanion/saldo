@@ -47,7 +47,7 @@ export function AppViewRouter({
   onOpenPaymentModal: (payment?: Payment) => void;
   onTriggerCalendarReminder: (p: Payment) => void;
   onOpenGoalModal: () => void;
-  onOpenGoalDepositModal: (g: Goal) => void;
+  onOpenGoalDepositModal: (goal: Goal, direction: "deposit" | "withdraw") => void;
   onOpenProfileModal: () => void;
   onOpenPinModal: () => void;
   openModal: (type: import("../uiTypes").ModalType, payload?: any) => void;
@@ -309,6 +309,8 @@ export function AppViewRouter({
           <BudgetView
             profile={activeProfile}
             selectedDate={selectedDate}
+            onPrevMonth={onPrevMonth}
+            onNextMonth={onNextMonth}
             onOpenBudgetModal={onOpenBudgetModal}
           />
         );

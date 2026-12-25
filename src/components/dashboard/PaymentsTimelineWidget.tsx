@@ -1,5 +1,6 @@
 import React, { memo, useState } from "react";
-import { Payment } from "../../types";
+import { Payment, SupportedCurrency } from "../../types";
+import { convertAmountToCurrency } from "../../services/currencyService";
 import { CalendarClock, AlertCircle, Clock, CalendarDays, Calendar, List, PieChart, CheckCircle2 } from "lucide-react";
 import { formatMoney } from "../../utils/format";
 
@@ -19,7 +20,7 @@ export interface HorizonSummary {
   month: { count: number; total: number };
 }
 
-export function getHorizonSummary(payments: Payment[]): HorizonSummary {
+export function getHorizonSummary(payments: Payment[], currency: SupportedCurrency = "PLN"): HorizonSummary {
   const todayDate = new Date();
   todayDate.setHours(0, 0, 0, 0);
 
@@ -32,25 +33,26 @@ export function getHorizonSummary(payments: Payment[]): HorizonSummary {
 
   payments.forEach(p => {
     if (!p.dueDate || p.status === "Opłacono") return;
+    const amount = convertAmountToCurrency(p.amount, p.currency || currency, currency);
     const pDate = new Date(`${p.dueDate}T00:00:00`);
     const diffTime = pDate.getTime() - todayDate.getTime();
     const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
 
     if (diffDays < 0) {
       summary.overdue.count += 1;
-      summary.overdue.total += p.amount;
+      summary.overdue.total += amount;
     } else {
       if (diffDays === 0) {
         summary.today.count += 1;
-        summary.today.total += p.amount;
+        summary.today.total += amount;
       }
       if (diffDays <= 6) {
         summary.week.count += 1;
-        summary.week.total += p.amount;
+        summary.week.total += amount;
       }
       if (diffDays <= 29) {
         summary.month.count += 1;
-        summary.month.total += p.amount;
+        summary.month.total += amount;
       }
     }
   });
@@ -282,7 +284,7 @@ export const PaymentsTimelineWidget = memo(function PaymentsTimelineWidget({
   const [range, setRange] = useState<TimelineFilter>("all");
   
   const filteredPayments = filterPaymentsByRange(unpaidPayments, range);
-  const horizonSummary = getHorizonSummary(unpaidPayments);
+  const horizonSummary = getHorizonSummary(unpaidPayments, currency as SupportedCurrency);
   
   // Full grouped dataset for analytics / monthly overview calculations
   const fullGrouped = groupPaymentsByTimeline(filteredPayments);

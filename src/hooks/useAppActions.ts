@@ -10,7 +10,7 @@ import { useTransactionActions } from "./actions/useTransactionActions";
 import { useDataSyncActions } from "./actions/useDataSyncActions";
 import { generateEntityId } from "../utils/id";
 
-export type InvestmentInput = Pick<Investment, "name" | "amount" | "isoDate" | "type">;
+export type InvestmentInput = Pick<Investment, "name" | "amount" | "isoDate" | "type" | "currentValue" | "valueDate">;
 
 interface UseAppActionsProps {
   state: AppState;

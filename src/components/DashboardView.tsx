@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Profile, Transaction, Payment, RecurringRule } from "../types";
-import { formatDate, getMonthName, iconByCategory, monthsPl, budgetCategories } from "../utils";
+import { formatDate, iconByCategory, monthsPl, budgetCategories } from "../utils";
 import { 
   Wifi, 
   WifiOff, 
@@ -18,7 +18,6 @@ import {
   RotateCcw, 
   X, 
   Info, 
-  ChevronLeft, 
   ChevronRight, 
   Landmark,
   BarChart3,
@@ -34,6 +33,7 @@ import {
 } from "lucide-react";
 import { useDashboardMetrics } from "../hooks/useDashboardMetrics";
 import { SafeToSpendHero, ForecastWidget, StatsWidget, CashflowChartWidget, BillsWidget, BudgetWarningsWidget, ActivityWidget, SettlementWidget, PaymentsTimelineWidget, FinancialHealthBridgeCard, NetWorthWidget } from "./dashboard";
+import { MonthNav, monthNavButtonClass } from "./ui/MonthNav";
 import { formatMoney } from "../utils/format";
 import { convertAmountToCurrency } from "../services/currencyService";
 import { useScrollLock } from "../hooks/useScrollLock";
@@ -107,9 +107,6 @@ function getWidgetIcon(id: string) {
       return <LayoutDashboard className="w-4 h-4 text-brand" strokeWidth={1.75} />;
   }
 }
-
-const iconButtonClass =
-  "w-12 h-12 flex items-center justify-center rounded-xl text-text-muted hover:text-text-main hover:bg-surface-offset/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
 
 const dashboardGridVariants = {
   hidden: { opacity: 0 },
@@ -397,22 +394,11 @@ export function DashboardView({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold text-text-main" id="dash-month-title">
-          {getMonthName(currentMonthIdx)} {currentYear}
-        </h2>
-        <div className="flex items-center gap-1">
-          <button onClick={onPrevMonth} className={iconButtonClass} id="dash-prev-month" aria-label="Poprzedni miesiąc">
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <button onClick={onNextMonth} className={iconButtonClass} id="dash-next-month" aria-label="Następny miesiąc">
-            <ChevronRight className="w-5 h-5" />
-          </button>
-          <button onClick={() => setIsCustomizerOpen(true)} className={iconButtonClass} title="Dostosuj ekran" aria-label="Dostosuj układ ekranu głównego">
-            <Settings className="w-5 h-5" strokeWidth={1.75} />
-          </button>
-        </div>
-      </div>
+      <MonthNav selectedDate={selectedDate} onPrevMonth={onPrevMonth} onNextMonth={onNextMonth} idPrefix="dash">
+        <button onClick={() => setIsCustomizerOpen(true)} className={monthNavButtonClass} title="Dostosuj ekran" aria-label="Dostosuj układ ekranu głównego">
+          <Settings className="w-5 h-5" strokeWidth={1.75} />
+        </button>
+      </MonthNav>
 
       {/* Flexible Masonry/Grid Layout for Widgets */}
       <motion.div

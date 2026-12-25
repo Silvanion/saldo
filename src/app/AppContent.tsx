@@ -166,7 +166,7 @@ export function AppContent() {
               onOpenPaymentModal={(p: any) => openModal("payment", p?.nativeEvent ? undefined : p)}
               onTriggerCalendarReminder={(p: any) => openModal("calendarReminder", p?.nativeEvent ? undefined : p)}
               onOpenGoalModal={() => openModal("goal")}
-              onOpenGoalDepositModal={(g) => openModal("goalDeposit", g)}
+              onOpenGoalDepositModal={(goal, direction) => openModal("goalDeposit", { goal, direction })}
               onOpenProfileModal={() => openModal("profile")}
               onOpenPinModal={() => openModal("pin")}
               openModal={openModal}

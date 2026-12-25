@@ -85,6 +85,9 @@ export interface Investment {
   type?: string;
   notes?: string;
   currency?: SupportedCurrency;
+  /** Wartość wpisana ręcznie na dzień valueDate; bez niej liczy się wpłacony kapitał. */
+  currentValue?: number;
+  valueDate?: string;
 }
 
 export interface RecurringRule {

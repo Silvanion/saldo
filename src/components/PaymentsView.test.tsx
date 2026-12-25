@@ -74,7 +74,7 @@ describe("PaymentsView (Urgency badges & Empty state)", () => {
     );
 
     // Filter by "Zaległe"
-    const overdueFilterBtn = screen.getByRole("button", { name: "Zaległe" });
+    const overdueFilterBtn = screen.getByRole("button", { name: /Zaległe/ });
     fireEvent.click(overdueFilterBtn);
 
     expect(screen.getByText("Brak płatności pasujących do wybranego filtra")).toBeTruthy();
@@ -198,14 +198,14 @@ describe("PaymentsView (Urgency badges & Empty state)", () => {
       />
     );
 
-    expect(screen.getByText("Harmonogram Płatności")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Rachunki i Subskrypcje" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Rachunki i subskrypcje" })).toBeTruthy();
     expect(screen.getByText("1 do opłacenia")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Wszystkie" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Zaległe" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Dzisiaj" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "7 dni" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "30 dni" })).toBeTruthy();
+    const week = screen.getByRole("button", { name: /Najbliższe 7 dni/ });
+    expect(week.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(week);
+    expect(week.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Pokaż wszystkie" }));
+    expect(week.getAttribute("aria-pressed")).toBe("false");
   });
 
   describe("Subscription & Fixed Cost Hub Mode", () => {
