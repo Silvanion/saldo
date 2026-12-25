@@ -57,18 +57,9 @@ export default defineConfig(() => {
           navigateFallbackDenylist: [/^\/api/],
           // Precache tylko powłoki aplikacji i fontów. Ciężkie, leniwe paczki (PDF, eksport, canvas) NIE są
           // pobierane w tle przy instalacji PWA (PERF-03) — trafiają do cache przy pierwszym użyciu.
-          globPatterns: ['**/*.{js,css,html,ico,svg,webmanifest,woff2}', '*.png'], // '*.png' = tylko ikony w katalogu głównym (nie zrzuty pomocy)
+          globPatterns: ['**/*.{js,css,html,ico,svg,webmanifest,woff2}', '*.png'], // '*.png' = ikony w katalogu głównym
           globIgnores: ['**/vendor-pdfjs-*', '**/vendor-jspdf-*', '**/vendor-html2canvas-*', '**/vendor-canvg-*', '**/vendor-dompurify-*', '**/vendor-fflate-*', '**/pdf.worker.min-*'],
           runtimeCaching: [
-            {
-              urlPattern: /\/assets\/help\/.*\.png$/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'help-images-cache',
-                expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 90 },
-                cacheableResponse: { statuses: [0, 200] }
-              }
-            },
             {
               urlPattern: /\/assets\/(vendor-(pdfjs|jspdf|html2canvas|canvg|dompurify|fflate)|pdf\.worker\.min)-.*/i,
               handler: 'CacheFirst',

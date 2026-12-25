@@ -172,7 +172,7 @@ test.describe("Smoke: Core Application Flow", () => {
     await expect(page.locator("#financial-story-modal-title")).not.toBeVisible({ timeout: 5000 });
   });
 
-  test("G. Doktor Saldo (Data Auditor & Self-Healing): runs integrity audit and opens repair modal", async ({ page }) => {
+  test("G. Doktor Saldo: sprawdza dane i otwiera listę problemów", async ({ page }) => {
     await setupApp(page);
 
     // Navigate to Settings
@@ -190,10 +190,10 @@ test.describe("Smoke: Core Application Flow", () => {
 
     // Verify modal elements
     await expect(page.locator("#data-auditor-modal-title")).toBeVisible({ timeout: 5000 });
-    await expect(page.locator("#data-auditor-health-score")).toBeVisible({ timeout: 5000 });
+    await expect(page.locator("#data-auditor-summary")).toBeVisible({ timeout: 5000 });
 
     // Close modal
-    const closeBtn = page.getByLabel("Zamknij modal audytora");
+    const closeBtn = page.getByLabel("Zamknij Doktora Saldo");
     await closeBtn.click();
     await expect(page.locator("#data-auditor-modal-title")).not.toBeVisible({ timeout: 5000 });
   });

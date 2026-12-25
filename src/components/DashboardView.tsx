@@ -291,37 +291,13 @@ export function DashboardView({
 
       {/* Doktor Saldo Alert Banner (when anomalies detected) */}
       {auditReport.issuesCount > 0 && onOpenDataAuditor && (
-        <div
-          id="dashboard-doctor-saldo-alert"
-          className="bg-surface border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10"
-        >
-          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center shrink-0 shadow-xs">
-              <Database className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-text-main">
-                  Doktor Saldo • Wykryto niespójności w danych
-                </span>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                  Spójność: {auditReport.healthScore}%
-                </span>
-              </div>
-              <p className="text-xs text-text-muted mt-0.5">
-                Znaleziono {auditReport.issuesCount}{" "}
-                {auditReport.issuesCount === 1 ? "problem" : "problemów"} (np. duplikaty, brakujące kategorie). Użyj samonaprawy, aby zachować czystość bazy.
-              </p>
-            </div>
+        <div id="dashboard-doctor-saldo-alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/30 bg-surface p-4 shadow-xs">
+          <div className="min-w-0 flex-1 basis-60">
+            <p className="text-base font-semibold text-text-main">Wpisy do sprawdzenia: {auditReport.issuesCount}</p>
+            <p className="mt-0.5 text-sm text-text-muted">Doktor Saldo znalazł możliwe pomyłki, na przykład powtórzony wpis albo brak kategorii.</p>
           </div>
-          <button
-            type="button"
-            onClick={onOpenDataAuditor}
-            id="btn-dash-open-doctor-saldo"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-text-inverse hover:bg-brand-hover active:scale-[0.98] transition-all text-xs font-bold shadow-xs cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>Napraw w Doktor Saldo</span>
+          <button type="button" onClick={onOpenDataAuditor} id="btn-dash-open-doctor-saldo" className="min-h-11 cursor-pointer rounded-xl border border-border px-4 text-sm font-semibold text-text-main hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
+            Sprawdź
           </button>
         </div>
       )}
