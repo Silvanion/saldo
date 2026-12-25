@@ -3,10 +3,18 @@ import { HapticsService } from "../services/HapticsService";
 
 export type ToastType = "success" | "error" | "info";
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+export type ShowToast = (message: string, type?: ToastType, action?: ToastAction) => void;
+
 export interface ToastMessage {
   id: string;
   message: string;
   type: ToastType;
+  action?: ToastAction;
 }
 
 export const useToast = () => {
@@ -16,8 +24,8 @@ export const useToast = () => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
 
-  const showToast = useCallback(
-    (message: string, type: ToastType = "info") => {
+  const showToast: ShowToast = useCallback(
+    (message: string, type: ToastType = "info", action?: ToastAction) => {
       const trimmed = message.trim();
       if (!trimmed) return;
 
@@ -32,16 +40,16 @@ export const useToast = () => {
       }
 
       setToasts((current) => {
-        // Prevent stacking identical active toasts
-        if (current.some((t) => t.message === trimmed && t.type === type)) {
+        // Nie powtarzaj takiego samego komunikatu, chyba że niesie własne „Cofnij”.
+        if (!action && current.some((t) => t.message === trimmed && t.type === type)) {
           return current;
         }
-        return [...current, { id, message: trimmed, type }];
+        return [...current, { id, message: trimmed, type, ...(action ? { action } : {}) }];
       });
 
       setTimeout(() => {
         dismissToast(id);
-      }, 5000); // 5 seconds duration
+      }, action ? 10000 : 5000);
     },
     [dismissToast]
   );

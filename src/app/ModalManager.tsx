@@ -6,6 +6,7 @@ import { getLocalDateIso } from "../utils";
 import { applyGoalTransferToProfile } from "../services/goalTransfers";
 import { calculateSafeToSpend } from "../services/budgetCalculations";
 import { ModalState } from "../uiTypes";
+import { replaceWithUndo } from "../utils/transactionUndo";
 import {
   TransactionModal,
   PaymentModal,
@@ -33,7 +34,7 @@ const BugReportModal = lazy(() => import("../components/BugReportModal").then(m 
 export function ModalManager() {
   const {
     modalState, closeModal, activeProfile, setActiveView,
-    handleAddTransaction, handleUpdateTransaction, handleAddPayment, handleUpdatePayment, handlePayPayment, handleAddGoal, handleUpdateGoal, handleAddGoalDeposit,
+    handleAddTransaction, handleUpdateTransaction, handleReplaceTransactions, handleAddPayment, handleUpdatePayment, handlePayPayment, handleAddGoal, handleUpdateGoal, handleAddGoalDeposit,
     handleAddProfile, handleSetProfilePin, handleSaveBudgets,
     handleExportData,
     showToast,
@@ -51,6 +52,22 @@ export function ModalManager() {
       handleUpdateTransaction(modalState.payload.id, data);
     } else {
       handleAddTransaction(data);
+    }
+    closeModal();
+  };
+
+  const onDeleteTransaction = () => {
+    // Usuwany jest zapisany wpis: payload okna może być niepełny.
+    const saved = activeProfile?.transactions.find((tx) => tx.id === modalState.payload?.id);
+    if (activeProfile && saved) {
+      replaceWithUndo({
+        replace: handleReplaceTransactions,
+        showToast,
+        profileId: activeProfile.id,
+        removed: [saved],
+        added: [],
+        message: "Usunięto 1 wpis."
+      });
     }
     closeModal();
   };
@@ -90,6 +107,7 @@ export function ModalManager() {
           activeProfile={activeProfile}
           initialData={modalState.payload}
           onSave={onSaveTransaction}
+          onDelete={onDeleteTransaction}
         />
       )}
       {modalState.type === "payment" && (

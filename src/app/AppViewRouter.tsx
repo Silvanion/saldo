@@ -58,7 +58,7 @@ export function AppViewRouter({
     activeProfile,
     selectedDate, handlePrevMonth, handleNextMonth,
     handleUndoPayPayment,
-    handleDeleteTransaction,
+    handleReplaceTransactions,
     handleUpdateTransaction,
     handleImportTransactions,
     makeUndoBackup,
@@ -120,7 +120,6 @@ export function AppViewRouter({
     });
   };
   const onChangeView = setActiveView;
-  const onDeleteTransaction = handleDeleteTransaction;
   const onImportTransactions = handleImportTransactions;
   const onDeletePayment = handleDeletePayment;
 
@@ -281,7 +280,7 @@ export function AppViewRouter({
           <TransactionsView
             profile={activeProfile}
             onOpenTxModal={onOpenTxModal}
-            onDeleteTransaction={onDeleteTransaction}
+            onReplaceTransactions={handleReplaceTransactions}
             onImportTransactions={onImportTransactions}
             onBeforeImport={makeUndoBackup}
             onApplySmartRulesBulk={handleApplySmartRulesBulk}

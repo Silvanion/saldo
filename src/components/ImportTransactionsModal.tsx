@@ -1,5 +1,5 @@
 
-import { formatMoney, transactionSign } from "../utils/format";
+import { countEntries, formatMoney, transactionSign } from "../utils/format";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { parseStatementText } from "../services/localParsers";
@@ -28,6 +28,8 @@ import {
 import { DelayedTooltip } from "./dashboard/DelayedTooltip";
 import { autoCategorizeDetailed } from "../services/autoCategorizer";
 import { checkDuplicate, DuplicateCheckResult } from "../services/duplicateDetector";
+import { findRecordedTransfer } from "../services/transactionReview";
+import { categoriesForType, FALLBACK_CATEGORY } from "../utils/categories";
 import type { ImportHint } from "../services/aliorImport";
 import {
   BANK_PRESETS,
@@ -39,7 +41,7 @@ import {
   detectCsvSeparator,
   RejectedCsvRow
 } from "../services/parseCsv";
-import { extractPdfText, parsePdfTransactions, findPdfDuplicates } from "../services/parsePdf";
+import { extractPdfText, parsePdfTransactions } from "../services/parsePdf";
 
 interface ImportTransactionsModalProps {
   isOpen: boolean;
@@ -138,19 +140,55 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   // Jedyne miejsce, w którym faktycznie biegnie checkDuplicate dla nowego zestawu
   // transakcji z importu. Zwraca zarówno mapę ostrzeżeń (do stanu/UI), jak i zbiór id
   // transakcji NIE będących duplikatami (do domyślnego zaznaczenia) — bez powtórnego skanu.
-  const scanForDuplicates = (transactions: Transaction[]) => {
+  const scanForDuplicates = (transactions: Transaction[], account = importAccount) => {
     const existing = activeProfile?.transactions || [];
     const warningsMap: Record<string, DuplicateCheckResult> = {};
     const nonDuplicateIds = new Set<string>();
     for (const tx of transactions) {
       const res = checkDuplicate(tx, existing);
+      const recordedTransfer = res.isLikelyDuplicate ? undefined : findRecordedTransfer(tx, account, existing);
       if (res.isLikelyDuplicate) {
         warningsMap[tx.id] = res;
+      } else if (recordedTransfer) {
+        warningsMap[tx.id] = {
+          isLikelyDuplicate: true,
+          matchedTransactionId: recordedTransfer.id,
+          reason: `Ta operacja jest już zapisana jako przelew własny „${recordedTransfer.name}”.`
+        };
       } else {
         nonDuplicateIds.add(tx.id);
       }
     }
     return { warningsMap, nonDuplicateIds };
+  };
+
+  // Zapisany przelew własny da się rozpoznać dopiero po wskazaniu konta, a konto można zmienić także w podglądzie.
+  const handleAccountChange = (account: string) => {
+    setChosenAccount(account);
+    if (mappedTransactions.length === 0) return;
+    const { warningsMap } = scanForDuplicates(mappedTransactions, account);
+    const isNewlyFlagged = (id: string) => Boolean(warningsMap[id]) && !duplicateWarningsByTxId[id];
+    const isCleared = (id: string) => !warningsMap[id] && Boolean(duplicateWarningsByTxId[id]);
+    setSelectedTxIds((prev) => {
+      const kept = [...prev].filter((id) => !isNewlyFlagged(id));
+      const restored = mappedTransactions.map((tx) => tx.id).filter((id) => isCleared(id) && importHintsById[id]?.kind !== "credit-line");
+      return new Set([...kept, ...restored]);
+    });
+    setDuplicateWarningsByTxId(warningsMap);
+  };
+
+  const updateRow = (id: string, patch: Partial<Transaction>) =>
+    setMappedTransactions((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+
+  const handleRowCategoryChange = (tx: Transaction, category: string) =>
+    updateRow(tx.id, { category, categoryIcon: iconByCategory[category] || "✨" });
+
+  const handleRowTypeChange = (tx: Transaction, type: "expense" | "income") => {
+    const category = categoriesForType(type).includes(tx.category) ? tx.category : FALLBACK_CATEGORY;
+    const updated = { ...tx, type, category, categoryIcon: iconByCategory[category] || "✨" };
+    updateRow(tx.id, updated);
+    const { warningsMap } = scanForDuplicates([updated]);
+    setDuplicateWarningsByTxId(({ [tx.id]: _previous, ...others }) => ({ ...others, ...warningsMap }));
   };
 
   const uncategorizedCount = React.useMemo(
@@ -302,10 +340,10 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       setRejectedRows(result.rejectedRows);
       const pdfHints = result.importHints || {};
       setImportHintsById(pdfHints);
-      const duplicateIds = findPdfDuplicates(result.transactions, activeProfile?.transactions || []);
-      setDuplicateWarningsByTxId(scanForDuplicates(result.transactions).warningsMap);
+      const { warningsMap } = scanForDuplicates(result.transactions);
+      setDuplicateWarningsByTxId(warningsMap);
       setSelectedTxIds(new Set(result.transactions
-        .filter((transaction) => !duplicateIds.has(transaction.id) && pdfHints[transaction.id]?.kind !== "credit-line")
+        .filter((transaction) => !warningsMap[transaction.id] && pdfHints[transaction.id]?.kind !== "credit-line")
         .map((transaction) => transaction.id)));
       setImportStats({
         invalidAmount: result.rejectedRows.filter((row) => row.reason.includes("kwoty")).length,
@@ -462,7 +500,11 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   const handleConfirmImport = () => {
     const toImport = mappedTransactions
       .filter((tx) => selectedTxIds.has(tx.id))
-      .map((tx) => ({ ...tx, account: accountForRow(tx) }));
+      .map((tx) => ({
+        ...tx,
+        account: accountForRow(tx),
+        ...(tx.type !== "transfer" && tx.category === FALLBACK_CATEGORY ? { needsReview: true } : {})
+      }));
     if (!importAccount || toImport.length === 0) return;
     if (onBeforeImport) onBeforeImport();
     onImport(toImport);
@@ -470,6 +512,8 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     const skippedCount = mappedTransactions.length - toImport.length;
     if (skippedCount > 0) summary.push(`Pominięte: ${skippedCount}.`);
     if (rejectedRows.length > 0) summary.push(`Odrzucone wiersze: ${rejectedRows.length}.`);
+    const uncategorized = toImport.filter((tx) => "needsReview" in tx).length;
+    if (uncategorized > 0) summary.push(`Bez kategorii: ${countEntries(uncategorized)} (zakładka „Do sprawdzenia”).`);
     showToast?.(summary.join(" "), "success");
     onClose();
   };
@@ -489,7 +533,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 12 }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="bg-bg-base/95 backdrop-blur-2xl rounded-2xl shadow-sm w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]"
+        className={`bg-bg-base/95 backdrop-blur-2xl rounded-2xl shadow-sm w-full ${step === 3 ? "max-w-5xl" : "max-w-3xl"} overflow-hidden flex flex-col max-h-[90vh]`}
        ref={modalRef}>
         {/* HEADER */}
         <div className="px-6 py-4 border-b border-border flex items-center justify-between shrink-0 bg-bg-base/95 backdrop-blur-2xl sticky top-0 z-20">
@@ -544,7 +588,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
               <select
                 id="select-import-account"
                 value={chosenAccount}
-                onChange={(e) => setChosenAccount(e.target.value)}
+                onChange={(e) => handleAccountChange(e.target.value)}
                 required
                 aria-describedby={chosenAccount ? undefined : "import-account-hint"}
                 className="w-full text-sm rounded-xl border border-border p-2.5 bg-surface text-text-main focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors cursor-pointer"
@@ -1031,11 +1075,11 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                         />
                       </th>
                       <th className="py-2.5 px-3">Opis</th>
-                      <th className="py-2.5 px-3">Data</th>
-                      <th className="py-2.5 px-3">Kategoria</th>
-                      <th className="py-2.5 px-3">Konto</th>
-                      <th className="py-2.5 px-3">Waluta</th>
+                      <th className="hidden sm:table-cell py-2.5 px-3">Data</th>
                       <th className="py-2.5 px-3 text-right">Kwota</th>
+                      <th className="py-2.5 px-3">Kategoria</th>
+                      <th className="py-2.5 px-3">Rodzaj</th>
+                      <th className="hidden md:table-cell py-2.5 px-3">Konto</th>
                       {mappedTransactions.some((t) => t.balanceAfter !== undefined) && (
                         <th className="py-2.5 px-3 text-right">Saldo po operacji</th>
                       )}
@@ -1088,30 +1132,54 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                                 {tx.name}
                               </span>
                             </div>
+                            <div className="text-text-muted sm:hidden">{tx.isoDate}</div>
                           </td>
-                          <td className="py-2 px-3 text-text-muted whitespace-nowrap">{tx.isoDate}</td>
-                          <td className="py-2 px-3">
-                            <span className="inline-flex items-center gap-1 bg-surface-2 border border-border px-2 py-0.5 rounded-full text-xs">
-                              <span>{tx.categoryIcon}</span>
-                              {tx.category}
-                            </span>
-                          </td>
-                          <td className="py-2 px-3 text-text-muted">{accountForRow(tx) || "—"}</td>
-                          <td className="py-2 px-3">
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-surface-2 border border-border text-text-muted uppercase">
-                              {tx.currency || activeProfile?.currency || "PLN"}
-                            </span>
-                          </td>
-                          <td className={`py-2 px-3 text-right font-bold ${tx.type === "income" ? "text-brand" : tx.type === "transfer" ? "text-text-muted" : "text-danger"}`}>
+                          <td className="hidden sm:table-cell py-2 px-3 text-text-muted whitespace-nowrap">{tx.isoDate}</td>
+                          <td className={`py-2 px-3 text-right font-bold whitespace-nowrap ${tx.type === "income" ? "text-brand" : tx.type === "transfer" ? "text-text-muted" : "text-danger"}`}>
                             <span className="inline-flex items-center gap-1.5 justify-end">
                               {tx.validationStatus === "VALIDATION_ERROR" && (
                                 <DelayedTooltip label="Błąd walidacji: niepoprawne lub uszkodzone dane rekordu">
                                   <AlertTriangle className="w-3.5 h-3.5 text-danger shrink-0" />
                                 </DelayedTooltip>
                               )}
-                              {transactionSign(tx.type)} {formatMoney(tx.amount, tx.currency || activeProfile?.currency || "PLN")}
+                              {transactionSign(tx.type)}{formatMoney(tx.amount, tx.currency || activeProfile?.currency || "PLN")}
                             </span>
                           </td>
+                          <td className="py-2 px-3">
+                            {tx.type === "transfer" ? (
+                              <span className="text-text-muted">{tx.category}</span>
+                            ) : (
+                              <select
+                                value={tx.category}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={(e) => handleRowCategoryChange(tx, e.target.value)}
+                                aria-label={`Kategoria: ${tx.name}`}
+                                className="min-h-[36px] w-36 cursor-pointer rounded-lg border border-border bg-surface px-2 text-sm text-text-main focus-visible:ring-2 focus-visible:ring-focus-ring"
+                              >
+                                {/* Wyciąg może podać kategorię spoza listy Saldo. */}
+                                {[...new Set([tx.category, ...categoriesForType(tx.type)])].map((category) => (
+                                  <option key={category} value={category}>{category}</option>
+                                ))}
+                              </select>
+                            )}
+                          </td>
+                          <td className="py-2 px-3">
+                            {tx.type === "transfer" ? (
+                              <span className="text-text-muted">Przelew</span>
+                            ) : (
+                              <select
+                                value={tx.type}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={(e) => handleRowTypeChange(tx, e.target.value as "expense" | "income")}
+                                aria-label={`Rodzaj: ${tx.name}`}
+                                className="min-h-[36px] cursor-pointer rounded-lg border border-border bg-surface px-2 text-sm text-text-main focus-visible:ring-2 focus-visible:ring-focus-ring"
+                              >
+                                <option value="expense">Wydatek</option>
+                                <option value="income">Przychód</option>
+                              </select>
+                            )}
+                          </td>
+                          <td className="hidden md:table-cell py-2 px-3 text-text-muted">{accountForRow(tx) || "—"}</td>
                           {mappedTransactions.some((t) => t.balanceAfter !== undefined) && (
                             <td className="py-2 px-3 text-right font-mono text-xs text-text-muted">
                               {tx.balanceAfter !== undefined ? (

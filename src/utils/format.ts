@@ -3,6 +3,18 @@ import { cleanPolishChars } from "./text";
 
 export { cleanPolishChars };
 
+/** Liczba z rzeczownikiem w poprawnej formie: „1 wpis”, „3 wpisy”, „12 wpisów”. */
+export function pluralize(count: number, one: string, few: string, many: string): string {
+  const lastTwo = count % 100;
+  const last = count % 10;
+  if (count === 1) return `${count} ${one}`;
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return `${count} ${few}`;
+  return `${count} ${many}`;
+}
+
+/** „1 wpis”, „3 wpisy”, „12 wpisów”. */
+export const countEntries = (count: number) => pluralize(count, "wpis", "wpisy", "wpisów");
+
 /** Znak kwoty na listach. Przelew własny nie ma znaku, bo nie zmienia łącznego salda. */
 export function transactionSign(type: Transaction["type"]): "+" | "-" | "" {
   if (type === "income") return "+";

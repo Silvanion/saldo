@@ -313,7 +313,52 @@ invalid_date;100;Błędna data;PLN
 
       // Dwie identyczne operacje z jednego wyciągu to dwie osobne transakcje.
       expect(onImport.mock.calls[0][0].map((tx: Transaction) => tx.account)).toEqual(["Karta", "Karta"]);
-      expect(mockShowToast).toHaveBeenCalledWith("Zapisane operacje: 2 (konto „Karta”).", "success");
+      expect(mockShowToast).toHaveBeenCalledWith("Zapisane operacje: 2 (konto „Karta”). Bez kategorii: 2 wpisy (zakładka „Do sprawdzenia”).", "success");
+    } finally {
+      mockActiveProfile = original;
+    }
+  });
+
+  it("pozwala zmienić rodzaj i kategorię wiersza przed zapisem", () => {
+    const onImport = openPreview("Data;Kwota;Tytuł\n2026-08-01;-12,00;Abcd\n2026-08-02;-15,00;Efgh");
+    fireEvent.change(screen.getByLabelText("Kategoria: Abcd"), { target: { value: "Zdrowie" } });
+    fireEvent.change(screen.getByLabelText("Rodzaj: Efgh"), { target: { value: "income" } });
+    fireEvent.click(confirmButton());
+
+    const [first, second] = onImport.mock.calls[0][0];
+    expect(first).toMatchObject({ name: "Abcd", category: "Zdrowie", type: "expense" });
+    expect(first).not.toHaveProperty("needsReview");
+    expect(second).toMatchObject({ name: "Efgh", category: "Inne", type: "income", needsReview: true });
+  });
+
+  it("po wskazaniu konta odznacza operację zapisaną już jako przelew własny", () => {
+    const original = mockActiveProfile;
+    mockActiveProfile = {
+      ...original,
+      accounts: [...original.accounts!, { ...original.accounts![0], id: "acc-2", name: "Oszczędności" }],
+      transactions: [
+        {
+          id: "tr",
+          name: "Odkładanie",
+          amount: 300,
+          type: "transfer",
+          category: "Przelew własny",
+          account: "Konto główne",
+          toAccount: "Oszczędności",
+          isoDate: "2026-08-01",
+          currency: "PLN"
+        }
+      ]
+    };
+    try {
+      openPreview("Data;Kwota;Tytuł\n2026-08-02;300,00;Wpływ z konta");
+      const row = screen.getByLabelText("Zaznacz transakcję Wpływ z konta") as HTMLInputElement;
+      const chooseAccount = (value: string) =>
+        fireEvent.change(screen.getByLabelText("Konto, z którego pochodzi wyciąg"), { target: { value } });
+      chooseAccount("Oszczędności");
+      expect(row.checked).toBe(false);
+      chooseAccount("Konto główne");
+      expect(row.checked).toBe(true);
     } finally {
       mockActiveProfile = original;
     }

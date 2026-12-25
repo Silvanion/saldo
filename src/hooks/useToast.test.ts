@@ -35,6 +35,26 @@ describe("useToast", () => {
     });
   });
 
+  it("komunikat z „Cofnij” nie jest pomijany jako powtórzony i wisi 10 s", () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useToast());
+      const undo = vi.fn();
+      act(() => {
+        result.current.showToast("Usunięto 1 wpis.", "success", { label: "Cofnij", onClick: vi.fn() });
+        result.current.showToast("Usunięto 1 wpis.", "success", { label: "Cofnij", onClick: undo });
+      });
+      expect(result.current.toasts).toHaveLength(2);
+      expect(result.current.toasts[1].action?.onClick).toBe(undo);
+      act(() => void vi.advanceTimersByTime(9000));
+      expect(result.current.toasts).toHaveLength(2);
+      act(() => void vi.advanceTimersByTime(1500));
+      expect(result.current.toasts).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("should allow manual dismissal of a toast", () => {
     const { result } = renderHook(() => useToast());
     act(() => {

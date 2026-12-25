@@ -1,10 +1,11 @@
 import React, { useMemo } from "react";
-import { Transaction } from "../types";
+import { SupportedCurrency, Transaction } from "../types";
+import { convertAmountToCurrency } from "../services/currencyService";
 import { formatMoney } from "../utils/format";
 import { Tag, PieChart, Info } from "lucide-react";
 
 interface TransactionsTagsAnalysisProps {
-  currency: string;
+  currency: SupportedCurrency;
   transactions: Transaction[];
   selectedTag: string | null;
   onSelectTag: (tag: string | null) => void;
@@ -16,34 +17,35 @@ export function TransactionsTagsAnalysis({
   selectedTag,
   onSelectTag
 }: TransactionsTagsAnalysisProps) {
+  const expenses = useMemo(
+    () =>
+      transactions
+        .filter((tx) => tx.type === "expense")
+        .map((tx) => ({ tags: tx.tags || [], amount: convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, currency) })),
+    [transactions, currency]
+  );
+
   const tagExpensesMap = useMemo(() => {
     const map: Record<string, number> = {};
-    transactions.forEach((tx) => {
-      if (tx.type === "expense") {
-        const txTags = tx.tags || [];
-        txTags.forEach((tag) => {
-          const cleanTag = tag.trim().toLowerCase();
-          if (cleanTag) {
-            map[cleanTag] = (map[cleanTag] || 0) + tx.amount;
-          }
-        });
-      }
+    expenses.forEach(({ tags, amount }) => {
+      tags.forEach((tag) => {
+        const cleanTag = tag.trim().toLowerCase();
+        if (cleanTag) {
+          map[cleanTag] = (map[cleanTag] || 0) + amount;
+        }
+      });
     });
     return map;
-  }, [transactions]);
+  }, [expenses]);
 
   // Calculate unique sum of expense amounts that have at least one tag
   const uniqueTaggedExpensesSum = useMemo(() => {
-    return transactions
-      .filter((tx) => tx.type === "expense" && tx.tags && tx.tags.length > 0)
-      .reduce((sum, tx) => sum + tx.amount, 0);
-  }, [transactions]);
+    return expenses.filter(({ tags }) => tags.length > 0).reduce((sum, { amount }) => sum + amount, 0);
+  }, [expenses]);
 
   const totalOverallExpenses = useMemo(() => {
-    return transactions
-      .filter((tx) => tx.type === "expense")
-      .reduce((sum, tx) => sum + tx.amount, 0);
-  }, [transactions]);
+    return expenses.reduce((sum, { amount }) => sum + amount, 0);
+  }, [expenses]);
 
   const tagSummaries = useMemo(() => {
     return Object.entries(tagExpensesMap)
