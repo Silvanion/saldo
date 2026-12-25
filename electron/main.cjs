@@ -59,7 +59,7 @@ let importListenerReady = false;
 // drop, or a double-click while the app is already running — distinct from
 // the in-app dropzone (ImportTransactionsModal), which only reacts to drops
 // made while that modal is already open.
-const IMPORT_FILE_EXTENSIONS = ['.csv', '.pdf'];
+const IMPORT_FILE_EXTENSIONS = ['.csv', '.pdf', '.sta', '.mt940', '.940', '.xml', '.ofx', '.qfx'];
 
 function isImportableFile(filePath) {
   return typeof filePath === 'string' && IMPORT_FILE_EXTENSIONS.includes(path.extname(filePath).toLowerCase());

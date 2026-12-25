@@ -130,11 +130,11 @@ export function AppShell({
     };
   }, [openModal, setActiveView, setPendingImportFile]);
 
-  // Statement file (CSV/PDF) dragged from the OS straight onto the app
+  // Statement file dragged from the OS straight onto the app
   // window while it's running — distinct from the modal's own dropzone,
   // which only reacts once the import modal is already open.
   useEffect(() => {
-    const isImportableFile = (file: File) => /\.(csv|pdf)$/i.test(file.name);
+    const isImportableFile = (file: File) => /\.(csv|pdf|sta|mt940|940|xml|ofx|qfx)$/i.test(file.name);
 
     const handleWindowDragOver = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes("Files")) {

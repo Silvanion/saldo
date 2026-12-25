@@ -6,7 +6,11 @@ import { motion } from "motion/react";
 import { useApp } from "../app/providers/AppContext";
 import { expenseCategories, incomeCategories, iconByCategory, getLocalDateIso, parseAmountInput, TRANSFER_CATEGORY } from "../utils";
 import { checkDuplicate } from "../services/duplicateDetector";
-import { Sparkles, X } from "lucide-react";
+import { autoCategorizeDetailed } from "../services/autoCategorizer";
+import type { SplitPart } from "../services/transactionSplit";
+import { categoriesForType, FALLBACK_CATEGORY } from "../utils/categories";
+import { SplitDraft, SplitEditor, toSplitParts } from "./transactions/SplitEditor";
+import { ChevronDown, Sparkles, X } from "lucide-react";
 import { generateSmartRuleSuggestion, SmartRuleSuggestion } from "../services/smartRules";
 
 export interface TransactionModalProps {
@@ -28,7 +32,7 @@ export interface TransactionModalProps {
     paidBy?: "me" | "partner" | "joint";
     splitMode?: "none" | "equal";
     currency?: import("../types").SupportedCurrency;
-  }) => void;
+  }, splitParts?: SplitPart[]) => void;
   /** Usunięcie edytowanego wpisu. */
   onDelete?: () => void;
   onAddSmartRule?: (ruleData: Omit<import("../types").SmartRule, "id" | "createdAt">) => void;
@@ -67,6 +71,11 @@ export function TransactionModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingSuggestion, setPendingSuggestion] = useState<SmartRuleSuggestion | null>(null);
   
+  // Podpowiedź kategorii działa do pierwszego ręcznego wyboru.
+  const [isCategoryChosen, setIsCategoryChosen] = useState(false);
+  const [isCategorySuggested, setIsCategorySuggested] = useState(false);
+  const [splitDrafts, setSplitDrafts] = useState<SplitDraft[]>([]);
+
   const [paidBy, setPaidBy] = useState<"me" | "partner" | "joint">("me");
   const [splitMode, setSplitMode] = useState<"none" | "equal">("equal");
   const [currency, setCurrency] = useState<import("../types").SupportedCurrency>("PLN");
@@ -81,12 +90,17 @@ export function TransactionModal({
 
   // Edycją jest wyłącznie wpis z identyfikatorem; payload bez "id" tylko wypełnia formularz.
   const isEditing = !!(initialData && typeof initialData === "object" && initialData.id);
+  // Przy edycji sekcja „Więcej” jest otwarta tylko wtedy, gdy coś w niej ustawiono.
+  const hasDetails = Boolean(isEditing && (initialData.tags?.length || initialData.debtId));
   const hasPrefill = !!(initialData && typeof initialData === "object" && !("nativeEvent" in initialData));
 
   useEffect(() => {
     if (isOpen) {
       setIsSubmitting(false);
       setPendingSuggestion(null);
+      setIsCategoryChosen(Boolean(hasPrefill && initialData.category));
+      setIsCategorySuggested(false);
+      setSplitDrafts([]);
       if (hasPrefill) {
         // Payload może być częściowy (wypełnienie wstępne), więc każde pole ma wartość zapasową.
         setType(initialData.type === "income" || initialData.type === "transfer" ? initialData.type : "expense");
@@ -134,6 +148,19 @@ export function TransactionModal({
     setCategoryIcon(iconByCategory[initialCat] || "✨");
   }, [type, initialData]);
 
+  useEffect(() => {
+    if (!isOpen || isCategoryChosen || type === "transfer") return;
+    const suggested = autoCategorizeDetailed(name, {
+      rules: activeProfile?.transactionRules || [],
+      history: activeProfile?.transactions || []
+    });
+    const isUsable = suggested.category !== FALLBACK_CATEGORY && categoriesForType(type).includes(suggested.category);
+    setIsCategorySuggested(isUsable);
+    if (!isUsable) return;
+    setCategory(suggested.category);
+    setCategoryIcon(suggested.categoryIcon);
+  }, [isOpen, name, type, isCategoryChosen, activeProfile]);
+
   const duplicateWarning = React.useMemo(() => {
     if (!isOpen) return null;
     const numAmt = parseAmountInput(amount);
@@ -163,14 +190,22 @@ export function TransactionModal({
   const targetOptions = withCurrent(toAccount).filter((o) => o.value !== account);
   const isTransferValid = Boolean(toAccount) && toAccount !== account;
 
+  // Spłata długu zmienia jego saldo jedną kwotą, więc takiego wpisu nie dzielimy.
+  const canSplit = type === "income" || (type === "expense" && !debtId);
+  const totalAmount = parseAmountInput(amount) ?? 0;
+  const splitParts = splitDrafts.length > 0 ? toSplitParts(splitDrafts, totalAmount) : [];
+
   const handleTypeChange = (next: typeof type) => {
     // Gotowa nazwa, żeby przelew własny dało się zapisać samą kwotą i kontami.
     if (next === "transfer" && !name.trim()) setName(TRANSFER_CATEGORY);
     if (next !== "transfer" && name === TRANSFER_CATEGORY) setName("");
     setType(next);
+    setSplitDrafts([]);
   };
 
   const handleCategoryChange = (newCat: string) => {
+    setIsCategoryChosen(true);
+    setIsCategorySuggested(false);
     setCategory(newCat);
     setCategoryIcon(iconByCategory[newCat] || "✨");
   };
@@ -203,6 +238,7 @@ export function TransactionModal({
     const numAmt = parseAmountInput(amount);
     if (numAmt === null || numAmt <= 0) return;
     if (type === "transfer" && !isTransferValid) return;
+    if (canSplit && !splitParts) return;
     setIsSubmitting(true);
     if (type === "transfer") {
       onSave({
@@ -228,10 +264,17 @@ export function TransactionModal({
     if (isEditing) payload.toAccount = undefined;
     if (debtId && type === "expense") {
       payload.debtId = debtId;
+    } else if (isEditing) {
+      payload.debtId = undefined;
     }
     if (activeProfile?.kind === "shared") {
       payload.paidBy = paidBy;
       payload.splitMode = splitMode;
+    }
+    if (canSplit && splitParts && splitParts.length > 0) {
+      onSave(payload, splitParts);
+      onClose();
+      return;
     }
     onSave(payload);
 
@@ -514,6 +557,9 @@ export function TransactionModal({
                     </option>
                   ))}
                 </select>
+                {isCategorySuggested && (
+                  <p className="mt-1 text-xs text-text-muted" id="tx-category-suggested">Podpowiedź na podstawie opisu</p>
+                )}
               </div>
             )}
             <div>
@@ -558,30 +604,15 @@ export function TransactionModal({
             </p>
           )}
 
-          {type !== "transfer" && (
-            <div>
-              <label className="block text-xs font-medium text-text-muted mb-1">Ikona kategorii</label>
-              <div className="flex items-start gap-3 p-2.5 border border-border rounded-xl">
-                <span className="text-2xl w-10 h-10 flex items-center justify-center bg-surface text-text-main rounded-xl border border-border font-bold shrink-0">
-                  {categoryIcon}
-                </span>
-                <div className="flex-1 flex flex-wrap gap-1.5 p-1 min-w-0 max-h-28 overflow-y-auto custom-scrollbar">
-                  {availableIcons.map((ico) => (
-                    <button
-                      key={ico}
-                      type="button"
-                      onClick={() => setCategoryIcon(ico)}
-                      aria-label={`Wybierz ikonę kategorii ${ico}`}
-                      className={`text-lg p-1 w-8 h-8 flex items-center justify-center rounded-xl hover:bg-surface-2 transition shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                        categoryIcon === ico ? "bg-surface-2 border-2 border-text-main" : "border border-transparent"
-                      }`}
-                    >
-                      {ico}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+          {canSplit && (
+            <SplitEditor
+              drafts={splitDrafts}
+              onChange={setSplitDrafts}
+              total={totalAmount}
+              currency={currency}
+              mainCategory={category}
+              categories={categories}
+            />
           )}
 
           <div>
@@ -595,111 +626,6 @@ export function TransactionModal({
               id="input-tx-date"
             />
           </div>
-
-          {/* Tagowanie wydatków */}
-          <div className="border-t border-border pt-3">
-            <label className="block text-xs font-medium text-text-muted mb-1" htmlFor="input-tx-tag">Tagi (opcjonalnie)</label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Dodaj tag (np. wakacje) i wciśnij Enter"
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyDown={handleTagInputKeyDown}
-                className="flex-1 rounded-xl border border-border p-2 text-xs focus-visible:ring-2 focus-visible:ring-focus-ring bg-surface text-text-main placeholder:text-text-faint transition-colors"
-                id="input-tx-tag"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  if (tagInput.trim()) {
-                    handleAddTag(tagInput);
-                    setTagInput("");
-                  }
-                }}
-                className="rounded-xl bg-surface-offset px-3 py-2 text-xs font-semibold text-text-main hover:bg-border active:scale-[0.98] transition-all"
-                id="btn-tx-add-tag"
-              >
-                Dodaj
-              </button>
-            </div>
-
-            {/* Wybrane tagi */}
-            {tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-2" id="tx-tags-list">
-                {tags.map((t) => (
-                  <span
-                    key={t}
-                    className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-semibold text-text-main border border-border/60"
-                  >
-                    #{t}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveTag(t)}
-                      aria-label={`Usuń tag #${t}`}
-                      className="text-xs font-medium text-text-muted hover:text-text-muted cursor-pointer"
-                    >
-                      &times;
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Sugerowane tagi */}
-            <div className="mt-2.5">
-              <p className="text-xs font-medium text-text-muted mb-1">Szybkie sugestie:</p>
-              <div className="flex flex-wrap gap-1">
-                {suggestions.map((sug) => {
-                  const isSelected = tags.includes(sug);
-                  return (
-                    <button
-                      key={sug}
-                      type="button"
-                      onClick={() => isSelected ? handleRemoveTag(sug) : handleAddTag(sug)}
-                      className={`text-xs font-medium px-2 py-0.5 rounded-full border transition-all active:scale-[0.98] ${
-                        isSelected
-                          ? "bg-surface text-brand border-brand/30 shadow-sm"
-                          : "bg-surface text-text-muted border-border hover:bg-surface-offset hover:text-text-main"
-                      }`}
-                    >
-                      +{sug}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Opcjonalne powiązanie z długiem */}
-          {activeProfile?.debts && activeProfile.debts.some((d: any) => d.status !== "closed") && type === "expense" && (
-            <div className="space-y-1.5 pt-3 border-t border-border">
-              <label htmlFor="select-transaction-debt" className="block text-xs font-semibold text-text-main">
-                Powiązany kredyt lub dług
-              </label>
-              <select
-                id="select-transaction-debt"
-                aria-label="Powiąż z długiem"
-                value={debtId}
-                onChange={(e) => setDebtId(e.target.value)}
-                className="w-full rounded-xl border border-border p-2 text-xs font-medium text-text-main bg-surface focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
-              >
-                <option value="">Brak powiązania</option>
-                {activeProfile.debts
-                  .filter((d: any) => d.status !== "closed")
-                  .map((d: any) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.institution || "Dług"}) — Saldo: {d.balance} {d.currency || "PLN"}
-                    </option>
-                  ))}
-              </select>
-              {debtId && (
-                <p className="text-[10px] text-text-muted mt-1 leading-relaxed" id="tx-linked-debt-badge">
-                  To powiązanie porządkuje historię płatności, ale nie zmienia automatycznie salda zobowiązania.
-                </p>
-              )}
-            </div>
-          )}
 
           {activeProfile?.kind === "shared" && type !== "transfer" && (
             <div className="border-t border-border pt-3">
@@ -739,6 +665,149 @@ export function TransactionModal({
             </div>
           )}
 
+          <details className="group border-t border-border pt-1" open={hasDetails} id="tx-details">
+            <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between rounded-lg text-sm font-medium text-text-main focus-visible:ring-2 focus-visible:ring-focus-ring">
+              {type === "transfer" ? "Więcej: tagi" : "Więcej: ikona, tagi"}{type === "expense" && activeProfile?.debts?.length ? ", kredyt lub dług" : ""}
+              <ChevronDown className="h-4 w-4 text-text-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-4 pb-1">
+              {type !== "transfer" && (
+                <div>
+                  <label className="block text-xs font-medium text-text-muted mb-1">Ikona kategorii</label>
+                  <div className="flex items-start gap-3 p-2.5 border border-border rounded-xl">
+                    <span className="text-2xl w-10 h-10 flex items-center justify-center bg-surface text-text-main rounded-xl border border-border font-bold shrink-0">
+                      {categoryIcon}
+                    </span>
+                    <div className="flex-1 flex flex-wrap gap-1.5 p-1 min-w-0 max-h-28 overflow-y-auto custom-scrollbar">
+                      {availableIcons.map((ico) => (
+                        <button
+                          key={ico}
+                          type="button"
+                          onClick={() => setCategoryIcon(ico)}
+                          aria-label={`Wybierz ikonę kategorii ${ico}`}
+                          className={`text-lg p-1 w-8 h-8 flex items-center justify-center rounded-xl hover:bg-surface-2 transition shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                            categoryIcon === ico ? "bg-surface-2 border-2 border-text-main" : "border border-transparent"
+                          }`}
+                        >
+                          {ico}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Tagowanie wydatków */}
+              <div>
+                <label className="block text-xs font-medium text-text-muted mb-1" htmlFor="input-tx-tag">Tagi (opcjonalnie)</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Dodaj tag (np. wakacje) i wciśnij Enter"
+                    value={tagInput}
+                    onChange={(e) => setTagInput(e.target.value)}
+                    onKeyDown={handleTagInputKeyDown}
+                    className="flex-1 rounded-xl border border-border p-2 text-xs focus-visible:ring-2 focus-visible:ring-focus-ring bg-surface text-text-main placeholder:text-text-faint transition-colors"
+                    id="input-tx-tag"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (tagInput.trim()) {
+                        handleAddTag(tagInput);
+                        setTagInput("");
+                      }
+                    }}
+                    className="rounded-xl bg-surface-offset px-3 py-2 text-xs font-semibold text-text-main hover:bg-border active:scale-[0.98] transition-all"
+                    id="btn-tx-add-tag"
+                  >
+                    Dodaj
+                  </button>
+                </div>
+
+                {/* Wybrane tagi */}
+                {tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2" id="tx-tags-list">
+                    {tags.map((t) => (
+                      <span
+                        key={t}
+                        className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-semibold text-text-main border border-border/60"
+                      >
+                        #{t}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveTag(t)}
+                          aria-label={`Usuń tag #${t}`}
+                          className="text-xs font-medium text-text-muted hover:text-text-muted cursor-pointer"
+                        >
+                          &times;
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Sugerowane tagi */}
+                <div className="mt-2.5">
+                  <p className="text-xs font-medium text-text-muted mb-1">Szybkie sugestie:</p>
+                  <div className="flex flex-wrap gap-1">
+                    {suggestions.map((sug) => {
+                      const isSelected = tags.includes(sug);
+                      return (
+                        <button
+                          key={sug}
+                          type="button"
+                          onClick={() => isSelected ? handleRemoveTag(sug) : handleAddTag(sug)}
+                          className={`text-xs font-medium px-2 py-0.5 rounded-full border transition-all active:scale-[0.98] ${
+                            isSelected
+                              ? "bg-surface text-brand border-brand/30 shadow-sm"
+                              : "bg-surface text-text-muted border-border hover:bg-surface-offset hover:text-text-main"
+                          }`}
+                        >
+                          +{sug}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Opcjonalne powiązanie z długiem */}
+              {activeProfile?.debts && activeProfile.debts.some((d: any) => d.status !== "closed") && type === "expense" && (
+                <div className="space-y-1.5">
+                  <label htmlFor="select-transaction-debt" className="block text-xs font-semibold text-text-main">
+                    Powiązany kredyt lub dług
+                  </label>
+                  <select
+                    id="select-transaction-debt"
+                    aria-label="Powiąż z długiem"
+                    value={debtId}
+                    onChange={(e) => setDebtId(e.target.value)}
+                    className="w-full rounded-xl border border-border p-2 text-xs font-medium text-text-main bg-surface focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
+                  >
+                    <option value="">Brak powiązania</option>
+                    {activeProfile.debts
+                      .filter((d: any) => d.status !== "closed")
+                      .map((d: any) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name} ({d.institution || "Dług"}) — Saldo: {d.balance} {d.currency || "PLN"}
+                        </option>
+                      ))}
+                  </select>
+                  {debtId && (
+                    <p className="text-[10px] text-text-muted mt-1 leading-relaxed" id="tx-linked-debt-badge">
+                      Saldo zobowiązania zmniejszy się o kapitał z tej wpłaty.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {initialData?.rawSource && (
+                <p className="break-words text-sm text-text-muted">Opis z wyciągu: {initialData.rawSource}</p>
+              )}
+            </div>
+          </details>
+
           {duplicateWarning && (
             <div className="bg-warning-subtle border border-warning/20 rounded-xl p-3 flex items-start gap-2">
               <span className="text-xl mt-0.5">⚠️</span>
@@ -776,12 +845,12 @@ export function TransactionModal({
 
             <button
               type="submit"
-              disabled={!amount || !name || isSubmitting || (!!duplicateWarning && !isEditing) || (type === "transfer" && !isTransferValid)}
+              disabled={!amount || !name || isSubmitting || (canSplit && !splitParts) || (type === "transfer" && !isTransferValid)}
               className="w-full bg-brand text-text-inverse hover:bg-brand-hover active:scale-[0.98] transition-all font-bold py-3.5 px-4 rounded-xl shadow-md flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 focus-visible:ring-2 focus-visible:ring-focus-ring"
               id="btn-tx-submit"
             >
-              <span className="truncate" title={isSubmitting ? "Zapisywanie..." : isEditing ? "Zapisz zmiany" : "Dodaj transakcję"}>
-                {isSubmitting ? "Zapisywanie..." : isEditing ? "Zapisz zmiany" : "Dodaj transakcję"}
+              <span className="truncate" title={isSubmitting ? "Zapisywanie..." : isEditing ? "Zapisz zmiany" : duplicateWarning ? "Dodaj mimo to" : "Dodaj transakcję"}>
+                {isSubmitting ? "Zapisywanie..." : isEditing ? "Zapisz zmiany" : duplicateWarning ? "Dodaj mimo to" : "Dodaj transakcję"}
               </span>
             </button>
           </div>

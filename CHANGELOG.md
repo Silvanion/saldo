@@ -21,6 +21,8 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Transakcje**: filtry miesiąca, konta i kategorii z sumą wpływów i wydatków, zaznaczanie wielu wpisów (kategoria, konto, tag, usunięcie) i „Cofnij” po każdej takiej zmianie. Na telefonie zwarta lista podzielona na dni.
 - **„Do sprawdzenia”** w Transakcjach: Saldo wskazuje wpisy, które wyglądają na dwie strony przelewu między Twoimi kontami, i łączy je po potwierdzeniu. Zbiera też zaimportowane wpisy bez rozpoznanej kategorii.
 - **Import**: kategorię i rodzaj wpisu można poprawić już w podglądzie, a operacje zapisane wcześniej jako przelew własny są domyślnie odznaczone.
+- **Import MT940, CAMT.053 i OFX** bez wskazywania kolumn. Saldo sprawdza, czy operacje z pliku dają saldo końcowe podane przez bank, i pokazuje końcówkę numeru rachunku. Odczytuje też kodowania CP852 i ISO 8859-2.
+- **Podział wpisu na kilka kategorii** (np. paragon z marketu) i podpowiedź kategorii podczas wpisywania opisu, na podstawie reguł i historii.
 
 ### Zmienione
 - **Nowe kolory** w trybie jasnym i ciemnym, większe napisy i przyciski na Starcie. Kafelki zdrowia finansowego, prognozy, osi płatności i wykresu są domyślnie ukryte; włącza się je w układzie ekranu Start.
@@ -50,6 +52,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Windows, wersja przenośna: wyciąg przeciągnięty na plik .exe działającego Saldo nie otwierał importu, bo drugie uruchomienie kasowało pliki pierwszego. Restart po włączeniu szyfrowania zachowuje teraz parametry uruchomienia, np. własny katalog danych.
 - **Prognoza na koniec miesiąca i prognoza 30/60/90 dni uwzględniają raty kredytów** z modułu Kredyty i Hipoteka. Rata wpisana też jako rachunek (także o nieco innej kwocie) liczy się raz.
 - Edycja istniejącej transakcji nie jest już blokowana ostrzeżeniem o duplikacie jej samej ani podobnego wpisu.
+- Podobny wpis można dodać mimo ostrzeżenia o duplikacie, a powiązanie z kredytem lub długiem da się zdjąć w edycji.
 - Raport tagów przelicza waluty.
 - **Import wyciągu** wymaga wyboru konta, gdy jest ich kilka, i nie gubi dwóch jednakowych operacji z jednego dnia. Podejrzane duplikaty są odznaczone, ale można je zaznaczyć.
 - **Majątek netto** liczy tę samą kartę raz, także gdy jest wpisana jako konto, dług i rachunek.

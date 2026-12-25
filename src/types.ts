@@ -36,6 +36,8 @@ export interface Transaction {
   notTransferWith?: string[];
   /** Data wpływu na konto docelowe w przelewie połączonym z dwóch wpisów. Rozpoznaje tę stronę przy ponownym imporcie. */
   incomeSideDate?: string;
+  /** Wpis powstał z podziału większego; kwota całości pozwala rozpoznać go przy ponownym imporcie. */
+  splitFrom?: { id: string; amount: number };
 }
 
 export type BalanceContinuityStatus =

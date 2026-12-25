@@ -20,6 +20,8 @@ function filterCandidates(
   return existingTransactions.filter((tx) => {
     if (tx.type !== newTx.type) return false;
     if (tx.currency !== newTx.currency) return false;
+    // Równe części jednego podzielonego wpisu to nie duplikaty.
+    if (tx.splitFrom && tx.splitFrom.id === newTx.splitFrom?.id) return false;
     if (newTx.type === "transfer" && (tx.account !== newTx.account || tx.toAccount !== newTx.toAccount)) return false;
     
     const existingAmount = Math.abs(Number(tx.amount) || 0);

@@ -109,3 +109,16 @@ export function findRecordedTransfer(row: Transaction, account: string, existing
       : transferDelay(tx.isoDate, row.isoDate) !== null;
   });
 }
+
+/** Zapisany wpis podzielony na kategorie, którego całość jest tym wierszem wyciągu. */
+export function findRecordedSplit(row: Transaction, account: string, existing: Transaction[]): Transaction | undefined {
+  return existing.find(
+    (tx) =>
+      tx.splitFrom !== undefined &&
+      tx.type === row.type &&
+      tx.currency === row.currency &&
+      accountKey(tx.account) === accountKey(account) &&
+      cents(tx.splitFrom.amount) === cents(row.amount) &&
+      Math.abs(dayNumber(tx.isoDate) - dayNumber(row.isoDate)) <= 1
+  );
+}
