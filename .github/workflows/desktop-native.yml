@@ -63,6 +63,8 @@ jobs:
         if: runner.os == 'macOS'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # Podpis ad hoc, jak w wydaniu. Job nie dostaje żadnych sekretów, więc w PR nie ma czego chronić.
+          CSC_FOR_PULL_REQUEST: "true"
         run: |
           npx electron-builder --mac dmg --${{ matrix.arch }} --publish never -c.mac.identity=-
           hdiutil attach dist-electron/*.dmg -mountpoint /tmp/saldo-dmg -nobrowse
