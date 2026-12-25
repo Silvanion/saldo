@@ -12,8 +12,56 @@ export type E2EView =
   | "settings" 
   | "help";
 
-export async function setupApp(page: Page, options?: { profileName?: string }) {
+export const VAULT_PASSWORD = "haslo do danych e2e";
+
+/** Ustawia hasło do danych przy pierwszym otwarciu i czeka, aż zniknie ekran skarbca. */
+export async function createVaultPassword(page: Page) {
+  await expect(page.getByRole("heading", { name: "Ustaw hasło do danych" })).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel(/^Nowe hasło/).fill(VAULT_PASSWORD);
+  await page.getByLabel("Powtórz hasło").fill(VAULT_PASSWORD);
+  await page.getByRole("button", { name: "Dalej" }).click();
+  const recoveryKey = await page.getByTestId("recovery-key").innerText();
+  await page.getByLabel(/Zapisałem klucz/).check();
+  await page.getByLabel(/drugą grupę/).fill(recoveryKey.split("-")[1]);
+  await page.getByRole("button", { name: "Zaszyfruj dane" }).click();
+  await expect(page.locator("#vault-title")).toHaveCount(0, { timeout: 15_000 });
+}
+
+/** Skarbiec blokuje się przy każdym przeładowaniu strony. */
+export async function unlockVault(page: Page) {
+  await expect(page.getByRole("heading", { name: "Odblokuj Saldo" })).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel("Hasło", { exact: true }).fill(VAULT_PASSWORD);
+  await page.getByRole("button", { name: "Odblokuj", exact: true }).click();
+  await expect(page.locator("#vault-title")).toHaveCount(0, { timeout: 15_000 });
+}
+
+export async function enterOnboardingPin(page: Page, pin: string) {
+  const wizard = page.locator("#onboarding-wizard");
+  for (const round of [0, 1]) {
+    for (const digit of pin) await wizard.getByRole("button", { name: digit, exact: true }).click();
+    if (round === 0) await expect(page.getByRole("heading", { name: "Powtórz kod PIN" })).toBeVisible();
+  }
+}
+
+export async function readStoredState(page: Page): Promise<{ idb: string; ls: string }> {
+  return page.evaluate(
+    () =>
+      new Promise<{ idb: string; ls: string }>((resolve, reject) => {
+        const open = indexedDB.open("saldo-app-db");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const get = open.result.transaction("app_state").objectStore("app_state").get("current");
+          get.onsuccess = () =>
+            resolve({ idb: JSON.stringify(get.result ?? null), ls: localStorage.getItem("saldo-local-fallback-v2") ?? "" });
+          get.onerror = () => reject(get.error);
+        };
+      })
+  );
+}
+
+export async function setupApp(page: Page, options?: { profileName?: string; hasVault?: boolean }) {
   await page.goto("/");
+  if (options?.hasVault) await createVaultPassword(page);
 
   // Ekran startowy to teraz OnboardingWizard (Local-First) zamiast dawnego
   // AuthScreen — link trybu demo ma inny tekst/id niż stary przycisk "Używaj

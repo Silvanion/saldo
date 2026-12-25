@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { setupApp, navigateToView } from "../e2e/helpers";
+import { setupApp, navigateToView, readStoredState, unlockVault } from "../e2e/helpers";
 
 // PWA offline na buildzie produkcyjnym (PERF-03): app shell z precache działa bez sieci, a ciężkie leniwe
 // paczki (PDF/canvas), usunięte z precache, trafiają do cache przy pierwszym użyciu i są wtedy dostępne offline.
@@ -74,7 +74,7 @@ test("główne widoki i zapis transakcji działają offline po pierwszym uruchom
 
   localOrigin = new URL(page.url()).origin;
   await context.setOffline(true);
-  await setupApp(page, { profileName: "Profil offline E2E" });
+  await setupApp(page, { profileName: "Profil offline E2E", hasVault: true });
   for (const view of ["dashboard", "transactions", "payments", "budget", "goals", "analysis", "debts", "settings", "help"] as const) {
     await navigateToView(page, view); // sprawdza też aria-current działu i zakładki
   }
@@ -85,10 +85,10 @@ test("główne widoki i zapis transakcji działają offline po pierwszym uruchom
   await page.locator("#input-tx-amount").fill("75");
   await page.locator("#btn-tx-submit").click();
   await expect(page.locator("#tx-table").getByText("Transakcja offline")).toBeVisible();
-  await expect.poll(
-    () => page.evaluate(() => localStorage.getItem("saldo-local-fallback-v2")?.includes("Transakcja offline") ?? false)
-  ).toBe(true);
+  await expect(page.locator("#header-sync-status")).toHaveAttribute("data-saving", "false");
+  expect((await readStoredState(page)).ls).not.toContain("Transakcja offline");
   await page.reload();
+  await unlockVault(page);
   await page.locator("#nav-transactions").click();
   await expect(page.locator("#tx-table").getByText("Transakcja offline")).toBeVisible();
 

@@ -4,6 +4,7 @@ const net = require("net");
 const { execFile } = require("child_process");
 const { autoUpdater } = require("electron-updater");
 const { createStatementWatcher } = require("./statementWatcher.cjs");
+const storageScrub = require("./storageScrub.cjs");
 const windowStateKeeper = require("electron-window-state");
 const log = require("electron-log");
 const fs = require("fs");
@@ -39,11 +40,20 @@ if (!gotTheLock) {
   process.exit(0);
 }
 
+// Musi się wykonać, zanim Chromium otworzy pliki bazy. Błąd zostawia dane na miejscu.
+try {
+  if (storageScrub.removeOldStorage(app.getPath("userData"))) log.info("[Skarbiec] Usunięto pliki bazy sprzed szyfrowania.");
+} catch (err) {
+  log.error("[Skarbiec] Usunięcie plików bazy sprzed szyfrowania nie powiodło się:", err.message);
+}
+
 let mainWindow;
 let localServer;
 let tray = null;
 let cachedBadgeOverlayIcon; // undefined = not attempted yet, null = attempted and failed
-let pendingImportFilePath; // set when a statement file is opened before the window/renderer is ready
+let pendingImportFilePath; // set when a statement file is opened before the renderer can take it
+// Import odbiera dopiero otwarty profil. Na ekranie odblokowania (albo przed załadowaniem okna) nikt by pliku nie dostał.
+let importListenerReady = false;
 
 // Statement file opened via Finder/Explorer "Open with", a Dock/taskbar-icon
 // drop, or a double-click while the app is already running — distinct from
@@ -57,15 +67,19 @@ function isImportableFile(filePath) {
 
 async function openImportFile(filePath) {
   if (!isImportableFile(filePath)) return;
-  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoadingMainFrame()) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    pendingImportFilePath = filePath;
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!mainWindow.isVisible()) mainWindow.show();
+  mainWindow.focus();
+  if (!importListenerReady) {
     pendingImportFilePath = filePath;
     return;
   }
   try {
     const bytes = await fs.promises.readFile(filePath);
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    if (!mainWindow.isVisible()) mainWindow.show();
-    mainWindow.focus();
     mainWindow.webContents.send('import-file-dropped', { name: path.basename(filePath), bytes });
   } catch (err) {
     log.error("[OpenFile] Błąd odczytu pliku do zaimportowania:", err);
@@ -308,18 +322,23 @@ async function resolveServerPort() {
     while (!(await isPortFree(saved))) {
       // Dane lokalne (IndexedDB) są przypisane do originu localhost:<port>. Inny port = inny origin,
       // więc użytkownik nie zobaczyłby swoich danych — dlatego pytamy, zamiast cicho zmieniać port (ARCH-01).
+      // Inny port to pusta baza. Ze skarbcem użytkownik założyłby w niej nowy, a ten zastąpiłby klucz
+      // w sejfie systemu i do właściwych danych zostałby tylko klucz odzyskiwania.
+      const hasVault = fs.existsSync(deviceKeyStore().filePath);
       const choice = dialog.showMessageBoxSync({
         type: 'warning',
         title: 'Saldo — port jest zajęty',
         message: `Port ${saved}, z którym są powiązane Twoje dane lokalne, jest zajęty przez inny program.`,
-        detail: 'Zamknij program, który go używa, i spróbuj ponownie. Jeśli uruchomisz Saldo na innym porcie, Twoje dane lokalne nie będą widoczne w tej sesji (nie zostaną usunięte).',
-        buttons: ['Spróbuj ponownie', 'Uruchom na innym porcie', 'Zamknij Saldo'],
+        detail: hasVault
+          ? 'Zamknij program, który go używa, i spróbuj ponownie. Dane są nienaruszone.'
+          : 'Zamknij program, który go używa, i spróbuj ponownie. Jeśli uruchomisz Saldo na innym porcie, Twoje dane lokalne nie będą widoczne w tej sesji (nie zostaną usunięte).',
+        buttons: ['Spróbuj ponownie', 'Zamknij Saldo', ...(hasVault ? [] : ['Uruchom na innym porcie'])],
         defaultId: 0,
-        cancelId: 2,
+        cancelId: 1,
         noLink: true
       });
       if (choice === 0) continue;
-      if (choice === 1) {
+      if (choice === 2) {
         // Don't overwrite the saved port — next launch should return to the origin that holds the user's data.
         log.warn(`[Port] Zapisany port ${saved} jest zajęty — użytkownik wybrał port tymczasowy (dane lokalne mogą być niewidoczne w tej sesji).`);
         return getFreePort();
@@ -438,10 +457,40 @@ ipcMain.handle('auto-backup-open-folder', async (event) => {
   await shell.openPath(autoBackupDir());
 });
 
+ipcMain.on('import-listener-ready', (event, ready) => {
+  if (!isMainWindowSender(event)) return;
+  importListenerReady = Boolean(ready);
+  if (!importListenerReady || !pendingImportFilePath) return;
+  const filePath = pendingImportFilePath;
+  pendingImportFilePath = undefined;
+  openImportFile(filePath);
+});
+
 // Pozostałe kanały: ta sama zasada, obcy nadawca dostaje `denied` i nic się nie wykonuje.
 const handleFromMain = (channel, denied, handler) => {
   ipcMain.handle(channel, (event, ...args) => (isMainWindowSender(event) ? handler(event, ...args) : denied));
 };
+
+// Usunięcie jawnych resztek po włączeniu szyfrowania (electron/storageScrub.cjs).
+handleFromMain('storage-scrub-needed', false, () => storageScrub.isNeeded(app.getPath('userData')));
+handleFromMain('storage-scrub-read', null, () => storageScrub.readRestoring(app.getPath('userData')));
+handleFromMain('storage-scrub-finish', undefined, () => storageScrub.finish(app.getPath('userData')));
+handleFromMain('storage-scrub-restart', DENIED, (event, json) => {
+  try {
+    storageScrub.prepare(app.getPath('userData'), Number(new URL(event.sender.getURL()).port), json);
+  } catch (err) {
+    log.warn('[Skarbiec] Usunięcie plików bazy sprzed szyfrowania odłożone:', err.message);
+    return { ok: false, error: err.message };
+  }
+  // AppImage i wersja przenośna na Windows działają z tymczasowego katalogu, który znika z zamknięciem programu.
+  // `portable.unpackDirName: true` w package.json daje każdemu uruchomieniu własny katalog. Przy wspólnym drugie
+  // uruchomienie (np. przeciągnięcie wyciągu na plik .exe) kasowało pliki już działającego Saldo.
+  const original = process.env.APPIMAGE || process.env.PORTABLE_EXECUTABLE_FILE;
+  // Sam `execPath` gubi parametry uruchomienia, np. własny katalog danych, i Saldo otworzyłoby pustą bazę.
+  app.relaunch(original ? { execPath: original, args: process.argv.slice(1) } : undefined);
+  app.exit(0);
+  return { ok: true };
+});
 
 handleFromMain('export-data', null, async (event, defaultPath, data) => {
   const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
@@ -1039,13 +1088,10 @@ async function createWindow(port) {
     if (isMainFrame) log.error(`[Renderer] Błąd ładowania ${validatedURL}: ${errorDescription} (${errorCode})`);
   });
 
-  mainWindow.webContents.on('did-finish-load', () => {
-    if (pendingImportFilePath) {
-      const filePath = pendingImportFilePath;
-      pendingImportFilePath = undefined;
-      openImportFile(filePath);
-    }
-  });
+  // Nowe okno albo przeładowanie strony: poprzedni odbiorca plików już nie istnieje.
+  // Nie `did-start-loading`, bo to zdarzenie wywołuje też zwykły eksport pliku.
+  importListenerReady = false;
+  mainWindow.webContents.on('did-navigate', () => { importListenerReady = false; });
 
   // Load the web app served by our embedded Express server
   mainWindow.loadURL(`http://localhost:${port}`);

@@ -22,9 +22,12 @@ import '@fontsource/jetbrains-mono/latin-ext-700.css';
 import './index.css';
 import { installUnloadGuard } from './services/pendingSaves';
 import { cleanupLegacyCloudData } from './services/legacyCloudCleanup';
+import { installDecimalComma } from './utils/decimalComma';
 
 // Zamknięcie strony/okna w trakcie zapisu: web pyta „Opuścić stronę?”, Electron czeka na zapis.
 installUnloadGuard();
+
+installDecimalComma();
 
 // Usunięta integracja z Google: sesja Firebase i znaczniki synchronizacji ze starszych wersji nie zostają na dysku.
 cleanupLegacyCloudData();

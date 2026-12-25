@@ -1,6 +1,7 @@
 import { Profile, AppState } from "../types";
 import { detectPayloadVersion } from "./cryptoV2";
 import { isVaultMode } from "./masterKey";
+import { emptyProfileData, hasProfileData, pickProfileData } from "./profileFields";
 import { sealProfileVerified } from "./vaultV2";
 
 export const activeKeys: Record<string, CryptoKey> = {};
@@ -56,22 +57,7 @@ export function isNewerFormatProfile(profile: Pick<Profile, "encryptedPayload"> 
 
 /** Postać profilu „w kopercie”: metadane + zaszyfrowany payload, bez żadnych danych jawnych. */
 export function toEncryptedEnvelope(profile: Profile): Profile {
-  return {
-    ...profile,
-    transactions: [],
-    payments: [],
-    goals: [],
-    investments: [],
-    budgets: {},
-    recurringRules: [],
-    transactionRules: [],
-    settlements: [],
-    accounts: [],
-    smartRules: [],
-    debts: [],
-    debtPayoffScenarios: [],
-    financialPlans: []
-  };
+  return { ...profile, ...emptyProfileData() };
 }
 
 export function generateRandomSalt(): string {
@@ -112,25 +98,9 @@ export async function deriveKeyFromPin(pin: string, salt: string): Promise<Crypt
 }
 
 export async function encryptProfile(profile: Profile, key: CryptoKey): Promise<Profile> {
-  const dataToEncrypt = {
-    transactions: profile.transactions || [],
-    payments: profile.payments || [],
-    goals: profile.goals || [],
-    investments: profile.investments || [],
-    budgets: profile.budgets || {},
-    recurringRules: profile.recurringRules || [],
-    transactionRules: profile.transactionRules || [],
-    settlements: profile.settlements || [],
-    accounts: profile.accounts || [],
-    smartRules: profile.smartRules || [],
-    debts: profile.debts || [],
-    debtPayoffScenarios: profile.debtPayoffScenarios || [],
-    financialPlans: profile.financialPlans || []
-  };
-
   const cryptoObj = getCrypto();
   const iv = cryptoObj.getRandomValues(new Uint8Array(12));
-  const encoded = new TextEncoder().encode(JSON.stringify(dataToEncrypt));
+  const encoded = new TextEncoder().encode(JSON.stringify(pickProfileData(profile)));
   const ciphertext = await cryptoObj.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
   
   const encryptedPayload = JSON.stringify({
@@ -138,23 +108,7 @@ export async function encryptProfile(profile: Profile, key: CryptoKey): Promise<
     data: bytesToBase64(new Uint8Array(ciphertext))
   });
 
-  return {
-    ...profile,
-    encryptedPayload,
-    transactions: [],
-    payments: [],
-    goals: [],
-    investments: [],
-    budgets: {},
-    recurringRules: [],
-    transactionRules: [],
-    settlements: [],
-    accounts: [],
-    smartRules: [],
-    debts: [],
-    debtPayoffScenarios: [],
-    financialPlans: []
-  };
+  return { ...toEncryptedEnvelope(profile), encryptedPayload };
 }
 
 export async function decryptProfile(profile: Profile, key: CryptoKey): Promise<Profile> {
@@ -171,45 +125,12 @@ export async function decryptProfile(profile: Profile, key: CryptoKey): Promise<
     const decoded = new TextDecoder().decode(decrypted);
     const plaintext = JSON.parse(decoded);
 
-    return {
-      ...profile,
-      transactions: plaintext.transactions || [],
-      payments: plaintext.payments || [],
-      goals: plaintext.goals || [],
-      investments: plaintext.investments || [],
-      budgets: plaintext.budgets || {},
-      recurringRules: plaintext.recurringRules || [],
-      transactionRules: plaintext.transactionRules || [],
-      settlements: plaintext.settlements || [],
-      accounts: plaintext.accounts || [],
-      // Payloady sprzed dodania tych pól ich nie zawierają — zachowaj to, co jest w profilu.
-      smartRules: plaintext.smartRules || profile.smartRules || [],
-      debts: plaintext.debts || profile.debts || [],
-      debtPayoffScenarios: plaintext.debtPayoffScenarios || profile.debtPayoffScenarios || [],
-      financialPlans: plaintext.financialPlans || profile.financialPlans || []
-    };
+    // Payloady sprzed dodania pola go nie zawierają: zostaje wtedy to, co jest w profilu.
+    return { ...profile, ...pickProfileData(plaintext, profile) };
   } catch (err) {
     console.error("Failed to decrypt profile:", profile.id, err);
     throw new Error("DECRYPTION_FAILED: Nieprawidłowy kod PIN lub uszkodzone dane zaszyfrowane.");
   }
-}
-
-function hasSensitiveProfileData(profile: Profile): boolean {
-  return Boolean(
-    (profile.transactions && profile.transactions.length > 0) ||
-    (profile.payments && profile.payments.length > 0) ||
-    (profile.goals && profile.goals.length > 0) ||
-    (profile.investments && profile.investments.length > 0) ||
-    (profile.budgets && Object.keys(profile.budgets).length > 0) ||
-    (profile.recurringRules && profile.recurringRules.length > 0) ||
-    (profile.transactionRules && profile.transactionRules.length > 0) ||
-    (profile.settlements && profile.settlements.length > 0) ||
-    (profile.accounts && profile.accounts.length > 0) ||
-    (profile.smartRules && profile.smartRules.length > 0) ||
-    (profile.debts && profile.debts.length > 0) ||
-    (profile.debtPayoffScenarios && profile.debtPayoffScenarios.length > 0) ||
-    (profile.financialPlans && profile.financialPlans.length > 0)
-  );
 }
 
 /**
@@ -240,7 +161,7 @@ export async function prepareStateForLocalSaveWhileLocked(
       if (!profile.pinHash) return storageFormOfUnprotected(profile);
       const key = activeKeys[profile.id];
       if (key) return encryptProfile(profile, key);
-      if (!hasSensitiveProfileData(profile)) return profile;
+      if (!hasProfileData(profile)) return profile;
       const previous = persisted?.profiles.find((p) => p.id === profile.id);
       if (previous?.encryptedPayload) return previous;
       unresolved.push(profile.id);
@@ -260,7 +181,7 @@ export async function prepareStateForRemoteSave(state: AppState): Promise<AppSta
       if (key) {
         return await encryptProfile(profile, key);
       }
-      const hasSensitiveData = hasSensitiveProfileData(profile);
+      const hasSensitiveData = hasProfileData(profile);
 
       if (profile.encryptedPayload && !hasSensitiveData) {
         return profile;

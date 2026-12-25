@@ -27,7 +27,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onImportFileDropped: (callback) => {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on('import-file-dropped', handler);
-    return () => ipcRenderer.removeListener('import-file-dropped', handler);
+    ipcRenderer.send('import-listener-ready', true);
+    return () => {
+      ipcRenderer.removeListener('import-file-dropped', handler);
+      ipcRenderer.send('import-listener-ready', false);
+    };
   },
   getImportWatchFolder: () => ipcRenderer.invoke('get-import-watch-folder'),
   chooseImportWatchFolder: () => ipcRenderer.invoke('choose-import-watch-folder'),
@@ -46,6 +50,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   deviceKeyEnroll: (opts) => ipcRenderer.invoke('device-key-enroll', opts),
   deviceKeyUnlock: (opts) => ipcRenderer.invoke('device-key-unlock', opts),
   deviceKeySetPin: (opts) => ipcRenderer.invoke('device-key-set-pin', opts),
+  storageScrubNeeded: () => ipcRenderer.invoke('storage-scrub-needed'),
+  storageScrubRestart: (json) => ipcRenderer.invoke('storage-scrub-restart', json),
+  storageScrubRead: () => ipcRenderer.invoke('storage-scrub-read'),
+  storageScrubFinish: () => ipcRenderer.invoke('storage-scrub-finish'),
   deviceKeyRemove: () => ipcRenderer.invoke('device-key-remove'),
   platform: process.platform,
   getWindowState: () => ipcRenderer.invoke('get-window-state'),

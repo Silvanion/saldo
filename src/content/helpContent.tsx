@@ -1082,8 +1082,8 @@ export const faqData: FaqEntry[] = [
     answer: "W profilu wspólnym każda transakcja ma oznaczonego płatnika (Ja / Partner) oraz regułę podziału (50/50 lub 100%). Algorytm na bieżąco kompensuje wzajemne płatności i pokazuje w widgecie jedną sumę wyrównawczą."
   },
   {
-    question: "Co się stanie, gdy zapomnę kodu PIN?",
-    answer: "Kod PIN zabezpiecza dostęp do wybranego profilu. Możesz zresetować zapomniany PIN w Ustawieniach lub przywrócić kopię zapasową z pliku JSON."
+    question: "Co się stanie, gdy zapomnę PIN-u albo hasła?",
+    answer: "Na komputerze i w przeglądarce dane otworzy klucz odzyskiwania, który Saldo pokazało przy włączaniu szyfrowania. Na Androidzie zapomnianego PIN-u profilu nie da się odzyskać: zostaje przywrócenie kopii zapasowej. Bez klucza odzyskiwania i bez kopii danych nie odczyta nikt."
   },
   {
     question: "Czym różni się strategia Lawina od Kuli Śnieżnej przy spłacie długów?",
@@ -1115,7 +1115,7 @@ export const faqData: FaqEntry[] = [
   },
   {
     question: "Gdzie są przechowywane moje dane finansowe?",
-    answer: "Twoje dane są przechowywane w 100% lokalnie w bazie IndexedDB Twojej przeglądarki lub urządzenia. Profile z kodem PIN są szyfrowane algorytmem AES-GCM z kluczem wyprowadzonym z PIN-u (PBKDF2). Saldo nie ma kopii w chmurze, więc rób regularnie eksport."
+    answer: "Twoje dane są przechowywane w 100% lokalnie w bazie IndexedDB Twojej przeglądarki lub urządzenia. Na komputerze i w przeglądarce wszystkie dane są zaszyfrowane (AES-GCM), na Androidzie tylko profile z PIN-em. Saldo nie ma kopii w chmurze, więc rób regularnie eksport."
   },
   {
     question: "Dlaczego mój profil ma status Kondycji 'Brak wystarczających danych'?",
