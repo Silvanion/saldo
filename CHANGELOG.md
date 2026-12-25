@@ -44,6 +44,8 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Akcje GitHub są przypięte do konkretnych commitów.
 
 ### Naprawione
+- **Kwota z przecinkiem** przy angielskim systemie lub przeglądarce gubiła przecinek: „19,99” zapisywało się jako 1999. Teraz pola kwot przyjmują przecinek i kropkę w każdym języku.
+- Wyciąg otwarty przez system („Otwórz za pomocą”, ikona aplikacji, powiadomienie o nowym pliku), gdy Saldo czekało na PIN, znikał bez śladu. Teraz import otwiera się po odblokowaniu.
 - **Prognoza na koniec miesiąca i prognoza 30/60/90 dni uwzględniają raty kredytów** z modułu Kredyty i Hipoteka. Rata wpisana też jako rachunek (także o nieco innej kwocie) liczy się raz.
 - Edycja istniejącej transakcji nie jest już blokowana ostrzeżeniem o duplikacie jej samej ani podobnego wpisu.
 - Raport tagów przelicza waluty.

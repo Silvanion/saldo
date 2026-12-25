@@ -51,7 +51,9 @@ let mainWindow;
 let localServer;
 let tray = null;
 let cachedBadgeOverlayIcon; // undefined = not attempted yet, null = attempted and failed
-let pendingImportFilePath; // set when a statement file is opened before the window/renderer is ready
+let pendingImportFilePath; // set when a statement file is opened before the renderer can take it
+// Import odbiera dopiero otwarty profil. Na ekranie odblokowania (albo przed załadowaniem okna) nikt by pliku nie dostał.
+let importListenerReady = false;
 
 // Statement file opened via Finder/Explorer "Open with", a Dock/taskbar-icon
 // drop, or a double-click while the app is already running — distinct from
@@ -65,15 +67,19 @@ function isImportableFile(filePath) {
 
 async function openImportFile(filePath) {
   if (!isImportableFile(filePath)) return;
-  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoadingMainFrame()) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    pendingImportFilePath = filePath;
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!mainWindow.isVisible()) mainWindow.show();
+  mainWindow.focus();
+  if (!importListenerReady) {
     pendingImportFilePath = filePath;
     return;
   }
   try {
     const bytes = await fs.promises.readFile(filePath);
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    if (!mainWindow.isVisible()) mainWindow.show();
-    mainWindow.focus();
     mainWindow.webContents.send('import-file-dropped', { name: path.basename(filePath), bytes });
   } catch (err) {
     log.error("[OpenFile] Błąd odczytu pliku do zaimportowania:", err);
@@ -449,6 +455,15 @@ ipcMain.handle('auto-backup-open-folder', async (event) => {
   if (!isMainWindowSender(event)) return;
   fs.mkdirSync(autoBackupDir(), { recursive: true });
   await shell.openPath(autoBackupDir());
+});
+
+ipcMain.on('import-listener-ready', (event, ready) => {
+  if (!isMainWindowSender(event)) return;
+  importListenerReady = Boolean(ready);
+  if (!importListenerReady || !pendingImportFilePath) return;
+  const filePath = pendingImportFilePath;
+  pendingImportFilePath = undefined;
+  openImportFile(filePath);
 });
 
 // Pozostałe kanały: ta sama zasada, obcy nadawca dostaje `denied` i nic się nie wykonuje.
@@ -1070,13 +1085,9 @@ async function createWindow(port) {
     if (isMainFrame) log.error(`[Renderer] Błąd ładowania ${validatedURL}: ${errorDescription} (${errorCode})`);
   });
 
-  mainWindow.webContents.on('did-finish-load', () => {
-    if (pendingImportFilePath) {
-      const filePath = pendingImportFilePath;
-      pendingImportFilePath = undefined;
-      openImportFile(filePath);
-    }
-  });
+  // Nowe okno albo przeładowanie strony: poprzedni odbiorca plików już nie istnieje.
+  importListenerReady = false;
+  mainWindow.webContents.on('did-start-loading', () => { importListenerReady = false; });
 
   // Load the web app served by our embedded Express server
   mainWindow.loadURL(`http://localhost:${port}`);

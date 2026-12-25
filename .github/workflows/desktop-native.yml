@@ -1,0 +1,108 @@
+name: Desktop macOS & Windows
+
+# Pełna ścieżka na zbudowanej aplikacji i prawdziwym sejfie systemu (Keychain, DPAPI), na fikcyjnych danych.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon, z .dmg)
+            os: macos-latest
+            arch: arm64
+          - name: macOS (Intel, z .dmg)
+            os: macos-15-intel
+            arch: x64
+          - name: Windows (instalator i wersja przenośna)
+            os: windows-latest
+            arch: x64
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests of the desktop modules
+        run: npx vitest run --config vitest.config.ts src/statementWatcher.test.ts src/autoBackup.test.ts src/deviceKeyStore.test.ts src/storageScrub.test.ts src/biometricsPolicy.test.ts
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Package and install (macOS)
+        if: runner.os == 'macOS'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npx electron-builder --mac dmg --${{ matrix.arch }} --publish never -c.mac.identity=-
+          hdiutil attach dist-electron/*.dmg -mountpoint /tmp/saldo-dmg -nobrowse
+          cp -R /tmp/saldo-dmg/Saldo.app /Applications/
+          hdiutil detach /tmp/saldo-dmg
+          codesign --verify --deep --strict --verbose=2 /Applications/Saldo.app
+          echo "SALDO_PACKAGED_BIN=/Applications/Saldo.app/Contents/MacOS/Saldo" >> "$GITHUB_ENV"
+
+      - name: Package and install (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npx electron-builder --win --publish never
+          $setup = (Get-ChildItem dist-electron/Saldo-Setup-*.exe).FullName
+          Start-Process $setup -ArgumentList "/S" -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Saldo.exe | Select-Object -First 1
+          "SALDO_PACKAGED_BIN=$($exe.FullName)" >> $env:GITHUB_ENV
+          "SALDO_PORTABLE_BIN=$((Get-ChildItem dist-electron/Saldo-*-portable.exe).FullName)" >> $env:GITHUB_ENV
+
+      - name: Fuses
+        run: npx playwright test -c playwright.electron.config.ts --trace off e2e-electron/packaged.spec.ts -g "fuses:"
+
+      - name: Full path on the installed app
+        env:
+          SALDO_SHOTS_DIR: ${{ github.workspace }}/shots
+        run: npx playwright test -c playwright.electron.config.ts --trace off e2e-electron/desktop-native.spec.ts
+
+      - name: Full path on the portable app (Windows)
+        if: ${{ runner.os == 'Windows' && !cancelled() }}
+        env:
+          SALDO_SHOTS_DIR: ${{ github.workspace }}/shots-portable
+        run: SALDO_PACKAGED_BIN="$SALDO_PORTABLE_BIN" npx playwright test -c playwright.electron.config.ts --trace off e2e-electron/desktop-native.spec.ts
+
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: zrzuty-${{ matrix.os }}
+          path: |
+            shots/
+            shots-portable/
+          retention-days: 7
+          if-no-files-found: ignore
