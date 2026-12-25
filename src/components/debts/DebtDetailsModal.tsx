@@ -29,7 +29,7 @@ import {
   Pencil
 } from "lucide-react";
 import { DebtItem, Transaction } from "../../types";
-import { formatMoney } from "../../utils/format";
+import { formatNumber, formatMoney } from "../../utils/format";
 import { formatDate } from "../../utils/date";
 import { downloadFile } from "../../utils/csv";
 import {
@@ -661,7 +661,7 @@ export function DebtDetailsModal({
                       Oprocentowanie / APR
                     </span>
                     <span className="text-lg sm:text-xl font-black text-brand tabular-nums">
-                      {debt.interestRate.toFixed(2)}%
+                      {formatNumber(debt.interestRate, 2)}%
                     </span>
                     <span className="text-xs text-text-muted block mt-0.5">
                       {debt.rateType === "fixed" ? "Stała stopa" : "Stawka zmienna"}
@@ -673,7 +673,7 @@ export function DebtDetailsModal({
                       Wskaźnik LTV
                     </span>
                     <span className="text-lg sm:text-xl font-black text-text-main tabular-nums">
-                      {ltv !== null ? `${ltv}%` : "—"}
+                      {ltv !== null ? `${formatNumber(ltv)}%` : "—"}
                     </span>
                     <span className="text-xs text-text-muted block mt-0.5">
                       {debt.propertyValue ? `Wartość: ${formatMoney(debt.propertyValue, currency)}` : "Brak wyceny"}
@@ -850,7 +850,7 @@ export function DebtDetailsModal({
                     <div className="space-y-3">
                       <div>
                         <div className="flex justify-between text-xs font-bold mb-1">
-                          <span className="text-text-muted">Część odsetkowa ({interestPct}%)</span>
+                          <span className="text-text-muted">Część odsetkowa ({formatNumber(interestPct)}%)</span>
                           <span className="text-danger">{formatMoney(currentInterestPortion, currency)}</span>
                         </div>
                         <div className="w-full h-3 bg-surface-offset rounded-full overflow-hidden">
@@ -863,7 +863,7 @@ export function DebtDetailsModal({
 
                       <div>
                         <div className="flex justify-between text-xs font-bold mb-1">
-                          <span className="text-text-muted">Część kapitałowa ({principalPct}%)</span>
+                          <span className="text-text-muted">Część kapitałowa ({formatNumber(principalPct)}%)</span>
                           <span className="text-brand">{formatMoney(currentPrincipalPortion, currency)}</span>
                         </div>
                         <div className="w-full h-3 bg-surface-offset rounded-full overflow-hidden">
@@ -1310,7 +1310,7 @@ export function DebtDetailsModal({
                               {formatMoney(activeInsights.totalPrincipal, currency)}
                             </span>
                             <span className="text-[10px] text-text-muted block mt-0.5">
-                              {activeInsights.principalSharePct}% sumy wpłat
+                              {formatNumber(activeInsights.principalSharePct)}% sumy wpłat
                             </span>
                           </div>
 
@@ -1322,7 +1322,7 @@ export function DebtDetailsModal({
                               {formatMoney(activeInsights.totalInterest, currency)}
                             </span>
                             <span className="text-[10px] text-text-muted block mt-0.5">
-                              {activeInsights.interestSharePct}% sumy wpłat
+                              {formatNumber(activeInsights.interestSharePct)}% sumy wpłat
                             </span>
                           </div>
 
@@ -1346,7 +1346,7 @@ export function DebtDetailsModal({
                           {activeInsights.hasPrincipalReduction && (
                             <p className="flex items-center gap-1.5 text-text-main font-medium">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                              <span>W {summaryScope === "all" ? "zarejestrowanej historii" : "widocznych płatnościach"} część kapitałowa wynosi <strong>{activeInsights.principalSharePct}%</strong> wpłat ({activeInsights.principalReductionCount} z {activeInsights.paymentCount} płatności pomniejszyło kapitał).</span>
+                              <span>W {summaryScope === "all" ? "zarejestrowanej historii" : "widocznych płatnościach"} część kapitałowa wynosi <strong>{formatNumber(activeInsights.principalSharePct)}%</strong> wpłat ({activeInsights.principalReductionCount} z {activeInsights.paymentCount} płatności pomniejszyło kapitał).</span>
                             </p>
                           )}
                           {activeInsights.latestPaymentCoveredInterestOnly && (
@@ -1416,7 +1416,7 @@ export function DebtDetailsModal({
                                 <div
                                   className="h-1.5 w-full bg-surface-3 rounded-full overflow-hidden flex"
                                   role="progressbar"
-                                  aria-label={`Rozkład wpłat w ${period.label}: kapitał ${period.principalSharePct}%, odsetki ${period.interestSharePct}%`}
+                                  aria-label={`Rozkład wpłat w ${period.label}: kapitał ${formatNumber(period.principalSharePct)}%, odsetki ${formatNumber(period.interestSharePct)}%`}
                                   aria-valuenow={period.principalSharePct}
                                   aria-valuemin={0}
                                   aria-valuemax={100}
@@ -1433,7 +1433,7 @@ export function DebtDetailsModal({
 
                                 <div className="flex items-center justify-between text-[10px] text-text-muted tabular-nums">
                                   <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                                    Kapitał: {formatMoney(period.totalPrincipal, currency)} ({period.principalSharePct}%)
+                                    Kapitał: {formatMoney(period.totalPrincipal, currency)} ({formatNumber(period.principalSharePct)}%)
                                   </span>
                                   <span className="text-amber-600 dark:text-amber-400 font-bold">
                                     Odsetki: {formatMoney(period.totalInterest, currency)}
@@ -1502,7 +1502,7 @@ export function DebtDetailsModal({
                               </span>
                               {comparisonSnapshot.paymentCount.deltaPct !== null && (
                                 <span className="text-text-faint">
-                                  ({comparisonSnapshot.paymentCount.deltaPct >= 0 ? `+${comparisonSnapshot.paymentCount.deltaPct}` : comparisonSnapshot.paymentCount.deltaPct}%)
+                                  ({comparisonSnapshot.paymentCount.deltaPct >= 0 ? `+${formatNumber(comparisonSnapshot.paymentCount.deltaPct)}` : formatNumber(comparisonSnapshot.paymentCount.deltaPct)}%)
                                 </span>
                               )}
                             </div>
@@ -1522,7 +1522,7 @@ export function DebtDetailsModal({
                               </span>
                               {comparisonSnapshot.totalPaid.deltaPct !== null && (
                                 <span className="text-text-faint">
-                                  ({comparisonSnapshot.totalPaid.deltaPct >= 0 ? `+${comparisonSnapshot.totalPaid.deltaPct}` : comparisonSnapshot.totalPaid.deltaPct}%)
+                                  ({comparisonSnapshot.totalPaid.deltaPct >= 0 ? `+${formatNumber(comparisonSnapshot.totalPaid.deltaPct)}` : formatNumber(comparisonSnapshot.totalPaid.deltaPct)}%)
                                 </span>
                               )}
                             </div>
@@ -1549,12 +1549,12 @@ export function DebtDetailsModal({
                               Udział kapitału
                             </span>
                             <div className="text-sm font-black text-brand tabular-nums">
-                              {comparisonSnapshot.currentPrincipalSharePct !== null ? `${comparisonSnapshot.currentPrincipalSharePct}%` : "—"}
+                              {comparisonSnapshot.currentPrincipalSharePct !== null ? `${formatNumber(comparisonSnapshot.currentPrincipalSharePct)}%` : "—"}
                             </div>
                             <div className="text-[11px] font-semibold text-text-muted">
                               {comparisonSnapshot.previousPrincipalSharePct !== null ? (
                                 <span>
-                                  vs {comparisonSnapshot.previousPrincipalSharePct}% · różnica {comparisonSnapshot.principalShareDeltaPctPoints !== null && comparisonSnapshot.principalShareDeltaPctPoints >= 0 ? `+${comparisonSnapshot.principalShareDeltaPctPoints}` : comparisonSnapshot.principalShareDeltaPctPoints} pp
+                                  vs {formatNumber(comparisonSnapshot.previousPrincipalSharePct)}% · różnica {comparisonSnapshot.principalShareDeltaPctPoints !== null && comparisonSnapshot.principalShareDeltaPctPoints >= 0 ? `+${formatNumber(comparisonSnapshot.principalShareDeltaPctPoints)}` : formatNumber(comparisonSnapshot.principalShareDeltaPctPoints)} pp
                                 </span>
                               ) : (
                                 <span>Brak danych z poprzedniego okresu</span>
@@ -2589,7 +2589,7 @@ export function DebtDetailsModal({
                   <div>
                     <h3 className="text-sm font-bold text-text-main">Analiza opłacalności refinansowania</h3>
                     <p className="text-xs text-text-muted">
-                      Obecna stawka: {debt.interestRate.toFixed(2)}% • Symulacja przy obniżeniu o 1.0 p.p.
+                      Obecna stawka: {formatNumber(debt.interestRate, 2)}% • Symulacja przy obniżeniu o 1 p.p.
                     </p>
                   </div>
                   {onOpenRefinanceModal && (
@@ -2654,8 +2654,8 @@ export function DebtDetailsModal({
                     </span>
                     <span className="font-bold text-text-main">
                       {debt.rateType === "fixed"
-                        ? `Stałe ${debt.interestRate}% ${debt.fixedRateEndDate ? `(do ${debt.fixedRateEndDate})` : ""}`
-                        : `Zmienne ${debt.interestRate}%`}
+                        ? `Stałe ${formatNumber(debt.interestRate)}% ${debt.fixedRateEndDate ? `(do ${debt.fixedRateEndDate})` : ""}`
+                        : `Zmienne ${formatNumber(debt.interestRate)}%`}
                     </span>
                   </div>
 

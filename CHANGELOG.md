@@ -26,10 +26,15 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Majątek netto**: własna lista rzeczy (mieszkanie, samochód, inne) i historia zapisywana raz w miesiącu, razem z długami. Mieszkanie powiązane z kredytem liczy się raz i zostaje w majątku po jego spłacie.
 - **Kredyty**: trzy najważniejsze liczby i lista na górze, reszta w zakładkach „Plan spłaty”, „Refinansowanie” oraz „Stopy i wiedza”. Polskie nazwy zamiast „Mortgage Pro”, „WACD” i „Status Quo”. Przy stopie NBP osobno data zmiany i data sprawdzenia.
 - **Wartość inwestycji dziś**, wpisywana ręcznie. Liczy się do majątku od dnia wpisania; wcześniej liczy się wpłacony kapitał.
+- **Analizy w trzech zakładkach**: „Ten miesiąc” (bilans, kategorie ze zmianą i wpisami, 50/30/20), „Trendy” (12 miesięcy, także jednej kategorii, i zmiany średnich) oraz „Prognoza” (saldo na 30, 60 i 90 dni, poduszka, kondycja). Teksty są w formie neutralnej.
 - **Import MT940, CAMT.053 i OFX** bez wskazywania kolumn. Saldo sprawdza, czy operacje z pliku dają saldo końcowe podane przez bank, i pokazuje końcówkę numeru rachunku. Odczytuje też kodowania CP852 i ISO 8859-2.
 - **Podział wpisu na kilka kategorii** (np. paragon z marketu) i podpowiedź kategorii podczas wpisywania opisu, na podstawie reguł i historii.
 
 ### Zmienione
+- **Trwający miesiąc jest porównywany z tymi samymi dniami poprzedniego.** Wcześniej kilka dni zestawione z całym miesiącem wyglądało na spadek wydatków.
+- **Prognoza salda** nie liczy już dwa razy rachunku, który mieści się w limicie swojej kategorii. Kategorie bez limitu mają teraz przewidywane codzienne wydatki z ostatnich pełnych miesięcy, zamiast zera. Zmienia to także ocenę płynności w kondycji finansowej.
+- **Poduszka finansowa** w Analizach i raporcie PDF liczy wpisane salda kont i średnią nadwyżkę z pełnych miesięcy. Bez wydatków nie zakłada już 3000 zł miesięcznie.
+- Symulator spłaty długów jest tylko w Kredytach, a „Doradca Finansowy” w nagłówku nazywa się „Plany działania”.
 - Kredyty w różnych walutach są sumowane po przeliczeniu na walutę profilu. Wcześniej 1000 € i 1000 zł dawało 2000.
 - Z Majątku netto zniknął symulator spłaty długu: pokazywał wzrost majątku, choć spłata z własnych pieniędzy go nie zmienia.
 - **Nowe kolory** w trybie jasnym i ciemnym, większe napisy i przyciski na Starcie. Kafelki zdrowia finansowego, prognozy, osi płatności i wykresu są domyślnie ukryte; włącza się je w układzie ekranu Start.
@@ -53,6 +58,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Akcje GitHub są przypięte do konkretnych commitów.
 
 ### Naprawione
+- Procenty i liczby miesięcy w Kredytach, raportach i na Starcie mają przecinek zamiast kropki.
+- Filtry w Transakcjach nie są ucięte na węższym oknie, a nagłówek na Macu nie ma zbędnego odstępu przy widocznym menu bocznym.
+- Podgląd importu z PDF pokazuje walutę operacji. Wcześniej pole było puste albo pokazywało walutę z poprzedniego pliku.
 - Szybkie klikanie w menu potrafiło zostawić na ekranie poprzedni widok, choć menu pokazywało już nowy.
 - **Kwota z przecinkiem** przy angielskim systemie lub przeglądarce gubiła przecinek: „19,99” zapisywało się jako 1999. Teraz pola kwot przyjmują przecinek i kropkę w każdym języku.
 - Wyciąg otwarty przez system („Otwórz za pomocą”, ikona aplikacji, powiadomienie o nowym pliku), gdy Saldo czekało na PIN, znikał bez śladu. Teraz import otwiera się po odblokowaniu.

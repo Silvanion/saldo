@@ -208,7 +208,10 @@ test("liczy sumy i rysuje wykresy na znanych danych", async () => {
     await page.waitForTimeout(1200); // animacja wykresów
     await shot(page, name);
     if (nav === "analysis") {
-      const line = await page.locator("#cashflow-forecast-card svg path[stroke-width='2.5']").getAttribute("d");
+      await page.locator("#analysis-tab-forecast").click();
+      await page.waitForTimeout(1200);
+      await shot(page, "09-analizy-prognoza");
+      const line = await page.locator("#cashflow-forecast-card .recharts-line-curve").getAttribute("d");
       expect(line).toMatch(/^M ?[\d.]+/);
       expect(line).not.toContain("NaN");
     }

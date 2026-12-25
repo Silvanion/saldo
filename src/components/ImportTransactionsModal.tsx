@@ -111,13 +111,6 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   const [mappedTransactions, setMappedTransactions] = useState<Transaction[]>([]);
   const [selectedTxIds, setSelectedTxIds] = useState<Set<string>>(new Set());
   const [rejectedRows, setRejectedRows] = useState<RejectedCsvRow[]>([]);
-  const [detectedCurrencies, setDetectedCurrencies] = useState<Record<SupportedCurrency, number>>({
-    PLN: 0,
-    EUR: 0,
-    USD: 0,
-    GBP: 0,
-    CHF: 0
-  });
   const [showRejectedDetails, setShowRejectedDetails] = useState(false);
 
   const [importStats, setImportStats] = useState({
@@ -127,6 +120,17 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     tooMany: false,
     truncated: 0
   });
+
+  // Waluty liczone z podglądu, więc każda ścieżka importu (CSV, PDF, tekst, pliki bankowe) pokazuje własne.
+  const profileCurrency: SupportedCurrency = activeProfile?.currency || "PLN";
+  const detectedCurrencies = React.useMemo(() => {
+    const counts: Partial<Record<SupportedCurrency, number>> = {};
+    for (const tx of mappedTransactions) {
+      const currency = tx.currency || profileCurrency;
+      counts[currency] = (counts[currency] || 0) + 1;
+    }
+    return counts;
+  }, [mappedTransactions, profileCurrency]);
 
   // Wynik jednego przebiegu checkDuplicate per transakcja, ustawiany razem z
   // mappedTransactions (patrz scanForDuplicates niżej). Trzymanie tego w stanie zamiast
@@ -257,13 +261,10 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       if (result.transactions.length === 0 && result.rejectedRows.length === 0) {
         throw new Error("Ten wyciąg nie zawiera żadnych operacji.");
       }
-      const currencies: Record<SupportedCurrency, number> = { PLN: 0, EUR: 0, USD: 0, GBP: 0, CHF: 0 };
-      for (const tx of result.transactions) currencies[tx.currency]++;
 
       setStatement(result);
       setMappedTransactions(result.transactions);
       setRejectedRows(result.rejectedRows);
-      setDetectedCurrencies(currencies);
       setImportHintsById({});
       const { warningsMap, nonDuplicateIds } = scanForDuplicates(result.transactions);
       setDuplicateWarningsByTxId(warningsMap);
@@ -456,7 +457,6 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
 
       setMappedTransactions(result.transactions);
       setRejectedRows(result.rejectedRows || []);
-      setDetectedCurrencies(result.detectedCurrencies || { PLN: 0, EUR: 0, USD: 0, GBP: 0, CHF: 0 });
 
       // Pre-select all non-duplicate transactions by default (jeden skan, patrz scanForDuplicates)
       const { warningsMap, nonDuplicateIds } = scanForDuplicates(result.transactions);
@@ -518,7 +518,6 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       setDuplicateWarningsByTxId(warningsMap);
       setSelectedTxIds(nonDuplicateIds);
       setRejectedRows([]);
-      setDetectedCurrencies({ [activeProfile?.currency || "PLN"]: processed.length } as any);
       setStep(3);
     } catch (err: any) {
       setTextError(err.message || "Wystąpił problem podczas przetwarzania tekstu.");

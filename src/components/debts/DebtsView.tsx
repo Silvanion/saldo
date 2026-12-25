@@ -36,7 +36,7 @@ import { DebtStrategyResultsSection } from "./DebtStrategyResultsSection";
 import { DebtScenarioModals } from "./DebtScenarioModals";
 import { PayoffStrategiesKnowledgeCenter } from "./PayoffStrategiesKnowledgeCenter";
 import { KnowledgeAndBenchmarksTab } from "./KnowledgeAndBenchmarksTab";
-import { formatMoney } from "../../utils/format";
+import { formatNumber, formatMoney } from "../../utils/format";
 import { Plus, FileSpreadsheet, Scale, ArrowRight, Landmark, RotateCcw } from "lucide-react";
 
 export interface DebtsViewProps {
@@ -958,7 +958,7 @@ export function DebtsView({
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-sm font-bold text-text-main">{cand.debt.name}</span>
-                        <span className="text-xs font-black text-brand tabular-nums">{cand.debt.interestRate.toFixed(2)}%</span>
+                        <span className="text-xs font-black text-brand tabular-nums">{formatNumber(cand.debt.interestRate, 2)}%</span>
                       </div>
                       <p className="text-xs text-text-muted leading-relaxed mb-3">{cand.reason}</p>
                     </div>

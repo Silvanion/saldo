@@ -1,5 +1,5 @@
 import { Profile, RecurringRule, Payment } from "../types";
-import { getLocalDateIso, addMonthsClamped, roundCurrency } from "../utils";
+import { DEFAULT_PAYMENT_CATEGORY, getLocalDateIso, addMonthsClamped, roundCurrency } from "../utils";
 import { convertAmountToCurrency } from "./currencyService";
 import { calculateTotalBalance } from "./accountBalances";
 import { listDebtInstallments } from "./debtInstallments";
@@ -52,7 +52,7 @@ export interface CashflowForecastResult {
   todayIso: string;
   safetyBuffer: number;
   dailyBurnRate: number;
-  monthlyPlannedBudget: number;
+  everydaySpending: EverydaySpending;
   timeline: DailyCashflowPoint[];
   upcomingEvents: CashflowEvent[];
   summary30: CashflowHorizonSummary;
@@ -92,6 +92,72 @@ function addDaysToIso(baseIso: string, days: number): string {
   return getLocalDateIso(d);
 }
 
+export interface EverydaySpending {
+  /** Przewidywane miesięczne wydatki ponad rachunki, reguły i raty z prognozy. */
+  monthlyAmount: number;
+  basis: "limits" | "history" | "both" | "none";
+}
+
+/** Środkowa z kwot, a przy parzystej liczbie niższa z dwóch, żeby jednorazowy zakup nie zawyżał prognozy. */
+const lowerMedian = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) / 2)] || 0;
+
+/**
+ * Codzienne wydatki według limitu kategorii, a bez limitu według typowego z ostatnich 3 pełnych miesięcy.
+ * Od każdej kategorii odejmujemy jej opłaty z najbliższych 30 dni, bo prognoza ma je już osobno:
+ * czynsz mieszczący się w limicie „Dom i rachunki” liczyłby się inaczej dwa razy.
+ */
+function estimateEverydaySpending(
+  profile: Profile,
+  events: CashflowEvent[],
+  todayIso: string
+): EverydaySpending {
+  const hasScheduledDebts = (profile.debts || []).some(
+    (d) => d.status !== "closed" && d.nextPaymentDate && Number(d.monthlyPayment) > 0
+  );
+  const [year, month] = todayIso.split("-").map(Number);
+  const pastMonths = [1, 2, 3].map((offset) => getLocalDateIso(new Date(year, month - 1 - offset, 1, 12)).slice(0, 7));
+  const firstMonth = (profile.transactions || []).reduce(
+    (first, tx) => (tx.isoDate && (!first || tx.isoDate < first) ? tx.isoDate : first),
+    ""
+  ).slice(0, 7);
+  const months = pastMonths.filter((key) => firstMonth && key >= firstMonth);
+
+  const history = new Map<string, number[]>();
+  for (const tx of profile.transactions || []) {
+    const index = tx.type === "expense" ? months.indexOf(tx.isoDate?.slice(0, 7)) : -1;
+    if (index < 0 || tx.debtId) continue;
+    const category = tx.category || "Inne";
+    const totals = history.get(category) || months.map(() => 0);
+    totals[index] += convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, profile.currency);
+    history.set(category, totals);
+  }
+
+  const untilIso = addDaysToIso(todayIso, 30);
+  const scheduled = new Map<string, number>();
+  for (const event of events) {
+    if (event.type !== "expense" || event.source === "debt" || event.date > untilIso) continue;
+    const category = event.category || DEFAULT_PAYMENT_CATEGORY;
+    scheduled.set(category, (scheduled.get(category) || 0) + event.amount);
+  }
+
+  let fromLimits = 0;
+  let fromHistory = 0;
+  const budgets = profile.budgets || {};
+  for (const category of new Set([...Object.keys(budgets), ...history.keys()])) {
+    // Raty z modułu kredytów są osobnymi zdarzeniami.
+    if (hasScheduledDebts && LOAN_BUDGET_CATEGORIES.has(category)) continue;
+    const limit = Number(budgets[category]) || 0;
+    const expected = limit > 0 ? limit : lowerMedian(history.get(category) || []);
+    const rest = Math.max(0, expected - (scheduled.get(category) || 0));
+    if (limit > 0) fromLimits += rest;
+    else fromHistory += rest;
+  }
+  return {
+    monthlyAmount: roundCurrency(fromLimits + fromHistory),
+    basis: fromLimits > 0 ? (fromHistory > 0 ? "both" : "limits") : fromHistory > 0 ? "history" : "none"
+  };
+}
+
 export function calculateCashflowForecast(
   profile: Profile | null,
   recurringRules: RecurringRule[] = [],
@@ -121,7 +187,7 @@ export function calculateCashflowForecast(
       todayIso: todayStr,
       safetyBuffer,
       dailyBurnRate: 0,
-      monthlyPlannedBudget: 0,
+      everydaySpending: { monthlyAmount: 0, basis: "none" },
       timeline: [],
       upcomingEvents: [],
       summary30: emptySummary(30),
@@ -135,25 +201,7 @@ export function calculateCashflowForecast(
   const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
   const currentBalance = roundCurrency(calculateTotalBalance(profile));
 
-  // 2. Compute daily variable burn-rate from active monthly budgets
-  const budgets = profile.budgets || {};
-  const hasScheduledDebts = (profile.debts || []).some(
-    (d) => d.status !== "closed" && d.nextPaymentDate && Number(d.monthlyPayment) > 0
-  );
-  let monthlyPlannedBudget = 0;
-  for (const cat of Object.keys(budgets)) {
-    const limit = Number(budgets[cat]) || 0;
-    // Limity na raty nie wchodzą do dziennego tempa, bo raty z modułu kredytów są osobnymi zdarzeniami.
-    if (hasScheduledDebts && LOAN_BUDGET_CATEGORIES.has(cat)) continue;
-    if (limit > 0) {
-      monthlyPlannedBudget += limit;
-    }
-  }
-  const dailyBurnRate = includeDailyRunRate && monthlyPlannedBudget > 0
-    ? roundCurrency(monthlyPlannedBudget / 30)
-    : 0;
-
-  // 3. Map future discrete events (90 days horizon)
+  // 2. Map future discrete events (90 days horizon)
   const maxDays = 90;
   const endDateStr = addDaysToIso(todayStr, maxDays);
   const eventsByDate = new Map<string, CashflowEvent[]>();
@@ -252,6 +300,10 @@ export function calculateCashflowForecast(
       source: "debt"
     });
   }
+
+  // 3. Codzienne wydatki, których nie ma wśród zaplanowanych opłat
+  const everyday = estimateEverydaySpending(profile, [...eventsByDate.values()].flat(), todayStr);
+  const dailyBurnRate = includeDailyRunRate ? roundCurrency(everyday.monthlyAmount / 30) : 0;
 
   // 4. Construct the current-day point and the next 90 days
   const timeline: DailyCashflowPoint[] = [];
@@ -394,7 +446,7 @@ export function calculateCashflowForecast(
     todayIso: todayStr,
     safetyBuffer,
     dailyBurnRate,
-    monthlyPlannedBudget: roundCurrency(monthlyPlannedBudget),
+    everydaySpending: everyday,
     timeline,
     upcomingEvents: allDiscreteEvents,
     summary30,

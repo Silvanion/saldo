@@ -227,6 +227,13 @@ html.high-dpi {
   padding-right: max(1rem, var(--titlebar-safe-right), var(--safe-area-right));
 }
 
+/* Od szerokości lg przyciski okna macOS leżą nad menu bocznym, więc nagłówek nie musi ich omijać. */
+@media (min-width: 64rem) {
+  #top-bar-header {
+    padding-left: max(1.5rem, var(--safe-area-left));
+  }
+}
+
 #bottom-nav {
   padding-bottom: max(0.25rem, var(--safe-area-bottom));
 }

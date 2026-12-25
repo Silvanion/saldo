@@ -7,6 +7,7 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { ImportTransactionsModal } from "./ImportTransactionsModal";
 import { Profile, Transaction } from "../types";
 import { MAX_IMPORT_ROWS } from "../services/parseCsv";
+import { extractPdfText } from "../services/parsePdf";
 
 let mockAppState = {};
 const mockShowToast = vi.fn();
@@ -261,6 +262,14 @@ invalid_date;100;Błędna data;PLN
     expect(screen.getAllByLabelText("Operacja na koncie kredytowym")).toHaveLength(2);
     // nazwą jest kontrahent, a nie własne imię z kolumny nadawcy
     expect(screen.getByText("Autopay S.A.")).toBeTruthy();
+  });
+
+  it("podgląd PDF pokazuje walutę odczytanych operacji", async () => {
+    vi.mocked(extractPdfText).mockResolvedValueOnce("Data Opis Kwota\n11.09.2026 Piekarnia -24,50 PLN\n12.09.2026 Wynagrodzenie 5000,00 PLN");
+    const file = new File(["%PDF"], "wyciag.pdf", { type: "application/pdf" });
+    render(<ImportTransactionsModal isOpen={true} onClose={vi.fn()} onImport={vi.fn()} initialFile={file} onConsumeInitialFile={vi.fn()} />);
+
+    expect(await screen.findByText("PLN: 2")).toBeTruthy();
   });
 
   it("skan PDF bez warstwy tekstowej wyświetla czytelny komunikat błędu", async () => {

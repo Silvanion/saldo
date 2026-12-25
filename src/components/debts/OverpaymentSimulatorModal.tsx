@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { X, Sparkles, TrendingDown, Clock, ArrowRight, ShieldAlert } from "lucide-react";
 import { DebtItem } from "../../types";
-import { formatMoney, parseAmountInput } from "../../utils/format";
+import { formatNumber, formatMoney, parseAmountInput } from "../../utils/format";
 import { calculateDebtOverpaymentScenario, calculateDebtAmortizationSchedule } from "../../services/debtCalculations";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
@@ -303,7 +303,7 @@ export function OverpaymentSimulatorModal({
                       </div>
                       {interestSavedPct !== null && interestSavedPct > 0 && (
                         <span className="text-xs font-bold bg-white/20 px-2 py-1 rounded-lg">
-                          -{interestSavedPct}%
+                          -{formatNumber(interestSavedPct)}%
                         </span>
                       )}
                     </div>

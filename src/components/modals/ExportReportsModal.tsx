@@ -20,7 +20,7 @@ import {
 import { Profile } from "../../types";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import {
+import { formatNumber,
   getMonthName,
   formatMoney,
   generateCsvContent,
@@ -530,7 +530,7 @@ export function ExportReportsModal({
                         Stopa oszcz.
                       </div>
                       <div className="text-xs font-bold mt-1">
-                        {pdfPeriodStats.savingsRate.toFixed(1)}%
+                        {formatNumber(pdfPeriodStats.savingsRate, 1)}%
                       </div>
                     </div>
                   </div>

@@ -19,7 +19,7 @@ import {
   RefreshCw
 } from "lucide-react";
 import { DebtItem } from "../../types";
-import { formatMoney, parseAmountInput } from "../../utils/format";
+import { formatNumber, formatMoney, parseAmountInput } from "../../utils/format";
 import {
   calculateMultiOfferRefinanceComparison,
   RefinanceOfferInput,
@@ -238,7 +238,7 @@ export function RefinanceComparisonModal({
                   Wieloofertowy kalkulator refinansowania
                 </h2>
                 <p className="text-xs text-text-muted">
-                  {debt.name} ({debt.institution}) • Saldo: {formatMoney(debt.balance, currency)} • Obecne oprocentowanie: {debt.interestRate.toFixed(2)}%
+                  {debt.name} ({debt.institution}) • Saldo: {formatMoney(debt.balance, currency)} • Obecne oprocentowanie: {formatNumber(debt.interestRate, 2)}%
                 </p>
               </div>
             </div>
@@ -500,7 +500,7 @@ export function RefinanceComparisonModal({
                       <tr className="hover:bg-surface-hover/50 transition-colors">
                         <td className="py-2.5 px-4 font-semibold text-text-main">Oprocentowanie nominalne</td>
                         <td className="py-2.5 px-3 text-right font-bold text-text-main tabular-nums bg-surface-2/20">
-                          {debt.interestRate.toFixed(2)}%
+                          {formatNumber(debt.interestRate, 2)}%
                         </td>
                         {multiComparison.offers.map((item) => (
                           <td
@@ -509,7 +509,7 @@ export function RefinanceComparisonModal({
                               item.isBestOffer ? "bg-brand-subtle/30 text-brand border-x border-brand/20 font-black" : "text-text-main"
                             }`}
                           >
-                            {item.offer.newRate.toFixed(2)}%
+                            {formatNumber(item.offer.newRate, 2)}%
                           </td>
                         ))}
                       </tr>

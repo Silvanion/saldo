@@ -494,7 +494,7 @@ export function generateReportPdf(
   } else if (emergencySim.monthsToTarget !== null) {
     doc.text(cleanStr(`Do celu: ok. ${emergencySim.monthsToTarget} mies.`), 17, y + 21);
   } else {
-    doc.text(cleanStr("Brak nadwyzki do oszczedzania"), 17, y + 21);
+    doc.text(cleanStr(emergencySim.status === "no_data" ? "Brak danych o wydatkach" : "Brak nadwyzki do oszczedzania"), 17, y + 21);
   }
 
   // Karta: Spłata zobowiązań

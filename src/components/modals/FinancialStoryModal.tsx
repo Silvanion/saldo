@@ -27,7 +27,7 @@ import {
   FinancialStorySlide,
   MONTH_NAMES_PL
 } from "../../services/financialStory";
-import { formatMoney } from "../../utils";
+import { formatNumber, formatMoney } from "../../utils";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 
@@ -558,7 +558,7 @@ export function FinancialStoryModal({
                               />
                             </div>
                             <span className="text-[11px] text-white/60 text-right">
-                              {cat.percent}% wydatków
+                              {formatNumber(cat.percent)}% wydatków
                             </span>
                           </div>
                         ))
@@ -647,7 +647,7 @@ export function FinancialStoryModal({
                           >
                             <div className="flex justify-between text-xs font-semibold mb-1">
                               <span>{g.title}</span>
-                              <span>{g.percent}%</span>
+                              <span>{formatNumber(g.percent)}%</span>
                             </div>
                             <div className="w-full h-2 bg-black/30 rounded-full overflow-hidden">
                               <div

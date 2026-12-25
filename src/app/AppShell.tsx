@@ -209,7 +209,7 @@ export function AppShell({
         )}
 
         {/* HIGH-DENSITY CONSOLIDATED TOP BAR HEADER */}
-        <header className={`flex items-center justify-between bg-surface/90 backdrop-blur-md border-b border-border/60 px-4 sm:px-6 py-2.5 sm:py-3 shrink-0 shadow-2xs z-20 gap-3 ${isElectron ? "[-webkit-app-region:drag] pl-[72px] lg:pl-6" : ""}`} id="top-bar-header">
+        <header className={`flex items-center justify-between bg-surface/90 backdrop-blur-md border-b border-border/60 px-4 sm:px-6 py-2.5 sm:py-3 shrink-0 shadow-2xs z-20 gap-3 ${isElectron ? "[-webkit-app-region:drag]" : ""}`} id="top-bar-header">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -263,17 +263,17 @@ export function AppShell({
               </kbd>
             </button>
 
-            {/* Doradca Finansowy (Plany Taktyczne & Analiza) */}
+            {/* Plany działania */}
             {activeProfile && !isProfileLocked && (
               <button
                 onClick={() => openModal("financialSkills")}
                 className="hidden sm:inline-flex items-center gap-1.5 py-1.5 px-2.5 sm:px-3 bg-surface border border-border/70 hover:bg-surface-2 hover:border-brand/30 text-text-muted hover:text-text-main text-xs font-semibold rounded-lg active:scale-[0.98] transition-all cursor-pointer shadow-2xs focus-visible:ring-2 focus-visible:ring-focus-ring [-webkit-app-region:no-drag]"
                 id="btn-open-financial-advisor"
-                title="Doradca Finansowy: Plany taktyczne (spłata długów, poduszka, optymalizacja subskrypcji)"
-                aria-label="Doradca Finansowy"
+                title="Plany działania: spłata długów, poduszka, przegląd subskrypcji"
+                aria-label="Plany działania"
               >
                 <Compass className="w-3.5 h-3.5 text-brand" strokeWidth={1.75} />
-                <span className="hidden xl:inline">Doradca Finansowy</span>
+                <span className="hidden xl:inline">Plany działania</span>
               </button>
             )}
 

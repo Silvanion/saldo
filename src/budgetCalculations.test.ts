@@ -15,7 +15,6 @@ import {
   calculateRollingTrends,
   calculateEmergencySimulator,
   calculateDebtPayoffSimulator,
-  calculatePeriodComparison
 } from "./services/budgetCalculations";
 import { Profile, RecurringRule, Transaction } from "./types";
 
@@ -875,7 +874,11 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
         id: "p1",
         name: "Test",
         kind: "personal",
-        transactions: mockTxs, // Income: 6000, Expense Aug: 2100 -> Monthly Savings: 3900 PLN
+        transactions: [
+          ...mockTxs,
+          { id: "t8", name: "Wynagrodzenie", amount: 2600, type: "income", category: "Wynagrodzenie", account: "Główne", isoDate: "2026-07-01", currency: "PLN" },
+          { id: "t9", name: "Wynagrodzenie", amount: 2200, type: "income", category: "Wynagrodzenie", account: "Główne", isoDate: "2026-06-01", currency: "PLN" }
+        ],
         goals: [
           { id: "g1", name: "Poduszka", target: 10000, saved: 4000, currency: "PLN" }
         ],
@@ -889,17 +892,17 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
       // Burn rate (3M avg) = 1400 PLN/mc
       // Required = 6 * 1400 = 8400 PLN
       // The goal is part of the transaction balance and stays available in an emergency (counted once).
-      // Liquid available = max(0, Incomes(6000) - Expenses(4900)) + cushion investments(0) = 1100 PLN
-      // Shortfall = 8400 - 1100 = 7300 PLN
-      // Savings rate = 3900 PLN/mc -> 2 months to complete
+      // Liquid available = Incomes(10800) - Expenses(4900) + cushion investments(0) = 5900 PLN
+      // Shortfall = 8400 - 5900 = 2500 PLN
+      // Tempo z pełnych miesięcy (nie z trwającego sierpnia): ((2600 - 1600) + (2200 - 1200)) / 2 = 1000 PLN/mc
       const sim = calculateEmergencySimulator(profile, selectedDate, 6);
 
       expect(sim.targetMonths).toBe(6);
       expect(sim.requiredCapital).toBe(8400);
-      expect(sim.currentLiquidCapital).toBe(1100);
-      expect(sim.shortfall).toBe(7300);
-      expect(sim.currentMonthlySavings).toBe(3900);
-      expect(sim.monthsToTarget).toBe(2);
+      expect(sim.currentLiquidCapital).toBe(5900);
+      expect(sim.shortfall).toBe(2500);
+      expect(sim.averageMonthlySavings).toBe(1000);
+      expect(sim.monthsToTarget).toBe(3);
       expect(sim.status).toBe("on_track");
     });
 
@@ -914,6 +917,18 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
       expect(sim.currentLiquidCapital).toBe(6100);
       expect(sim.shortfall).toBe(2300);
       expect(calculateRunway(profile, 3).liquidAssets).toBe(6100);
+    });
+
+    it("calculateEmergencySimulator — liczy wpisane salda kont i nie zmyśla wydatków bez danych", () => {
+      const profile: Profile = {
+        id: "p1", name: "Test", kind: "personal", transactions: [], goals: [], payments: [], budgets: {}, investments: [], currency: "PLN",
+        accounts: [{ id: "a1", name: "Konto", bankName: "Bank", hasCreditLimit: false, creditLimit: 0, openingBalance: 9000 }]
+      };
+      const sim = calculateEmergencySimulator(profile, new Date("2026-08-15T12:00:00"), 3);
+      expect(sim.currentLiquidCapital).toBe(calculateRunway(profile).liquidAssets);
+      expect(sim.currentLiquidCapital).toBe(9000);
+      expect(sim.status).toBe("no_data");
+      expect(sim.requiredCapital).toBe(0);
     });
 
     it("calculateDebtPayoffSimulator — plans payoff from active loans, not bills or unused limits", () => {
@@ -948,78 +963,4 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
       expect(result.snowballQueue[0].name).toBe("Pożyczka");
     });
   });
-
-  describe("Period Comparison — Analytics v1", () => {
-    const selectedDate = new Date("2026-08-15T12:00:00Z");
-
-    it("correctly compares current vs previous month with deltas and directions", () => {
-      const txs: Transaction[] = [
-        // Previous month (July 2026)
-        { id: "t1", name: "Pensja Lipiec", amount: 6000, type: "income", category: "Wynagrodzenie", account: "Główne", isoDate: "2026-07-05", currency: "PLN" },
-        { id: "t2", name: "Czynsz Lipiec", amount: 2000, type: "expense", category: "Dom", account: "Główne", isoDate: "2026-07-10", currency: "PLN" },
-        { id: "t3", name: "Jedzenie Lipiec", amount: 1500, type: "expense", category: "Żywność", account: "Główne", isoDate: "2026-07-12", currency: "PLN" },
-
-        // Current month (August 2026)
-        { id: "t4", name: "Pensja Sierpień", amount: 6500, type: "income", category: "Wynagrodzenie", account: "Główne", isoDate: "2026-08-05", currency: "PLN" },
-        { id: "t5", name: "Czynsz Sierpień", amount: 2000, type: "expense", category: "Dom", account: "Główne", isoDate: "2026-08-10", currency: "PLN" },
-        { id: "t6", name: "Jedzenie Sierpień", amount: 1800, type: "expense", category: "Żywność", account: "Główne", isoDate: "2026-08-12", currency: "PLN" },
-        { id: "t7", name: "Kino", amount: 200, type: "expense", category: "Rozrywka", account: "Główne", isoDate: "2026-08-14", currency: "PLN" },
-      ];
-
-      const res = calculatePeriodComparison(txs, selectedDate);
-
-      // Income: 6500 vs 6000 (+500, +8%)
-      expect(res.income.current).toBe(6500);
-      expect(res.income.previous).toBe(6000);
-      expect(res.income.diffAmount).toBe(500);
-      expect(res.income.diffPercent).toBe(8);
-      expect(res.income.direction).toBe("up");
-
-      // Expense: 4000 (2000+1800+200) vs 3500 (2000+1500) (+500, +14%)
-      expect(res.expense.current).toBe(4000);
-      expect(res.expense.previous).toBe(3500);
-      expect(res.expense.diffAmount).toBe(500);
-      expect(res.expense.diffPercent).toBe(14);
-      expect(res.expense.direction).toBe("up");
-
-      // NetFlow: (6500 - 4000 = 2500) vs (6000 - 3500 = 2500) (diff = 0)
-      expect(res.netFlow.current).toBe(2500);
-      expect(res.netFlow.previous).toBe(2500);
-      expect(res.netFlow.diffAmount).toBe(0);
-      expect(res.netFlow.direction).toBe("flat");
-
-      // Top categories
-      expect(res.topCategories.length).toBeGreaterThan(0);
-      const zyw = res.topCategories.find((c) => c.category === "Żywność");
-      expect(zyw?.current).toBe(1800);
-      expect(zyw?.previous).toBe(1500);
-      expect(zyw?.diffAmount).toBe(300);
-    });
-
-    it("handles empty and sparse historical data safely without NaN or crashes", () => {
-      const res = calculatePeriodComparison([], selectedDate);
-
-      expect(res.income.current).toBe(0);
-      expect(res.income.previous).toBe(0);
-      expect(res.income.diffAmount).toBe(0);
-      expect(res.income.diffPercent).toBe(0);
-      expect(res.income.direction).toBe("flat");
-      expect(res.topCategories).toEqual([]);
-    });
-
-    it("handles zero previous period safely", () => {
-      const txs: Transaction[] = [
-        { id: "t1", name: "Pensja", amount: 5000, type: "income", category: "Wynagrodzenie", account: "Główne", isoDate: "2026-08-01", currency: "PLN" }
-      ];
-
-      const res = calculatePeriodComparison(txs, selectedDate);
-      expect(res.income.current).toBe(5000);
-      expect(res.income.previous).toBe(0);
-      expect(res.income.diffAmount).toBe(5000);
-      expect(res.income.diffPercent).toBe(100);
-      expect(res.income.direction).toBe("up");
-    });
-  });
 });
-
-

@@ -118,7 +118,7 @@ describe("CommandPaletteModal", () => {
 
     // Search by synonym "kredyt" -> finds Debt Payoff Simulator
     fireEvent.change(input, { target: { value: "kredyt" } });
-    expect(screen.getByText("Symulator spłaty zadłużenia (Kula śnieżna)")).toBeDefined();
+    expect(screen.getByText("Plan spłaty kredytów")).toBeDefined();
 
     // Search by synonym "forecast" -> finds Cashflow Forecast
     fireEvent.change(input, { target: { value: "forecast" } });
