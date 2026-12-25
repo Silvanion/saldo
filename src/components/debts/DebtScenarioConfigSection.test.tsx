@@ -76,7 +76,7 @@ describe("DebtScenarioConfigSection Compare CTA accessibility", () => {
     const { container } = render(<DebtsView profile={profileWithOneScenario} showToast={vi.fn()} />);
     
     // Open tab
-    const strategyTopBtn = screen.getAllByRole("button", { name: /Porównaj strategie/i }).find((btn) => !(btn as HTMLButtonElement).disabled);
+    const strategyTopBtn = screen.getAllByRole("tab", { name: "Plan spłaty" }).find((btn) => !(btn as HTMLButtonElement).disabled);
     fireEvent.click(strategyTopBtn!);
 
     await waitFor(() => {
@@ -93,7 +93,7 @@ describe("DebtScenarioConfigSection Compare CTA accessibility", () => {
   it("shows helper text when saved scenarios exist but selection count is insufficient", async () => {
     const { container } = render(<DebtsView profile={profileWithThreeScenarios} showToast={vi.fn()} />);
     
-    const strategyTopBtn = screen.getAllByRole("button", { name: /Porównaj strategie/i }).find((btn) => !(btn as HTMLButtonElement).disabled);
+    const strategyTopBtn = screen.getAllByRole("tab", { name: "Plan spłaty" }).find((btn) => !(btn as HTMLButtonElement).disabled);
     fireEvent.click(strategyTopBtn!);
 
     await waitFor(() => {
@@ -110,7 +110,7 @@ describe("DebtScenarioConfigSection Compare CTA accessibility", () => {
   it("enables compare CTA with exactly two valid selected scenarios and labels are correct", async () => {
     const { container } = render(<DebtsView profile={profileWithThreeScenarios} showToast={vi.fn()} />);
     
-    const strategyTopBtn = screen.getAllByRole("button", { name: /Porównaj strategie/i }).find((btn) => !(btn as HTMLButtonElement).disabled);
+    const strategyTopBtn = screen.getAllByRole("tab", { name: "Plan spłaty" }).find((btn) => !(btn as HTMLButtonElement).disabled);
     fireEvent.click(strategyTopBtn!);
 
     const checkboxA = await screen.findByRole("checkbox", { name: /Wybierz scenariusz Plan A do porównania/i });
@@ -137,7 +137,7 @@ describe("DebtScenarioConfigSection Compare CTA accessibility", () => {
 
   it("scenario controls have accessible names", async () => {
     render(<DebtsView profile={profileWithThreeScenarios} showToast={vi.fn()} />);
-    const strategyTopBtn = screen.getAllByRole("button", { name: /Porównaj strategie/i }).find((btn) => !(btn as HTMLButtonElement).disabled);
+    const strategyTopBtn = screen.getAllByRole("tab", { name: "Plan spłaty" }).find((btn) => !(btn as HTMLButtonElement).disabled);
     fireEvent.click(strategyTopBtn!);
 
     expect(await screen.findByRole("checkbox", { name: /Wybierz scenariusz Plan A do porównania/i })).toBeTruthy();
@@ -147,7 +147,7 @@ describe("DebtScenarioConfigSection Compare CTA accessibility", () => {
 
   it("disables unselected scenario after two scenarios are selected, and re-enables on deselection", async () => {
     render(<DebtsView profile={profileWithThreeScenarios} showToast={vi.fn()} />);
-    const strategyTopBtn = screen.getAllByRole("button", { name: /Porównaj strategie/i }).find((btn) => !(btn as HTMLButtonElement).disabled);
+    const strategyTopBtn = screen.getAllByRole("tab", { name: "Plan spłaty" }).find((btn) => !(btn as HTMLButtonElement).disabled);
     fireEvent.click(strategyTopBtn!);
 
     const checkboxA = await screen.findByRole("checkbox", { name: /Wybierz scenariusz Plan A do porównania/i }) as HTMLInputElement;
@@ -178,7 +178,7 @@ describe("DebtScenarioConfigSection Compare CTA accessibility", () => {
   
   it("stale selected IDs do not enable compare or inflate the count", async () => {
     const { container, rerender } = render(<DebtsView profile={profileWithThreeScenarios} showToast={vi.fn()} />);
-    const strategyTopBtn = screen.getAllByRole("button", { name: /Porównaj strategie/i }).find((btn) => !(btn as HTMLButtonElement).disabled);
+    const strategyTopBtn = screen.getAllByRole("tab", { name: "Plan spłaty" }).find((btn) => !(btn as HTMLButtonElement).disabled);
     fireEvent.click(strategyTopBtn!);
 
     const checkboxA = await screen.findByRole("checkbox", { name: /Wybierz scenariusz Plan A do porównania/i });

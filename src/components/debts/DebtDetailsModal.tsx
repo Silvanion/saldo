@@ -531,10 +531,10 @@ export function DebtDetailsModal({
                   onClick={() => onOpenMortgagePro(debt.id)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-subtle text-brand hover:bg-brand/15 border border-brand/20 text-xs font-bold transition-all cursor-pointer shadow-xs focus-visible:ring-2 focus-visible:ring-focus-ring"
                   id="btn-open-mortgage-pro-from-details"
-                  title="Otwórz Centrum Hipoteczne Mortgage Pro"
+                  title="Otwórz kalkulator hipoteki"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Mortgage Pro</span>
+                  <span>Kalkulator hipoteki</span>
                 </button>
               )}
               <button

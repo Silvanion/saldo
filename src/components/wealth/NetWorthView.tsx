@@ -59,7 +59,7 @@ export function NetWorthView({ profile, onChangeView, onSaveAsset, onDeleteAsset
   const openNewAsset = () => setDraft({});
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 p-4 sm:p-6" id="net-worth-view">
+    <div className="w-full max-w-5xl space-y-5" id="net-worth-view">
       <div>
         <h2 id="net-worth-title" className="text-base font-medium text-text-muted">Majątek netto</h2>
         <p className={`text-4xl font-semibold tabular-nums ${summary.netWorth < 0 ? "text-danger" : "text-text-main"}`} data-testid="net-worth-total">
@@ -123,7 +123,7 @@ export function NetWorthView({ profile, onChangeView, onSaveAsset, onDeleteAsset
                   className="mt-3 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-4 text-base font-medium text-brand hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 >
                   <Plus className="h-5 w-5" aria-hidden="true" />
-                  Dodaj mieszkanie, samochód lub inną rzecz
+                  Dodaj rzecz do majątku
                 </button>
               )}
             </section>
@@ -181,25 +181,30 @@ const OwnedAssetLine: React.FC<{ row: OwnedAssetRow; value: string; onEdit?: () 
   onEdit,
   onDelete
 }) => (
-  <div className="flex min-h-14 items-center gap-1 py-2">
-    <span className="min-w-0 flex-1">
-      <span className="block break-words text-base text-text-main">{row.name}</span>
-      <span className="block text-sm text-text-muted">
-        {row.asset
-          ? `${OWNED_ASSET_LABELS[row.type]}, wartość z ${formatDate(row.valueDate || "")}`
-          : `${row.debt?.name}. Zniknie po zamknięciu kredytu, jeśli nie dodasz jej do listy.`}
+  <div className="py-2">
+    <div className="flex min-h-12 items-center gap-1">
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-base text-text-main">{row.name}</span>
+        <span className="block text-sm text-text-muted">
+          {row.asset
+            ? `${OWNED_ASSET_LABELS[row.type]}, wartość z ${formatDate(row.valueDate || "")}`
+            : row.debt?.name}
+        </span>
       </span>
-    </span>
-    <span className="whitespace-nowrap pl-2 text-base font-semibold tabular-nums text-text-main">{value}</span>
-    {onEdit && (
-      <button type="button" onClick={onEdit} className={iconButtonClass} aria-label={row.asset ? `Edytuj: ${row.name}` : `Dodaj do listy: ${row.debt?.name}`}>
-        {row.asset ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-      </button>
-    )}
-    {onDelete && (
-      <button type="button" onClick={onDelete} className={iconButtonClass} aria-label={`Usuń: ${row.name}`}>
-        <Trash2 className="h-4 w-4" />
-      </button>
+      <span className="whitespace-nowrap pl-2 text-base font-semibold tabular-nums text-text-main">{value}</span>
+      {onEdit && (
+        <button type="button" onClick={onEdit} className={iconButtonClass} aria-label={row.asset ? `Edytuj: ${row.name}` : `Dodaj do listy: ${row.debt?.name}`}>
+          {row.asset ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+        </button>
+      )}
+      {onDelete && (
+        <button type="button" onClick={onDelete} className={iconButtonClass} aria-label={`Usuń: ${row.name}`}>
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+    {!row.asset && onEdit && (
+      <p className="text-sm text-text-muted">Dodaj ją do listy, a zostanie w majątku także po spłacie kredytu.</p>
     )}
   </div>
 );

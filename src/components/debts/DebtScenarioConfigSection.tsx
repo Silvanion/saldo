@@ -288,7 +288,7 @@ export function DebtScenarioConfigSection({
                     { id: "avalanche" as const, label: "Lawina" },
                     { id: "snowball" as const, label: "Kula Śnieżna" },
                     { id: "custom" as const, label: "Własna" },
-                    { id: "baseline" as const, label: "Status Quo" }
+                    { id: "baseline" as const, label: "Same raty" }
                   ].map((st) => {
                     const isCurrentMain = selectedPayoffStrategy === st.id;
                     const isPreviewActive = previewStrategy === st.id;
@@ -425,7 +425,7 @@ export function DebtScenarioConfigSection({
                   ? "Kula Śnieżna"
                   : sc.strategy === "custom"
                   ? "Własna kolejność"
-                  : "Status Quo";
+                  : "Same raty";
 
               const scPreview = savedScenarioPreviews[sc.id];
               const overpaymentsBadge = getScheduledOverpaymentBadgeLabel(sc.oneTimeOverpayments);

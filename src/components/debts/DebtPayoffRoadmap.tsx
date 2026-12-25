@@ -117,12 +117,12 @@ export function DebtPayoffRoadmap({
                   +{formatMoney(activePlan.interestSavedVsBaseline, currency)} oszczędności
                 </strong>
                 <span className="text-xs text-text-faint block">
-                  Modelowa różnica względem planu bazowego (Status Quo). Wynik symulacji zależny od przyjętych danych i założeń.
+                  Modelowa różnica względem planu bez nadpłat. Wynik symulacji zależny od przyjętych danych i założeń.
                 </span>
               </div>
             ) : activeStrategy === "baseline" ? (
               <span className="text-xs text-text-muted font-medium block">
-                Plan odniesienia (Status Quo) — punkt odniesienia bez dodatkowej nadpłaty.
+                Plan odniesienia: same raty, bez nadpłat.
               </span>
             ) : (
               <span className="text-xs text-text-muted font-medium block">

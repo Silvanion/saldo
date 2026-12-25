@@ -375,7 +375,7 @@ export function DebtFormModal({
 
               <div>
                 <label className="block text-xs font-bold text-text-faint uppercase tracking-wider mb-1.5">
-                  Oprocentowanie nominalne / APR (%) *
+                  Oprocentowanie roczne (%) *
                 </label>
                 <div className="relative">
                   <input
@@ -398,7 +398,7 @@ export function DebtFormModal({
                 <div className="col-span-1 sm:col-span-2 mt-2 p-4 rounded-xl bg-surface-1 border border-border">
                   <h4 className="text-sm font-bold text-text-main mb-1">Składniki oprocentowania</h4>
                   <p className="text-xs text-text-muted mb-4">
-                    Wartości z umowy kredytowej (opcjonalne, służą do dokładniejszych benchmarków rynku).
+                    Wartości z umowy kredytowej (opcjonalne, służą do porównania z rynkiem).
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <div>

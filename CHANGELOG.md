@@ -23,11 +23,15 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Import**: kategorię i rodzaj wpisu można poprawić już w podglądzie, a operacje zapisane wcześniej jako przelew własny są domyślnie odznaczone.
 - **Budżet jako zwarta lista** z nazwą i przełącznikiem miesiąca: kategorie najbliżej limitu na górze, wpisy po rozwinięciu, puste kategorie w jednym zdaniu. Okno limitów podpowiada średnią z 3 ostatnich pełnych miesięcy.
 - **Cele** pokazują sumę, brakującą kwotę i potrzebną wpłatę miesięczną, mają osobne przyciski „Wpłać” i „Wypłać” oraz historię.
+- **Majątek netto**: własna lista rzeczy (mieszkanie, samochód, inne) i historia zapisywana raz w miesiącu, razem z długami. Mieszkanie powiązane z kredytem liczy się raz i zostaje w majątku po jego spłacie.
+- **Kredyty**: trzy najważniejsze liczby i lista na górze, reszta w zakładkach „Plan spłaty”, „Refinansowanie” oraz „Stopy i wiedza”. Polskie nazwy zamiast „Mortgage Pro”, „WACD” i „Status Quo”. Przy stopie NBP osobno data zmiany i data sprawdzenia.
 - **Wartość inwestycji dziś**, wpisywana ręcznie. Liczy się do majątku od dnia wpisania; wcześniej liczy się wpłacony kapitał.
 - **Import MT940, CAMT.053 i OFX** bez wskazywania kolumn. Saldo sprawdza, czy operacje z pliku dają saldo końcowe podane przez bank, i pokazuje końcówkę numeru rachunku. Odczytuje też kodowania CP852 i ISO 8859-2.
 - **Podział wpisu na kilka kategorii** (np. paragon z marketu) i podpowiedź kategorii podczas wpisywania opisu, na podstawie reguł i historii.
 
 ### Zmienione
+- Kredyty w różnych walutach są sumowane po przeliczeniu na walutę profilu. Wcześniej 1000 € i 1000 zł dawało 2000.
+- Z Majątku netto zniknął symulator spłaty długu: pokazywał wzrost majątku, choć spłata z własnych pieniędzy go nie zmienia.
 - **Nowe kolory** w trybie jasnym i ciemnym, większe napisy i przyciski na Starcie. Kafelki zdrowia finansowego, prognozy, osi płatności i wykresu są domyślnie ukryte; włącza się je w układzie ekranu Start.
 - **Bezpieczna kwota do wydania liczy do najbliższej wypłaty** (cykliczny przychód, najpierw z kategorii Wynagrodzenie, do 35 dni naprzód), a nie do końca miesiąca. Odejmuje też raty aktywnych kredytów, o ile nie są już wpisane jako płatność, reguła lub zapłacony wydatek. Bez cyklicznej wypłaty okres nadal kończy się z końcem miesiąca.
 - **Opłacone rachunki wchodzą do budżetu.** Dawna kategoria „Rachunki” spoza listy zmienia się w istniejących danych na „Dom i rachunki”, więc wydatki budżetowe za minione miesiące mogą wzrosnąć.

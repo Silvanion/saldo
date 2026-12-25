@@ -19,7 +19,10 @@ export type MortgageKnowledgeArticle = {
 export type MortgageBenchmarkSnapshot = {
   id: string;
   market: "PL";
+  /** Dzień, od którego obowiązuje wartość (stopy) lub z którego pochodzi (statystyki). */
   asOf: string;
+  /** Dzień, w którym sprawdzono, że wartość jest nadal aktualna. Domyślnie `asOf`. */
+  checkedAt?: string;
   publishedAt: string;
   sourceName: string;
   sourceUrl: string;
@@ -162,6 +165,7 @@ export const MORTGAGE_BENCHMARKS: MortgageBenchmarkSnapshot[] = [
     id: "benchmark-nbp-ref",
     market: "PL",
     asOf: "2026-03-05",
+    checkedAt: "2026-12-24",
     publishedAt: "2026-03-05",
     sourceName: "NBP",
     sourceUrl: "https://nbp.pl/polityka-pieniezna/decyzje-rpp/podstawowe-stopy-procentowe-nbp/",

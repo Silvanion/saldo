@@ -184,14 +184,14 @@ export function MortgageProModal({
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 id="mortgage-pro-modal-title" className="text-base sm:text-lg font-black text-text-main tracking-tight truncate">
-                    Centrum Hipoteczne Mortgage Pro
+                    Kalkulator hipoteki
                   </h2>
                   <span className="px-2 py-0.5 rounded-full bg-brand-subtle text-brand text-[10px] font-bold border border-brand/20 uppercase tracking-wider">
                     PRO
                   </span>
                 </div>
                 <p className="text-xs text-text-muted truncate">
-                  Zaawansowana analityka stóp procentowych, wakacji kredytowych, rat malejących i LTV
+                  Wyższe stopy, wakacje kredytowe, raty malejące i udział kredytu w wartości nieruchomości
                 </p>
               </div>
             </div>
@@ -268,7 +268,7 @@ export function MortgageProModal({
               id="tab-mortgage-stress-test"
             >
               <Percent className="w-3.5 h-3.5" />
-              <span>Stress-Test Stóp (KNF)</span>
+              <span>Gdy stopy wzrosną</span>
             </button>
 
             <button
@@ -307,7 +307,7 @@ export function MortgageProModal({
               id="tab-mortgage-ltv"
             >
               <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Monitor LTV i Marży</span>
+              <span>Kredyt a wartość domu</span>
             </button>
           </div>
 

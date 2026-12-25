@@ -17,7 +17,7 @@ export const DebtStrategyGuidanceCard = memo(function DebtStrategyGuidanceCard({
       name: "Strategia Lawiny",
       nameEn: "Avalanche",
       icon: TrendingDown,
-      rule: "Najwyższe oprocentowanie (APR) w pierwszej kolejności",
+      rule: "Najwyższe oprocentowanie w pierwszej kolejności",
       bestFor: "Kierowanie nadpłat na najdroższe długi, co zwykle ogranicza koszty",
       highlight: "Priorytet kosztów"
     },

@@ -50,11 +50,11 @@ describe("MortgageProModal", () => {
       />
     );
 
-    expect(screen.getByText("Centrum Hipoteczne Mortgage Pro")).toBeTruthy();
+    expect(screen.getByText("Kalkulator hipoteki")).toBeTruthy();
     expect(screen.getByText("Kredyt Hipoteczny PKO (PKO BP)")).toBeTruthy();
   });
 
-  it("navigates across all 4 Mortgage Pro tabs", () => {
+  it("navigates across all 4 calculator tabs", () => {
     render(
       <MortgageProModal
         isOpen={true}
@@ -78,7 +78,7 @@ describe("MortgageProModal", () => {
     expect(screen.getByText("Raty Malejące (Kapitałowe)")).toBeTruthy();
 
     // Tab 4: Monitor LTV
-    fireEvent.click(screen.getByRole("button", { name: /Monitor LTV i Marży/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Kredyt a wartość domu/i }));
     expect(screen.getByText(/Wskaźnik LTV \(Loan to Value\)/i)).toBeTruthy();
     expect(screen.getByText(/Bezpieczna strefa LTV/i)).toBeTruthy();
   });

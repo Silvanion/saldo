@@ -99,7 +99,7 @@ describe("NetWorthView", () => {
   it("samochód nie dostaje podpowiedzi kredytu na mieszkanie", () => {
     const onSaveAsset = vi.fn();
     render(<NetWorthView profile={mockProfile} onSaveAsset={onSaveAsset} />);
-    fireEvent.click(screen.getByRole("button", { name: /Dodaj mieszkanie, samochód/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj rzecz do majątku" }));
     expect((screen.getByLabelText("Kredyt na tę rzecz") as HTMLSelectElement).value).toBe("d1");
     fireEvent.change(screen.getByLabelText("Rodzaj"), { target: { value: "vehicle" } });
     fireEvent.change(screen.getByLabelText("Nazwa"), { target: { value: "Skoda" } });

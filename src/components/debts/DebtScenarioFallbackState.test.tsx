@@ -27,7 +27,7 @@ describe("DebtScenarioFallbackState — State Matrix & Recovery Flow", () => {
       expect(screen.getByText("Brak czynnych zobowiązań do symulacji spłaty")).toBeTruthy();
       expect(screen.getByText(/Dodaj co najmniej jedno zobowiązanie/i)).toBeTruthy();
 
-      const addBtn = screen.getByRole("button", { name: /Dodaj zobowiązanie/i });
+      const addBtn = screen.getByRole("button", { name: "Dodaj kredyt" });
       fireEvent.click(addBtn);
       expect(onAddDebt).toHaveBeenCalledTimes(1);
 

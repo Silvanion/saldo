@@ -50,7 +50,7 @@ export function PayoffScenarioComparisonModal({
       case "custom":
         return { label: "Własna kolejność", icon: Layers, badge: "Elastyczna" };
       default:
-        return { label: "Status Quo", icon: RotateCcw, badge: "Bazowa" };
+        return { label: "Same raty", icon: RotateCcw, badge: "Bazowa" };
     }
   };
 

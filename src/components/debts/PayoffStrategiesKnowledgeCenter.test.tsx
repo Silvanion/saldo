@@ -27,7 +27,7 @@ describe("PayoffStrategiesKnowledgeCenter", () => {
     expect(screen.getAllByText("Lawina (Avalanche)").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Kula Śnieżna (Snowball)").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Własna kolejność (Custom)").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Status Quo (Plan bazowy)").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Same raty, bez nadpłat").length).toBeGreaterThanOrEqual(1);
 
     // Specific strategy rules are explained
     expect(screen.getByText(/najwyższym oprocentowaniem/i)).toBeTruthy();
