@@ -44,6 +44,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Akcje GitHub są przypięte do konkretnych commitów.
 
 ### Naprawione
+- Szybkie klikanie w menu potrafiło zostawić na ekranie poprzedni widok, choć menu pokazywało już nowy.
 - **Kwota z przecinkiem** przy angielskim systemie lub przeglądarce gubiła przecinek: „19,99” zapisywało się jako 1999. Teraz pola kwot przyjmują przecinek i kropkę w każdym języku.
 - Wyciąg otwarty przez system („Otwórz za pomocą”, ikona aplikacji, powiadomienie o nowym pliku), gdy Saldo czekało na PIN, znikał bez śladu. Teraz import otwiera się po odblokowaniu.
 - Windows, wersja przenośna: wyciąg przeciągnięty na plik .exe działającego Saldo nie otwierał importu, bo drugie uruchomienie kasowało pliki pierwszego. Restart po włączeniu szyfrowania zachowuje teraz parametry uruchomienia, np. własny katalog danych.
