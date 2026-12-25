@@ -1,7 +1,7 @@
 import { Settings, WalletCards, Lock, ArrowRight, Plus } from "lucide-react";
 import { useApp } from "./providers/AppContext";
 import React, { Suspense, lazy, useState, useEffect } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion } from "motion/react";
 import { Profile, Payment, Goal } from "../types";
 import { AppView } from "../uiTypes";
 import { DashboardView } from "../components/DashboardView";
@@ -398,28 +398,27 @@ export function AppViewRouter({
     }
   };
 
+  // Bez animacji wyjścia: `AnimatePresence mode="wait"` przy szybkim klikaniu w menu potrafiło nie doczekać się jej końca
+  // i zostawić na ekranie poprzedni widok.
   return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={activeView}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -12 }}
-        transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
-        className="w-full min-h-full flex flex-col min-w-0"
+    <motion.div
+      key={activeView}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
+      className="w-full min-h-full flex flex-col min-w-0"
+    >
+      <ErrorBoundary
+        resetKeys={[activeView]}
+        showHomeButton={activeView !== "dashboard"}
+        onNavigateHome={() => setActiveView("dashboard")}
+        title="Nie udało się załadować widoku"
+        message="Wystąpił błąd podczas renderowania wybranego widoku. Twoje dane lokalne są bezpieczne."
       >
-        <ErrorBoundary
-          resetKeys={[activeView]}
-          showHomeButton={activeView !== "dashboard"}
-          onNavigateHome={() => setActiveView("dashboard")}
-          title="Nie udało się załadować widoku"
-          message="Wystąpił błąd podczas renderowania wybranego widoku. Twoje dane lokalne są bezpieczne."
-        >
-          <Suspense fallback={<ViewFallback />}>
-            {renderView()}
-          </Suspense>
-        </ErrorBoundary>
-      </motion.div>
-    </AnimatePresence>
+        <Suspense fallback={<ViewFallback />}>
+          {renderView()}
+        </Suspense>
+      </ErrorBoundary>
+    </motion.div>
   );
 }

@@ -36,6 +36,19 @@ test.describe("Business E2E Critical Flows", () => {
     await expect(txNameItem).toHaveCount(1);
   });
 
+  test("kwota z przecinkiem zachowuje grosze także w przeglądarce po angielsku", async ({ page }) => {
+    await setupApp(page);
+    await page.locator("#nav-transactions").click();
+    await page.locator("#btn-quick-add-tx").click();
+    const amount = page.locator("#input-tx-amount");
+    await amount.pressSequentially("19,99");
+    expect(await page.evaluate(() => navigator.language)).toBe("en-US");
+    await expect(amount).toHaveValue("19.99");
+    await page.locator("#input-tx-name").fill("E2E przecinek");
+    await page.locator("#btn-tx-submit").click();
+    await expect(page.locator("#tx-table").getByText(/19,99/)).toBeVisible();
+  });
+
   test("B. Add payment: fills form, submits, and verifies payment in list without duplicates", async ({ page }) => {
     await setupApp(page);
 
