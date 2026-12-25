@@ -1,7 +1,7 @@
 import { AppState } from "../types";
 import { validateAndMigrateState } from "../utils/stateMigration";
 import type { Keyring } from "./cryptoV2";
-import { clearMasterKey, setVaultMode } from "./masterKey";
+import { clearMasterKey, getMasterKey, isVaultMode, setMasterKey, setVaultMode } from "./masterKey";
 
 export const LOCAL_STORAGE_KEY_V2 = "saldo-local-fallback-v2";
 export const LOCAL_STORAGE_KEY_V1 = "saldo-local-fallback";
@@ -226,6 +226,8 @@ export async function loadKeyringLocal(): Promise<Keyring | null> {
 export async function clearState(): Promise<void> {
   // Bez keyringu klucz sesji nie ma już kopii na dysku: wszystko zaszyfrowane nim po resecie byłoby
   // nie do odczytania po ponownym uruchomieniu. Wyłączamy więc tryb skarbca razem z kasowaniem keyringu.
+  const key = getMasterKey();
+  const wasVaultMode = isVaultMode();
   clearMasterKey();
   setVaultMode(false);
   try {
@@ -235,11 +237,14 @@ export async function clearState(): Promise<void> {
       const store = tx.objectStore(STORE_NAME);
       const req = store.delete(STATE_KEY);
       store.delete(KEYRING_KEY); // reset urządzenia usuwa też keyring (SEC-02)
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error || req.error);
     });
   } catch (err) {
-    console.warn("IndexedDB clear failed:", err);
+    // Dane zostały, więc aplikacja działa dalej: bez klucza i trybu skarbca następny zapis wyszedłby jawnym tekstem.
+    if (key) setMasterKey(key);
+    setVaultMode(wasVaultMode);
+    throw new Error("Nie udało się usunąć danych z bazy. Zamknij inne okna Saldo i spróbuj ponownie.", { cause: err });
   }
 
   if (typeof localStorage !== "undefined") {

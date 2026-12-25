@@ -41,6 +41,10 @@ interface Window {
     deviceKeyUnlock?: (opts?: { pin?: string }) => Promise<{ ok: boolean; secret?: string; error?: string; failed?: number; lockoutUntil?: number | null }>;
     /** Ustawia, zmienia lub zdejmuje (newPin: null) PIN skarbca. */
     deviceKeySetPin?: (opts: { pin?: string; newPin: string | null }) => Promise<{ ok: boolean; error?: string; failed?: number; lockoutUntil?: number | null }>;
+    storageScrubNeeded?: () => Promise<boolean>;
+    storageScrubRestart?: (json: string) => Promise<{ ok: boolean; error?: string }>;
+    storageScrubRead?: () => Promise<string | null>;
+    storageScrubFinish?: () => Promise<void>;
     deviceKeyRemove?: () => Promise<{ ok: boolean; error?: string }>;
     platform?: string;
     getWindowState?: () => Promise<{ isMaximized: boolean; isFullScreen: boolean }>;

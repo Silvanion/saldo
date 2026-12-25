@@ -33,6 +33,11 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Kalkulator B2B ma stawki ZUS na 2027 r. (od 1 stycznia). Zdrowotna na ryczałcie zostaje z 2026 r. do czasu ogłoszenia nowych kwot.
 
 ### Bezpieczeństwo
+- **Przeglądarka i Linux bez systemowego magazynu haseł szyfrują wszystkie dane** kluczem chronionym hasłem (co najmniej 12 znaków). Hasło wpisuje się przy każdym otwarciu i przeładowaniu strony, a zapomniane zastępuje klucz odzyskiwania. Istniejące dane są szyfrowane przy pierwszym otwarciu. Android zostaje na razie przy PIN-ie profilu.
+- **Desktop usuwa jawne resztki po zaszyfrowaniu danych.** Stare pliki bazy zachowywały dane sprzed szyfrowania. Saldo uruchamia się raz ponownie i zapisuje bazę od nowa. Czego to nie obejmuje: `SECURITY_AUTH_PRIVACY.md`.
+- „Zresetuj urządzenie” zgłasza błąd, gdy danych nie udało się usunąć z bazy.
+- Desktop: przy zajętym porcie Saldo z założonym skarbcem nie proponuje już innego portu, bo nowy skarbiec mógłby zastąpić klucz w sejfie systemu.
+- Zaktualizowane zależności, w tym Electron 44.13.3; `npm audit` nie zgłasza podatności w paczkach, które trafiają do aplikacji.
 - W skarbcu szyfrowane są także nazwa profilu, imię partnera i awatar.
 - Desktop: wyłączone sprawdzanie pisowni (Chromium pobierał słownik z serwera Google), żadnych okien potomnych, IPC tylko z okna głównego, narzędzia deweloperskie tylko w wersji deweloperskiej, `.env` z katalogu roboczego ignorowany, kontrola integralności pakietu aplikacji (fuses ASAR), macOS bez uprawnienia `allow-dyld-environment-variables`.
 - Android i hosting statyczny mają CSP w samym `index.html`. Android ukrywa zawartość na ekranie ostatnich aplikacji.

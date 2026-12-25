@@ -9,6 +9,7 @@
  *
  * Od 13.12.2026 skarbiec jest domyślnie WŁĄCZONY (decyzja: szyfrowanie zawsze, klucz w sejfie systemu).
  * VITE_DEVICE_VAULT=false wyłącza go w buildzie (np. do testów e2e albo awaryjnego wydania).
+ * Tam, gdzie sejfu nie ma, klucz danych chroni hasło: components/auth/PasswordVaultGate.tsx.
  */
 import { Capacitor } from "@capacitor/core";
 

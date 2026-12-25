@@ -1,5 +1,13 @@
-import { test, expect } from "@playwright/test";
-import { setupApp, navigateToView } from "./helpers";
+import { test, expect, type Page } from "@playwright/test";
+import { enterOnboardingPin, navigateToView, readStoredState, setupApp } from "./helpers";
+
+async function openPinStep(page: Page, profileName: string) {
+  await page.goto("/");
+  await page.locator("#btn-onboarding-start").click();
+  await page.locator("#input-onboarding-name").fill(profileName);
+  await page.locator("#btn-onboarding-profile-next").click();
+  await expect(page.locator("#btn-onboarding-skip-pin")).toBeVisible();
+}
 
 test.describe("Security & Privacy E2E Flows", () => {
   test("A. Settings Privacy Section: presents device reset controls and cancels safely", async ({ page }) => {
@@ -68,5 +76,36 @@ test.describe("Security & Privacy E2E Flows", () => {
     await expect(closeBtn).toBeVisible();
     await closeBtn.click();
     await expect(securityModal).not.toBeVisible();
+  });
+
+  test("D. PIN z onboardingu: dane na dysku zaszyfrowane, po przeładowaniu wymagany PIN", async ({ page }) => {
+    await openPinStep(page, "PIN E2E");
+    await enterOnboardingPin(page, "135792");
+    await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
+    await page.locator("#nav-transactions").click();
+    await page.locator("#btn-quick-add-tx").click();
+    await page.locator("#input-tx-name").fill("E2E tajna transakcja");
+    await page.locator("#input-tx-amount").fill("77");
+    await page.locator("#btn-tx-submit").click();
+    await expect(page.locator("#tx-table").getByText("E2E tajna transakcja")).toBeVisible();
+    const stored = await readStoredState(page);
+    expect(stored.idb).not.toContain("E2E tajna transakcja");
+    expect(stored.ls).not.toContain("E2E tajna transakcja");
+
+    await page.reload();
+    await expect(page.locator("#unlock-modal")).toBeVisible({ timeout: 15_000 });
+    await page.locator("#input-unlock-pin").fill("135792");
+    await page.locator("#btn-unlock-submit").click();
+    await expect(page.locator("#unlock-modal")).not.toBeVisible();
+    await page.locator("#nav-transactions").click();
+    await expect(page.locator("#tx-table").getByText("E2E tajna transakcja")).toBeVisible();
+  });
+
+  test("E. Szybkie wpisanie PIN-u w onboardingu nie gubi cyfr", async ({ page }) => {
+    await openPinStep(page, "Szybki PIN E2E");
+    // Dwanaście stuknięć jedno po drugim, bez czekania na ekran „Powtórz kod PIN” (pojawia się 150 ms po 6. cyfrze).
+    const wizard = page.locator("#onboarding-wizard");
+    for (const digit of "135792135792") await wizard.getByRole("button", { name: digit, exact: true }).click();
+    await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 5_000 });
   });
 });
