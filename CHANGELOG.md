@@ -7,6 +7,13 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+## [v1.8.0] - Grudzień 2026
+Pierwsze wydanie po 1.6.7: bez AI, bez konta i chmury. Komputer szyfruje wszystkie dane kluczem z sejfu systemu, a przeglądarka hasłem. Nowy układ (Start, Transakcje, Plan, Majątek, Analizy), salda kont, przelewy własne i import MT940, CAMT.053 i OFX. Zawiera też wszystkie zmiany z sekcji [v1.7.0] poniżej; wersja 1.7.0 nie została wydana osobno.
+
+**Przed aktualizacją:** na desktopie pierwsze uruchomienie szyfruje wszystkie dane i pokazuje klucz odzyskiwania, który trzeba zapisać. Na Androidzie APK ma nowy podpis i nie zainstaluje się na 1.6.7 (najpierw eksport danych, potem odinstalowanie; docs/ANDROID_RELEASE.md). Kto korzystał z synchronizacji Google, powinien przed aktualizacją upewnić się, że ma dane lokalnie lub w pliku eksportu.
+
+**Aktualizacja z 1.6.7 jest ręczna:** pobierz plik ze strony wydania i zainstaluj go na starą wersję, dane zostają. Na Windowsie 1.6.7 przyjmuje tylko aktualizacje podpisane przez SignPath Foundation, a 1.8.0 nie ma podpisu kodu, więc jej przycisk aktualizacji kończy się błędem. Kolejne wersje po 1.8.0 zainstalują się na Windowsie same.
+
 ### Nowości
 - **Saldo każdego konta** (Ustawienia → Konta): wpisz stan z banku, a Saldo aktualizuje go transakcjami. Konto może mieć własną walutę i może być wyłączone z kwoty do wydania (np. oszczędności). Konta bez podanego stanu liczą się jak dotąd, z samych transakcji.
 - **Przelew własny** jako trzeci typ wpisu obok wydatku i przychodu: przenosi pieniądze między kontami, nie wchodzi do przychodów, wydatków ani budżetów. Osobny filtr na liście transakcji; eksport CSV ma kolumnę „Konto docelowe”, a w Excelu przelew to dwa wiersze (minus i plus).
@@ -56,6 +63,13 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Desktop: wyłączone sprawdzanie pisowni (Chromium pobierał słownik z serwera Google), żadnych okien potomnych, IPC tylko z okna głównego, narzędzia deweloperskie tylko w wersji deweloperskiej, `.env` z katalogu roboczego ignorowany, kontrola integralności pakietu aplikacji (fuses ASAR), macOS bez uprawnienia `allow-dyld-environment-variables`.
 - Android i hosting statyczny mają CSP w samym `index.html`. Android ukrywa zawartość na ekranie ostatnich aplikacji.
 - Akcje GitHub są przypięte do konkretnych commitów.
+- Przy starcie aplikacja usuwa pozostałości po starszych wersjach: sesję logowania Firebase (z tokenem odświeżania) w `localStorage`, `sessionStorage` i IndexedDB oraz znaczniki synchronizacji.
+- CSP: `connect-src` bez hostów Google/Firebase (web: tylko `'self'` i `api.nbp.pl`), `script-src 'self'`, `frame-src 'none'`, `img-src` bez `googleusercontent.com`, `Cross-Origin-Opener-Policy: same-origin`.
+- Aplikacja desktopowa nie otwiera już żadnych okien pop-up (wcześniej dopuszczała okna logowania Google i `about:blank`).
+- **Desktop: szyfrowanie wszystkich danych jest teraz domyślne i obowiązkowe.** Przy pierwszym uruchomieniu aplikacja tworzy klucz w sejfie systemu (Keychain/DPAPI/libsecret), pokazuje klucz odzyskiwania do zapisania i szyfruje wszystkie profile, także te bez PIN-u. Nie ma już przycisku „Nie teraz”. Wyjątek: Linux bez keyringa (backend `basic_text`), gdzie zostaje dotychczasowy tryb. Build z `VITE_DEVICE_VAULT=false` wyłącza skarbiec.
+- **Nowe kody PIN mają co najmniej 6 cyfr** (PIN profilu 6–8, PIN odblokowania skarbca 6–12). Istniejące 4-cyfrowe PIN-y nadal otwierają profil. Na komputerze ze skarbcem nie ustawia się osobnego PIN-u profilu (chroni go skarbiec).
+- Ekran wyboru profilu nie sprawdza już PIN-u automatycznie po 4. cyfrze (przy dłuższym PIN-ie każda taka próba liczyła się jako błędna i przybliżała blokadę); PIN zatwierdza się przyciskiem.
+- **Jawne kopie zapasowe są sprzątane:** po włączeniu skarbca kopia „saldo-przed-szyfrowaniem” i dawne kopie dzienne z jawnymi danymi są usuwane przy kolejnym uruchomieniu, gdy mają co najmniej 3 dni i istnieje już zaszyfrowana kopia dzienna. Zwykłe usunięcie pliku nie nadpisuje danych na dysku SSD.
 
 ### Naprawione
 - Procenty i liczby miesięcy w Kredytach, raportach i na Starcie mają przecinek zamiast kropki.
@@ -86,27 +100,12 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Wczytanie kopii nie gubi już reguł kategoryzacji ani zapisanych scenariuszy spłaty długów.
 - **Plany działań** z Doradcy Finansowego nie znikają po ponownym uruchomieniu i są szyfrowane razem z resztą profilu.
 - Reset urządzenia usuwa też klucz z sejfu systemu i zapisane PIN-y biometrii, a na życzenie także automatyczne kopie.
+- Windows, wersja przenośna: przycisk aktualizacji otwiera stronę wydania. Wcześniej pobierał instalator i instalował obok osobną kopię, a uruchamiany plik `.exe` zostawał stary.
 
 ### Usunięte
 - Karta „Skarbiec v2 • Hasło Główne” w Ustawieniach: tworzyła klucz, ale niczego nim nie szyfrowała.
-
-## [v1.8.0] - Grudzień 2026
-Pierwsze wydanie po 1.6.7: bez AI, bez konta i chmury, z obowiązkowym szyfrowaniem na desktopie. Zawiera też wszystkie zmiany z sekcji [v1.7.0] poniżej; wersja 1.7.0 nie została wydana osobno.
-
-**Przed aktualizacją:** na desktopie pierwsze uruchomienie szyfruje wszystkie dane i pokazuje klucz odzyskiwania, który trzeba zapisać. Na Androidzie APK ma nowy podpis i nie zainstaluje się na 1.6.7 (najpierw eksport danych, potem odinstalowanie; docs/ANDROID_RELEASE.md). Kto korzystał z synchronizacji Google, powinien przed aktualizacją upewnić się, że ma dane lokalnie lub w pliku eksportu.
-
-### Usunięte
 - **Logowanie Google i e-mail, synchronizacja z Firestore i kopia na Dysku Google.** Saldo nie ma już konta ani chmury: dane są tylko na urządzeniu, a na inne urządzenie przenosi się je eksportem pliku. Plik `saldo_budget.json` z Dysku Google wczytasz zwykłym importem JSON. Usunięte też: SDK `firebase`, `firestore.rules`, `firebase.json` (hosting), testy reguł i krok CI z emulatorem Firestore.
 - **Kalendarz Google:** przypomnienie o płatności pobiera teraz plik `.ics`, który otworzy każdy kalendarz (Apple, Outlook, Google, Thunderbird, Android), bez konta i bez internetu.
-
-### Bezpieczeństwo
-- Przy starcie aplikacja usuwa pozostałości po starszych wersjach: sesję logowania Firebase (z tokenem odświeżania) w `localStorage`, `sessionStorage` i IndexedDB oraz znaczniki synchronizacji.
-- CSP: `connect-src` bez hostów Google/Firebase (web: tylko `'self'` i `api.nbp.pl`), `script-src 'self'`, `frame-src 'none'`, `img-src` bez `googleusercontent.com`, `Cross-Origin-Opener-Policy: same-origin`.
-- Aplikacja desktopowa nie otwiera już żadnych okien pop-up (wcześniej dopuszczała okna logowania Google i `about:blank`).
-- **Desktop: szyfrowanie wszystkich danych jest teraz domyślne i obowiązkowe.** Przy pierwszym uruchomieniu aplikacja tworzy klucz w sejfie systemu (Keychain/DPAPI/libsecret), pokazuje klucz odzyskiwania do zapisania i szyfruje wszystkie profile, także te bez PIN-u. Nie ma już przycisku „Nie teraz”. Wyjątek: Linux bez keyringa (backend `basic_text`), gdzie zostaje dotychczasowy tryb. Build z `VITE_DEVICE_VAULT=false` wyłącza skarbiec.
-- **Nowe kody PIN mają co najmniej 6 cyfr** (PIN profilu 6–8, PIN odblokowania skarbca 6–12). Istniejące 4-cyfrowe PIN-y nadal otwierają profil. Na komputerze ze skarbcem nie ustawia się osobnego PIN-u profilu (chroni go skarbiec).
-- Ekran wyboru profilu nie sprawdza już PIN-u automatycznie po 4. cyfrze (przy dłuższym PIN-ie każda taka próba liczyła się jako błędna i przybliżała blokadę); PIN zatwierdza się przyciskiem.
-- **Jawne kopie zapasowe są sprzątane:** po włączeniu skarbca kopia „saldo-przed-szyfrowaniem” i dawne kopie dzienne z jawnymi danymi są usuwane przy kolejnym uruchomieniu, gdy mają co najmniej 3 dni i istnieje już zaszyfrowana kopia dzienna. Zwykłe usunięcie pliku nie nadpisuje danych na dysku SSD.
 
 ## [v1.7.0] - niewydana osobno, zawarta w 1.8.0
 Pierwsze wydanie bez modułów AI. **Android:** APK od 1.8.0 jest podpisany nowym kluczem wydania, więc nie zainstaluje się jako aktualizacja 1.6.7 (patrz „Bezpieczeństwo” i docs/ANDROID_RELEASE.md).

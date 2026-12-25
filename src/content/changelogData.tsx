@@ -13,20 +13,21 @@ export const changelogData: ChangelogEntry[] = [
   {
     version: "v1.8.0",
     date: "Grudzień 2026",
-    title: "Bez konta i bez AI, szyfrowanie wszystkich danych na komputerze",
+    title: "Nowy układ, szyfrowanie wszystkich danych, bez konta i bez AI",
     icon: <Shield className="w-5 h-5 text-brand" />,
     features: [
-      "[Szyfrowanie na Komputerze] Aplikacja desktopowa szyfruje teraz wszystkie dane kluczem z sejfu systemu (Pęk kluczy na macOS, DPAPI na Windows). Przy pierwszym uruchomieniu pokazuje klucz odzyskiwania: zapisz go w bezpiecznym miejscu, bo bez niego po utracie sejfu systemu danych nie da się odzyskać.",
-      "[Bez Konta i Chmury] Usunęliśmy logowanie Google i e-mail, synchronizację i kopię na Dysku Google. Dane są tylko na Twoim urządzeniu; na inne urządzenie przeniesiesz je eksportem pliku. Plik z Dysku Google wczytasz zwykłym importem JSON.",
-      "[Kalendarz] Przypomnienie o płatności zapisuje plik .ics, który otworzy każdy kalendarz, bez konta i bez internetu.",
-      "[PIN] Nowe kody PIN mają co najmniej 6 cyfr. Dawne 4-cyfrowe PIN-y nadal działają. PIN zatwierdzasz przyciskiem, a nie automatycznie po 4. cyfrze.",
-      "[Bez AI] Usunęliśmy wszystkie funkcje AI. Kategorie dopasowuje słownik polskich i europejskich sklepów oraz Twoja historia (przycisk „Dopasuj kategorie” w imporcie), faktury i rachunki odczytuje lokalny parser, a „Doradca Finansowy” w nagłówku działa na jawnych regułach. Żadne dane nie trafiają do modeli językowych.",
-      "[Zaszyfrowany Eksport] „Eksport zaszyfrowanej kopii” szyfruje teraz wszystkie profile jednym hasłem eksportu (co najmniej 12 znaków). Wcześniej profile bez PIN-u trafiały do tego pliku jawnie. Starsze kopie nadal da się wczytać.",
-      "[Trwały Zapis] Zmiana nie ginie, gdy zamkniesz aplikację lub kartę zaraz po zapisie. Nagłówek pokazuje „Zapisywanie…” i „Zapisano lokalnie”, a błędy zapisu są widoczne.",
-      "[Android] Eksport kopii, CSV, Excela i PDF zapisuje plik w folderze Documents/Saldo (wcześniej plik nie powstawał). Dane aplikacji nie trafiają do kopii Google. Ta wersja ma nowy podpis: nie zainstaluje się na 1.6.7, więc przed odinstalowaniem starej wersji wyeksportuj dane.",
-      "[Kursy NBP] Pobierane tylko wtedy, gdy masz pozycje w obcej walucie; formularz pokazuje datę tabeli, a bez sieci oznacza kurs jako przybliżony.",
-      "[Wyliczenia] Cele oszczędnościowe nie są liczone podwójnie w majątku netto i poduszce płynności, 50/30/20 pokazuje procent dochodu, poprawione przeliczanie walut.",
-      "[Nowe] Eksport do Excela w sekcji kopii zapasowej, frank szwajcarski (CHF) i przywracanie kopii już na ekranie powitalnym."
+      "[Nowy Układ] Menu Start, Transakcje, Plan, Majątek i Analizy. Start zaczyna się od kwoty do wydania, liczonej do najbliższej wypłaty, z rozpisanym rachunkiem („Jak to policzyliśmy?”).",
+      "[Szyfrowanie] Aplikacja na komputerze szyfruje wszystkie dane kluczem z sejfu systemu (Pęk kluczy na macOS, DPAPI na Windows). Przy pierwszym uruchomieniu pokazuje klucz odzyskiwania: zapisz go, bo bez niego po utracie sejfu systemu danych nie da się odzyskać. W przeglądarce dane chroni hasło (co najmniej 12 znaków). Blokada po bezczynności lub uśpieniu chowa dane i wraca do ekranu PIN-u.",
+      "[Konta i Przelewy] Każde konto ma saldo, które aktualizują transakcje. Przelew między własnymi kontami jest osobnym rodzajem wpisu i nie liczy się do przychodów ani wydatków.",
+      "[Transakcje] Filtry miesiąca, konta i kategorii z sumami, zmiany wielu wpisów naraz z „Cofnij”, podział wpisu na kilka kategorii i lista „Do sprawdzenia” z podejrzanymi duplikatami i przelewami.",
+      "[Import Wyciągów] Pliki MT940, CAMT.053 i OFX bez ustawiania kolumn. Saldo sprawdza, czy operacje z pliku dają saldo końcowe podane przez bank. Kategorię i rodzaj wpisu poprawisz już w podglądzie.",
+      "[Plan] Zwarty budżet z kategoriami najbliżej limitu na górze, płatności według terminu z opłacaniem, które można cofnąć, i cele z wpłatami, wypłatami i historią.",
+      "[Majątek i Kredyty] Lista rzeczy i comiesięczna historia majątku netto. Kredyty z trzema najważniejszymi liczbami, planem spłaty i refinansowaniem.",
+      "[Analizy] Trzy zakładki: „Ten miesiąc”, „Trendy” z 12 miesięcy i „Prognoza” salda na 30, 60 i 90 dni, która uwzględnia raty kredytów i nie liczy rachunków dwa razy.",
+      "[Bez Konta i Chmury] Usunęliśmy logowanie Google, synchronizację i kopię na Dysku Google. Dane są tylko na Twoim urządzeniu, a na inne przeniesiesz je zaszyfrowanym eksportem z osobnym hasłem.",
+      "[Bez AI] Kategorie dopasowuje słownik sklepów i Twoja historia, faktury czyta lokalny parser, a „Plany działania” opierają się na jawnych regułach.",
+      "[Poprawki Obliczeń] Kwoty w obcych walutach są przeliczane w budżecie, analizach i kredytach, cele nie są liczone podwójnie, a kwota z przecinkiem przy angielskim systemie nie traci już przecinka.",
+      "[Aktualizacja z 1.6.7] Odbywa się ręcznie: pobierz nową wersję ze strony wydania i zainstaluj ją na starą, dane zostają. Na Androidzie przed odinstalowaniem 1.6.7 wyeksportuj dane, bo nowy plik APK ma inny podpis."
     ]
   },
   {
