@@ -29,8 +29,12 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Analizy w trzech zakładkach**: „Ten miesiąc” (bilans, kategorie ze zmianą i wpisami, 50/30/20), „Trendy” (12 miesięcy, także jednej kategorii, i zmiany średnich) oraz „Prognoza” (saldo na 30, 60 i 90 dni, poduszka, kondycja). Teksty są w formie neutralnej.
 - **Import MT940, CAMT.053 i OFX** bez wskazywania kolumn. Saldo sprawdza, czy operacje z pliku dają saldo końcowe podane przez bank, i pokazuje końcówkę numeru rachunku. Odczytuje też kodowania CP852 i ISO 8859-2.
 - **Podział wpisu na kilka kategorii** (np. paragon z marketu) i podpowiedź kategorii podczas wpisywania opisu, na podstawie reguł i historii.
+- **Ustawienia w sześciu działach**: Profile, Konta, Automatyzacja, Kopie i raporty, Bezpieczeństwo oraz Wygląd i aplikacja. Na telefonie jest spis, z którego wchodzi się do działu. Każdy dział można otworzyć z wyszukiwarki.
 
 ### Zmienione
+- **Okna w jednym stylu**, na telefonie wysuwane od dołu, z polami w czytelnym rozmiarze. Animacje są krótkie i jednakowe, a systemowe „ogranicz ruch” je wyłącza.
+- Motyw „automatyczny” idzie za ustawieniem systemu. Wcześniej włączał ciemny między 18 a 6.
+- Usunięcie konta, profilu i danych wymaga potwierdzenia, a eksport czytelnej kopii zawsze pokazuje ostrzeżenie.
 - **Trwający miesiąc jest porównywany z tymi samymi dniami poprzedniego.** Wcześniej kilka dni zestawione z całym miesiącem wyglądało na spadek wydatków.
 - **Prognoza salda** nie liczy już dwa razy rachunku, który mieści się w limicie swojej kategorii. Kategorie bez limitu mają teraz przewidywane codzienne wydatki z ostatnich pełnych miesięcy, zamiast zera. Zmienia to także ocenę płynności w kondycji finansowej.
 - **Poduszka finansowa** w Analizach i raporcie PDF liczy wpisane salda kont i średnią nadwyżkę z pełnych miesięcy. Bez wydatków nie zakłada już 3000 zł miesięcznie.

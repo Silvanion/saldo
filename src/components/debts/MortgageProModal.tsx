@@ -315,7 +315,7 @@ export function MortgageProModal({
               <div className="text-center py-12 text-text-muted">
                 <Landmark className="w-12 h-12 mx-auto mb-3 opacity-40 text-brand" />
                 <p className="text-sm font-semibold text-text-main mb-1">Brak aktywnego kredytu hipotecznego</p>
-                <p className="text-xs">Dodaj kredyt hipoteczny w sekcji Kredyty, aby skorzystać z zaawansowanych symulacji Mortgage Pro.</p>
+                <p className="text-xs">Dodaj kredyt hipoteczny w sekcji Kredyty, aby policzyć nadpłaty i raty.</p>
               </div>
             ) : (
               <>

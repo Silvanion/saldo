@@ -15,11 +15,12 @@ test("dwie strony przelewu z wyciągów łączą się w jeden wpis, a ponowny im
   await setupApp(page);
   await navigateToView(page, "settings", { tab: "accounts" });
   const card = page.locator("#settings-bank-accounts-card");
-  for (const name of ["E2E Osobiste", "E2E Oszczędności"]) {
-    await page.locator("#btn-open-add-account").click();
-    await page.locator("#input-account-name").fill(name);
-    await card.getByRole("button", { name: "Zapisz konto" }).click();
-  }
+  // Przy pustej liście formularz jest od razu otwarty, przy kolejnych kontach otwiera go przycisk.
+  await page.locator("#input-account-name").fill("E2E Osobiste");
+  await card.getByRole("button", { name: "Zapisz konto" }).click();
+  await page.locator("#btn-open-add-account").click();
+  await page.locator("#input-account-name").fill("E2E Oszczędności");
+  await card.getByRole("button", { name: "Zapisz konto" }).click();
 
   await navigateToView(page, "transactions");
   const outgoing = "Data;Kwota;Tytuł\n2026-08-03;-431,17;Qwxz wyjscie";
