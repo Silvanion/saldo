@@ -34,7 +34,7 @@ test.describe("Smoke: Core Application Flow", () => {
 
     // 8. Help
     await navigateToView(page, "help");
-    await expect(page.getByRole("heading", { name: "Centrum Pomocy" })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole("heading", { name: "Pomoc", exact: true })).toBeVisible({ timeout: 5000 });
 
     // Return to Dashboard
     await navigateToView(page, "dashboard");
