@@ -8,7 +8,7 @@ import React from "react";
 import { DeviceVaultGate } from "./DeviceVaultGate";
 import type { DeviceKeyStore, DeviceKeyResult } from "../../services/deviceKey";
 import * as localDb from "../../services/localDb";
-import { lockVault, createDeviceVault } from "../../services/vaultV2";
+import { lockVault, createDeviceVault, createVault } from "../../services/vaultV2";
 import { isVaultMode, setVaultMode } from "../../services/masterKey";
 
 function fakeStore(opts: { available?: boolean } = {}) {
@@ -67,10 +67,21 @@ describe("DeviceVaultGate", () => {
     expect(isVaultMode()).toBe(false);
   });
 
-  it("web/Android (brak sejfu desktopu) przepuszcza aplikację", async () => {
-    render(<DeviceVaultGate enabledOverride storeOverride={null}><App /></DeviceVaultGate>);
-    await screen.findByText("APLIKACJA");
-    expect(isVaultMode()).toBe(false);
+  it.each([
+    ["przeglądarka", null],
+    ["Linux bez magazynu haseł", fakeStore({ available: false })]
+  ])("bez sejfu systemu (%s) dane chroni hasło, aplikacja się nie otwiera", async (_name, store) => {
+    render(<DeviceVaultGate enabledOverride storeOverride={store}><App /></DeviceVaultGate>);
+    await screen.findByText("Ustaw hasło do danych");
+    expect(screen.queryByText("APLIKACJA")).toBeNull();
+  });
+
+  it("skarbiec z hasłem otwiera hasło także wtedy, gdy sejf systemu pojawił się później", async () => {
+    await createVault("dlugie haslo testowe");
+    lockVault();
+    render(<DeviceVaultGate enabledOverride storeOverride={fakeStore()}><App /></DeviceVaultGate>);
+    await screen.findByText("Odblokuj Saldo");
+    expect(screen.getByLabelText("Hasło")).toBeTruthy();
   });
 
   it("konfiguracja: klucz odzyskiwania z potwierdzeniem, kopia, migracja, aplikacja w trybie skarbca", async () => {

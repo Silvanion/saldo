@@ -1,11 +1,11 @@
 // @vitest-environment node
 import "fake-indexeddb/auto";
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   vaultExists, createVault, unlockVault, unlockVaultWithRecovery, changeVaultPassword, lockVault, isVaultUnlocked,
   encryptProfileV2, decryptProfileV2, decryptAllV2Profiles
 } from "./vaultV2";
-import { getMasterKey } from "./masterKey";
+import { getMasterKey, isVaultMode, setVaultMode } from "./masterKey";
 import { clearState, loadKeyringLocal } from "./localDb";
 import { encryptPayload, MIN_KDF_ITERATIONS } from "./cryptoV2";
 import { validateAndMigrateState } from "../utils/stateMigration";
@@ -21,6 +21,19 @@ const profile = (id = "p1"): any => ({
 
 describe("skarbiec v2 (SEC-02 faza 2b)", () => {
   beforeEach(async () => { lockVault(); await clearState(); });
+
+  it("nieudany reset urządzenia zgłasza błąd i zostawia tryb skarbca, żeby następny zapis nie był jawny", async () => {
+    await createVault(PW, FAST);
+    setVaultMode(true);
+    const remove = vi.spyOn(IDBObjectStore.prototype, "delete").mockImplementation(() => { throw new Error("IDB"); });
+    await expect(clearState()).rejects.toThrow("Nie udało się usunąć danych");
+    remove.mockRestore();
+    expect(isVaultMode()).toBe(true);
+    expect(isVaultUnlocked()).toBe(true);
+    await clearState();
+    expect(isVaultMode()).toBe(false);
+    expect(await vaultExists()).toBe(false);
+  });
 
   it("createVault: zapisuje keyring lokalnie, odblokowuje sesję i zwraca klucz odzyskiwania", async () => {
     expect(await vaultExists()).toBe(false);
