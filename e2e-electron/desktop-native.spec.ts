@@ -63,6 +63,7 @@ async function connect(assertAlive: () => void = () => {}) {
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text().slice(0, 300)}`); });
   running = { pid, browser, page, errors };
+  await page.setViewportSize({ width: 1280, height: 800 }); // ekran maszyny testowej jest węższy i chowa menu boczne
   await page.waitForSelector("#root *", { timeout: 60_000 });
 }
 

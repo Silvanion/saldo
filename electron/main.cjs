@@ -483,6 +483,8 @@ handleFromMain('storage-scrub-restart', DENIED, (event, json) => {
     return { ok: false, error: err.message };
   }
   // AppImage i wersja przenośna na Windows działają z tymczasowego katalogu, który znika z zamknięciem programu.
+  // `portable.unpackDirName: true` w package.json daje każdemu uruchomieniu własny katalog. Przy wspólnym
+  // zamykany program kasował pliki temu, który właśnie startował, i Saldo nie wstawało po restarcie.
   const original = process.env.APPIMAGE || process.env.PORTABLE_EXECUTABLE_FILE;
   app.relaunch(original ? { execPath: original } : undefined);
   app.exit(0);
