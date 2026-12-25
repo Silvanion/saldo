@@ -153,7 +153,7 @@ export function DebtScenarioModals({
                       ? "Metoda Kuli Śnieżnej"
                       : selectedPayoffStrategy === "custom"
                       ? "Własna kolejność"
-                      : "Status Quo"}
+                      : "Same raty"}
                   </strong>
                 </div>
                 <div className="flex justify-between">
@@ -348,7 +348,7 @@ export function DebtScenarioModals({
                       ? "Metoda Kuli Śnieżnej"
                       : duplicateModalScenario.strategy === "custom"
                       ? "Własna kolejność"
-                      : "Status Quo"}
+                      : "Same raty"}
                   </strong>
                 </div>
                 <div className="flex justify-between">

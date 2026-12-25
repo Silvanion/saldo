@@ -83,7 +83,7 @@ export function DebtScenarioFallbackState({
               className="inline-flex items-center gap-1.5 text-xs font-bold text-text-inverse bg-brand hover:bg-brand-hover px-4 py-2.5 rounded-xl transition-all shadow-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] min-h-[44px]"
             >
               <Plus className="w-4 h-4" />
-              <span>Dodaj zobowiązanie</span>
+              <span>Dodaj kredyt</span>
             </button>
           )}
           {onOpenKnowledgeCenter && (

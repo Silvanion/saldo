@@ -34,7 +34,7 @@ export function DebtStrategyContextHint({
       case "baseline":
       default:
         return {
-          strategyName: "Plan bazowy (Status Quo)",
+          strategyName: "Same raty, bez nadpłat",
           tradeOff: "Opłacanie wyłącznie rat wymaganych przez banki, bez kaskadowego nadpłacania kolejnych zobowiązań.",
           decisionNote: "Twój punkt odniesienia. Pokazuje orientacyjny przebieg spłaty przy braku jakiejkolwiek nadpłaty."
         };

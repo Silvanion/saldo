@@ -95,11 +95,18 @@ test.describe("Smoke: Core Application Flow", () => {
     await detailsBtn.click();
 
     await expect(page.locator("#net-worth-title")).toBeVisible({ timeout: 5000 });
-    await expect(page.getByText("Struktura Aktywów")).toBeVisible();
-    await expect(page.getByText("Struktura Zobowiązań")).toBeVisible();
     // Świeży profil nie ma aktywów ani zobowiązań — zamiast wykresu samych zer jest stan pusty
     // (wykres z danymi pokrywa test jednostkowy NetWorthView).
     await expect(page.locator("#net-worth-empty-state")).toBeVisible();
+
+    // Samochód dopisany do listy liczy się do majątku i przetrwa odświeżenie
+    await page.getByRole("button", { name: "Dodaj mieszkanie lub samochód" }).click();
+    await page.getByLabel("Rodzaj").selectOption("vehicle");
+    await page.getByLabel("Nazwa").fill("Skoda Fabia");
+    await page.getByLabel("Wartość", { exact: true }).fill("25000");
+    await page.locator("#btn-asset-submit").click();
+    await expect(page.getByTestId("net-worth-total")).toContainText(/25\s000,00/);
+    await expect(page.locator("#net-worth-history")).toBeVisible();
 
     // Ten sam widok jest osiągalny z menu bocznego
     await navigateToView(page, "dashboard");
@@ -191,7 +198,7 @@ test.describe("Smoke: Core Application Flow", () => {
     await expect(page.locator("#data-auditor-modal-title")).not.toBeVisible({ timeout: 5000 });
   });
 
-  test("H. Mortgage Pro Center Flow: adds mortgage, verifies KNF stress test, credit vacation, and LTV monitor", async ({ page }) => {
+  test("H. Mortgage calculator flow: adds mortgage, verifies KNF stress test, credit vacation, and LTV monitor", async ({ page }) => {
     await setupApp(page);
 
     // 1. Navigate to Debts view
@@ -199,8 +206,8 @@ test.describe("Smoke: Core Application Flow", () => {
     await expect(page.locator("#debts-view-container")).toBeVisible({ timeout: 5000 });
 
     // 2. Add Mortgage Debt via modal if not present
-    const mortgageBanner = page.locator("#mortgage-pro-banner");
-    if (!await mortgageBanner.isVisible({ timeout: 2000 }).catch(() => false)) {
+    const calculatorButton = page.getByTestId("btn-mortgage-calculator");
+    if (!await calculatorButton.isVisible({ timeout: 2000 }).catch(() => false)) {
       const addDebtBtn = page.locator("#btn-add-debt");
       await expect(addDebtBtn).toBeVisible({ timeout: 5000 });
       await addDebtBtn.click();
@@ -217,16 +224,13 @@ test.describe("Smoke: Core Application Flow", () => {
       await expect(page.locator("#debt-form-modal-title")).not.toBeVisible({ timeout: 5000 });
     }
 
-    // 3. Verify Mortgage Pro banner is visible and open modal
-    await expect(page.locator("#mortgage-pro-banner")).toBeVisible({ timeout: 5000 });
-    const openProBtn = page.locator("#btn-open-mortgage-pro-hub");
-    await expect(openProBtn).toBeVisible({ timeout: 5000 });
-    await openProBtn.click();
+    // 3. Open the mortgage calculator from the debt card
+    await calculatorButton.click();
 
-    // 4. Verify Mortgage Pro Modal opened
+    // 4. Verify the calculator opened
     const modalTitle = page.locator("#mortgage-pro-modal-title");
     await expect(modalTitle).toBeVisible({ timeout: 5000 });
-    await expect(modalTitle).toContainText("Centrum Hipoteczne Mortgage Pro");
+    await expect(modalTitle).toContainText("Kalkulator hipoteki");
 
     // 5. Check Tab 1: Stress-Test KNF (+300 pb)
     await expect(page.locator("#tab-mortgage-stress-test")).toBeVisible();

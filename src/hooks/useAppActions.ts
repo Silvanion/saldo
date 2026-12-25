@@ -1,10 +1,11 @@
 import { activeKeys, generateRandomSalt, deriveKeyFromPin } from "../services/crypto";
 import { useCallback } from "react";
-import { AppState, Profile, Transaction, Payment, Goal, Investment, RecurringRule, TransactionRule, SmartRule, BankAccount, SettlementEntry, SupportedCurrency, DebtItem, DebtPayoffScenario, FinancialActionPlan } from "../types";
+import { AppState, Profile, Transaction, Payment, Goal, Investment, RecurringRule, TransactionRule, SmartRule, BankAccount, SettlementEntry, SupportedCurrency, OwnedAsset, DebtItem, DebtPayoffScenario, FinancialActionPlan } from "../types";
 import { autoCategorizeTransaction, hashPin, getLocalDateIso } from "../utils";
 import { applyGoalTransferToProfile } from "../services/goalTransfers";
 import { changeProfileCurrency } from "../services/profileCurrency";
 import { applySmartRulesToTransactions } from "../services/smartRules";
+import { recordNetWorth } from "../services/netWorthHistory";
 import { applyRecurringRules } from "../services/recurringEngine";
 import { useTransactionActions } from "./actions/useTransactionActions";
 import { useDataSyncActions } from "./actions/useDataSyncActions";
@@ -77,7 +78,12 @@ export function useAppActions({
           }
           if (isChanged) {
             hasChanges = true;
-            return { ...p, ...patch };
+            const updated = { ...p, ...patch };
+            // Bieżący miesiąc historii majątku nadąża za zmianami; pierwszy wpis tworzy handleRecordNetWorth.
+            const today = getLocalDateIso();
+            return updated.netWorthHistory?.some((snapshot) => snapshot.month === today.slice(0, 7))
+              ? { ...updated, netWorthHistory: recordNetWorth(updated, today) }
+              : updated;
           }
           return p;
         }
@@ -192,6 +198,43 @@ export function useAppActions({
   );
 
   // === BUDGETS & RULES ===
+  const handleSaveOwnedAsset = useCallback(
+    (data: Omit<OwnedAsset, "id">, assetId?: string) => {
+      updateActiveProfile((p) => {
+        const assets = p.ownedAssets || [];
+        return {
+          ownedAssets: assetId
+            ? assets.map((asset) => (asset.id === assetId ? { ...data, id: assetId } : asset))
+            : [...assets, { ...data, id: generateEntityId("asset") }]
+        };
+      });
+    },
+    [updateActiveProfile]
+  );
+
+  const handleDeleteOwnedAsset = useCallback(
+    (assetId: string) => {
+      const asset = activeProfile?.ownedAssets?.find((item) => item.id === assetId);
+      if (!asset) return;
+      openModal("confirm", {
+        title: "Usunąć z majątku?",
+        message: `„${asset.name}” zniknie z listy, a majątek zmniejszy się o tę wartość.`,
+        confirmLabel: "Usuń",
+        tone: "danger",
+        onConfirm: () => updateActiveProfile((p) => ({ ownedAssets: (p.ownedAssets || []).filter((item) => item.id !== assetId) }))
+      });
+    },
+    [activeProfile, openModal, updateActiveProfile]
+  );
+
+  /** Zapisuje stan majątku za bieżący miesiąc. */
+  const handleRecordNetWorth = useCallback(
+    (todayStr: string = getLocalDateIso()) => {
+      updateActiveProfile((p) => ({ netWorthHistory: recordNetWorth(p, todayStr) }));
+    },
+    [updateActiveProfile]
+  );
+
   const handleSaveBudgets = useCallback(
     (budgets: Record<string, number>) => {
       updateActiveProfile(() => ({ budgets }));
@@ -664,6 +707,9 @@ export function useAppActions({
     handleAddInvestment,
     handleUpdateInvestment,
     handleDeleteInvestment,
+    handleSaveOwnedAsset,
+    handleDeleteOwnedAsset,
+    handleRecordNetWorth,
     handleSaveBudgets,
     handleSaveAccounts,
     handleSaveRecurringRules,

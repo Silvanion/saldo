@@ -67,6 +67,8 @@ export function AppViewRouter({
     handleAddInvestment,
     handleUpdateInvestment,
     handleDeleteInvestment,
+    handleSaveOwnedAsset,
+    handleDeleteOwnedAsset,
     handleDeleteGoal,
     handleSelectProfile,
     handleDeleteProfile,
@@ -349,7 +351,17 @@ export function AppViewRouter({
           />
         );
       case "netWorth":
-        return activeProfile ? <NetWorthView profile={activeProfile} onChangeView={onChangeView} /> : null;
+        return activeProfile ? (
+          <NetWorthView
+            profile={activeProfile}
+            onChangeView={onChangeView}
+            onSaveAsset={handleSaveOwnedAsset}
+            onDeleteAsset={handleDeleteOwnedAsset}
+            onOpenDebt={(debtId) => {
+              handleNavigateToDebts(debtId);
+            }}
+          />
+        ) : null;
       case "analysis":
         return (
           <AnalysisView

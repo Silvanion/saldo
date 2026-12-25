@@ -1,491 +1,210 @@
-import React, { useState, useMemo } from "react";
-import {
-  Landmark,
-  TrendingUp,
-  TrendingDown,
-  ShieldCheck,
-  Flame,
-  ArrowRight,
-  PiggyBank,
-  Briefcase,
-  Building2,
-  Wallet,
-  CreditCard,
-  Receipt,
-  Sparkles,
-} from "lucide-react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
-import { Profile } from "../../types";
-import {
-  calculateNetWorthSummary,
-  generateNetWorthTimeline,
-} from "../../services/netWorthCalculations";
-import { formatMoney } from "../../utils";
-import { useFocusTrap } from "../../hooks/useFocusTrap";
+import React, { useMemo, useState } from "react";
+import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import type { OwnedAsset, Profile } from "../../types";
+import { calculateNetWorthSummary, listCountedDebts } from "../../services/netWorthCalculations";
+import { convertAmountToCurrency } from "../../services/currencyService";
+import { listOwnedAssets, OWNED_ASSET_LABELS, type OwnedAssetRow } from "../../services/ownedAssets";
+import { formatDate, formatMoney, getLocalDateIso } from "../../utils";
+import { NetWorthHistoryCard } from "./NetWorthHistoryCard";
+import { OwnedAssetModal, type OwnedAssetDraft } from "./OwnedAssetModal";
 
 export interface NetWorthViewProps {
   profile: Profile;
   onChangeView?: (view: string) => void;
+  onSaveAsset?: (data: Omit<OwnedAsset, "id">, assetId?: string) => void;
+  onDeleteAsset?: (assetId: string) => void;
+  onOpenDebt?: (debtId: string) => void;
 }
 
-export function NetWorthView({ profile, onChangeView }: NetWorthViewProps) {
-  const [periodMonths, setPeriodMonths] = useState<3 | 6 | 12>(6);
-  const [simulatedPayoffDebtId, setSimulatedPayoffDebtId] = useState<string>("");
+const iconButtonClass =
+  "flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-xl text-text-muted hover:bg-surface-2 hover:text-text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
+const textButtonClass =
+  "min-h-12 cursor-pointer rounded-xl px-3 text-base font-medium text-brand hover:bg-brand-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
 
+const LinkRow: React.FC<{ label: string; value: string; note?: string; onClick?: () => void }> = ({ label, value, note, onClick }) => {
+  const content = (
+    <>
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block text-base text-text-main">{label}</span>
+        {note && <span className="block text-sm text-text-muted">{note}</span>}
+      </span>
+      <span className="whitespace-nowrap text-base font-semibold tabular-nums text-text-main">{value}</span>
+      {onClick && <ChevronRight className="h-4 w-4 shrink-0 text-text-faint" aria-hidden="true" />}
+    </>
+  );
+  return onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-lg py-2 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+    >
+      {content}
+    </button>
+  ) : (
+    <div className="flex min-h-14 items-center gap-3 py-2">{content}</div>
+  );
+};
+
+export function NetWorthView({ profile, onChangeView, onSaveAsset, onDeleteAsset, onOpenDebt }: NetWorthViewProps) {
+  const [draft, setDraft] = useState<OwnedAssetDraft | null>(null);
   const summary = useMemo(() => calculateNetWorthSummary(profile), [profile]);
-  const cur = profile.currency || "PLN";
+  const ownedAssets = useMemo(() => listOwnedAssets(profile), [profile]);
+  const { assets, liabilities, momChange } = summary;
+  const currency = profile.currency || "PLN";
+  const money = (value: number) => formatMoney(value, currency);
+  const countedDebts = useMemo(() => listCountedDebts(profile), [profile]);
+  const isEmpty = assets.totalAssets === 0 && liabilities.totalLiabilities === 0;
+  const goTo = (view: string) => (onChangeView ? () => onChangeView(view) : undefined);
 
-  const timelineData = useMemo(() => {
-    return generateNetWorthTimeline(profile, periodMonths);
-  }, [profile, periodMonths]);
-
-  const activeDebts = useMemo(() => {
-    return (profile.debts || []).filter((d) => d.status !== "closed" && Number(d.balance) > 0);
-  }, [profile.debts]);
-
-  const simulatedSummary = useMemo(() => {
-    if (!simulatedPayoffDebtId) return null;
-    const debt = activeDebts.find((d) => d.id === simulatedPayoffDebtId);
-    if (!debt) return null;
-
-    const balancePaid = Number(debt.balance) || 0;
-    const newDebtsTotal = Math.max(0, summary.liabilities.debts - balancePaid);
-    const newTotalLiabilities = newDebtsTotal + summary.liabilities.unpaidBills;
-    const newNetWorth = summary.assets.totalAssets - newTotalLiabilities;
-    const newDebtRatio =
-      summary.assets.totalAssets > 0
-        ? (newTotalLiabilities / summary.assets.totalAssets) * 100
-        : 0;
-
-    return {
-      debtName: debt.name,
-      balancePaid,
-      newNetWorth,
-      newTotalLiabilities,
-      newDebtRatio,
-      ratioImprovement: summary.debtToAssetsRatio - newDebtRatio,
-    };
-  }, [simulatedPayoffDebtId, activeDebts, summary]);
-
-
-  const isEmpty = summary.assets.totalAssets === 0 && summary.liabilities.totalLiabilities === 0;
-  const isNetPositive = summary.netWorth >= 0;
-  const debtRatio = summary.debtToAssetsRatio;
+  const openNewAsset = () => setDraft({});
 
   return (
-    <div className="max-w-5xl mx-auto w-full p-4 sm:p-6 space-y-6" id="net-worth-view">
-      <div className="flex items-center gap-3">
-        <div className="p-2.5 rounded-xl bg-brand-subtle text-brand border border-brand/20">
-          <Landmark className="w-6 h-6" strokeWidth={1.75} />
-        </div>
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 id="net-worth-title" className="text-lg sm:text-xl font-bold text-text-main tracking-tight">
-              Bilans Majątku Netto
-            </h2>
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-              Aktywa i pasywa
-            </span>
-          </div>
-          <p className="text-xs text-text-muted mt-0.5">
-            Kompletne zestawienie Twoich aktywów, pasywów oraz trajektoria wzrostu
+    <div className="w-full max-w-5xl space-y-5" id="net-worth-view">
+      <div>
+        <h2 id="net-worth-title" className="text-base font-medium text-text-muted">Majątek netto</h2>
+        <p className={`text-4xl font-semibold tabular-nums ${summary.netWorth < 0 ? "text-danger" : "text-text-main"}`} data-testid="net-worth-total">
+          {money(summary.netWorth)}
+        </p>
+        {momChange.absolute !== 0 && (
+          <p className={`text-base font-medium tabular-nums ${momChange.absolute > 0 ? "text-success" : "text-danger"}`}>
+            {momChange.absolute > 0 ? "+" : ""}{money(momChange.absolute)} od zeszłego miesiąca
           </p>
-        </div>
+        )}
+        <p className="mt-1 text-base text-text-muted">
+          Wszystko, co masz, minus wszystko, co masz do spłaty.
+        </p>
       </div>
 
-            {/* Hero Net Worth Card */}
-            <div className="bg-gradient-to-br from-surface-2/80 to-surface border border-border/70 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-              <div>
-                <span className="text-xs uppercase font-bold tracking-wider text-text-muted block mb-1">
-                  Twój aktualny majątek netto
-                </span>
-                <div className="flex items-baseline gap-3 flex-wrap">
-                  <span
-                    className={`text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums ${
-                      isNetPositive ? "text-text-main" : "text-rose-500"
-                    }`}
-                  >
-                    {formatMoney(summary.netWorth, cur)}
-                  </span>
-                  {summary.momChange.absolute !== 0 && (
-                    <span
-                      className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border ${
-                        summary.momChange.absolute > 0
-                          ? "text-emerald-500 bg-emerald-500/10 border-emerald-500/20"
-                          : "text-rose-500 bg-rose-500/10 border-rose-500/20"
-                      }`}
-                    >
-                      {summary.momChange.absolute > 0 ? (
-                        <TrendingUp className="w-3.5 h-3.5" />
-                      ) : (
-                        <TrendingDown className="w-3.5 h-3.5" />
-                      )}
-                      {summary.momChange.absolute > 0 ? "+" : ""}
-                      {formatMoney(summary.momChange.absolute, cur)} (
-                      {summary.momChange.percentage.toFixed(1)}% m/m)
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-text-muted mt-2">
-                  Aktywa brutto: <strong>{formatMoney(summary.assets.totalAssets, cur)}</strong> | Zobowiązania:{" "}
-                  <strong>{formatMoney(summary.liabilities.totalLiabilities, cur)}</strong>
-                </p>
-              </div>
-
-              {/* Badges / Metrics */}
-              <div className="flex flex-wrap gap-2.5 sm:gap-3 shrink-0">
-                <div className="bg-surface p-3 rounded-xl border border-border/60 min-w-[130px]">
-                  <div className="flex items-center gap-1.5 text-text-muted mb-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="text-[11px] font-semibold">Zadłużenie / Aktywa</span>
-                  </div>
-                  <span
-                    className={`text-base font-bold tabular-nums ${
-                      debtRatio <= 30
-                        ? "text-emerald-500"
-                        : debtRatio <= 60
-                        ? "text-amber-500"
-                        : "text-rose-500"
-                    }`}
-                  >
-                    {debtRatio.toFixed(1)}%
-                  </span>
-                  <span className="text-[10px] text-text-muted block">
-                    {debtRatio <= 30 ? "Bezpieczny" : debtRatio <= 60 ? "Umiarkowany" : "Wysoki"}
-                  </span>
-                </div>
-
-                <div className="bg-surface p-3 rounded-xl border border-border/60 min-w-[130px]">
-                  <div className="flex items-center gap-1.5 text-text-muted mb-1">
-                    <Flame className="w-3.5 h-3.5 text-brand" />
-                    <span className="text-[11px] font-semibold">Poduszka finansowa</span>
-                  </div>
-                  <span className="text-base font-bold text-text-main tabular-nums">
-                    {summary.liquidRunwayMonths >= 99
-                      ? "Bez limitu"
-                      : `${summary.liquidRunwayMonths} mies.`}
-                  </span>
-                  <span className="text-[10px] text-text-muted block">Bezpieczeństwo płynne</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Timeline Area Chart */}
-            {isEmpty ? (
-              <div
-                className="bg-surface border border-dashed border-border rounded-2xl p-8 text-center"
-                id="net-worth-empty-state"
-              >
-                <PiggyBank className="w-8 h-8 text-text-muted mx-auto mb-3" strokeWidth={1.5} />
-                <h3 className="text-sm font-bold text-text-main">Nie ma jeszcze czego wyliczyć</h3>
-                <p className="text-xs text-text-muted mt-1 max-w-md mx-auto">
-                  Majątek netto to aktywa (oszczędności, inwestycje, nieruchomości) minus zobowiązania (kredyty, nieopłacone rachunki).
-                  Dodaj cel oszczędnościowy lub kredyt, a tu pojawi się bilans i jego trajektoria w czasie.
-                </p>
-                {onChangeView && (
-                  <div className="flex items-center justify-center gap-3 mt-4 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => onChangeView("goals")}
-                      className="text-xs font-semibold text-brand hover:underline cursor-pointer"
-                    >
-                      Dodaj oszczędności i cele
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeView("debts")}
-                      className="text-xs font-semibold text-brand hover:underline cursor-pointer"
-                    >
-                      Dodaj kredyt
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="bg-surface border border-border/70 rounded-2xl p-5 shadow-xs">
-                <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-                  <div>
-                    <h3 className="text-sm font-bold text-text-main tracking-tight">
-                      Historia zarejestrowanych przepływów
-                    </h3>
-                    <p className="text-xs text-text-muted">
-                      Transakcje i datowane inwestycje; historyczne wyceny nieruchomości, długów i rachunków nie są dostępne.
-                    </p>
-                  </div>
-
-                  {/* Period Selector */}
-                  <div className="flex items-center bg-surface-2 p-1 rounded-xl border border-border/60 text-xs">
-                    {([3, 6, 12] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setPeriodMonths(m)}
-                        className={`px-3 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
-                          periodMonths === m
-                            ? "bg-brand text-white shadow-xs"
-                            : "text-text-muted hover:text-text-main"
-                        }`}
-                      >
-                        {m}M
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="w-full h-60 sm:h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
-                      data={timelineData}
-                      margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
-                    >
-                      <defs>
-                        <linearGradient id="netWorthGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
-                          <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
-                        </linearGradient>
-                        <linearGradient id="liabilitiesGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.2} />
-                          <stop offset="95%" stopColor="#f43f5e" stopOpacity={0.0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(150,150,150,0.15)" />
-                      <XAxis
-                        dataKey="label"
-                        tick={{ fill: "#888888", fontSize: 11 }}
-                        axisLine={{ stroke: "rgba(150,150,150,0.2)" }}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        tick={{ fill: "#888888", fontSize: 11 }}
-                        axisLine={{ stroke: "rgba(150,150,150,0.2)" }}
-                        tickLine={false}
-                        tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
-                      />
-                      <Tooltip
-                        content={({ active, payload }) => {
-                          if (!active || !payload || !payload.length) return null;
-                          const data = payload[0].payload;
-                          return (
-                            <div className="bg-surface p-3 rounded-xl border border-border shadow-lg text-xs space-y-1">
-                              <span className="font-bold text-text-main block">{data.label}</span>
-                              <div className="flex justify-between gap-4 text-emerald-500 font-semibold">
-                                <span>Saldo zarejestrowane:</span>
-                                <span>{formatMoney(data.netWorth, cur)}</span>
-                              </div>
-                              <div className="flex justify-between gap-4 text-text-muted">
-                                <span>Aktywa:</span>
-                                <span>{formatMoney(data.assets, cur)}</span>
-                              </div>
-                              <div className="flex justify-between gap-4 text-rose-500">
-                                <span>Zobowiązania historyczne:</span>
-                                <span>{data.liabilities === null ? "Brak danych" : formatMoney(data.liabilities, cur)}</span>
-                              </div>
-                            </div>
-                          );
-                        }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="netWorth"
-                        stroke="#10b981"
-                        strokeWidth={2.5}
-                        fillOpacity={1}
-                        fill="url(#netWorthGradient)"
-                        name="Saldo zarejestrowane"
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
+      {isEmpty ? (
+        <div className="space-y-3 rounded-2xl border border-dashed border-border bg-surface p-6" id="net-worth-empty-state">
+          <h3 className="text-lg font-semibold text-text-main">Nie ma jeszcze czego wyliczyć</h3>
+          <p className="text-base text-text-muted">
+            Podaj stan kont, dopisz mieszkanie lub samochód i kredyty. Kolejność nie ma znaczenia.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {onSaveAsset && <button type="button" className={textButtonClass} onClick={openNewAsset}>Dodaj mieszkanie lub samochód</button>}
+            {onChangeView && (
+              <>
+                <button type="button" className={textButtonClass} onClick={() => onChangeView("settings")}>Podaj stan kont</button>
+                <button type="button" className={textButtonClass} onClick={() => onChangeView("debts")}>Dodaj kredyt</button>
+              </>
             )}
+          </div>
+        </div>
+      ) : (
+        <>
+          <NetWorthHistoryCard profile={profile} />
 
-            {/* Two-Column Assets vs Liabilities Breakdown */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Assets Breakdown */}
-              <div className="bg-surface border border-border/70 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between pb-3 border-b border-border/60 mb-3">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500">
-                        <PiggyBank className="w-4 h-4" />
-                      </div>
-                      <h4 className="text-sm font-bold text-text-main">Struktura Aktywów</h4>
-                    </div>
-                    <span className="text-sm font-bold text-emerald-500 tabular-nums">
-                      {formatMoney(summary.assets.totalAssets, cur)}
-                    </span>
-                  </div>
-
-                  <div className="space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-2/60 border border-border/40">
-                      <div className="flex items-center gap-2">
-                        <Wallet className="w-4 h-4 text-text-muted" />
-                        <span className="text-text-main font-medium">Środki płynne (konta)</span>
-                      </div>
-                      <span className="font-bold tabular-nums text-text-main">
-                        {formatMoney(summary.assets.liquidCash, cur)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-2/60 border border-border/40">
-                      <div className="flex items-center gap-2">
-                        <PiggyBank className="w-4 h-4 text-text-muted" />
-                        <span className="text-text-main font-medium">Cele oszczędnościowe</span>
-                      </div>
-                      <span className="font-bold tabular-nums text-text-main">
-                        {formatMoney(summary.assets.savings, cur)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-2/60 border border-border/40">
-                      <div className="flex items-center gap-2">
-                        <Briefcase className="w-4 h-4 text-text-muted" />
-                        <span className="text-text-main font-medium">Inwestycje</span>
-                      </div>
-                      <span className="font-bold tabular-nums text-text-main">
-                        {formatMoney(summary.assets.investments, cur)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-2/60 border border-border/40">
-                      <div className="flex items-center gap-2">
-                        <Building2 className="w-4 h-4 text-text-muted" />
-                        <span className="text-text-main font-medium">Nieruchomości / Zabezpieczenia</span>
-                      </div>
-                      <span className="font-bold tabular-nums text-text-main">
-                        {formatMoney(summary.assets.property, cur)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {onChangeView && (
-                  <div className="pt-4 mt-3 border-t border-border/50 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onChangeView("goals");
-                      }}
-                      className="text-xs font-semibold text-brand hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Zarządzaj celami i oszczędnościami</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
+          <div className="grid items-start gap-5 md:grid-cols-2">
+            <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5" id="net-worth-assets">
+              <h3 className="flex items-baseline justify-between gap-3 text-lg font-semibold text-text-main">
+                <span>Co masz</span>
+                <span className="tabular-nums">{money(assets.totalAssets)}</span>
+              </h3>
+              <div className="mt-2 divide-y divide-border">
+                <LinkRow label="Pieniądze na kontach" note={assets.savings > 0 ? "Bez odłożonych na cele" : undefined} value={money(assets.liquidCash)} onClick={goTo("settings")} />
+                <LinkRow label="Odłożone na cele" value={money(assets.savings)} onClick={goTo("goals")} />
+                <LinkRow label="Inwestycje" value={money(assets.investments)} onClick={goTo("goals")} />
+                {ownedAssets.map((row) => (
+                  <OwnedAssetLine
+                    key={row.id}
+                    row={row}
+                    value={money(convertAmountToCurrency(row.value, row.currency, currency))}
+                    onEdit={onSaveAsset && (() => setDraft(row.asset || draftFromDebt(row)))}
+                    onDelete={row.asset && onDeleteAsset ? () => onDeleteAsset(row.id) : undefined}
+                  />
+                ))}
               </div>
+              {onSaveAsset && (
+                <button
+                  type="button"
+                  id="btn-add-owned-asset"
+                  onClick={openNewAsset}
+                  className="mt-3 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-4 text-base font-medium text-brand hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                >
+                  <Plus className="h-5 w-5" aria-hidden="true" />
+                  Dodaj rzecz do majątku
+                </button>
+              )}
+            </section>
 
-              {/* Liabilities Breakdown */}
-              <div className="bg-surface border border-border/70 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between pb-3 border-b border-border/60 mb-3">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-500">
-                        <CreditCard className="w-4 h-4" />
-                      </div>
-                      <h4 className="text-sm font-bold text-text-main">Struktura Zobowiązań</h4>
-                    </div>
-                    <span className="text-sm font-bold text-rose-500 tabular-nums">
-                      {formatMoney(summary.liabilities.totalLiabilities, cur)}
-                    </span>
-                  </div>
-
-                  <div className="space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-2/60 border border-border/40">
-                      <div className="flex items-center gap-2">
-                        <CreditCard className="w-4 h-4 text-text-muted" />
-                        <span className="text-text-main font-medium">Kredyty i pożyczki aktywne</span>
-                      </div>
-                      <span className="font-bold tabular-nums text-rose-500">
-                        {formatMoney(summary.liabilities.debts, cur)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-2/60 border border-border/40">
-                      <div className="flex items-center gap-2">
-                        <Receipt className="w-4 h-4 text-text-muted" />
-                        <span className="text-text-main font-medium">Bieżące rachunki (nieopłacone)</span>
-                      </div>
-                      <span className="font-bold tabular-nums text-text-main">
-                        {formatMoney(summary.liabilities.unpaidBills, cur)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {onChangeView && (
-                  <div className="pt-4 mt-3 border-t border-border/50 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onChangeView("debts");
-                      }}
-                      className="text-xs font-semibold text-rose-500 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Zarządzaj długami i strategią spłat</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
+            <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5" id="net-worth-liabilities">
+              <h3 className="flex items-baseline justify-between gap-3 text-lg font-semibold text-text-main">
+                <span>Co masz do spłaty</span>
+                <span className="tabular-nums">{money(liabilities.totalLiabilities)}</span>
+              </h3>
+              <div className="mt-2 divide-y divide-border">
+                {countedDebts.map(({ debt, amount }) => (
+                  <LinkRow
+                    key={debt.id}
+                    label={debt.name}
+                    note={amount === 0 && Number(debt.balance) > 0 ? "Liczy się już w saldzie konta" : debt.institution}
+                    value={money(amount)}
+                    onClick={onOpenDebt && (() => onOpenDebt(debt.id))}
+                  />
+                ))}
+                {countedDebts.length === 0 && <LinkRow label="Kredyty i pożyczki" value={money(0)} onClick={goTo("debts")} />}
+                <LinkRow label="Nieopłacone rachunki" value={money(liabilities.unpaidBills)} onClick={goTo("payments")} />
               </div>
-            </div>
+              {summary.debtToAssetsRatio > 0 && (
+                <p className="mt-3 text-sm text-text-muted">
+                  Zobowiązania to {summary.debtToAssetsRatio.toLocaleString("pl-PL", { maximumFractionDigits: 0 })}% wartości tego, co masz.
+                </p>
+              )}
+            </section>
+          </div>
+        </>
+      )}
 
-            {/* Payoff Simulation Card */}
-            {activeDebts.length > 0 && (
-              <div className="bg-surface-2/40 border border-border/70 rounded-2xl p-5 shadow-xs">
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="p-1.5 rounded-lg bg-brand/10 text-brand">
-                    <Sparkles className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-text-main">
-                      Symulator Wpływu Spłaty Długu na Majątek Netto
-                    </h4>
-                    <p className="text-xs text-text-muted">
-                      Wybierz zobowiązanie, aby sprawdzić jak zmieni się Twój wskaźnik majątku netto
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                  <select
-                    value={simulatedPayoffDebtId}
-                    onChange={(e) => setSimulatedPayoffDebtId(e.target.value)}
-                    className="bg-surface border border-border/80 rounded-xl px-3 py-2 text-xs text-text-main focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
-                    aria-label="Wybierz dług do symulacji"
-                  >
-                    <option value="">Wybierz dług do symulacji...</option>
-                    {activeDebts.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name} ({formatMoney(d.balance, cur)})
-                      </option>
-                    ))}
-                  </select>
-
-                  {simulatedSummary && (
-                    <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-xs flex-1 flex items-center justify-between flex-wrap gap-2">
-                      <span className="text-text-main">
-                        Po spłacie <strong>{simulatedSummary.debtName}</strong>: Twój majątek wzrośnie do{" "}
-                        <strong className="text-emerald-500">
-                          {formatMoney(simulatedSummary.newNetWorth, cur)}
-                        </strong>
-                      </span>
-                      <span className="font-bold text-emerald-500">
-                        Wskaźnik długu spadnie o -{simulatedSummary.ratioImprovement.toFixed(1)} pp.
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
+      {draft && onSaveAsset && (
+        <OwnedAssetModal
+          initialData={draft}
+          profileCurrency={currency}
+          debts={countedDebts.map(({ debt }) => debt).filter((debt) => debt.type !== "credit_card" && debt.type !== "revolving")}
+          suggestedDebtId={ownedAssets.find((row) => !row.asset)?.debt?.id}
+          onClose={() => setDraft(null)}
+          onSave={onSaveAsset}
+        />
+      )}
     </div>
   );
 }
+
+/** Wpis na liście majątku utworzony z wartości podanej przy kredycie. */
+function draftFromDebt(row: OwnedAssetRow): OwnedAssetDraft {
+  return { type: "property", value: row.value, currency: row.currency, debtId: row.debt?.id, valueDate: getLocalDateIso() };
+}
+
+const OwnedAssetLine: React.FC<{ row: OwnedAssetRow; value: string; onEdit?: () => void; onDelete?: () => void }> = ({
+  row,
+  value,
+  onEdit,
+  onDelete
+}) => (
+  <div className="py-2">
+    <div className="flex min-h-12 items-center gap-1">
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-base text-text-main">{row.name}</span>
+        <span className="block text-sm text-text-muted">
+          {row.asset
+            ? `${OWNED_ASSET_LABELS[row.type]}, wartość z ${formatDate(row.valueDate || "")}`
+            : row.debt?.name}
+        </span>
+      </span>
+      <span className="whitespace-nowrap pl-2 text-base font-semibold tabular-nums text-text-main">{value}</span>
+      {onEdit && (
+        <button type="button" onClick={onEdit} className={iconButtonClass} aria-label={row.asset ? `Edytuj: ${row.name}` : `Dodaj do listy: ${row.debt?.name}`}>
+          {row.asset ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+        </button>
+      )}
+      {onDelete && (
+        <button type="button" onClick={onDelete} className={iconButtonClass} aria-label={`Usuń: ${row.name}`}>
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+    {!row.asset && onEdit && (
+      <p className="text-sm text-text-muted">Dodaj ją do listy, a zostanie w majątku także po spłacie kredytu.</p>
+    )}
+  </div>
+);

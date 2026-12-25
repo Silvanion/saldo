@@ -82,7 +82,7 @@ export const DebtPayoffChart: React.FC<DebtPayoffChartProps> = ({ comparison, ac
             <Line 
               type="monotone" 
               dataKey="baselineBalance" 
-              name="Status Quo (Tylko raty)" 
+              name="Same raty, bez nadpłat" 
               stroke="#6B7280" 
               strokeWidth={2}
               strokeDasharray="5 5"

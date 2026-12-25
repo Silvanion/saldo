@@ -1,14 +1,13 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { includesText } from "../../utils/text";
+import { convertAmountToCurrency } from "../../services/currencyService";
 import { listDebtsWithoutDueDate } from "../../services/debtInstallments";
-import { DebtItem, DebtType, Profile, DebtPayoffScenario, Transaction } from "../../types";
+import { DebtItem, Profile, DebtPayoffScenario, SupportedCurrency, Transaction } from "../../types";
 import {
   calculatePortfolioDebtKpis,
   calculateDebtPortfolioAnalytics,
   DebtPayoffStrategyType
 } from "../../services/debtCalculations";
 import { useDebtStrategyAnalytics } from "../../hooks/useDebtStrategyAnalytics";
-import { StatCard } from "../ui/StatCard";
 import {
   DebtPortfolioCard,
   calculateDebtRepaymentProgress,
@@ -27,7 +26,6 @@ import { RefinanceComparisonModal } from "./RefinanceComparisonModal";
 import { MortgageProModal } from "./MortgageProModal";
 import { DebtFormModal } from "./DebtFormModal";
 import { DebtImportModal } from "./DebtImportModal";
-import { DebtScenarioChooserModal } from "./DebtScenarioChooserModal";
 import { DebtStrategyGuidanceCard } from "./DebtStrategyGuidanceCard";
 import { DebtStrategyContextHint } from "./DebtStrategyContextHint";
 import { DebtPayoffChart } from "./DebtPayoffChart";
@@ -35,43 +33,11 @@ import { DebtStrategyDecisionSummary } from "./DebtStrategyDecisionSummary";
 import { DebtScenarioFallbackState } from "./DebtScenarioFallbackState";
 import { DebtScenarioConfigSection } from "./DebtScenarioConfigSection";
 import { DebtStrategyResultsSection } from "./DebtStrategyResultsSection";
-import { DebtScenarioModalsOrchestrator } from "./DebtScenarioModalsOrchestrator";
+import { DebtScenarioModals } from "./DebtScenarioModals";
 import { PayoffStrategiesKnowledgeCenter } from "./PayoffStrategiesKnowledgeCenter";
 import { KnowledgeAndBenchmarksTab } from "./KnowledgeAndBenchmarksTab";
 import { formatMoney } from "../../utils/format";
-import {
-  Plus,
-  PlusCircle,
-  FileSpreadsheet,
-  GitCompare,
-  TrendingDown,
-  Layers,
-  Sparkles,
-  AlertTriangle,
-  Scale,
-  Percent,
-  CheckCircle2,
-  BookOpen,
-  ArrowRight,
-  Filter,
-  ArrowUpDown,
-  Search,
-  Landmark,
-  Zap,
-  Flame,
-  Clock,
-  RotateCcw,
-  PieChart,
-  Activity,
-  ArrowUpRight,
-  Info,
-  Bookmark,
-  Trash2,
-  Save,
-  Edit3,
-  Copy,
-  X
-} from "lucide-react";
+import { Plus, FileSpreadsheet, Scale, ArrowRight, Landmark, RotateCcw } from "lucide-react";
 
 export interface DebtsViewProps {
   profile?: Profile;
@@ -141,6 +107,22 @@ export function findPortfolioNearestMilestone(
   return candidates[0];
 }
 
+/** Kwoty długu przeliczone na wskazaną walutę. */
+export function convertDebtToCurrency(debt: DebtItem, currency: SupportedCurrency): DebtItem {
+  if (!debt.currency || debt.currency === currency) return debt;
+  const convert = (amount: number | undefined) =>
+    amount === undefined ? undefined : convertAmountToCurrency(amount, debt.currency, currency);
+  return {
+    ...debt,
+    currency,
+    balance: convert(debt.balance) ?? 0,
+    monthlyPayment: convert(debt.monthlyPayment) ?? 0,
+    originalAmount: convert(debt.originalAmount),
+    creditLimit: convert(debt.creditLimit),
+    propertyValue: convert(debt.propertyValue)
+  };
+}
+
 export function formatMonthCountPlural(months: number): string {
   if (months === 1) return "za około 1 miesiąc";
   const mod10 = months % 10;
@@ -197,7 +179,38 @@ export function sortDebtsByNearestMilestone(debts: DebtItem[]): DebtItem[] {
 }
 
 type MainTab = "portfolio" | "scenarios" | "offers" | "knowledge";
+
+const MAIN_TABS: { id: MainTab; label: string }[] = [
+  { id: "portfolio", label: "Twoje kredyty" },
+  { id: "scenarios", label: "Plan spłaty" },
+  { id: "offers", label: "Refinansowanie" },
+  { id: "knowledge", label: "Stopy i wiedza" }
+];
+
 type FilterType = "all" | "mortgage" | "cash_loan" | "cards_and_limits" | "bnpl" | "other" | "closed";
+
+const FILTERS: { id: FilterType; label: string }[] = [
+  { id: "mortgage", label: "Hipoteczne" },
+  { id: "cash_loan", label: "Gotówkowe" },
+  { id: "cards_and_limits", label: "Karty i limity" },
+  { id: "bnpl", label: "Ratalne" },
+  { id: "other", label: "Inne" },
+  { id: "closed", label: "Spłacone" }
+];
+
+function matchesFilter(debt: DebtItem, filter: FilterType): boolean {
+  if (filter === "all") return true;
+  if (filter === "closed") return debt.status === "closed";
+  if (debt.status === "closed") return false;
+  if (filter === "cards_and_limits") return debt.type === "credit_card" || debt.type === "revolving";
+  return debt.type === filter;
+}
+
+const selectClass =
+  "min-h-12 min-w-0 cursor-pointer rounded-xl border border-border bg-surface px-3 text-base text-text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
+
+const formatPercent = (value: number) => `${value.toLocaleString("pl-PL", { maximumFractionDigits: 1 })}%`;
+
 export type SortOption = "apr" | "payment" | "cost" | "payoff_date" | "balance" | "nearest_milestone";
 
 export function DebtsView({
@@ -218,13 +231,10 @@ export function DebtsView({
   const [activeMainTab, setActiveMainTab] = useState<MainTab>("portfolio");
   const [selectedFilter, setSelectedFilter] = useState<FilterType>("all");
   const [sortBy, setSortBy] = useState<SortOption>("apr");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showAnalyticsDetails, setShowAnalyticsDetails] = useState(true);
 
   // Modals state
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [isChooserModalOpen, setIsChooserModalOpen] = useState(false);
   const [debtToEdit, setDebtToEdit] = useState<DebtItem | null>(null);
   const [selectedDebtForDetails, setSelectedDebtForDetails] = useState<DebtItem | null>(null);
   const [initialDetailsTab, setInitialDetailsTab] = useState<DebtDetailTab>("overview");
@@ -298,20 +308,18 @@ export function DebtsView({
 
   const currency = profile?.currency || "PLN";
 
-  // Calculate real portfolio KPIs and deep analytics
-  const kpiData = useMemo(() => {
-    return calculatePortfolioDebtKpis(debts);
-  }, [debts]);
+  // Sumy i plan spłaty łączą kredyty, więc liczą się w walucie profilu. Karty pokazują waluty umów.
+  const convertedDebts = useMemo(() => debts.map((debt) => convertDebtToCurrency(debt, currency)), [debts, currency]);
 
-  const analytics = useMemo(() => {
-    return calculateDebtPortfolioAnalytics(debts);
-  }, [debts]);
+  const kpiData = useMemo(() => calculatePortfolioDebtKpis(convertedDebts), [convertedDebts]);
+
+  const analytics = useMemo(() => calculateDebtPortfolioAnalytics(convertedDebts), [convertedDebts]);
 
   // Sprint 13: Calculate portfolio payoff progress
   const portfolioProgress = useMemo(() => {
     let totalOriginal = 0;
     let totalCurrent = 0;
-    debts.forEach((d) => {
+    convertedDebts.forEach((d) => {
       const orig = Number(d.originalAmount) || Number(d.creditLimit) || Number(d.balance) || 0;
       totalOriginal += orig;
       totalCurrent += Number(d.balance) || 0;
@@ -325,7 +333,7 @@ export function DebtsView({
       totalCurrent,
       paidPct
     };
-  }, [debts]);
+  }, [convertedDebts]);
 
   // SPRINT 45: Portfolio Nearest Milestone Hero Card Candidate
   const nearestMilestoneCandidate = useMemo(() => {
@@ -351,7 +359,7 @@ export function DebtsView({
     savedScenarioPreviews,
     selectedPayoffResult
   } = useDebtStrategyAnalytics({
-    debts,
+    debts: convertedDebts,
     selectedPayoffStrategy,
     extraMonthlyPayoff,
     customDebtOrder,
@@ -395,7 +403,7 @@ export function DebtsView({
           ? "Kula Śnieżna"
           : selectedPayoffStrategy === "custom"
           ? "Własna kolejność"
-          : "Status Quo";
+          : "Same raty";
       setScenarioNameInput(`Plan ${strategyLabel} (+${formatMoney(extraMonthlyPayoff, currency)})`);
     }
     setIsSaveScenarioModalOpen(true);
@@ -497,28 +505,7 @@ export function DebtsView({
   const filteredDebts = useMemo(() => {
     let list = [...debts];
 
-    if (selectedFilter === "closed") {
-      list = list.filter((d) => d.status === "closed");
-    } else if (selectedFilter === "mortgage") {
-      list = list.filter((d) => d.type === "mortgage" && d.status !== "closed");
-    } else if (selectedFilter === "cash_loan") {
-      list = list.filter((d) => d.type === "cash_loan" && d.status !== "closed");
-    } else if (selectedFilter === "cards_and_limits") {
-      list = list.filter((d) => (d.type === "credit_card" || d.type === "revolving") && d.status !== "closed");
-    } else if (selectedFilter === "bnpl") {
-      list = list.filter((d) => d.type === "bnpl" && d.status !== "closed");
-    } else if (selectedFilter === "other") {
-      list = list.filter((d) => d.type === "other" && d.status !== "closed");
-    }
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter(
-        (d) =>
-          includesText(d.name, q) ||
-          includesText(d.institution, q)
-      );
-    }
+    if (selectedFilter !== "all") list = list.filter((debt) => matchesFilter(debt, selectedFilter));
 
     if (sortBy === "nearest_milestone") {
       return sortDebtsByNearestMilestone(list);
@@ -541,7 +528,7 @@ export function DebtsView({
     });
 
     return list;
-  }, [debts, selectedFilter, sortBy, searchQuery]);
+  }, [debts, selectedFilter, sortBy]);
 
   const handleOpenAddModal = () => {
     setDebtToEdit(null);
@@ -614,75 +601,26 @@ export function DebtsView({
     setSelectedDebtForDetails(debt);
   };
 
-  const handleTopActionClick = (actionName: string) => {
-    if (actionName === "strategies") {
-      setActiveMainTab("scenarios");
-    } else if (actionName === "offers") {
-      setIsChooserModalOpen(true);
-    } else if (actionName === "import") {
-      setIsImportModalOpen(true);
-    }
-  };
-
   return (
     <div className="space-y-6 animate-fade-in" id="debts-view-container">
-      {/* 1. TOP HEADER & ACTION BUTTONS */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-xs font-bold text-text-faint uppercase tracking-wider mb-0.5">
-            Zarządzanie zadłużeniem
-          </p>
-          <div className="flex items-center gap-2.5 mt-0.5">
-            <h2 className="text-xl sm:text-2xl font-bold text-text-main">
-              Kredyty i Hipoteka
-            </h2>
-          </div>
-          <p className="text-sm text-text-muted mt-1">
-            Cały portfel zadłużenia w jednym miejscu • Analiza kosztów, symulator nadpłat i strategie spłaty
-          </p>
-        </div>
-
-        {/* Top Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0 w-full md:w-auto mt-3 md:mt-0 md:justify-end">
-          <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto overflow-x-auto no-scrollbar">
-            <button
-              onClick={() => handleTopActionClick("import")}
-              className="whitespace-nowrap shrink-0 bg-surface hover:bg-surface-2 border border-border text-text-muted hover:text-text-main font-bold py-2 px-3 rounded-xl active:scale-[0.98] transition-all shadow-xs text-xs flex items-center justify-center gap-1.5 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring flex-1 sm:flex-none"
-              id="btn-import-debts"
-              title="Importuj dane z wyciągów lub BIK"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Importuj</span>
-            </button>
-
-            <button
-              onClick={() => handleTopActionClick("offers")}
-              className="whitespace-nowrap shrink-0 bg-surface hover:bg-surface-2 border border-border text-text-main font-bold py-2 px-3 rounded-xl active:scale-[0.98] transition-all shadow-xs text-xs flex items-center justify-center gap-1.5 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring flex-1 sm:flex-none"
-              id="btn-add-scenario"
-            >
-              <PlusCircle className="w-3.5 h-3.5 text-brand" />
-              <span className="hidden sm:inline">Nowa oferta / scenariusz</span>
-              <span className="sm:hidden">Oferta</span>
-            </button>
-
-            <button
-              onClick={() => handleTopActionClick("strategies")}
-              className="whitespace-nowrap shrink-0 bg-brand-subtle text-brand hover:bg-brand-subtle/80 border border-brand/20 font-bold py-2 px-3 rounded-xl active:scale-[0.98] transition-all shadow-xs text-xs flex items-center justify-center gap-1.5 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring flex-1 sm:flex-none"
-              id="btn-compare-strategies"
-            >
-              <GitCompare className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Porównaj strategie</span>
-              <span className="sm:hidden">Strategie</span>
-            </button>
-          </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold text-text-main">Kredyty</h2>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-4 text-base font-medium text-text-main hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            id="btn-import-debts"
+          >
+            <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+            Importuj
+          </button>
           <button
             onClick={handleOpenAddModal}
-            className="w-full sm:w-auto order-first sm:order-last bg-brand text-text-inverse font-bold py-2.5 sm:py-2 px-4 rounded-xl hover:bg-brand-hover active:scale-[0.98] transition-all shadow-sm text-sm sm:text-xs flex items-center justify-center gap-1.5 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+            className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl bg-brand px-4 text-base font-semibold text-text-inverse hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             id="btn-add-debt"
           >
-            <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            <span>Dodaj zobowiązanie</span>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Dodaj kredyt
           </button>
         </div>
       </div>
@@ -705,471 +643,70 @@ export function DebtsView({
         </div>
       )}
 
-      {/* 2. PORTFOLIO KPI AREA (8 Real Indicators) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="portfolio-kpis-grid">
-        <StatCard
-          icon={<Landmark className="w-3.5 h-3.5" />}
-          label="Łączne saldo"
-          value={formatMoney(kpiData.totalBalance, currency)}
-          caption={`${kpiData.activeCount} ${kpiData.activeCount === 1 ? "aktywne dług" : "aktywne długi"}${kpiData.closedCount > 0 ? ` (${kpiData.closedCount} spłaconych)` : ""}`}
-        />
-
-        <StatCard
-          icon={<Clock className="w-3.5 h-3.5" />}
-          label="Miesięczna obsługa"
-          value={formatMoney(kpiData.monthlyDebtService, currency)}
-          caption="suma bieżących rat i spłat"
-        />
-
-        <StatCard
-          icon={<TrendingDown className="w-3.5 h-3.5" />}
-          tone="danger"
-          label="Pozostałe odsetki"
-          value={formatMoney(kpiData.remainingInterest, currency)}
-          caption="szacowany koszt obsługi"
-        />
-
-        <StatCard
-          icon={<Percent className="w-3.5 h-3.5" />}
-          tone="brand"
-          label="Śr. koszt długu (WACD)"
-          value={`${kpiData.weightedInterestRate.toFixed(1)}%`}
-          valueClassName="text-brand"
-          caption="średnia ważona kapitałem"
-        />
-
-        <StatCard
-          icon={<Flame className="w-3.5 h-3.5" />}
-          tone={kpiData.mostExpensiveDebt ? "danger" : "neutral"}
-          label="Najdroższy dług"
-          value={kpiData.mostExpensiveDebt?.name || "Brak aktywnych"}
-          valueTitle={kpiData.mostExpensiveDebt?.name || "Brak"}
-          valueClassName="text-sm sm:text-base font-bold"
-          caption={
-            kpiData.mostExpensiveDebt ? (
-              <span className="font-black text-danger">
-                {`APR ${kpiData.mostExpensiveDebt.apr.toFixed(1)}%`}
-              </span>
-            ) : (
-              <span className="font-black text-text-faint">Brak zobowiązań</span>
-            )
-          }
-        />
-
-        <StatCard
-          icon={<Clock className="w-3.5 h-3.5" />}
-          label="Najbliższa płatność"
-          value={kpiData.nearestPayment?.name || "Brak"}
-          valueTitle={kpiData.nearestPayment?.name || "Brak"}
-          valueClassName="text-sm sm:text-base font-bold"
-          caption={
-            kpiData.nearestPayment
-              ? `${kpiData.nearestPayment.date} (${formatMoney(kpiData.nearestPayment.amount, currency)})`
-              : "Brak terminów"
-          }
-        />
-
-        <StatCard
-          icon={<Sparkles className="w-3.5 h-3.5" />}
-          tone="brand"
-          label="Refi alert"
-          value={analytics.refinanceCandidates.length > 0 ? "Warto sprawdzić oferty" : "Warunki stabilne"}
-          valueClassName="text-sm sm:text-base font-bold"
-          caption={
-            analytics.refinanceCandidates.length > 0
-              ? `${analytics.refinanceCandidates.length} kandydatów do weryfikacji`
-              : "brak pilnych zmian"
-          }
-        />
-
-        <StatCard
-          icon={<Zap className="w-3.5 h-3.5" />}
-          tone="brand"
-          label="Potencjał nadpłaty"
-          value={kpiData.totalBalance > 50000 ? "Oszczędność do kilkudziesięciu tys. zł" : "Szybka spłata możliwa"}
-          valueClassName="text-sm sm:text-base font-bold text-brand"
-          caption="sprawdź w symulatorze"
-        />
-      </div>
-
-      {/* WRAPPER FOR PROGRESS AND MILESTONE TO RECLAIM VERTICAL SPACE ON DESKTOP */}
-      <div className="flex flex-col lg:flex-row gap-4 sm:gap-6">
-        {/* 2AA. SPRINT 13: PAYOFF PROGRESS SUMMARY */}
-        {debts.length > 0 && portfolioProgress.totalOriginal > 0 && (
-          <div className="flex-1 bg-surface border border-border/70 rounded-xl p-4 sm:p-5 shadow-xs space-y-3 flex flex-col justify-center" id="debt-payoff-progress-block">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-            <div className="flex items-center gap-2">
-              <TrendingDown className="w-4 h-4 text-brand" />
-              <h3 className="text-sm font-bold text-text-main">
-                Postęp spłaty portfela zadłużenia
-              </h3>
+      {kpiData.activeCount > 0 && (
+        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3" id="portfolio-kpis-grid">
+          {[
+            { label: "Do spłaty", value: formatMoney(kpiData.totalBalance, currency) },
+            { label: "Miesięczne raty", value: formatMoney(kpiData.monthlyDebtService, currency) },
+            { label: "Średni koszt długu", value: `${formatPercent(kpiData.weightedInterestRate)} rocznie` }
+          ].map((item) => (
+            <div key={item.label} className="flex items-baseline justify-between gap-3 sm:block">
+              <dt className="text-base text-text-muted">{item.label}</dt>
+              <dd className="text-xl font-semibold tabular-nums text-text-main sm:text-2xl">{item.value}</dd>
             </div>
-            <div className="flex items-center gap-2 text-xs font-bold text-text-muted">
-              <span>Spłacono:</span>
-              <span className="text-brand font-black text-sm tabular-nums">
-                {portfolioProgress.paidPct.toFixed(1)}%
-              </span>
-            </div>
-          </div>
-
-          <div className="w-full h-2.5 bg-surface-2 rounded-full overflow-hidden border border-border/50">
-            <div
-              className="h-full bg-brand transition-all duration-500 rounded-full"
-              style={{ width: `${Math.min(100, Math.max(0, portfolioProgress.paidPct))}%` }}
-              role="progressbar"
-              aria-valuenow={Math.round(portfolioProgress.paidPct)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Procent spłaconego zadłużenia"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-y-3 gap-x-2 pt-1 text-xs text-text-muted">
-            <div>
-              <span className="text-text-faint text-xs block">Saldo początkowe:</span>
-              <strong className="text-text-main font-bold tabular-nums">
-                {formatMoney(portfolioProgress.totalOriginal, currency)}
-              </strong>
-            </div>
-            <div>
-              <span className="text-text-faint text-xs block">Aktualne saldo:</span>
-              <strong className="text-brand font-bold tabular-nums">
-                {formatMoney(portfolioProgress.totalCurrent, currency)}
-              </strong>
-            </div>
-            <div>
-              <span className="text-text-faint text-xs block">Czynne umowy:</span>
-              <strong className="text-text-main font-bold">
-                {kpiData.activeCount}
-              </strong>
-            </div>
-            <div>
-              <span className="text-text-faint text-xs block">Spłacone umowy:</span>
-              <strong className="text-success font-bold">
-                {kpiData.closedCount}
-              </strong>
-            </div>
-          </div>
-        </div>
+          ))}
+        </dl>
       )}
 
-      {/* 2AB. SPRINT 45: PORTFOLIO NEAREST MILESTONE HERO CARD */}
-      {nearestMilestoneCandidate && (
-        <div
-          className="flex-1 bg-surface border border-border/70 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          id="portfolio-nearest-milestone-card"
-        >
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <span className="text-xs font-bold uppercase tracking-wider text-text-faint block">
-                Najbliższy kamień milowy
-              </span>
-              <h4 className="text-sm sm:text-base font-bold text-text-main truncate mt-0.5" title={nearestMilestoneCandidate.debt.name}>
-                {nearestMilestoneCandidate.debt.name}
-              </h4>
-              <p className="text-xs text-text-muted mt-0.5">
-                Osiągnie <strong className="text-text-main">{nearestMilestoneCandidate.nextMilestone}%</strong> spłaty {formatMonthCountPlural(nearestMilestoneCandidate.estimatedMonthCount)} (szac. {formatMilestoneForecastDate(nearestMilestoneCandidate.estimatedDate)})
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
-            <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-brand-subtle text-brand border border-brand/20">
-              Cel: {nearestMilestoneCandidate.nextMilestone}%
-            </span>
-          </div>
-        </div>
-      )}
-      </div>
-
-      {/* 2B. SPRINT 2: COMPACT DEEP ANALYTICS & INSIGHT SIGNALS */}
-      {debts.length > 0 && (
-        <div className="bg-surface border border-border/70 rounded-xl p-4 sm:p-5 shadow-xs space-y-4">
-          <div className="flex items-center justify-between gap-3 pb-2 border-b border-border/60">
-            <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-brand" />
-              <h3 className="text-sm font-bold text-text-main">
-                Struktura portfela i sygnały decyzyjne
-              </h3>
-            </div>
-            <button
-              onClick={() => setShowAnalyticsDetails(!showAnalyticsDetails)}
-              className="text-xs font-bold text-text-muted hover:text-text-main px-2.5 py-1 rounded-lg hover:bg-surface-2 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
-            >
-              {showAnalyticsDetails ? "Zwiń" : "Rozwiń"}
-            </button>
-          </div>
-
-          {showAnalyticsDetails && (
-            <div className="space-y-4 animate-fade-in">
-              {/* Insight Signals Row */}
-              {analytics.insightSignals.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {analytics.insightSignals.map((sig) => (
-                    <div
-                      key={sig.id}
-                      className="p-3.5 rounded-xl border bg-surface-2/50 border-border flex items-start gap-2.5"
-                    >
-                      <Sparkles className="w-4 h-4 text-brand shrink-0 mt-0.5" />
-                      <div>
-                        <span className="text-xs font-bold text-text-main block">{sig.title}</span>
-                        <p className="text-xs text-text-muted leading-relaxed mt-0.5">{sig.description}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Debt Mix Breakdown Table / Bars */}
-              {analytics.debtMix.length > 0 && (
-                <div className="space-y-2 pt-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-text-faint block">
-                    Rozkład kapitału i miesięcznego obciążenia wg typu
-                  </span>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {analytics.debtMix.map((mix) => (
-                      <div key={mix.type} className="p-3 bg-surface-2/40 border border-border/60 rounded-xl space-y-2">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-text-main">{mix.typeLabel}</span>
-                          <span className="font-bold text-text-muted">{mix.count} szt.</span>
-                        </div>
-
-                        <div>
-                          <div className="flex justify-between text-xs text-text-muted mb-1">
-                            <span>Saldo ({mix.balanceSharePct}%):</span>
-                            <span className="font-bold text-text-main tabular-nums">{formatMoney(mix.totalBalance, currency)}</span>
-                          </div>
-                          <div className="w-full h-1.5 bg-surface-offset rounded-full overflow-hidden">
-                            <div className="h-full bg-brand rounded-full" style={{ width: `${mix.balanceSharePct}%` }} />
-                          </div>
-                        </div>
-
-                        <div className="flex justify-between text-xs text-text-muted pt-1 border-t border-border/40">
-                          <span>Miesięczna rata:</span>
-                          <span className="font-semibold text-text-main tabular-nums">{formatMoney(mix.monthlyBurden, currency)}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 3. PRIMARY TABS: [Portfel] [Scenariusze] [Oferty] [Wiedza] */}
-      <div className="flex items-center gap-2 border-b border-border pb-1 overflow-x-auto custom-scrollbar">
-        <button
-          onClick={() => setActiveMainTab("portfolio")}
-          className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] ${
-            activeMainTab === "portfolio"
-              ? "bg-brand text-text-inverse shadow-xs"
-              : "text-text-muted hover:text-text-main hover:bg-surface-2"
-          }`}
-          id="tab-btn-portfolio"
-        >
-          <Layers className="w-4 h-4" />
-          <span>Portfel zobowiązań</span>
-          <span
-            className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-              activeMainTab === "portfolio"
-                ? "bg-text-inverse/20 text-text-inverse"
-                : "bg-surface-2 text-text-muted"
+      <div className="flex gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label="Kredyty">
+        {MAIN_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeMainTab === tab.id}
+            onClick={() => setActiveMainTab(tab.id)}
+            id={`tab-btn-${tab.id}`}
+            className={`min-h-12 cursor-pointer whitespace-nowrap border-b-2 px-3 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring ${
+              activeMainTab === tab.id ? "border-brand text-brand" : "border-transparent text-text-muted hover:text-text-main"
             }`}
           >
-            {debts.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveMainTab("scenarios")}
-          className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] ${
-            activeMainTab === "scenarios"
-              ? "bg-brand text-text-inverse shadow-xs"
-              : "text-text-muted hover:text-text-main hover:bg-surface-2"
-          }`}
-          id="tab-btn-scenarios"
-        >
-          <GitCompare className="w-4 h-4" />
-          <span>Scenariusze & Strategie</span>
-        </button>
-
-        <button
-          onClick={() => setActiveMainTab("offers")}
-          className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] ${
-            activeMainTab === "offers"
-              ? "bg-brand text-text-inverse shadow-xs"
-              : "text-text-muted hover:text-text-main hover:bg-surface-2"
-          }`}
-          id="tab-btn-offers"
-        >
-          <Scale className="w-4 h-4" />
-          <span>Oferty & Refinansowanie</span>
-        </button>
-
-        <button
-          onClick={() => setActiveMainTab("knowledge")}
-          className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] ${
-            activeMainTab === "knowledge"
-              ? "bg-brand text-text-inverse shadow-xs"
-              : "text-text-muted hover:text-text-main hover:bg-surface-2"
-          }`}
-          id="tab-btn-knowledge"
-        >
-          <BookOpen className="w-4 h-4" />
-          <span>Wiedza & Benchmarki</span>
-        </button>
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* 4. TAB CONTENT 1: PORTFOLIO LIST */}
       {activeMainTab === "portfolio" && (
         <div className="space-y-4 animate-fade-in">
-          {/* Controls Bar: Filters & Sort */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-3 sm:p-4 rounded-xl border border-border/70 shadow-xs">
-            {/* Filter Chips */}
-            <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 sm:pb-0">
-              <button
-                onClick={() => setSelectedFilter("all")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] ${
-                  selectedFilter === "all"
-                    ? "bg-brand-subtle text-brand border border-brand/20 shadow-xs"
-                    : "border border-transparent text-text-muted hover:text-text-main hover:bg-surface-2 hover:border-border/70"
-                }`}
+          {debts.length > 1 && (
+            <div className="flex flex-wrap gap-3">
+              <select
+                value={selectedFilter}
+                onChange={(e) => setSelectedFilter(e.target.value as FilterType)}
+                aria-label="Rodzaj kredytu"
+                className={selectClass}
+                id="debts-filter"
               >
-                Wszystkie ({debts.length})
-              </button>
-
-              <button
-                onClick={() => setSelectedFilter("mortgage")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] ${
-                  selectedFilter === "mortgage"
-                    ? "bg-brand-subtle text-brand border border-brand/20 shadow-xs"
-                    : "border border-transparent text-text-muted hover:text-text-main hover:bg-surface-2 hover:border-border/70"
-                }`}
-              >
-                Hipoteka ({debts.filter((d) => d.type === "mortgage" && d.status !== "closed").length})
-              </button>
-
-              <button
-                onClick={() => setSelectedFilter("cash_loan")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] ${
-                  selectedFilter === "cash_loan"
-                    ? "bg-brand-subtle text-brand border border-brand/20 shadow-xs"
-                    : "border border-transparent text-text-muted hover:text-text-main hover:bg-surface-2 hover:border-border/70"
-                }`}
-              >
-                Kredyty gotówkowe ({debts.filter((d) => d.type === "cash_loan" && d.status !== "closed").length})
-              </button>
-
-              <button
-                onClick={() => setSelectedFilter("cards_and_limits")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] ${
-                  selectedFilter === "cards_and_limits"
-                    ? "bg-brand-subtle text-brand border border-brand/20 shadow-xs"
-                    : "border border-transparent text-text-muted hover:text-text-main hover:bg-surface-2 hover:border-border/70"
-                }`}
-              >
-                Karty i limity ({debts.filter((d) => (d.type === "credit_card" || d.type === "revolving") && d.status !== "closed").length})
-              </button>
-
-              <button
-                onClick={() => setSelectedFilter("bnpl")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] ${
-                  selectedFilter === "bnpl"
-                    ? "bg-brand-subtle text-brand border border-brand/20 shadow-xs"
-                    : "border border-transparent text-text-muted hover:text-text-main hover:bg-surface-2 hover:border-border/70"
-                }`}
-              >
-                Ratalne ({debts.filter((d) => d.type === "bnpl" && d.status !== "closed").length})
-              </button>
-
-              <button
-                onClick={() => setSelectedFilter("other")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] ${
-                  selectedFilter === "other"
-                    ? "bg-brand-subtle text-brand border border-brand/20 shadow-xs"
-                    : "border border-transparent text-text-muted hover:text-text-main hover:bg-surface-2 hover:border-border/70"
-                }`}
-              >
-                Inne ({debts.filter((d) => d.type === "other" && d.status !== "closed").length})
-              </button>
-
-              {kpiData.closedCount > 0 && (
-                <button
-                  onClick={() => setSelectedFilter("closed")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] ${
-                    selectedFilter === "closed"
-                      ? "bg-brand-subtle text-brand border border-brand/20 shadow-xs"
-                      : "border border-transparent text-text-muted hover:text-text-main hover:bg-surface-2 hover:border-border/70"
-                  }`}
-                >
-                  Zamknięte ({kpiData.closedCount})
-                </button>
-              )}
-            </div>
-
-            {/* Sort Dropdown */}
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-xs text-text-faint flex items-center gap-1 font-semibold">
-                <ArrowUpDown className="w-3.5 h-3.5" />
-                Sortuj:
-              </span>
+                <option value="all">Wszystkie ({debts.length})</option>
+                {FILTERS.map((filter) => ({ ...filter, count: debts.filter((debt) => matchesFilter(debt, filter.id)).length }))
+                  .filter((filter) => filter.count > 0 || filter.id === selectedFilter)
+                  .map((filter) => (
+                    <option key={filter.id} value={filter.id}>{filter.label} ({filter.count})</option>
+                  ))}
+              </select>
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
                 aria-label="Sortuj zobowiązania"
-                className="bg-surface-2 border border-border/70 text-xs font-bold text-text-main rounded-lg px-2.5 py-1.5 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none cursor-pointer"
+                className={selectClass}
               >
-                <option value="apr">Najwyższy APR / Koszt</option>
-                <option value="nearest_milestone">Najbliżej kolejnego kamienia milowego</option>
-                <option value="payment">Wysokość raty</option>
-                <option value="balance">Wielkość salda</option>
-                <option value="payoff_date">Termin spłaty</option>
+                <option value="apr">Najdroższe najpierw</option>
+                <option value="payment">Najwyższa rata</option>
+                <option value="balance">Najwięcej do spłaty</option>
+                <option value="payoff_date">Najwcześniej spłacone</option>
+                <option value="nearest_milestone">Najbliżej kolejnego progu spłaty</option>
               </select>
-            </div>
-          </div>
-
-          {/* Mortgage Pro Center Action Banner */}
-          {debts.some((d) => d.type === "mortgage" && d.status !== "closed") && (
-            <div
-              className="bg-surface border border-brand/30 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              id="mortgage-pro-banner"
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0 shadow-2xs">
-                  <Sparkles className="w-5 h-5 text-brand" strokeWidth={1.75} />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm font-bold text-text-main tracking-tight">
-                      Centrum Hipoteczne Mortgage Pro
-                    </h3>
-                    <span className="px-2 py-0.5 rounded-full bg-brand-subtle text-brand text-[10px] font-bold border border-brand/20">
-                      PRO
-                    </span>
-                  </div>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Stress-test stóp KNF (+300 pb), kalkulator wakacji kredytowych z dźwignią nadpłaty, porównanie rat malejących i monitor LTV.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => {
-                  const firstMortgage = debts.find((d) => d.type === "mortgage" && d.status !== "closed");
-                  setMortgageProDebtId(firstMortgage?.id);
-                  setIsMortgageProOpen(true);
-                }}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-text-inverse hover:bg-brand/90 active:scale-[0.98] transition-all text-xs font-bold cursor-pointer shadow-xs focus-visible:ring-2 focus-visible:ring-focus-ring shrink-0"
-                id="btn-open-mortgage-pro-hub"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Uruchom Mortgage Pro</span>
-              </button>
             </div>
           )}
 
@@ -1182,29 +719,11 @@ export function DebtsView({
                 </div>
                 <div className="max-w-md space-y-1.5">
                   <h3 className="text-base sm:text-lg font-bold text-text-main">
-                    Zarządzaj całym portfelem zadłużenia w jednym miejscu
+                    Nie masz tu jeszcze żadnego kredytu
                   </h3>
                   <p className="text-xs text-text-muted leading-relaxed">
-                    Dodaj swoje kredyty, karty i pożyczki, aby analizować łączne saldo, kontrolować miesięczne raty, symulować strategie spłaty i oszczędności na odsetkach.
+                    Dodaj kredyt, kartę lub pożyczkę, a zobaczysz ich koszt, datę spłaty i to, ile daje nadpłata.
                   </p>
-                </div>
-
-                {/* Supported Category Badges Preview */}
-                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-                  {[
-                    "Kredyt hipoteczny",
-                    "Kredyt gotówkowy",
-                    "Karty i limity",
-                    "Raty 0% / BNPL",
-                    "Inne pożyczki"
-                  ].map((badge) => (
-                    <span
-                      key={badge}
-                      className="px-2.5 py-1 rounded-lg bg-surface-2 border border-border/70 text-xs font-semibold text-text-muted"
-                    >
-                      {badge}
-                    </span>
-                  ))}
                 </div>
 
                 <button
@@ -1213,7 +732,7 @@ export function DebtsView({
                   id="btn-empty-add-debt"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Dodaj pierwsze zobowiązanie</span>
+                  <span>Dodaj pierwszy kredyt</span>
                 </button>
               </div>
             ) : (
@@ -1230,7 +749,6 @@ export function DebtsView({
                 <button
                   onClick={() => {
                     setSelectedFilter("all");
-                    setSearchQuery("");
                   }}
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-brand bg-brand-subtle hover:bg-brand hover:text-text-inverse border border-brand/20 px-3.5 py-2 rounded-xl transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98] shadow-xs"
                 >
@@ -1250,9 +768,52 @@ export function DebtsView({
                   onEdit={handleOpenEditModal}
                   onDelete={(id) => onDeleteDebt?.(id)}
                   onToggleStatus={handleToggleDebtStatus}
+                  onOpenMortgageCalculator={(d) => {
+                    setMortgageProDebtId(d.id);
+                    setIsMortgageProOpen(true);
+                  }}
                 />
               ))}
             </div>
+          )}
+
+          {kpiData.activeCount > 0 && (
+            <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5" id="debt-payoff-progress-block">
+              <h3 className="text-lg font-semibold text-text-main">Koszt i postęp spłaty</h3>
+              <dl className="mt-2 divide-y divide-border text-base">
+                <div className="flex items-baseline justify-between gap-3 py-3">
+                  <dt className="text-text-muted">Odsetki, które jeszcze zapłacisz</dt>
+                  <dd className="whitespace-nowrap font-semibold tabular-nums text-text-main">ok. {formatMoney(Math.round(kpiData.remainingInterest), currency)}</dd>
+                </div>
+                {portfolioProgress.totalOriginal > 0 && (
+                  <div className="py-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <dt className="text-text-muted">Spłacone z {formatMoney(portfolioProgress.totalOriginal, currency)}</dt>
+                      <dd className="font-semibold tabular-nums text-text-main">{formatPercent(portfolioProgress.paidPct)}</dd>
+                    </div>
+                    <div
+                      className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface-offset"
+                      role="progressbar"
+                      aria-valuenow={Math.round(portfolioProgress.paidPct)}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label="Procent spłaconego zadłużenia"
+                    >
+                      <div className="h-full rounded-full bg-brand" style={{ width: `${portfolioProgress.paidPct}%` }} />
+                    </div>
+                  </div>
+                )}
+                {nearestMilestoneCandidate && (
+                  <div className="py-3" id="portfolio-nearest-milestone-card">
+                    <dt className="text-text-muted">Najbliższy próg spłaty</dt>
+                    <dd className="text-text-main">
+                      <span title={nearestMilestoneCandidate.debt.name}>{nearestMilestoneCandidate.debt.name}</span>: <strong>{nearestMilestoneCandidate.nextMilestone}%</strong> {formatMonthCountPlural(nearestMilestoneCandidate.estimatedMonthCount)} ({formatMilestoneForecastDate(nearestMilestoneCandidate.estimatedDate)})
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <p className="mt-1 text-sm text-text-muted">Odsetki policzone przy obecnym oprocentowaniu i ratach, bez nadpłat.</p>
+            </section>
           )}
         </div>
       )}
@@ -1364,22 +925,22 @@ export function DebtsView({
           <div className="bg-surface p-5 sm:p-6 rounded-xl border border-border/70 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 className="text-base font-bold text-text-main mb-1">
-                Kalkulator ofert i refinansowania
+                Porównanie z ofertą innego banku
               </h3>
               <p className="text-xs text-text-muted">
-                Porównaj swoje obecne kredyty z ofertami innych banków i sprawdź punkt zwrotu kosztów przejścia.
+                Wpisz warunki nowej oferty, a Saldo policzy, po jakim czasie zwrócą się koszty przeniesienia. Ofert nie pobiera z internetu.
               </p>
             </div>
             {debts.length > 0 && (
               <button
                 onClick={() => {
-                  const candidate = analytics.refinanceCandidates[0]?.debt || debts.find(d => d.type === "mortgage") || debts[0];
+                  const candidate = debts.find((d) => d.id === analytics.refinanceCandidates[0]?.debt.id) || activeDebts.find((d) => d.type === "mortgage") || activeDebts[0];
                   setSelectedDebtForRefinance(candidate);
                 }}
                 className="px-4 py-2.5 bg-brand text-text-inverse text-xs font-bold rounded-xl hover:bg-brand-hover active:scale-[0.98] transition cursor-pointer self-start sm:self-auto shrink-0 shadow-xs flex items-center gap-1.5"
               >
                 <Scale className="w-3.5 h-3.5" />
-                <span>Uruchom kalkulator porównawczy</span>
+                <span>Porównaj ofertę</span>
               </button>
             )}
           </div>
@@ -1387,8 +948,8 @@ export function DebtsView({
           {/* Refinance Candidates List */}
           {analytics.refinanceCandidates.length > 0 && (
             <div className="space-y-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-text-faint block">
-                Zidentyfikowani kandydaci do weryfikacji refinansowania ({analytics.refinanceCandidates.length})
+              <span className="block text-base font-semibold text-text-main">
+                Tu warto zapytać o ofertę
               </span>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1402,7 +963,7 @@ export function DebtsView({
                       <p className="text-xs text-text-muted leading-relaxed mb-3">{cand.reason}</p>
                     </div>
                     <button
-                      onClick={() => setSelectedDebtForRefinance(cand.debt)}
+                      onClick={() => setSelectedDebtForRefinance(debts.find((d) => d.id === cand.debt.id) || null)}
                       className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:text-brand-hover cursor-pointer px-2 py-1 rounded-lg hover:bg-brand-subtle/30 transition-colors focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
                     >
                       <span>Przelicz refinansowanie</span>
@@ -1432,7 +993,7 @@ export function DebtsView({
             }}
           />
           <div className="pt-4 border-t border-border/60">
-            <h3 className="text-base font-bold text-text-main mb-4">Wiedza o strategiach spłaty (Salda)</h3>
+            <h3 className="text-base font-bold text-text-main mb-4">Strategie spłaty</h3>
             <PayoffStrategiesKnowledgeCenter
               selectedStrategy={selectedPayoffStrategy}
               recommendedStrategy={payoffComparison.recommendedStrategy}
@@ -1518,7 +1079,7 @@ export function DebtsView({
         />
       )}
 
-      <DebtScenarioModalsOrchestrator
+      <DebtScenarioModals
           currency={currency}
           isSaveScenarioModalOpen={isSaveScenarioModalOpen}
           scenarioNameInput={scenarioNameInput}
@@ -1544,18 +1105,6 @@ export function DebtsView({
           onDuplicateScenarioInputChange={setDuplicateScenarioInput}
           onDuplicateSubmit={handleDuplicateSubmit}
           onCloseDuplicateScenario={() => setDuplicateModalScenario(null)}
-          isChooserModalOpen={isChooserModalOpen}
-          onCloseChooserModal={() => setIsChooserModalOpen(false)}
-          onSelectOffer={() => {
-            setActiveMainTab("offers");
-            const candidate = analytics.refinanceCandidates[0]?.debt || debts.find(d => d.type === "mortgage") || debts[0];
-            if (candidate) {
-              setSelectedDebtForRefinance(candidate);
-            }
-          }}
-          onSelectScenario={() => {
-            setActiveMainTab("scenarios");
-          }}
         />
 
       {/* MODAL 9: CSV DEBT IMPORT */}

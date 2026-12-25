@@ -200,6 +200,8 @@ export function validateAndMigrateState(raw: unknown, defaultEmail = "użytkowni
       ...(Array.isArray(profileObj.smartRules) ? { smartRules: profileObj.smartRules } : {}),
       ...(Array.isArray(profileObj.debtPayoffScenarios) ? { debtPayoffScenarios: profileObj.debtPayoffScenarios } : {}),
       ...(Array.isArray(profileObj.financialPlans) ? { financialPlans: profileObj.financialPlans } : {}),
+      ...(Array.isArray(profileObj.ownedAssets) ? { ownedAssets: profileObj.ownedAssets } : {}),
+      ...(Array.isArray(profileObj.netWorthHistory) ? { netWorthHistory: profileObj.netWorthHistory } : {}),
       currency: (typeof profileObj.currency === "string" ? profileObj.currency : (data.currencyPreference ?? "PLN")) as import("../types").SupportedCurrency
     };
 

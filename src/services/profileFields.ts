@@ -8,7 +8,8 @@ import type { Profile } from "../types";
 /** Dane finansowe: szyfrowane w obu formatach. */
 export const PROFILE_DATA_FIELDS = [
   "transactions", "payments", "goals", "investments", "budgets", "recurringRules", "transactionRules",
-  "settlements", "accounts", "smartRules", "debts", "debtPayoffScenarios", "financialPlans"
+  "settlements", "accounts", "smartRules", "debts", "debtPayoffScenarios", "financialPlans",
+  "ownedAssets", "netWorthHistory"
 ] as const;
 
 /** Dane osobowe: szyfrowane w v2, jawne w v1, bo ekran wyboru profilu pokazuje je przed podaniem PIN-u. */
@@ -31,7 +32,8 @@ export type ProfileData = Required<Pick<Profile, DataField>>;
 /** Puste dane profilu. Za każdym razem nowe tablice, żeby profile ich nie współdzieliły. */
 export const emptyProfileData = (): ProfileData => ({
   transactions: [], payments: [], goals: [], investments: [], budgets: {}, recurringRules: [], transactionRules: [],
-  settlements: [], accounts: [], smartRules: [], debts: [], debtPayoffScenarios: [], financialPlans: []
+  settlements: [], accounts: [], smartRules: [], debts: [], debtPayoffScenarios: [], financialPlans: [],
+  ownedAssets: [], netWorthHistory: []
 });
 
 /** Dane z pierwszego źródła, które ma dane pole; bez żadnego: wartość pusta. */

@@ -1,5 +1,6 @@
 import { investmentValue, investmentValueAt } from "./investmentValue";
 import { DebtItem, Payment, Profile } from "../types";
+import { listOwnedAssets } from "./ownedAssets";
 import { calculateRunway } from "./budgetCalculations";
 import { convertAmountToCurrency } from "./currencyService";
 import { calculateAccountBalance, calculateTotalBalance } from "./accountBalances";
@@ -78,11 +79,11 @@ export function calculateAssetBreakdown(profile: Profile | null): AssetBreakdown
     )
   );
 
-  const debts = Array.isArray(profile.debts) ? profile.debts : [];
   const property = roundCurrency(
-    debts
-      .filter((d) => d.status !== "closed")
-      .reduce((sum, d) => sum + convertAmountToCurrency(Number(d.propertyValue) || 0, d.currency, profile.currency), 0)
+    listOwnedAssets(profile).reduce(
+      (sum, item) => sum + convertAmountToCurrency(item.value, item.currency, profile.currency),
+      0
+    )
   );
 
   const totalAssets = roundCurrency(liquidCash + savings + investmentsTotal + property);
@@ -157,6 +158,16 @@ function isRepaymentOfKnownDebt(profile: Profile, debts: DebtItem[], payment: Pa
   });
 }
 
+/** Czynne długi z kwotą liczoną do zobowiązań w walucie profilu, bez części widocznej już w saldzie konta. */
+export function listCountedDebts(profile: Profile): { debt: DebtItem; amount: number }[] {
+  const activeDebts = (Array.isArray(profile.debts) ? profile.debts : []).filter((d) => d.status !== "closed");
+  const coveredByAccounts = matchDebtsToAccounts(profile, activeDebts);
+  return activeDebts.map((debt) => {
+    const balance = convertAmountToCurrency(Number(debt.balance) || 0, debt.currency, profile.currency);
+    return { debt, amount: Math.max(0, balance - (coveredByAccounts.get(debt.id) || 0)) };
+  });
+}
+
 /**
  * Oblicza szczegółowe rozbicie zobowiązań dla danego profilu. Każdy dług liczy raz, także gdy jest
  * wpisany równocześnie jako konto, kredyt i rachunek do zapłaty.
@@ -170,14 +181,9 @@ export function calculateLiabilityBreakdown(profile: Profile | null): LiabilityB
     };
   }
 
-  const activeDebts = (Array.isArray(profile.debts) ? profile.debts : []).filter((d) => d.status !== "closed");
-  const coveredByAccounts = matchDebtsToAccounts(profile, activeDebts);
-  const debtsTotal = roundCurrency(
-    activeDebts.reduce((sum, d) => {
-      const balance = convertAmountToCurrency(Number(d.balance) || 0, d.currency, profile.currency);
-      return sum + Math.max(0, balance - (coveredByAccounts.get(d.id) || 0));
-    }, 0)
-  );
+  const countedDebts = listCountedDebts(profile);
+  const activeDebts = countedDebts.map(({ debt }) => debt);
+  const debtsTotal = roundCurrency(countedDebts.reduce((sum, { amount }) => sum + amount, 0));
 
   const payments = Array.isArray(profile.payments) ? profile.payments : [];
   const unpaidBills = roundCurrency(
@@ -260,6 +266,18 @@ export function generateNetWorthTimeline(
   return result;
 }
 
+/** Zmiana względem stanu zapisanego w poprzednim miesiącu; bez takiego zapisu zero. */
+function getMonthlyChange(profile: Profile | null, netWorth: number, referenceDate: Date) {
+  const previousDate = new Date(referenceDate.getFullYear(), referenceDate.getMonth() - 1, 1);
+  const month = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, "0")}`;
+  const snapshot = profile?.netWorthHistory?.find((item) => item.month === month);
+  if (!profile || !snapshot) return { absolute: 0, percentage: 0 };
+
+  const previous = convertAmountToCurrency(snapshot.assets - snapshot.liabilities, snapshot.currency, profile.currency);
+  const absolute = roundCurrency(netWorth - previous);
+  return { absolute, percentage: previous > 0 ? roundCurrency((absolute / previous) * 100) : 0 };
+}
+
 /**
  * Główna funkcja wyliczająca pełne podsumowanie majątku netto.
  */
@@ -292,10 +310,7 @@ export function calculateNetWorthSummary(
     liabilities,
     debtToAssetsRatio,
     liquidRunwayMonths,
-    momChange: {
-      absolute: 0,
-      percentage: 0,
-    },
+    momChange: getMonthlyChange(profile, netWorth, referenceDate),
     timeline,
   };
 }

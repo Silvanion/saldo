@@ -1392,7 +1392,7 @@ export function generateMortgageReportPdf(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(...colors.mutedText);
-  doc.text("Centrum Hipoteczne Mortgage Pro", 14, y + 11);
+  doc.text("Kalkulator hipoteki", 14, y + 11);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);

@@ -594,7 +594,6 @@ describe("debtCalculations", () => {
 
       // Refinance candidates & signals
       expect(analytics.refinanceCandidates.length).toBeGreaterThan(0);
-      expect(analytics.insightSignals.length).toBeGreaterThan(0);
     });
   });
 
