@@ -8,6 +8,7 @@ import { formatMoney } from "../../utils/format";
 import { formatDate } from "../../utils";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { dialogMotion } from "../ui/dialogMotion";
 
 export interface SmartRulesPreviewModalProps {
   isOpen: boolean;
@@ -74,14 +75,11 @@ export function SmartRulesPreviewModal({
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs" id="smart-rules-preview-backdrop">
+      <div className="dialog-backdrop z-50" id="smart-rules-preview-backdrop">
         <motion.div
           ref={modalRef}
-          initial={{ opacity: 0, scale: 0.95, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 8 }}
-          transition={{ duration: 0.15 }}
-          className="bg-surface border border-border/70 w-full max-w-2xl rounded-xl shadow-lg overflow-hidden flex flex-col max-h-[90vh]"
+          {...dialogMotion}
+          className="dialog-panel bg-surface border border-border/70 max-w-2xl overflow-hidden flex flex-col"
           role="dialog"
           aria-modal="true"
           aria-labelledby="smart-rules-preview-title"
@@ -94,10 +92,10 @@ export function SmartRulesPreviewModal({
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base sm:text-lg font-bold text-text-main" id="smart-rules-preview-title">
+                <h2 className="text-xl font-semibold text-text-main" id="smart-rules-preview-title">
                   Podgląd reguł automatyzacji
                 </h2>
-                <p className="text-xs text-text-muted">
+                <p className="text-sm text-text-muted">
                   Sprawdź proponowane zmiany kategorii przed ich zastosowaniem.
                 </p>
               </div>

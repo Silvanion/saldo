@@ -192,9 +192,9 @@ export function SettlementWidget({ profile, onAddSettlement, onDeleteSettlement,
 
       {/* Settlement Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="dialog-backdrop z-[100]">
           <div
-            className="relative w-full max-w-md rounded-xl bg-bg-base/95 backdrop-blur-2xl shadow-lg flex flex-col max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-200 border border-border/70"
+            className="dialog-panel dialog-enter relative max-w-md bg-bg-base flex flex-col overflow-hidden border border-border/70"
             id="settlement-modal"
           >
             <div className="shrink-0 p-6 pb-4 border-b border-border/70 relative">
@@ -301,7 +301,7 @@ export function SettlementWidget({ profile, onAddSettlement, onDeleteSettlement,
               </form>
             </div>
 
-            <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base/95 backdrop-blur-2xl flex items-center justify-end gap-3 rounded-b-3xl">
+            <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base flex items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}

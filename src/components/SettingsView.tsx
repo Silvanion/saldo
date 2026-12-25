@@ -148,60 +148,62 @@ export function SettingsView({
           Ustawienia
         </button>
 
-        {activeTab === "profiles" && (
-          <SettingsProfileSection
-            profiles={profiles}
-            activeProfileId={activeProfileId}
-            onSelectProfile={onSelectProfile}
-            onUpdateProfile={onUpdateProfile}
-            onDeleteProfile={onDeleteProfile}
-            onOpenProfileModal={onOpenProfileModal}
-            showToast={showToast}
-          />
-        )}
-        {activeTab === "accounts" &&
-          (activeProfile ? (
-            <SettingsAccountsSection accounts={activeProfile.accounts || []} onSaveAccounts={onSaveAccounts} profile={activeProfile} />
-          ) : (
-            <p className="text-base text-text-muted">Najpierw otwórz profil. Konta należą do profilu.</p>
-          ))}
-        {activeTab === "automation" && (
-          <SettingsAutomationSection
-            transactionRules={transactionRules}
-            onSaveTransactionRules={onSaveTransactionRules}
-            recurringRules={recurringRules}
-            onSaveRecurringRules={onSaveRecurringRules}
-            accounts={activeProfile?.accounts || []}
-            currency={activeProfile?.currency || "PLN"}
-            showToast={showToast}
-          />
-        )}
-        {activeTab === "backup" && (
-          <SettingsBackupSection
-            state={state}
-            activeProfile={activeProfile}
-            activeProfileId={activeProfileId}
-            unlockedProfileId={unlockedProfileId}
-            onImportLocalData={onImportLocalData}
-            onExportData={onExportData}
-            onOpenPinModal={onOpenPinModal}
-            onOpenExportReports={onOpenExportReports}
-            onOpenDataAuditor={onOpenDataAuditor}
-            showToast={showToast}
-          />
-        )}
-        {activeTab === "security" && (
-          <SettingsSecuritySection
-            state={state}
-            saveState={saveState}
-            activeProfile={activeProfile}
-            unlockedProfileId={unlockedProfileId}
-            onOpenPinModal={onOpenPinModal}
-            onResetData={onResetData}
-            showToast={showToast}
-          />
-        )}
-        {activeTab === "appearance" && <SettingsAppearanceSection theme={theme} onThemeChange={onThemeChange} />}
+        <div key={activeTab} className="animate-fade-in">
+          {activeTab === "profiles" && (
+            <SettingsProfileSection
+              profiles={profiles}
+              activeProfileId={activeProfileId}
+              onSelectProfile={onSelectProfile}
+              onUpdateProfile={onUpdateProfile}
+              onDeleteProfile={onDeleteProfile}
+              onOpenProfileModal={onOpenProfileModal}
+              showToast={showToast}
+            />
+          )}
+          {activeTab === "accounts" &&
+            (activeProfile ? (
+              <SettingsAccountsSection accounts={activeProfile.accounts || []} onSaveAccounts={onSaveAccounts} profile={activeProfile} />
+            ) : (
+              <p className="text-base text-text-muted">Najpierw otwórz profil. Konta należą do profilu.</p>
+            ))}
+          {activeTab === "automation" && (
+            <SettingsAutomationSection
+              transactionRules={transactionRules}
+              onSaveTransactionRules={onSaveTransactionRules}
+              recurringRules={recurringRules}
+              onSaveRecurringRules={onSaveRecurringRules}
+              accounts={activeProfile?.accounts || []}
+              currency={activeProfile?.currency || "PLN"}
+              showToast={showToast}
+            />
+          )}
+          {activeTab === "backup" && (
+            <SettingsBackupSection
+              state={state}
+              activeProfile={activeProfile}
+              activeProfileId={activeProfileId}
+              unlockedProfileId={unlockedProfileId}
+              onImportLocalData={onImportLocalData}
+              onExportData={onExportData}
+              onOpenPinModal={onOpenPinModal}
+              onOpenExportReports={onOpenExportReports}
+              onOpenDataAuditor={onOpenDataAuditor}
+              showToast={showToast}
+            />
+          )}
+          {activeTab === "security" && (
+            <SettingsSecuritySection
+              state={state}
+              saveState={saveState}
+              activeProfile={activeProfile}
+              unlockedProfileId={unlockedProfileId}
+              onOpenPinModal={onOpenPinModal}
+              onResetData={onResetData}
+              showToast={showToast}
+            />
+          )}
+          {activeTab === "appearance" && <SettingsAppearanceSection theme={theme} onThemeChange={onThemeChange} />}
+        </div>
       </div>
     </div>
   );

@@ -121,14 +121,14 @@ export function DataAuditorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm"
+      className="dialog-backdrop z-50"
       role="dialog"
       aria-modal="true"
       aria-labelledby="data-auditor-modal-title"
     >
       <div
         ref={modalRef}
-        className="relative w-full max-w-3xl bg-surface border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="dialog-panel dialog-enter relative max-w-3xl bg-surface border border-border overflow-hidden flex flex-col"
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-surface/50">

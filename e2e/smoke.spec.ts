@@ -271,7 +271,7 @@ test.describe("Smoke: Core Application Flow", () => {
     // 3. Verify B2B Tax Modal opened
     const modalTitle = page.locator("#b2b-tax-modal-title");
     await expect(modalTitle).toBeVisible({ timeout: 5000 });
-    await expect(modalTitle).toContainText("Kalkulator Podatkowy & B2B / JDG");
+    await expect(modalTitle).toContainText("Kalkulator podatkowy B2B i JDG");
 
     // 4. Verify Tab 1: Comparison & Recommendation Banner
     await expect(page.locator("#tax-comparison-content")).toBeVisible({ timeout: 5000 });

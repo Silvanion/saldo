@@ -63,6 +63,7 @@ import {
 } from "../../services/debtCalculations";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { dialogMotion } from "../ui/dialogMotion";
 
 export type DebtDetailTab = "overview" | "history" | "schedule" | "overpayment" | "refinance" | "terms";
 
@@ -485,14 +486,11 @@ export function DebtDetailsModal({
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/65 backdrop-blur-xs">
+      <div className="dialog-backdrop z-50">
         <motion.div
           ref={modalRef}
-          initial={{ opacity: 0, scale: 0.96, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 8 }}
-          transition={{ duration: 0.15 }}
-          className="bg-surface border border-border/70 w-full max-w-4xl rounded-xl shadow-lg overflow-hidden flex flex-col max-h-[92vh]"
+          {...dialogMotion}
+          className="dialog-panel bg-surface border border-border/70 max-w-4xl overflow-hidden flex flex-col"
           role="dialog"
           aria-modal="true"
           aria-labelledby="debt-details-modal-title"
@@ -505,7 +503,7 @@ export function DebtDetailsModal({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 id="debt-details-modal-title" className="text-lg sm:text-xl font-bold text-text-main truncate">
+                  <h2 id="debt-details-modal-title" className="text-xl font-semibold text-text-main">
                     {debt.name}
                   </h2>
                   <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-brand-subtle text-brand border border-brand/20">
@@ -2707,22 +2705,22 @@ export function DebtDetailsModal({
         {/* SPRINT 34: LINK TRANSACTION MODAL */}
         {isLinkModalOpen && (
           <div
-            className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+            className="dialog-backdrop z-60"
             role="dialog"
             aria-modal="true"
             aria-labelledby="link-tx-modal-title"
           >
-            <div className="bg-surface rounded-2xl border border-border p-5 max-w-lg w-full space-y-4 shadow-xl animate-in fade-in zoom-in-95">
+            <div className="dialog-panel dialog-enter bg-surface border border-border p-5 max-w-lg space-y-4">
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-xl bg-brand-subtle text-brand flex items-center justify-center border border-brand/20">
                     <Link2 className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 id="link-tx-modal-title" className="text-sm font-bold text-text-main">
+                    <h4 id="link-tx-modal-title" className="text-xl font-semibold text-text-main">
                       Połącz z istniejącą transakcją
                     </h4>
-                    <p className="text-[11px] text-text-muted">
+                    <p className="text-sm text-text-muted">
                       Wybierz zarejestrowaną transakcję z księgowości, aby powiązać ją z tym długiem.
                     </p>
                   </div>
@@ -2882,17 +2880,17 @@ export function DebtDetailsModal({
         {/* SPRINT 34: UNLINK TRANSACTION CONFIRMATION MODAL */}
         {txToUnlink && (
           <div
-            className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+            className="dialog-backdrop z-60"
             role="dialog"
             aria-modal="true"
             aria-labelledby="unlink-tx-modal-title"
           >
-            <div className="bg-surface rounded-2xl border border-border p-5 max-w-md w-full space-y-4 shadow-xl animate-in fade-in zoom-in-95">
+            <div className="dialog-panel dialog-enter bg-surface border border-border p-5 max-w-md space-y-4">
               <div className="flex items-center gap-2 text-text-main">
                 <div className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-500/20">
                   <Unlink className="w-4 h-4" />
                 </div>
-                <h4 id="unlink-tx-modal-title" className="text-sm font-bold">
+                <h4 id="unlink-tx-modal-title" className="text-xl font-semibold">
                   Odłącz transakcję
                 </h4>
               </div>

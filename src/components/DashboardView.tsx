@@ -39,6 +39,7 @@ import { convertAmountToCurrency } from "../services/currencyService";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { runDataAudit } from "../services/dataAuditor";
+import { dialogMotion } from "./ui/dialogMotion";
 
 interface Widget {
   id: string;
@@ -292,7 +293,7 @@ export function DashboardView({
       {auditReport.issuesCount > 0 && onOpenDataAuditor && (
         <div
           id="dashboard-doctor-saldo-alert"
-          className="bg-surface border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 relative z-10"
+          className="bg-surface border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10"
         >
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center shrink-0 shadow-xs">
@@ -329,7 +330,7 @@ export function DashboardView({
       {activePlan && nextIncompleteItem && (
         <div
           id="dashboard-active-plan-strip"
-          className="bg-surface border border-border/70 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 relative z-10"
+          className="bg-surface border border-border/70 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10"
         >
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0 shadow-xs">
@@ -380,7 +381,7 @@ export function DashboardView({
 
 
       {isEditMode && (
-        <div className="bg-warning-subtle border border-warning/20 text-warning px-4 py-3 rounded-xl flex items-center justify-between shadow-sm animate-in fade-in slide-in-from-top-4 relative z-10 ">
+        <div className="bg-warning-subtle border border-warning/20 text-warning px-4 py-3 rounded-xl flex items-center justify-between shadow-sm relative z-10 ">
           <div className="flex items-center gap-3 min-w-0">
             <Move className="w-5 h-5 text-warning shrink-0" />
             <span className="text-sm font-bold truncate" title="Tryb edycji włączony. Możesz przeciągać kafelki, aby zmienić ich kolejność.">Tryb edycji włączony. Możesz przeciągać kafelki, aby zmienić ich kolejność.</span>
@@ -612,7 +613,7 @@ export function DashboardView({
       {/* Customizer Overlay Modal */}
       <AnimatePresence>
         {isCustomizerOpen && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+          <div className="dialog-backdrop z-[100] dialog-backdrop-clear">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -626,11 +627,8 @@ export function DashboardView({
               role="dialog"
               aria-modal="true"
               aria-labelledby="dashboard-customizer-title"
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="bg-bg-base rounded-2xl max-w-lg w-full p-6 shadow-sm relative z-10 border border-border text-text-main"
+              {...dialogMotion}
+              className="dialog-panel bg-bg-base max-w-lg p-6 relative z-10 border border-border text-text-main"
             >
               <button
                 onClick={() => setIsCustomizerOpen(false)}
@@ -645,8 +643,8 @@ export function DashboardView({
                   <Settings className="w-5 h-5" strokeWidth={1.75} />
                 </div>
                 <div>
-                  <h3 id="dashboard-customizer-title" className="text-base font-bold text-text-main">Dostosuj Ekran Główny</h3>
-                  <p className="text-xs text-text-muted">Zarządzaj widocznością kafelków i ich kolejnością.</p>
+                  <h3 id="dashboard-customizer-title" className="text-xl font-semibold text-text-main">Dostosuj Ekran Główny</h3>
+                  <p className="text-sm text-text-muted">Zarządzaj widocznością kafelków i ich kolejnością.</p>
                 </div>
               </div>
 

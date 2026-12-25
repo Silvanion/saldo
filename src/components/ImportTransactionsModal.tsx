@@ -44,6 +44,7 @@ import { backupFileAccept } from "../utils/nativeFileSave";
 import { decodeBankFile } from "../utils/bankFileEncoding";
 import { detectStatementFormat, parseStatementFile, StatementFileResult, StatementFormat } from "../services/parseStatementFile";
 import { extractPdfText, parsePdfTransactions } from "../services/parsePdf";
+import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 // Android nie zna części tych rozszerzeń i wyszarza pliki, więc tam filtr obejmuje wszystko.
 const STATEMENT_FILE_ACCEPT = backupFileAccept(".csv,.sta,.mt940,.940,.txt,.xml,.ofx,.qfx");
@@ -579,29 +580,24 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
 
   const modalContent = (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="import-modal-title"
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className={`bg-bg-base/95 backdrop-blur-2xl rounded-2xl shadow-sm w-full ${step === 3 ? "max-w-5xl" : "max-w-3xl"} overflow-hidden flex flex-col max-h-[90vh]`}
+        {...dialogMotion}
+        className={`dialog-panel bg-bg-base ${step === 3 ? "max-w-5xl" : "max-w-3xl"} overflow-hidden flex flex-col`}
        ref={modalRef}>
         {/* HEADER */}
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between shrink-0 bg-bg-base/95 backdrop-blur-2xl sticky top-0 z-20">
+        <div className="px-6 py-4 border-b border-border flex items-center justify-between shrink-0 bg-bg-base sticky top-0 z-20">
           <div>
-            <h2 id="import-modal-title" className="text-lg font-black text-text-main tracking-tight flex items-center gap-2">
+            <h2 id="import-modal-title" className="text-xl font-semibold text-text-main flex items-center gap-2">
               <UploadCloud className="w-5 h-5 text-brand" />
               Import historii transakcji bankowych
             </h2>
-            <p className="text-xs text-text-muted font-medium">Przed zapisem zobaczysz podgląd i ostrzeżenia o duplikatach.</p>
+            <p className="text-sm text-text-muted">Przed zapisem zobaczysz podgląd i ostrzeżenia o duplikatach.</p>
           </div>
           <button onClick={onClose} aria-label="Zamknij" className="text-text-muted hover:text-text-main hover:bg-surface-offset p-2 rounded-full transition-colors active:scale-95 shrink-0 w-10 h-10 flex items-center justify-center focus-visible:ring-2 focus-visible:ring-focus-ring">
             &times;

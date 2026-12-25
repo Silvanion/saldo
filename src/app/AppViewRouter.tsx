@@ -21,7 +21,7 @@ const HelpView = lazy(() => import("../components/HelpView").then(m => ({ defaul
 function ViewFallback() {
   return (
     <div
-      className="flex flex-col items-center justify-center py-24 min-h-[300px] text-center animate-in fade-in duration-150"
+      className="flex flex-col items-center justify-center py-24 min-h-[300px] text-center"
       role="status"
       aria-label="Ładowanie widoku..."
     >

@@ -11,6 +11,7 @@ import { validateCalendarEventInput } from "../services/calendarValidation";
 import { formatMoney } from "../utils/format";
 import { shareOrDownloadBlob } from "../utils/csv";
 import { buildIcsEvent, icsFileName } from "../services/icsExport";
+import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 interface CalendarReminderModalProps {
   isOpen: boolean;
@@ -151,30 +152,25 @@ export function CalendarReminderModal({
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
     >
       <motion.div 
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="bg-bg-base/95 backdrop-blur-2xl border border-border/70 rounded-xl w-full max-w-lg shadow-lg overflow-hidden flex flex-col max-h-[90vh]"
+        {...dialogMotion}
+        className="dialog-panel bg-bg-base border border-border/70 max-w-lg overflow-hidden flex flex-col"
         role="dialog"
         aria-modal="true"
         aria-labelledby="calendar-modal-title"
        ref={modalRef}>
         {/* Header */}
-        <div className="shrink-0 px-6 py-5 border-b border-border/70 flex items-center justify-between bg-bg-base/95 backdrop-blur-2xl relative z-10">
+        <div className="shrink-0 px-6 py-5 border-b border-border/70 flex items-center justify-between bg-bg-base relative z-10">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-surface-2 text-text-muted flex items-center justify-center shadow-xs border border-border/70 shrink-0">
               <Calendar className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 id="calendar-modal-title" className="text-lg font-bold text-text-main leading-tight truncate" title="Przypomnienie w Kalendarzu">Przypomnienie w Kalendarzu</h2>
-              <p className="text-xs text-text-muted font-medium truncate" title="Zarządzaj terminami łatwo">Zarządzaj terminami łatwo</p>
+              <h2 id="calendar-modal-title" className="text-xl font-semibold text-text-main">Przypomnienie w kalendarzu</h2>
+              <p className="text-sm text-text-muted" title="Zarządzaj terminami łatwo">Zarządzaj terminami łatwo</p>
             </div>
           </div>
           <button 
@@ -340,7 +336,7 @@ export function CalendarReminderModal({
 
         {/* Bottom Actions - extracted to footer */}
         {(
-          <div className="shrink-0 flex items-center gap-3 p-6 pt-4 border-t border-border bg-bg-base/95 backdrop-blur-2xl rounded-b-3xl">
+          <div className="shrink-0 flex items-center gap-3 p-6 pt-4 border-t border-border bg-bg-base">
             <button
               type="button"
               onClick={onClose}

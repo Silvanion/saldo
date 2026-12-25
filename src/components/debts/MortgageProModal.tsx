@@ -28,6 +28,7 @@ import {
   calculateCreditVacationImpact,
   compareAnnuityVsDecreasing
 } from "../../services/mortgageCalculations";
+import { dialogMotion } from "../ui/dialogMotion";
 
 export type MortgageProTab = "stress_test" | "vacation" | "annuity_vs_decreasing" | "ltv";
 
@@ -163,14 +164,11 @@ export function MortgageProModal({
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
+      <div className="dialog-backdrop z-50">
         <motion.div
           ref={modalRef}
-          initial={{ opacity: 0, scale: 0.96, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 8 }}
-          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="bg-surface border border-border/70 w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+          {...dialogMotion}
+          className="dialog-panel bg-surface border border-border/70 max-w-4xl overflow-hidden flex flex-col"
           role="dialog"
           aria-modal="true"
           aria-labelledby="mortgage-pro-modal-title"
@@ -183,7 +181,7 @@ export function MortgageProModal({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 id="mortgage-pro-modal-title" className="text-base sm:text-lg font-black text-text-main tracking-tight truncate">
+                  <h2 id="mortgage-pro-modal-title" className="text-xl font-semibold text-text-main">
                     Kalkulator hipoteki
                   </h2>
                   <span className="px-2 py-0.5 rounded-full bg-brand-subtle text-brand text-[10px] font-bold border border-brand/20 uppercase tracking-wider">
@@ -323,7 +321,7 @@ export function MortgageProModal({
               <>
                 {/* TAB 1: STRESS TEST */}
                 {activeTab === "stress_test" && stressTest && (
-                  <div className="space-y-6 animate-in fade-in duration-150">
+                  <div className="space-y-6 animate-fade-in">
                     {/* KNF Recommendation 300 pb Card */}
                     <div className="bg-brand-subtle/40 border border-brand/20 rounded-xl p-4 flex items-start gap-3.5 shadow-xs">
                       <Sparkles className="w-5 h-5 text-brand shrink-0 mt-0.5" />
@@ -489,7 +487,7 @@ export function MortgageProModal({
 
                 {/* TAB 2: WAKACJE KREDYTOWE */}
                 {activeTab === "vacation" && vacationImpact && (
-                  <div className="space-y-6 animate-in fade-in duration-150">
+                  <div className="space-y-6 animate-fade-in">
                     <div className="bg-surface border border-border/70 rounded-xl p-5 shadow-xs space-y-4">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
@@ -608,7 +606,7 @@ export function MortgageProModal({
 
                 {/* TAB 3: ANNUITY VS DECREASING */}
                 {activeTab === "annuity_vs_decreasing" && comparison && (
-                  <div className="space-y-6 animate-in fade-in duration-150">
+                  <div className="space-y-6 animate-fade-in">
                     {/* Summary Highlight */}
                     <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-5 shadow-xs flex items-start gap-3.5">
                       <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
@@ -682,7 +680,7 @@ export function MortgageProModal({
 
                 {/* TAB 4: LTV MONITOR */}
                 {activeTab === "ltv" && (
-                  <div className="space-y-6 animate-in fade-in duration-150">
+                  <div className="space-y-6 animate-fade-in">
                     {/* Property Value Settings Header */}
                     <div className="bg-surface border border-border/70 rounded-xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>

@@ -285,7 +285,7 @@ export function CommandPaletteModal({
       items.push({
         id: "action-export-reports",
         category: "actions",
-        title: "Centrum Raportów i Eksportu (PDF, CSV)",
+        title: "Raporty i eksport (PDF, CSV)",
         subtitle: "Generuj raporty PDF, pobieraj pliki CSV lub twórz kopię bazy",
         icon: <FileSpreadsheet className="w-4 h-4 text-brand" />,
         keywords: ["raport", "eksport", "pdf", "csv", "zestawienie", "roczne", "miesięczne", "pobierz"],
