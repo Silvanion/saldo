@@ -486,7 +486,8 @@ handleFromMain('storage-scrub-restart', DENIED, (event, json) => {
   // `portable.unpackDirName: true` w package.json daje każdemu uruchomieniu własny katalog. Przy wspólnym
   // zamykany program kasował pliki temu, który właśnie startował, i Saldo nie wstawało po restarcie.
   const original = process.env.APPIMAGE || process.env.PORTABLE_EXECUTABLE_FILE;
-  app.relaunch(original ? { execPath: original } : undefined);
+  // Sam `execPath` gubi parametry uruchomienia, np. własny katalog danych, i Saldo otworzyłoby pustą bazę.
+  app.relaunch(original ? { execPath: original, args: process.argv.slice(1) } : undefined);
   app.exit(0);
   return { ok: true };
 });

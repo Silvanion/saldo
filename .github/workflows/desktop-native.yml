@@ -98,6 +98,14 @@ jobs:
           SALDO_SHOTS_DIR: ${{ github.workspace }}/shots-portable
         run: SALDO_PACKAGED_BIN="$SALDO_PORTABLE_BIN" npx playwright test -c playwright.electron.config.ts --trace off e2e-electron/desktop-native.spec.ts
 
+      # TYMCZASOWE: porównanie ze wspólnym katalogiem rozpakowania.
+      - name: Eksperyment, wspolny katalog
+        if: ${{ runner.os == 'Windows' && !cancelled() }}
+        continue-on-error: true
+        run: |
+          npx electron-builder --win portable --publish never -c.portable.unpackDirName=saldo-wspolny -c.directories.output=dist-shared
+          SALDO_PACKAGED_BIN="$(cygpath -w "$(ls "$PWD"/dist-shared/*portable.exe)")" npx playwright test -c playwright.electron.config.ts --trace off e2e-electron/desktop-native.spec.ts || true
+
       - name: Upload screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
