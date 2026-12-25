@@ -209,7 +209,7 @@ export function AppShell({
         )}
 
         {/* HIGH-DENSITY CONSOLIDATED TOP BAR HEADER */}
-        <header className={`flex items-center justify-between bg-surface/90 backdrop-blur-md border-b border-border/60 px-4 sm:px-6 py-2.5 sm:py-3 shrink-0 shadow-2xs z-20 gap-3 ${isElectron ? "[-webkit-app-region:drag] pl-[72px] lg:pl-6" : ""}`} id="top-bar-header">
+        <header className={`flex items-center justify-between bg-surface/90 backdrop-blur-md border-b border-border/60 px-4 sm:px-6 py-2.5 sm:py-3 shrink-0 shadow-2xs z-20 gap-3 ${isElectron ? "[-webkit-app-region:drag]" : ""}`} id="top-bar-header">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2">

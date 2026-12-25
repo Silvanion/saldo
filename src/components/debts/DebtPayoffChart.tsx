@@ -1,6 +1,7 @@
 import React from 'react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { PortfolioPayoffComparison } from '../../services/debtCalculations';
+import { formatNumber } from '../../utils';
 
 interface DebtPayoffChartProps {
   comparison: PortfolioPayoffComparison | null;
@@ -59,9 +60,9 @@ export const DebtPayoffChart: React.FC<DebtPayoffChartProps> = ({ comparison, ac
             minTickGap={30}
           />
           <YAxis 
-            tickFormatter={(val) => `${(val / 1000).toFixed(0)}k`} 
+            tickFormatter={(val) => `${formatNumber(val / 1000, 1)} tys.`} 
             tick={{ fill: '#9CA3AF', fontSize: 12 }}
-            width={55}
+            width={64}
           />
           <Tooltip 
             formatter={(value: number) => [formatCurrency(value), "Saldo"]}

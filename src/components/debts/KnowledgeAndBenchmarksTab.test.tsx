@@ -37,11 +37,11 @@ describe("KnowledgeAndBenchmarksTab — Porównanie Marży", () => {
     render(<KnowledgeAndBenchmarksTab activeDebts={[mortgageWithMargin]} onNavigateToTools={() => {}} />);
     
     // User margin displayed
-    expect(screen.getByText("2.10%")).toBeTruthy();
+    expect(screen.getByText("2,1%")).toBeTruthy();
     expect(screen.getByText("Twoja marża z umowy kredytowej.")).toBeTruthy();
     
     // Benchmark range is rendered
-    expect(screen.getAllByText(/1.49% – 3.55%/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1,49% – 3,55%/).length).toBeGreaterThan(0);
     
     // Relation logic check (2.1 is within 1.49 - 3.55)
     expect(screen.getByText(/mieści się w obserwowanym zakresie/)).toBeTruthy();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseAmountInput, getScheduledOverpaymentBadgeLabel } from "./format";
+import { formatNumber, parseAmountInput, getScheduledOverpaymentBadgeLabel } from "./format";
 
 describe("parseAmountInput", () => {
   it("parsuje liczby z przecinkiem i kropką jako separator dziesiętny", () => {
@@ -127,5 +127,14 @@ describe("getScheduledOverpaymentBadgeLabel", () => {
         Array(22).fill({ month: 1, amount: 100 })
       )
     ).toMatch(/22 nadpłaty/);
+  });
+});
+
+describe("formatNumber", () => {
+  it("używa przecinka i nie dopisuje zbędnych zer", () => {
+    expect(formatNumber(20.7)).toBe("20,7");
+    expect(formatNumber(7.5, 2)).toBe("7,5");
+    expect(formatNumber(37.094)).toBe("37,09");
+    expect(formatNumber(-1)).toBe("-1");
   });
 });

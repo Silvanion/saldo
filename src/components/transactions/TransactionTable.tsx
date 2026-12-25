@@ -108,7 +108,8 @@ export function TransactionTable({
               </td>
               <td className="whitespace-nowrap px-2 py-3 text-text-muted">{formatDate(tx.isoDate)}</td>
               <td className="truncate px-2 py-3 text-text-muted" title={tx.category}>
-                <span aria-hidden="true">{tx.categoryIcon || iconByCategory[tx.category] || "📂"}</span> {tx.category}
+                <span aria-hidden="true" className="mr-1.5">{tx.categoryIcon || iconByCategory[tx.category] || "📂"}</span>
+                {tx.category}
               </td>
               <td className="truncate px-2 py-3 text-text-muted" title={transactionAccountLabel(tx)}>
                 {transactionAccountLabel(tx)}

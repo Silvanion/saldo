@@ -13,7 +13,7 @@ import {
   RotateCcw
 } from "lucide-react";
 import { DebtItem, DebtType, SupportedCurrency } from "../../types";
-import { formatMoney, parseAmountInput } from "../../utils/format";
+import { formatNumber, formatMoney, parseAmountInput } from "../../utils/format";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 
@@ -631,7 +631,7 @@ export function DebtImportModal({
                                   {formatMoney(row.data.balance, row.data.currency)}
                                 </span>
                                 <span className="text-xs text-text-muted block">
-                                  Rata: {formatMoney(row.data.monthlyPayment, row.data.currency)} • {row.data.interestRate}%
+                                  Rata: {formatMoney(row.data.monthlyPayment, row.data.currency)} • {formatNumber(row.data.interestRate)}%
                                 </span>
                               </div>
                             ) : (

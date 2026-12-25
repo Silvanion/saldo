@@ -58,6 +58,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Akcje GitHub są przypięte do konkretnych commitów.
 
 ### Naprawione
+- Procenty i liczby miesięcy w Kredytach, raportach i na Starcie mają przecinek zamiast kropki.
+- Filtry w Transakcjach nie są ucięte na węższym oknie, a nagłówek na Macu nie ma zbędnego odstępu przy widocznym menu bocznym.
+- Podgląd importu z PDF pokazuje walutę operacji. Wcześniej pole było puste albo pokazywało walutę z poprzedniego pliku.
 - **Prognoza na koniec miesiąca i prognoza 30/60/90 dni uwzględniają raty kredytów** z modułu Kredyty i Hipoteka. Rata wpisana też jako rachunek (także o nieco innej kwocie) liczy się raz.
 - Edycja istniejącej transakcji nie jest już blokowana ostrzeżeniem o duplikacie jej samej ani podobnego wpisu.
 - Raty, opłacone rachunki i wpisy cykliczne nie wywołują ostrzeżenia „blisko limitu”, bo są zaplanowane. Przekroczenie limitu nadal jest zgłaszane.

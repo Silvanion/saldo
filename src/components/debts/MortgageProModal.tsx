@@ -19,7 +19,7 @@ import {
   Download
 } from "lucide-react";
 import { DebtItem } from "../../types";
-import { formatMoney, parseAmountInput } from "../../utils/format";
+import { formatNumber, formatMoney, parseAmountInput } from "../../utils/format";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import {
@@ -249,7 +249,7 @@ export function MortgageProModal({
               {currentDebt && (
                 <div className="flex items-center gap-3 text-text-muted tabular-nums">
                   <span>Saldo: <strong className="text-text-main font-semibold">{formatMoney(currentDebt.balance, currency)}</strong></span>
-                  <span>Oprocentowanie: <strong className="text-text-main font-semibold">{currentDebt.interestRate}%</strong></span>
+                  <span>Oprocentowanie: <strong className="text-text-main font-semibold">{formatNumber(currentDebt.interestRate)}%</strong></span>
                   <span>Rata: <strong className="text-brand font-semibold">{formatMoney(currentDebt.monthlyPayment, currency)}</strong></span>
                 </div>
               )}
@@ -333,7 +333,7 @@ export function MortgageProModal({
                         </strong>
                         <p className="text-text-muted leading-relaxed">
                           Komisja Nadzoru Finansowego nakazuje bankom testować odporność kredytobiorców na skok stóp o 300 pb.
-                          Przy stopie <strong className="text-text-main font-semibold tabular-nums">{stressTest.baseRate + 3.0}%</strong> Twoja rata wzrośnie z{" "}
+                          Przy stopie <strong className="text-text-main font-semibold tabular-nums">{formatNumber(stressTest.baseRate + 3)}%</strong> Twoja rata wzrośnie z{" "}
                           <strong className="text-text-main font-semibold tabular-nums">{formatMoney(stressTest.currentPayment, currency)}</strong> do{" "}
                           <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPlus300PbPayment, currency)}</strong>{" "}
                           (wzrost o <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPlus300PbDiff, currency)}/mc</strong>, czyli{" "}
@@ -359,10 +359,10 @@ export function MortgageProModal({
                             }`}
                           >
                             <span className="block truncate">
-                              {sc.rateDelta > 0 ? `+${sc.rateDelta}%` : sc.rateDelta === 0 ? "0%" : `${sc.rateDelta}%`}
+                              {sc.rateDelta > 0 ? `+${formatNumber(sc.rateDelta)}%` : sc.rateDelta === 0 ? "0%" : `${formatNumber(sc.rateDelta)}%`}
                             </span>
                             <span className="text-[10px] opacity-75 block mt-0.5 tabular-nums">
-                              {sc.simulatedRate}%
+                              {formatNumber(sc.simulatedRate)}%
                             </span>
                           </button>
                         ))}
@@ -380,7 +380,7 @@ export function MortgageProModal({
                             {formatMoney(activeScenario.simulatedMonthlyPayment, currency)}
                           </span>
                           <span className="text-xs text-text-faint mt-1 block">
-                            Stopa: {activeScenario.simulatedRate}%
+                            Stopa: {formatNumber(activeScenario.simulatedRate)}%
                           </span>
                         </div>
 
@@ -407,7 +407,7 @@ export function MortgageProModal({
                             </span>
                           </div>
                           <span className="text-xs text-text-faint mt-1 block tabular-nums">
-                            {activeScenario.percentageChange > 0 ? `+${activeScenario.percentageChange}%` : `${activeScenario.percentageChange}%`} raty
+                            {activeScenario.percentageChange > 0 ? `+${formatNumber(activeScenario.percentageChange)}%` : `${formatNumber(activeScenario.percentageChange)}%`} raty
                           </span>
                         </div>
 
@@ -460,9 +460,9 @@ export function MortgageProModal({
                                 }`}
                               >
                                 <td className="px-4 py-2.5 font-bold">
-                                  {sc.rateDelta > 0 ? `+${sc.rateDelta}%` : sc.rateDelta === 0 ? "Obecna stopa" : `${sc.rateDelta}%`}
+                                  {sc.rateDelta > 0 ? `+${formatNumber(sc.rateDelta)}%` : sc.rateDelta === 0 ? "Obecna stopa" : `${formatNumber(sc.rateDelta)}%`}
                                 </td>
-                                <td className="px-4 py-2.5">{sc.simulatedRate}%</td>
+                                <td className="px-4 py-2.5">{formatNumber(sc.simulatedRate)}%</td>
                                 <td className="px-4 py-2.5">{formatMoney(sc.simulatedMonthlyPayment, currency)}</td>
                                 <td
                                   className={`px-4 py-2.5 ${
@@ -577,7 +577,7 @@ export function MortgageProModal({
                         </span>
                         <span className="text-xs text-text-faint mt-1 block">
                           {reinvestInOverpayment
-                            ? `(ok. ${(vacationImpact.monthsShortened / 12).toFixed(1)} roku wcześniej)`
+                            ? `(ok. ${formatNumber(vacationImpact.monthsShortened / 12, 1)} roku wcześniej)`
                             : `spłata wydłuży się o ${vacationImpact.vacationMonthsCount} mies.`}
                         </span>
                       </div>
@@ -757,7 +757,7 @@ export function MortgageProModal({
                                 : "bg-danger-subtle text-danger border-danger/20"
                             }`}
                           >
-                            LTV: {ltvMetrics.ltvPercent}%
+                            LTV: {formatNumber(ltvMetrics.ltvPercent)}%
                           </span>
                         </div>
 

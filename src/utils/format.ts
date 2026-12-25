@@ -12,6 +12,10 @@ export function pluralize(count: number, one: string, few: string, many: string)
   return `${count} ${many}`;
 }
 
+/** Liczba po polsku, z przecinkiem i bez zbędnych zer: 20.7 → „20,7”. */
+export const formatNumber = (value: number, maxDigits = 2): string =>
+  value.toLocaleString("pl-PL", { maximumFractionDigits: maxDigits });
+
 /** „1 wpis”, „3 wpisy”, „12 wpisów”. */
 export const countEntries = (count: number) => pluralize(count, "wpis", "wpisy", "wpisów");
 

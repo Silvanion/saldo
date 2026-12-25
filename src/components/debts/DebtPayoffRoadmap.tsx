@@ -11,7 +11,7 @@ import {
   DebtPayoffStrategyResult
 } from "../../services/debtCalculations";
 import { DebtItem, SupportedCurrency } from "../../types";
-import { formatMoney } from "../../utils/format";
+import { formatNumber, formatMoney } from "../../utils/format";
 import { DebtScenarioFallbackState } from "./DebtScenarioFallbackState";
 
 export interface DebtPayoffRoadmapProps {
@@ -206,7 +206,7 @@ export function DebtPayoffRoadmap({
                     <div className="text-xs text-text-muted flex items-center flex-wrap gap-x-2.5 gap-y-0.5 mt-1">
                       <span>Saldo: <strong className="text-text-main font-semibold tabular-nums">{formatMoney(debtItem.balance, currency)}</strong></span>
                       <span>•</span>
-                      <span>Oprocentowanie: <strong className="text-brand font-bold tabular-nums">{debtItem.interestRate.toFixed(2)}% APR</strong></span>
+                      <span>Oprocentowanie: <strong className="text-brand font-bold tabular-nums">{formatNumber(debtItem.interestRate, 2)}% APR</strong></span>
                       <span>•</span>
                       <span>Rata: <strong className="text-text-main font-semibold tabular-nums">{formatMoney(debtItem.monthlyPayment, currency)}</strong></span>
                     </div>
@@ -422,7 +422,7 @@ export function DebtPayoffRoadmap({
                     <div className="text-xs text-text-muted flex items-center gap-2 mt-0.5">
                       <span>Saldo początkowe: {formatMoney(item.initialBalance, currency)}</span>
                       <span>•</span>
-                      <span className="font-bold text-brand tabular-nums">{item.interestRate.toFixed(2)}% APR</span>
+                      <span className="font-bold text-brand tabular-nums">{formatNumber(item.interestRate, 2)}% APR</span>
                       <span>•</span>
                       <span>Rata: {formatMoney(item.monthlyPayment, currency)}</span>
                     </div>

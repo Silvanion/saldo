@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { DebtItem } from "../../types";
 import { formatDate } from "../../utils/date";
-import { formatMoney } from "../../utils/format";
+import { formatNumber, formatMoney } from "../../utils/format";
 import { 
   getBenchmarkFreshnessStatus, 
   calculateLTV,
@@ -85,7 +85,7 @@ export function KnowledgeAndBenchmarksTab({
           </h4>
           {ltv !== null ? (
             <div>
-              <div className="text-2xl font-black text-text-main">{ltv.toFixed(1)}%</div>
+              <div className="text-2xl font-black text-text-main">{formatNumber(ltv, 1)}%</div>
               <p className="text-xs text-text-muted mt-1">Stosunek salda kredytu do wartości nieruchomości.</p>
               <div className="mt-3 pt-3 border-t border-border/60 text-xs text-text-faint">
                 <span className="flex items-center gap-1">
@@ -107,12 +107,12 @@ export function KnowledgeAndBenchmarksTab({
           </h4>
           {primaryMortgage.margin !== undefined && marginBenchmark && marginBenchmark.minValue !== undefined && marginBenchmark.maxValue !== undefined ? (
             <div className="flex-1 flex flex-col">
-              <div className="text-2xl font-black text-text-main">{primaryMortgage.margin.toFixed(2)}%</div>
+              <div className="text-2xl font-black text-text-main">{formatNumber(primaryMortgage.margin, 2)}%</div>
               <p className="text-xs text-text-muted mt-1">Twoja marża z umowy kredytowej.</p>
               
               <div className="mt-auto pt-3 border-t border-border/60 text-xs text-text-faint space-y-2">
                 <div>
-                  Na rynku: <strong className="text-text-main">{marginBenchmark.minValue.toFixed(2)}% – {marginBenchmark.maxValue.toFixed(2)}%</strong>
+                  Na rynku: <strong className="text-text-main">{formatNumber(marginBenchmark.minValue, 2)}% – {formatNumber(marginBenchmark.maxValue, 2)}%</strong>
                 </div>
                 <div>
                   Twoja marża {
@@ -318,7 +318,7 @@ export function KnowledgeAndBenchmarksTab({
                                 {trend === "up" && <ChevronUp className="w-3.5 h-3.5" />}
                                 {trend === "down" && <ChevronDown className="w-3.5 h-3.5" />}
                                 {trend === "flat" && <span className="px-1">-</span>}
-                                {Math.abs(delta).toFixed(series.unit === "percent" ? 2 : 0)}{series.unit === "percent" ? "%" : ""}
+                                {formatNumber(Math.abs(delta), series.unit === "percent" ? 2 : 0)}{series.unit === "percent" ? "%" : ""}
                              </span>
                            ) : <span className="text-text-faint">-</span>}
                         </td>
