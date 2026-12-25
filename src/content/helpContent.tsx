@@ -1083,7 +1083,7 @@ export const faqData: FaqEntry[] = [
   },
   {
     question: "Co się stanie, gdy zapomnę PIN-u albo hasła?",
-    answer: "Na komputerze i w przeglądarce dane otworzy klucz odzyskiwania, który Saldo pokazało przy włączaniu szyfrowania. Na Androidzie zapomnianego PIN-u profilu nie da się odzyskać: zostaje przywrócenie kopii zapasowej. Bez klucza odzyskiwania i bez kopii danych nie odczyta nikt."
+    answer: "Dane otworzy klucz odzyskiwania, który Saldo pokazało przy włączaniu szyfrowania. Na Androidzie Saldo otwiera odcisk palca albo blokada ekranu telefonu, więc osobnego PIN-u nie ma. Bez klucza odzyskiwania i bez kopii danych nie odczyta nikt."
   },
   {
     question: "Czym różni się strategia Lawina od Kuli Śnieżnej przy spłacie długów?",
@@ -1115,7 +1115,7 @@ export const faqData: FaqEntry[] = [
   },
   {
     question: "Gdzie są przechowywane moje dane finansowe?",
-    answer: "Twoje dane są przechowywane w 100% lokalnie w bazie IndexedDB Twojej przeglądarki lub urządzenia. Na komputerze i w przeglądarce wszystkie dane są zaszyfrowane (AES-GCM), na Androidzie tylko profile z PIN-em. Saldo nie ma kopii w chmurze, więc rób regularnie eksport."
+    answer: "Twoje dane są przechowywane w 100% lokalnie w bazie IndexedDB Twojej przeglądarki lub urządzenia. Wszystkie dane są zaszyfrowane (AES-GCM). Saldo nie ma kopii w chmurze, więc rób regularnie eksport."
   },
   {
     question: "Dlaczego mój profil ma status Kondycji 'Brak wystarczających danych'?",

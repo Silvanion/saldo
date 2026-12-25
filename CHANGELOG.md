@@ -33,8 +33,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Kalkulator B2B ma stawki ZUS na 2027 r. (od 1 stycznia). Zdrowotna na ryczałcie zostaje z 2026 r. do czasu ogłoszenia nowych kwot.
 
 ### Bezpieczeństwo
-- **Przeglądarka i Linux bez systemowego magazynu haseł szyfrują wszystkie dane** kluczem chronionym hasłem (co najmniej 12 znaków). Hasło wpisuje się przy każdym otwarciu i przeładowaniu strony, a zapomniane zastępuje klucz odzyskiwania. Istniejące dane są szyfrowane przy pierwszym otwarciu. Android zostaje na razie przy PIN-ie profilu.
-- **Desktop usuwa jawne resztki po zaszyfrowaniu danych.** Stare pliki bazy zachowywały dane sprzed szyfrowania. Saldo uruchamia się raz ponownie i zapisuje bazę od nowa. Czego to nie obejmuje: `SECURITY_AUTH_PRIVACY.md`.
+- **Android szyfruje wszystkie dane**, tak jak komputer. Klucz leży w sejfie telefonu i działa dopiero po odcisku palca albo blokadzie ekranu; przy pierwszym uruchomieniu Saldo pokazuje klucz odzyskiwania. Telefon bez blokady ekranu musi ją najpierw włączyć.
+- **Przeglądarka i Linux bez systemowego magazynu haseł szyfrują wszystkie dane** kluczem chronionym hasłem (co najmniej 12 znaków). Hasło wpisuje się przy każdym otwarciu i przeładowaniu strony, a zapomniane zastępuje klucz odzyskiwania. Istniejące dane są szyfrowane przy pierwszym otwarciu.
+- **Desktop i Android usuwają jawne resztki po zaszyfrowaniu danych.** Stare pliki bazy zachowywały dane sprzed szyfrowania. Saldo uruchamia się raz ponownie i zapisuje bazę od nowa. Czego to nie obejmuje: `SECURITY_AUTH_PRIVACY.md`.
 - „Zresetuj urządzenie” zgłasza błąd, gdy danych nie udało się usunąć z bazy.
 - Desktop: przy zajętym porcie Saldo z założonym skarbcem nie proponuje już innego portu, bo nowy skarbiec mógłby zastąpić klucz w sejfie systemu.
 - Zaktualizowane zależności, w tym Electron 44.13.3; `npm audit` nie zgłasza podatności w paczkach, które trafiają do aplikacji.
@@ -61,6 +62,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Automatyczna kopia ze skarbca** zawiera klucz danych opakowany kluczem odzyskiwania, więc da się ją otworzyć na nowym komputerze (na ekranie powitalnym i w Ustawieniach). W tym samym skarbcu przywraca się od razu, bez ponownego uruchamiania.
 - Wczytanie kopii nie gubi już reguł kategoryzacji ani zapisanych scenariuszy spłaty długów.
 - **Plany działań** z Doradcy Finansowego nie znikają po ponownym uruchomieniu i są szyfrowane razem z resztą profilu.
+- Blokada po bezczynności działa też po powrocie do aplikacji z tła: system zatrzymuje wtedy odliczanie, więc Saldo sprawdza czas przy powrocie.
 - Reset urządzenia usuwa też klucz z sejfu systemu i zapisane PIN-y biometrii, a na życzenie także automatyczne kopie.
 
 ### Usunięte

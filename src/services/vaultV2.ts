@@ -166,6 +166,8 @@ const deviceErrorMessage = (error: string): string => {
     case "NOT_ENROLLED":
     case "UNREADABLE": return "Na tym urządzeniu nie ma klucza skarbca. Odblokuj kluczem odzyskiwania.";
     case "WEAK_BACKEND": return "Sejf systemu jest niedostępny (brak keyringa systemowego).";
+    case "CANCELLED": return "Nie potwierdzono tożsamości. Spróbuj ponownie.";
+    case "NO_SCREEN_LOCK": return "Telefon nie ma blokady ekranu. Włącz ją w ustawieniach telefonu.";
     default: return "Sejf systemu jest niedostępny.";
   }
 };

@@ -2,8 +2,9 @@
  * Dostęp do sekretu urządzenia w sejfie systemu (SEC-02, „klucz w sejfie systemu”).
  *
  * - Electron: proces główny + safeStorage (DPAPI / Keychain / libsecret), licznik prób PIN-u w procesie głównym.
- * - Android: Keystore przez @capgo/capacitor-native-biometric (setCredentials szyfruje kluczem z Keystore).
- *   Klucz Keystore NIE jest przenoszony przez Auto Backup — po przywróceniu telefonu sekretu nie będzie.
+ * - Android: klucz w Keystore, którego system użyje dopiero po odcisku palca albo blokadzie ekranu
+ *   (DeviceVaultPlugin.java). Klucz nie przechodzi na nowy telefon i ginie po wyłączeniu blokady ekranu;
+ *   wtedy zostaje klucz odzyskiwania.
  * - Web/PWA: brak sejfu systemu → `null`. Klucz „nieeksportowalny” w IndexedDB leżałby na dysku razem z danymi,
  *   więc nie udajemy, że to ochrona.
  *
@@ -11,13 +12,14 @@
  * VITE_DEVICE_VAULT=false wyłącza go w buildzie (np. do testów e2e albo awaryjnego wydania).
  * Tam, gdzie sejfu nie ma, klucz danych chroni hasło: components/auth/PasswordVaultGate.tsx.
  */
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 
 /** Skarbiec urządzenia: domyślnie włączony; tylko jawne VITE_DEVICE_VAULT=false wraca do trybu PIN v1. */
 export const DEVICE_VAULT_ENABLED = import.meta.env.VITE_DEVICE_VAULT !== "false";
 
 export type DeviceKeyError =
-  | "UNAVAILABLE" | "WEAK_BACKEND" | "NOT_ENROLLED" | "UNREADABLE" | "INVALID_PIN" | "LOCKED" | "INVALID_PIN_FORMAT" | "FAILED";
+  | "UNAVAILABLE" | "WEAK_BACKEND" | "NOT_ENROLLED" | "UNREADABLE" | "INVALID_PIN" | "LOCKED" | "INVALID_PIN_FORMAT"
+  | "CANCELLED" | "NO_SCREEN_LOCK" | "FAILED";
 
 export interface DeviceKeyStatus {
   available: boolean;
@@ -70,7 +72,8 @@ function secretToB64(bytes: Uint8Array): string {
 }
 
 const KNOWN_ERRORS: ReadonlySet<string> = new Set([
-  "WEAK_BACKEND", "NOT_ENROLLED", "UNREADABLE", "INVALID_PIN", "LOCKED", "INVALID_PIN_FORMAT"
+  "WEAK_BACKEND", "NOT_ENROLLED", "UNREADABLE", "INVALID_PIN", "LOCKED", "INVALID_PIN_FORMAT",
+  "CANCELLED", "NO_SCREEN_LOCK"
 ]);
 const toError = (code: string | undefined): DeviceKeyError =>
   code && KNOWN_ERRORS.has(code) ? (code as DeviceKeyError) : code === "ENCRYPTION_UNAVAILABLE" ? "UNAVAILABLE" : "FAILED";
@@ -101,45 +104,46 @@ export function createElectronDeviceKeyStore(api: ElectronApi): DeviceKeyStore {
   };
 }
 
-type NativeBiometricApi = {
-  setCredentials(o: { username: string; password: string; server: string }): Promise<void>;
-  getCredentials(o: { server: string }): Promise<{ username: string; password: string }>;
-  deleteCredentials(o: { server: string }): Promise<void>;
-};
+/** Natywny moduł android/app/src/main/java/com/saldo/app/DeviceVaultPlugin.java. */
+export interface AndroidVaultApi {
+  status(): Promise<{ screenLock: boolean; enrolled: boolean }>;
+  store(o: { secret: string; title: string; subtitle: string }): Promise<void>;
+  unlock(o: { title: string; subtitle: string }): Promise<{ secret: string }>;
+  remove(): Promise<void>;
+}
 
-export function createAndroidDeviceKeyStore(load: () => Promise<NativeBiometricApi>): DeviceKeyStore {
-  const read = async (): Promise<Uint8Array | null> => {
-    try {
-      const creds = await (await load()).getCredentials({ server: ANDROID_SERVER });
-      return secretFromB64(creds?.password);
-    } catch {
-      return null; // brak wpisu albo klucz Keystore utracony (np. po przywróceniu z kopii)
-    }
-  };
+/** Każdy zapis i odczyt sekretu wymaga systemowego potwierdzenia: odcisku palca albo blokady ekranu. */
+export function createAndroidDeviceKeyStore(api: AndroidVaultApi): DeviceKeyStore {
+  const failure = (err: unknown): DeviceKeyResult => ({ ok: false, error: toError((err as { code?: string } | null)?.code) });
   return {
     kind: "android",
     async status() {
-      return { available: true, enrolled: (await read()) !== null, pinSet: false, lockoutUntil: null };
+      const { screenLock, enrolled } = await api.status();
+      return { available: screenLock, enrolled, pinSet: false, lockoutUntil: null, reason: screenLock ? undefined : "NO_SCREEN_LOCK" };
     },
     async enroll(opts) {
-      if (opts?.pin) return { ok: false, error: "INVALID_PIN_FORMAT" }; // na Androidzie bramką jest blokada ekranu systemu
+      if (opts?.pin) return { ok: false, error: "INVALID_PIN_FORMAT" }; // bramką jest blokada ekranu systemu
       const secret = globalThis.crypto.getRandomValues(new Uint8Array(SECRET_BYTES));
       try {
-        await (await load()).setCredentials({ server: ANDROID_SERVER, username: "saldo-device-key", password: secretToB64(secret) });
-      } catch {
-        return { ok: false, error: "UNAVAILABLE" };
+        await api.store({ secret: secretToB64(secret), title: "Zabezpiecz Saldo", subtitle: "Potwierdź, że to Twój telefon" });
+      } catch (err) {
+        return failure(err);
       }
       return { ok: true, secret };
     },
     async unlock() {
-      const secret = await read();
-      return secret ? { ok: true, secret } : { ok: false, error: "NOT_ENROLLED" };
+      try {
+        const secret = secretFromB64((await api.unlock({ title: "Odblokuj Saldo", subtitle: "Odcisk palca lub blokada ekranu" })).secret);
+        return secret ? { ok: true, secret } : { ok: false, error: "UNREADABLE" };
+      } catch (err) {
+        return failure(err);
+      }
     },
-    async remove() {
-      try { await (await load()).deleteCredentials({ server: ANDROID_SERVER }); } catch { /* brak wpisu */ }
-    }
+    async remove() { await api.remove(); }
   };
 }
+
+const DeviceVault = registerPlugin<AndroidVaultApi>("DeviceVault");
 
 /** Sejf systemu dla bieżącej platformy albo `null` (web/PWA, stary preload bez IPC). */
 export function getDeviceKeyStore(): DeviceKeyStore | null {
@@ -147,7 +151,7 @@ export function getDeviceKeyStore(): DeviceKeyStore | null {
     return createElectronDeviceKeyStore(window.electronAPI);
   }
   if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
-    return createAndroidDeviceKeyStore(async () => (await import("@capgo/capacitor-native-biometric")).NativeBiometric);
+    return createAndroidDeviceKeyStore(DeviceVault);
   }
   return null;
 }

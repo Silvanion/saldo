@@ -44,4 +44,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Odblokowanie skarbca odciskiem palca albo blokadą ekranu (DeviceVaultPlugin). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 </manifest>
