@@ -680,6 +680,14 @@ handleFromMain('start-download-update', undefined, async () => {
     await shell.openExternal(RELEASES_URL);
     return { manual: true };
   }
+  // Wersja przenośna Windows nie ma własnego mechanizmu aktualizacji: latest.yml
+  // wskazuje instalator, więc autoUpdater zainstalowałby obok osobną kopię
+  // w AppData\Local\Programs, a plik .exe, z którego użytkownik startuje,
+  // zostałby stary. Zamiast tego otwieramy stronę wydania z nowym plikiem .exe.
+  if (isPortableWindowsBuild()) {
+    await shell.openExternal(RELEASES_URL);
+    return { manual: true };
+  }
   isUserInitiatedUpdate = true;
   await autoUpdater.downloadUpdate();
   return { manual: false };
@@ -760,6 +768,11 @@ let isManualUpdateCheck = false;
 // True once the user clicked download/install, so a later failure is reported
 // to the renderer instead of leaving the toast stuck on "Pobieranie...".
 let isUserInitiatedUpdate = false;
+
+// electron-builder ustawia PORTABLE_EXECUTABLE_FILE tylko w wersji przenośnej (target „portable”).
+function isPortableWindowsBuild() {
+  return process.platform === 'win32' && Boolean(process.env.PORTABLE_EXECUTABLE_FILE);
+}
 
 let developerIdSignedPromise;
 function isDeveloperIdSigned() {
