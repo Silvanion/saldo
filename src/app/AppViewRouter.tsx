@@ -368,9 +368,10 @@ export function AppViewRouter({
             profile={activeProfile}
             selectedDate={selectedDate}
             recurringRules={state?.recurringRules || activeProfile?.recurringRules || []}
-            showToast={showToast}
+            onPrevMonth={onPrevMonth}
+            onNextMonth={onNextMonth}
             onChangeView={onChangeView}
-            onOpenExportReports={(tab) => openModal("exportReports", { initialTab: tab })}
+            onOpenExportReports={() => openModal("exportReports", { initialTab: "pdf" })}
             onOpenFinancialSkills={() => openModal("financialSkills")}
             onOpenFinancialStory={(year, monthIdx) => openModal("financialStory", { year, monthIdx })}
             onOpenB2bTax={() => openModal("b2bTax")}

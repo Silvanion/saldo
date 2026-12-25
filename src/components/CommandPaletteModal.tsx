@@ -234,7 +234,7 @@ export function CommandPaletteModal({
       {
         id: "action-financial-advisor",
         category: "actions",
-        title: "Doradca Finansowy i Plany Działania",
+        title: "Plany działania",
         subtitle: "Spłata długów, poduszka finansowa, optymalizacja subskrypcji i budżet 50/30/20",
         icon: <Compass className="w-4 h-4 text-brand" />,
         keywords: ["doradca", "asystent", "plany", "skills", "taktyka", "porady", "analiza", "rekomendacje", "długi", "poduszka"],
@@ -258,11 +258,11 @@ export function CommandPaletteModal({
       {
         id: "action-debt-payoff",
         category: "actions",
-        title: "Symulator spłaty zadłużenia (Kula śnieżna)",
-        subtitle: "Kalkulator przyspieszenia spłaty kredytów i kart",
+        title: "Plan spłaty kredytów",
+        subtitle: "Kolejność spłaty i skutek nadpłat",
         icon: <BarChart3 className="w-4 h-4 text-brand" />,
         keywords: ["kredyt", "dług", "zadłużenie", "kula śnieżna", "pożyczka", "snowball"],
-        onSelect: () => setActiveView("analysis")
+        onSelect: () => setActiveView("debts")
       },
       {
         id: "action-smart-rules",

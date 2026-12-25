@@ -263,17 +263,17 @@ export function AppShell({
               </kbd>
             </button>
 
-            {/* Doradca Finansowy (Plany Taktyczne & Analiza) */}
+            {/* Plany działania */}
             {activeProfile && !isProfileLocked && (
               <button
                 onClick={() => openModal("financialSkills")}
                 className="hidden sm:inline-flex items-center gap-1.5 py-1.5 px-2.5 sm:px-3 bg-surface border border-border/70 hover:bg-surface-2 hover:border-brand/30 text-text-muted hover:text-text-main text-xs font-semibold rounded-lg active:scale-[0.98] transition-all cursor-pointer shadow-2xs focus-visible:ring-2 focus-visible:ring-focus-ring [-webkit-app-region:no-drag]"
                 id="btn-open-financial-advisor"
-                title="Doradca Finansowy: Plany taktyczne (spłata długów, poduszka, optymalizacja subskrypcji)"
-                aria-label="Doradca Finansowy"
+                title="Plany działania: spłata długów, poduszka, przegląd subskrypcji"
+                aria-label="Plany działania"
               >
                 <Compass className="w-3.5 h-3.5 text-brand" strokeWidth={1.75} />
-                <span className="hidden xl:inline">Doradca Finansowy</span>
+                <span className="hidden xl:inline">Plany działania</span>
               </button>
             )}
 
