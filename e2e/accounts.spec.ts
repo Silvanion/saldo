@@ -17,7 +17,7 @@ test("saldo kont i przelew własny: konta się zmieniają, przychody i wydatki n
   await addAccount("E2E Oszczędności", "500", true);
 
   await navigateToView(page, "transactions");
-  await page.locator("#btn-add-tx-view").click();
+  await page.locator("#btn-quick-add-tx").click();
   await page.locator("#btn-type-transfer").click();
   await page.locator("#input-tx-amount").fill("300");
   await page.locator("#select-tx-account").selectOption("E2E Osobiste");

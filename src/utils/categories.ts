@@ -3,6 +3,13 @@ import { autoCategorizeDetailed } from "../services/autoCategorizer";
 
 export const expenseCategories = ['Żywność', 'Dom i rachunki', 'Transport', 'Zdrowie', 'Rozrywka', 'Kredyt konsumencki', 'Raty', 'Kredyt hipoteczny', 'Spłata karty kredytowej', 'Inne'];
 export const incomeCategories = ['Wynagrodzenie', 'Premia', 'Działalność', 'Zwrot', 'Inne'];
+
+/** Kategoria wpisu, którego nie udało się rozpoznać. */
+export const FALLBACK_CATEGORY = 'Inne';
+
+/** Kategorie do wyboru dla wydatku albo przychodu. */
+export const categoriesForType = (type: "expense" | "income") => (type === "income" ? incomeCategories : expenseCategories);
+
 /** Limit można ustawić dla każdej kategorii wydatków. */
 export const budgetCategories = [...expenseCategories];
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { findPdfDuplicates, parsePdfTransactions } from "./parsePdf";
+import { checkDuplicate } from "./duplicateDetector";
+import { parsePdfTransactions } from "./parsePdf";
 
 describe("parsePdfTransactions", () => {
   const options = {
@@ -121,8 +122,8 @@ describe("parsePdfTransactions", () => {
       { amount: 30, type: "income" }
     ]);
 
-    const duplicateIds = findPdfDuplicates(result.transactions, result.transactions);
-    expect(duplicateIds.size).toBe(3);
+    const duplicates = result.transactions.filter((tx) => checkDuplicate(tx, result.transactions).isLikelyDuplicate);
+    expect(duplicates).toHaveLength(3);
   });
 
   it("matches totals from an anonymized annual mBank statement summary", () => {

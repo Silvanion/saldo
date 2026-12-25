@@ -57,7 +57,7 @@ describe("TransactionsView (Filter controls, Empty states & Tag Ribbon)", () => 
       <TransactionsView
         profile={mockProfile}
         onOpenTxModal={onOpenTxModal}
-        onDeleteTransaction={vi.fn()}
+        onReplaceTransactions={vi.fn()}
         onImportTransactions={vi.fn()}
       />
     );
@@ -91,7 +91,7 @@ describe("TransactionsView (Filter controls, Empty states & Tag Ribbon)", () => 
       <TransactionsView
         profile={profileWithTx}
         onOpenTxModal={vi.fn()}
-        onDeleteTransaction={vi.fn()}
+        onReplaceTransactions={vi.fn()}
         onImportTransactions={vi.fn()}
       />
     );
@@ -140,7 +140,7 @@ describe("TransactionsView (Filter controls, Empty states & Tag Ribbon)", () => 
       <TransactionsView
         profile={profileWithTags}
         onOpenTxModal={vi.fn()}
-        onDeleteTransaction={vi.fn()}
+        onReplaceTransactions={vi.fn()}
         onImportTransactions={vi.fn()}
       />
     );
@@ -181,7 +181,7 @@ describe("TransactionsView (Filter controls, Empty states & Tag Ribbon)", () => 
       <TransactionsView
         profile={sharedProfile}
         onOpenTxModal={onOpenTxModal}
-        onDeleteTransaction={vi.fn()}
+        onReplaceTransactions={vi.fn()}
         onImportTransactions={vi.fn()}
       />
     );
@@ -232,7 +232,7 @@ describe("TransactionsView (Filter controls, Empty states & Tag Ribbon)", () => 
       <TransactionsView
         profile={profileWithRules}
         onOpenTxModal={vi.fn()}
-        onDeleteTransaction={vi.fn()}
+        onReplaceTransactions={vi.fn()}
         onImportTransactions={vi.fn()}
         onApplySmartRulesBulk={onApplySmartRulesBulk}
         onShowToast={onShowToast}
@@ -252,6 +252,88 @@ describe("TransactionsView (Filter controls, Empty states & Tag Ribbon)", () => 
 
     expect(onApplySmartRulesBulk).toHaveBeenCalledWith(["tx-1"]);
     expect(onShowToast).toHaveBeenCalledWith("Zaktualizowano kategorie w 1 transakcji", "success");
+  });
+
+  describe("Działania zbiorcze i „Do sprawdzenia”", () => {
+    const base = { category: "Inne", currency: "PLN" as const, isoDate: "2026-12-10" };
+    const shop: Transaction = { ...base, id: "shop", name: "Sklep", amount: 20, type: "expense", account: "Konto Główne", needsReview: true };
+    const outgoing: Transaction = { ...base, id: "out", name: "Na oszczędności", amount: 300, type: "expense", account: "Konto Główne", needsReview: true };
+    const incoming: Transaction = { ...base, id: "in", name: "Wpływ", amount: 300, type: "income", account: "Oszczędności" };
+    const transfer: Transaction = { ...base, id: "tr", name: "Przelew", amount: 50, type: "transfer", account: "Konto Główne", toAccount: "Oszczędności" };
+    const profile = {
+      ...mockProfile,
+      accounts: [...mockProfile.accounts!, { ...mockProfile.accounts![0], id: "acc-2", name: "Oszczędności" }],
+      transactions: [shop, outgoing, incoming, transfer]
+    };
+
+    const renderView = () => {
+      const onReplaceTransactions = vi.fn();
+      const onShowToast = vi.fn();
+      render(
+        <TransactionsView
+          profile={profile}
+          onOpenTxModal={vi.fn()}
+          onReplaceTransactions={onReplaceTransactions}
+          onImportTransactions={vi.fn()}
+          onShowToast={onShowToast}
+        />
+      );
+      return { onReplaceTransactions, onShowToast };
+    };
+    const select = (name: string) => fireEvent.click(screen.getByRole("checkbox", { name: `Zaznacz ${name}` }));
+
+    it("zmienia kategorię zaznaczonych wydatków z pominięciem przelewu, a „Cofnij” przywraca poprzednie wpisy", () => {
+      const { onReplaceTransactions, onShowToast } = renderView();
+      select("Sklep");
+      select("Przelew");
+      fireEvent.change(screen.getByLabelText("Zmień kategorię zaznaczonych"), { target: { value: "Żywność" } });
+
+      const { needsReview: _needsReview, ...categorized } = { ...shop, category: "Żywność", categoryIcon: "🛒" };
+      expect(onReplaceTransactions).toHaveBeenCalledWith("prof-1", ["shop"], [categorized]);
+      expect(screen.queryByRole("region", { name: "Działania na zaznaczonych wpisach" })).toBeNull();
+
+      const [message, , action] = onShowToast.mock.calls[0];
+      expect(message).toBe("Kategoria „Żywność”: 1 wpis.");
+      action.onClick();
+      expect(onReplaceTransactions).toHaveBeenLastCalledWith("prof-1", ["shop"], [shop]);
+    });
+
+    it("nie pozwala zmienić kategorii, gdy zaznaczono wydatek i przychód", () => {
+      renderView();
+      select("Sklep");
+      select("Wpływ");
+      expect((screen.getByLabelText("Zmień kategorię zaznaczonych") as HTMLSelectElement).disabled).toBe(true);
+    });
+
+    it("usuwa tylko te zaznaczone wpisy, które pasują do filtra", () => {
+      const { onReplaceTransactions } = renderView();
+      fireEvent.click(screen.getByRole("checkbox", { name: "Zaznacz wszystkie wpisy na liście" }));
+      fireEvent.click(screen.getByRole("button", { name: "Przychody" }));
+      fireEvent.click(screen.getByRole("button", { name: "Usuń" }));
+      fireEvent.click(screen.getAllByRole("button", { name: "Usuń" }).at(-1)!);
+      expect(onReplaceTransactions).toHaveBeenCalledWith("prof-1", ["in"], []);
+    });
+
+    it("łączy parę w przelew i nie powtarza jej wpisów wśród wpisów bez kategorii", () => {
+      const { onReplaceTransactions } = renderView();
+      fireEvent.click(screen.getByRole("button", { name: "Do sprawdzenia (2)" }));
+      expect(screen.queryByLabelText("Kategoria dla Na oszczędności")).toBeNull();
+      expect(screen.getByLabelText("Kategoria dla Sklep")).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Połącz w przelew" }));
+      const [, removed, [merged]] = onReplaceTransactions.mock.calls[0];
+      expect(removed).toEqual(["out", "in"]);
+      expect(merged).toMatchObject({ id: "out", type: "transfer", toAccount: "Oszczędności" });
+    });
+
+    it("„Zostaw Inne” kończy sprawdzanie wpisu bez zmiany kategorii", () => {
+      const { onReplaceTransactions } = renderView();
+      fireEvent.click(screen.getByRole("button", { name: "Do sprawdzenia (2)" }));
+      fireEvent.click(screen.getByRole("button", { name: "Zostaw „Inne” dla Sklep" }));
+      const [, , [kept]] = onReplaceTransactions.mock.calls[0];
+      expect(kept.category).toBe("Inne");
+      expect(kept).not.toHaveProperty("needsReview");
+    });
   });
 
   describe("Sprint 35 — Reverse Debt Link Indicator", () => {
@@ -313,7 +395,7 @@ describe("TransactionsView (Filter controls, Empty states & Tag Ribbon)", () => 
         <TransactionsView
           profile={profileWithDebts}
           onOpenTxModal={vi.fn()}
-          onDeleteTransaction={vi.fn()}
+          onReplaceTransactions={vi.fn()}
           onImportTransactions={vi.fn()}
         />
       );
@@ -330,7 +412,7 @@ describe("TransactionsView (Filter controls, Empty states & Tag Ribbon)", () => 
         <TransactionsView
           profile={profileWithDebts}
           onOpenTxModal={vi.fn()}
-          onDeleteTransaction={vi.fn()}
+          onReplaceTransactions={vi.fn()}
           onImportTransactions={vi.fn()}
           onNavigateToDebts={onNavigateToDebts}
         />
@@ -353,7 +435,7 @@ describe("TransactionsView (Filter controls, Empty states & Tag Ribbon)", () => 
         <TransactionsView
           profile={profileWithDebts}
           onOpenTxModal={vi.fn()}
-          onDeleteTransaction={vi.fn()}
+          onReplaceTransactions={vi.fn()}
           onImportTransactions={vi.fn()}
         />
       );

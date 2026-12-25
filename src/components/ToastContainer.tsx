@@ -46,6 +46,18 @@ export function ToastContainer() {
                 {toast.message}
               </div>
 
+              {toast.action && (
+                <button
+                  onClick={() => {
+                    toast.action?.onClick();
+                    dismissToast(toast.id);
+                  }}
+                  className="shrink-0 min-h-[44px] -my-2.5 px-2 rounded-lg text-sm font-semibold text-brand underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                >
+                  {toast.action.label}
+                </button>
+              )}
+
               <button
                 onClick={() => dismissToast(toast.id)}
                 className="shrink-0 p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-offset active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"

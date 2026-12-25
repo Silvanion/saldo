@@ -4,6 +4,7 @@ import { autoCategorizeTransaction, getLocalDateIso, iconByCategory, DEFAULT_PAY
 import { calculateDebtPaymentBreakdown, calculateDebtPaymentReversal } from "../../services/debtCalculations";
 import { generateEntityId } from "../../utils/id";
 import { advanceDueDate } from "../../services/debtInstallments";
+import type { ReplaceTransactions } from "../../utils/transactionUndo";
 
 export interface PaymentSettlement {
   isoDate: string;
@@ -24,6 +25,22 @@ function restoreDebtsAfterRemoval(debts: Profile["debts"], removed: Transaction[
     );
   }, debts);
 }
+
+/** Salda długów po dodaniu wydatków, które je spłacają. */
+function applyDebtPayments(debts: Profile["debts"], added: Transaction[]): Profile["debts"] {
+  const now = new Date().toISOString();
+  return added.reduce((current, tx) => {
+    if (!tx.debtId || tx.type !== "expense" || !(tx.amount > 0)) return current;
+    return current?.map((d) =>
+      d.id === tx.debtId && d.status !== "closed"
+        ? { ...d, balance: calculateDebtPaymentBreakdown(d, tx.amount).closingBalance, updatedAt: now }
+        : d
+    );
+  }, debts);
+}
+
+const hasSameDebtEffect = (a: Transaction, b: Transaction) =>
+  a.debtId === b.debtId && a.type === b.type && a.amount === b.amount;
 
 /** Usuwa z profilu transakcje opłacające rachunek i przywraca salda długów, które spłacały. */
 function removeLinkedTransactions(p: Profile, paymentId: string): Partial<Profile> {
@@ -133,6 +150,8 @@ export function useTransactionActions({
         updated.isRecurring = existing.isRecurring;
         updated.recurringRuleId = existing.recurringRuleId;
         updated.sourcePaymentId = existing.sourcePaymentId;
+        // Zapisanie kategorii w formularzu kończy sprawdzanie wpisu z importu.
+        if (data.category) delete updated.needsReview;
 
         const newTransactions = [...p.transactions];
         newTransactions[index] = updated;
@@ -217,13 +236,34 @@ export function useTransactionActions({
     [updateActiveProfile]
   );
 
-  const handleDeleteTransaction = useCallback(
-    (txId: string) => {
+  const handleReplaceTransactions: ReplaceTransactions = useCallback(
+    (profileId, removedIds, added) => {
       updateActiveProfile((p) => {
-        const removed = p.transactions.filter((t) => t.id === txId);
+        // „Cofnij” kliknięte po przełączeniu profilu nie może dopisać wpisów do innego.
+        if (p.id !== profileId) return {};
+        const removedSet = new Set(removedIds);
+        const addedById = new Map<string, Transaction>(added.map((tx) => [tx.id, tx]));
+        const currentById = new Map<string, Transaction>(p.transactions.map((tx) => [tx.id, tx]));
+
+        const replaced = p.transactions.flatMap((tx) => {
+          const replacement = addedById.get(tx.id);
+          if (replacement) return [replacement];
+          return removedSet.has(tx.id) ? [] : [tx];
+        });
+        const inserted = added.filter((tx) => !currentById.has(tx.id));
+
+        const removed = p.transactions.filter((tx) => {
+          const replacement = addedById.get(tx.id);
+          return replacement ? !hasSameDebtEffect(tx, replacement) : removedSet.has(tx.id);
+        });
+        const applied = added.filter((tx) => {
+          const current = currentById.get(tx.id);
+          return !current || !hasSameDebtEffect(current, tx);
+        });
+
         return {
-          transactions: p.transactions.filter((t) => t.id !== txId),
-          ...(p.debts ? { debts: restoreDebtsAfterRemoval(p.debts, removed) } : {})
+          transactions: [...inserted, ...replaced],
+          ...(p.debts ? { debts: applyDebtPayments(restoreDebtsAfterRemoval(p.debts, removed), applied) } : {})
         };
       });
     },
@@ -356,7 +396,7 @@ export function useTransactionActions({
     handleAddTransaction,
     handleUpdateTransaction,
     handleImportTransactions,
-    handleDeleteTransaction,
+    handleReplaceTransactions,
     handleAddPayment,
     handleUpdatePayment,
     handleDeletePayment,

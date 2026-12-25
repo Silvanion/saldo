@@ -18,6 +18,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Wyszukiwarki znajdują polskie słowa wpisane bez polskich znaków.
 - **Nowe menu**: Start, Transakcje, Plan (budżet, płatności, cele), Majątek (majątek netto, kredyty) i Analizy, a osobno „Dane i ustawienia” z pomocą. Na telefonie jest na dole ekranu zamiast wysuwanej szuflady.
 - **Nowy ekran Start** zaczyna się od kwoty do wydania: z wykresem opłat do najbliższej wypłaty i rozpisanym rachunkiem („Jak to policzyliśmy?”).
+- **Transakcje**: filtry miesiąca, konta i kategorii z sumą wpływów i wydatków, zaznaczanie wielu wpisów (kategoria, konto, tag, usunięcie) i „Cofnij” po każdej takiej zmianie. Na telefonie zwarta lista podzielona na dni.
+- **„Do sprawdzenia”** w Transakcjach: Saldo wskazuje wpisy, które wyglądają na dwie strony przelewu między Twoimi kontami, i łączy je po potwierdzeniu. Zbiera też zaimportowane wpisy bez rozpoznanej kategorii.
+- **Import**: kategorię i rodzaj wpisu można poprawić już w podglądzie, a operacje zapisane wcześniej jako przelew własny są domyślnie odznaczone.
 
 ### Zmienione
 - **Nowe kolory** w trybie jasnym i ciemnym, większe napisy i przyciski na Starcie. Kafelki zdrowia finansowego, prognozy, osi płatności i wykresu są domyślnie ukryte; włącza się je w układzie ekranu Start.
@@ -37,7 +40,8 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ### Naprawione
 - **Prognoza na koniec miesiąca i prognoza 30/60/90 dni uwzględniają raty kredytów** z modułu Kredyty i Hipoteka. Rata wpisana też jako rachunek (także o nieco innej kwocie) liczy się raz.
-- Edycja istniejącej transakcji nie jest już blokowana ostrzeżeniem o duplikacie jej samej.
+- Edycja istniejącej transakcji nie jest już blokowana ostrzeżeniem o duplikacie jej samej ani podobnego wpisu.
+- Raport tagów przelicza waluty.
 - **Import wyciągu** wymaga wyboru konta, gdy jest ich kilka, i nie gubi dwóch jednakowych operacji z jednego dnia. Podejrzane duplikaty są odznaczone, ale można je zaznaczyć.
 - **Majątek netto** liczy tę samą kartę raz, także gdy jest wpisana jako konto, dług i rachunek.
 - Raty bez terminu, których nie da się odjąć od kwoty do wydania, są wskazane na pulpicie i w Kredytach.
