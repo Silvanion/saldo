@@ -7,6 +7,9 @@ import { applyGoalTransferToProfile } from "../services/goalTransfers";
 import { calculateSafeToSpend } from "../services/budgetCalculations";
 import { ModalState } from "../uiTypes";
 import { replaceWithUndo } from "../utils/transactionUndo";
+import { splitTransaction, type SplitPart } from "../services/transactionSplit";
+import { countEntries } from "../utils/format";
+import { generateEntityId } from "../utils/id";
 import {
   TransactionModal,
   PaymentModal,
@@ -46,7 +49,22 @@ export function ModalManager() {
     handleApplyAuditRepair
   } = useApp();
 
-  const onSaveTransaction = (data: any) => {
+  const onSaveTransaction = (data: any, splitParts?: SplitPart[]) => {
+    if (splitParts?.length && activeProfile) {
+      const saved = activeProfile.transactions.find((tx) => tx.id === modalState.payload?.id);
+      const { needsReview: _needsReview, ...whole } = { ...saved, ...data, id: saved?.id ?? generateEntityId("transaction") };
+      const parts = splitTransaction(whole, splitParts);
+      replaceWithUndo({
+        replace: handleReplaceTransactions,
+        showToast,
+        profileId: activeProfile.id,
+        removed: saved ? [saved] : [],
+        added: parts,
+        message: `Zapisano podział na ${countEntries(parts.length)}.`
+      });
+      closeModal();
+      return;
+    }
     // Brak "id" w payloadzie = nowy wpis wypełniony wstępnie, nie edycja.
     if (modalState.type === "transaction" && modalState.payload?.id) {
       handleUpdateTransaction(modalState.payload.id, data);

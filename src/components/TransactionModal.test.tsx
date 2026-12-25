@@ -352,7 +352,7 @@ describe("TransactionModal — Smart Rule Suggestion Flow (Sprint 2)", () => {
       const debtSelect = screen.getByLabelText("Powiązany kredyt lub dług");
       fireEvent.change(debtSelect, { target: { value: "debt-hipo" } });
 
-      expect(screen.getByText(/To powiązanie porządkuje/i)).toBeTruthy();
+      expect(screen.getByText(/Saldo zobowiązania zmniejszy się/i)).toBeTruthy();
 
       fireEvent.click(screen.getByRole("button", { name: /Dodaj transakcję|Zapisz zmiany/i }));
 
