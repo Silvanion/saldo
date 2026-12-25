@@ -61,6 +61,10 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Procenty i liczby miesięcy w Kredytach, raportach i na Starcie mają przecinek zamiast kropki.
 - Filtry w Transakcjach nie są ucięte na węższym oknie, a nagłówek na Macu nie ma zbędnego odstępu przy widocznym menu bocznym.
 - Podgląd importu z PDF pokazuje walutę operacji. Wcześniej pole było puste albo pokazywało walutę z poprzedniego pliku.
+- Szybkie klikanie w menu potrafiło zostawić na ekranie poprzedni widok, choć menu pokazywało już nowy.
+- **Kwota z przecinkiem** przy angielskim systemie lub przeglądarce gubiła przecinek: „19,99” zapisywało się jako 1999. Teraz pola kwot przyjmują przecinek i kropkę w każdym języku.
+- Wyciąg otwarty przez system („Otwórz za pomocą”, ikona aplikacji, powiadomienie o nowym pliku), gdy Saldo czekało na PIN, znikał bez śladu. Teraz import otwiera się po odblokowaniu.
+- Windows, wersja przenośna: wyciąg przeciągnięty na plik .exe działającego Saldo nie otwierał importu, bo drugie uruchomienie kasowało pliki pierwszego. Restart po włączeniu szyfrowania zachowuje teraz parametry uruchomienia, np. własny katalog danych.
 - **Prognoza na koniec miesiąca i prognoza 30/60/90 dni uwzględniają raty kredytów** z modułu Kredyty i Hipoteka. Rata wpisana też jako rachunek (także o nieco innej kwocie) liczy się raz.
 - Edycja istniejącej transakcji nie jest już blokowana ostrzeżeniem o duplikacie jej samej ani podobnego wpisu.
 - Raty, opłacone rachunki i wpisy cykliczne nie wywołują ostrzeżenia „blisko limitu”, bo są zaplanowane. Przekroczenie limitu nadal jest zgłaszane.
