@@ -4,6 +4,7 @@ const net = require("net");
 const { execFile } = require("child_process");
 const { autoUpdater } = require("electron-updater");
 const { createStatementWatcher } = require("./statementWatcher.cjs");
+const storageScrub = require("./storageScrub.cjs");
 const windowStateKeeper = require("electron-window-state");
 const log = require("electron-log");
 const fs = require("fs");
@@ -37,6 +38,13 @@ if (!gotTheLock) {
   app.quit();
   // Ensure we exit cleanly and quickly
   process.exit(0);
+}
+
+// Musi się wykonać, zanim Chromium otworzy pliki bazy. Błąd zostawia dane na miejscu.
+try {
+  if (storageScrub.removeOldStorage(app.getPath("userData"))) log.info("[Skarbiec] Usunięto pliki bazy sprzed szyfrowania.");
+} catch (err) {
+  log.error("[Skarbiec] Usunięcie plików bazy sprzed szyfrowania nie powiodło się:", err.message);
 }
 
 let mainWindow;
@@ -308,18 +316,23 @@ async function resolveServerPort() {
     while (!(await isPortFree(saved))) {
       // Dane lokalne (IndexedDB) są przypisane do originu localhost:<port>. Inny port = inny origin,
       // więc użytkownik nie zobaczyłby swoich danych — dlatego pytamy, zamiast cicho zmieniać port (ARCH-01).
+      // Inny port to pusta baza. Ze skarbcem użytkownik założyłby w niej nowy, a ten zastąpiłby klucz
+      // w sejfie systemu i do właściwych danych zostałby tylko klucz odzyskiwania.
+      const hasVault = fs.existsSync(deviceKeyStore().filePath);
       const choice = dialog.showMessageBoxSync({
         type: 'warning',
         title: 'Saldo — port jest zajęty',
         message: `Port ${saved}, z którym są powiązane Twoje dane lokalne, jest zajęty przez inny program.`,
-        detail: 'Zamknij program, który go używa, i spróbuj ponownie. Jeśli uruchomisz Saldo na innym porcie, Twoje dane lokalne nie będą widoczne w tej sesji (nie zostaną usunięte).',
-        buttons: ['Spróbuj ponownie', 'Uruchom na innym porcie', 'Zamknij Saldo'],
+        detail: hasVault
+          ? 'Zamknij program, który go używa, i spróbuj ponownie. Dane są nienaruszone.'
+          : 'Zamknij program, który go używa, i spróbuj ponownie. Jeśli uruchomisz Saldo na innym porcie, Twoje dane lokalne nie będą widoczne w tej sesji (nie zostaną usunięte).',
+        buttons: ['Spróbuj ponownie', 'Zamknij Saldo', ...(hasVault ? [] : ['Uruchom na innym porcie'])],
         defaultId: 0,
-        cancelId: 2,
+        cancelId: 1,
         noLink: true
       });
       if (choice === 0) continue;
-      if (choice === 1) {
+      if (choice === 2) {
         // Don't overwrite the saved port — next launch should return to the origin that holds the user's data.
         log.warn(`[Port] Zapisany port ${saved} jest zajęty — użytkownik wybrał port tymczasowy (dane lokalne mogą być niewidoczne w tej sesji).`);
         return getFreePort();
@@ -442,6 +455,24 @@ ipcMain.handle('auto-backup-open-folder', async (event) => {
 const handleFromMain = (channel, denied, handler) => {
   ipcMain.handle(channel, (event, ...args) => (isMainWindowSender(event) ? handler(event, ...args) : denied));
 };
+
+// Usunięcie jawnych resztek po włączeniu szyfrowania (electron/storageScrub.cjs).
+handleFromMain('storage-scrub-needed', false, () => storageScrub.isNeeded(app.getPath('userData')));
+handleFromMain('storage-scrub-read', null, () => storageScrub.readRestoring(app.getPath('userData')));
+handleFromMain('storage-scrub-finish', undefined, () => storageScrub.finish(app.getPath('userData')));
+handleFromMain('storage-scrub-restart', DENIED, (event, json) => {
+  try {
+    storageScrub.prepare(app.getPath('userData'), Number(new URL(event.sender.getURL()).port), json);
+  } catch (err) {
+    log.warn('[Skarbiec] Usunięcie plików bazy sprzed szyfrowania odłożone:', err.message);
+    return { ok: false, error: err.message };
+  }
+  // AppImage i wersja przenośna na Windows działają z tymczasowego katalogu, który znika z zamknięciem programu.
+  const original = process.env.APPIMAGE || process.env.PORTABLE_EXECUTABLE_FILE;
+  app.relaunch(original ? { execPath: original } : undefined);
+  app.exit(0);
+  return { ok: true };
+});
 
 handleFromMain('export-data', null, async (event, defaultPath, data) => {
   const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
