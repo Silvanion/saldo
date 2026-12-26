@@ -124,7 +124,10 @@ export function AppContent() {
       )}
       <OnboardingWizard
         onEnterDemo={() => setIsDemoMode(true)}
-        onComplete={handleAddProfile}
+        onComplete={async (data) => {
+          await handleAddProfile(data);
+          openModal("tour");
+        }}
         onImportBackup={async (file: File) => {
           try {
             const text = await file.text();

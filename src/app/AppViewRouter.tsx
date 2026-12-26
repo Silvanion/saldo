@@ -411,7 +411,7 @@ export function AppViewRouter({
           />
         );
       case "help":
-        return <HelpView />;
+        return <HelpView onOpenTour={() => openModal("tour")} />;
       default:
         return null;
     }
