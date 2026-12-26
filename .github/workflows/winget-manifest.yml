@@ -23,6 +23,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # Obraz windows-latest ma winget 1.11, który nie zna schematu 1.28 wymaganego przez winget-pkgs.
+      - name: Update winget
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Install-Module Microsoft.WinGet.Client -Repository PSGallery -Force
+          Repair-WinGetPackageManager -Latest -Force
+
       - name: Validate, install, uninstall
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
