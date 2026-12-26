@@ -1,4 +1,4 @@
-import { TransactionRule } from "../types";
+import { Transaction, TransactionRule } from "../types";
 import { autoCategorizeDetailed } from "../services/autoCategorizer";
 
 export const expenseCategories = ['Żywność', 'Dom i rachunki', 'Transport', 'Zdrowie', 'Rozrywka', 'Kredyt konsumencki', 'Raty', 'Kredyt hipoteczny', 'Spłata karty kredytowej', 'Inne'];
@@ -9,6 +9,9 @@ export const FALLBACK_CATEGORY = 'Inne';
 
 /** Kategorie do wyboru dla wydatku albo przychodu. */
 export const categoriesForType = (type: "expense" | "income") => (type === "income" ? incomeCategories : expenseCategories);
+
+/** Kategoria samych wpływów (np. Wynagrodzenie) nie może opisywać wydatku. */
+export const isIncomeOnlyCategory = (category: string) => incomeCategories.includes(category) && !expenseCategories.includes(category);
 
 /** Limit można ustawić dla każdej kategorii wydatków. */
 export const budgetCategories = [...expenseCategories];
@@ -40,12 +43,14 @@ export const TRANSFER_CATEGORY = 'Przelew własny';
 export function autoCategorizeTransaction(
   txName: string,
   rules: TransactionRule[],
-  originalCategory: string
+  originalCategory: string,
+  type?: Transaction["type"]
 ): { category: string; categoryIcon: string } {
   const result = autoCategorizeDetailed(txName, {
     rules,
     originalCategory,
-    fallback: originalCategory || "Inne"
+    fallback: originalCategory || "Inne",
+    type
   });
   return {
     category: result.category,

@@ -1,4 +1,5 @@
-import { Transaction, SmartRule, SmartRuleCondition, TransactionRule } from "../types";
+import { Profile, Transaction, SmartRule, SmartRuleCondition, TransactionRule } from "../types";
+import { iconByCategory } from "../utils/categories";
 import { parseAmountInput } from "../utils/format";
 import { normalizeSmartRuleText } from "../utils/text";
 
@@ -181,6 +182,55 @@ export function convertLegacyRulesToSmartRules(legacyRules: TransactionRule[] = 
       },
       createdAt: new Date().toISOString(),
     }));
+}
+
+type RulesProfile = Pick<Profile, "smartRules" | "transactionRules">;
+
+/**
+ * Wszystkie reguły kategorii profilu, w kolejności stosowania. Do 1.8.0 reguły z Ustawień i te zapamiętane przy
+ * wpisie leżały w dwóch listach, z których każdy ekran widział inną. Nowe zapisy trafiają już tylko do smartRules.
+ */
+export function getCategoryRules(profile: RulesProfile): SmartRule[] {
+  const rules = [...(profile.smartRules || [])];
+  const lastPriority = rules.reduce((max, rule) => Math.max(max, Number(rule.priority) || 1), 0);
+  const known = new Set(rules.map((rule) => rule.id));
+  return [
+    ...rules,
+    ...convertLegacyRulesToSmartRules(profile.transactionRules || [])
+      .filter((rule) => !known.has(rule.id))
+      .map((rule) => ({ ...rule, priority: lastPriority + rule.priority }))
+  ];
+}
+
+const isWordRule = (rule: SmartRule) =>
+  Boolean(rule?.condition && rule.action) &&
+  (rule.condition.field === "name" || rule.condition.field === "description") &&
+  rule.condition.operator === "contains";
+
+/** Reguły „słowo w opisie → kategoria”, także wyłączone, do listy w Ustawieniach. */
+export function listWordRules(profile: RulesProfile): TransactionRule[] {
+  return getCategoryRules(profile)
+    .filter(isWordRule)
+    .sort((a, b) => (Number(a.priority) || 999) - (Number(b.priority) || 999))
+    .map((rule) => ({
+      id: rule.id,
+      pattern: rule.condition.value,
+      category: rule.action.categoryId,
+      categoryIcon: iconByCategory[rule.action.categoryId],
+      ...(rule.enabled === false ? { enabled: false } : {})
+    }));
+}
+
+/** Włączone reguły dla importu i podpowiedzi kategorii. */
+export const getActiveWordRules = (profile?: RulesProfile | null): TransactionRule[] =>
+  profile ? listWordRules(profile).filter((rule) => rule.enabled !== false) : [];
+
+/** Reguły po zmianie listy w Ustawieniach: usunięte z niej znikają, nowe dochodzą, pozostałe się nie zmieniają. */
+export function saveListedRules(profile: RulesProfile, listed: TransactionRule[]): SmartRule[] {
+  const listedIds = new Set(listed.map((rule) => rule.id));
+  const kept = getCategoryRules(profile).filter((rule) => !isWordRule(rule) || listedIds.has(rule.id));
+  const keptIds = new Set(kept.map((rule) => rule.id));
+  return getCategoryRules({ smartRules: kept, transactionRules: listed.filter((rule) => !keptIds.has(rule.id)) });
 }
 
 export interface SmartRuleSuggestion {
