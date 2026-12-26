@@ -17,7 +17,7 @@
 
 <br>
 
-<img src="docs/screenshots/dashboard.png" alt="Pulpit Saldo: przychody, wydatki i bilans miesiąca, kondycja finansowa, portfel kredytów, prognoza i bezpieczna kwota do wydania" width="950">
+<img src="docs/screenshots/start.png" alt="Ekran Start Saldo: kwota do wydania do najbliższej wypłaty, wykres salda, najbliższe opłaty i ostatnie transakcje" width="950">
 
 <sub>Wszystkie zrzuty ekranu pokazują fikcyjne dane przykładowe.</sub>
 
@@ -34,7 +34,7 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 | 🛡️ **Lokalnie, bez konta** | Dane są zapisywane na urządzeniu (IndexedDB z kopią w localStorage). Nie ma konta, logowania ani synchronizacji w chmurze; do pełnego działania nie potrzeba internetu. |
 | 🧮 **Deterministyczne wyliczenia** | Budżet, prognozy, harmonogramy kredytów, podatki i kategoryzacja działają według jawnych reguł. Ten sam wynik za każdym razem, bez modeli AI i bez wysyłania danych. Moduły AI usunięto w wersji 1.8.0. |
 | 🧩 **Wspólny silnik `@saldo/core`** | Logika finansowa (podatki B2B 2026, strategie spłaty długów, 50/30/20, LTV, parsery wyciągów) jest wydzielona do pakietu bez zależności od interfejsu, wspólnego dla desktopu, Androida i PWA. |
-| 🇵🇱 **Polskie realia** | Dedykowane parsery wyciągów Alior Bank i Zen, uniwersalny import CSV, kursy walut NBP, kalkulator rezerw podatkowych JDG na 2026 (ryczałt, liniowy, skala, ZUS, składka zdrowotna). |
+| 🇵🇱 **Polskie realia** | Import wyciągów w formatach MT940, CAMT.053 i OFX, dedykowane parsery Alior Bank i Zen, uniwersalny import CSV, kursy walut NBP, kalkulator rezerw podatkowych JDG na 2026 (ryczałt, liniowy, skala, ZUS, składka zdrowotna). |
 | 🔏 **Otwarty kod** | Licencja AGPL-3.0, brak bibliotek telemetrycznych i reklamowych. Aktualizacje desktopu przez `electron-updater` sprawdzają sumy kontrolne SHA-512. |
 
 ---
@@ -44,62 +44,73 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 <table width="100%">
 <tr>
 <td width="50%" valign="top">
-  <h3>💳 Historia transakcji</h3>
-  <p>Szybkie dodawanie wpisów (także z palety poleceń <code>Cmd/Ctrl+K</code>), wyszukiwanie z normalizacją polskich znaków, automatyczna kategoryzacja według reguł, filtry po dacie i kwocie, tagi i eksport.</p>
-  <img src="docs/screenshots/transactions.png" alt="Księga transakcji z kategoriami, kontami i kwotami" width="100%">
+  <h3>💳 Transakcje</h3>
+  <p>Jedna lista wpisów z filtrami (rodzaj, miesiąc, konto, kategoria), wyszukiwaniem i działaniami na wielu wpisach naraz. Wpis można podzielić na kilka kategorii, a przelew między własnymi kontami nie liczy się do przychodów ani wydatków.</p>
+  <img src="docs/screenshots/transactions.png" alt="Lista transakcji z filtrami, kategoriami i kontami" width="100%">
 </td>
 <td width="50%" valign="top">
-  <h3>🗂️ Budżet i limity</h3>
-  <p>Miesięczne limity dla kategorii z paskiem wykorzystania, ostrzeżeniem przy zbliżaniu się do limitu i listą ostatnich wydatków. Na pulpicie podział wydatków według zasady 50/30/20 jako procent dochodu.</p>
-  <img src="docs/screenshots/budget.png" alt="Budżety miesięczne z wykorzystaniem limitów" width="100%">
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-  <h3>🎯 Cele i oszczędności</h3>
-  <p>Cele z datą docelową i wymaganą miesięczną wpłatą. Środki odłożone na cele są rezerwą w saldzie (wpłata nie tworzy wydatku), dlatego nie są liczone podwójnie w majątku netto ani w poduszce płynności.</p>
-  <img src="docs/screenshots/goals.png" alt="Cele oszczędnościowe i podsumowanie majątku" width="100%">
-</td>
-<td width="50%" valign="top">
-  <h3>📈 Analiza i kondycja finansowa</h3>
-  <p>Wynik kondycji finansowej (0–100) z rozbiciem na budżet, płatności, płynność i koszty stałe, alerty z uzasadnieniem, trendy wydatków, raport PDF i kalkulator B2B zasilany danymi z aplikacji.</p>
-  <img src="docs/screenshots/analysis.png" alt="Analiza i prognozy z oceną kondycji finansowej" width="100%">
+  <h3>📥 Import wyciągów</h3>
+  <p>MT940, CAMT.053 i OFX bez ustawiania kolumn, a także CSV i PDF. Przed zapisem widać podgląd, duplikaty i odrzucone wiersze, a „Dopasuj kategorie” podpowiada kategorie na podstawie historii. Na zrzucie zmyślony plik MT940.</p>
+  <img src="docs/screenshots/import.png" alt="Podgląd importu wyciągu MT940 z kategoriami i kontrolą duplikatów" width="100%">
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <h3>🏠 Kredyty i hipoteka</h3>
-  <p>Cały portfel zadłużenia w jednym miejscu: koszt odsetek, średnie oprocentowanie, postęp spłaty, porównanie strategii kuli śnieżnej i lawiny, symulator nadpłat, test wzrostu stóp procentowych i monitor LTV.</p>
-  <img src="docs/screenshots/debts.png" alt="Kredyty i hipoteka: podsumowanie portfela zadłużenia" width="100%">
+  <h3>🗂️ Plan: budżet</h3>
+  <p>Ile zostało w limitach w tym miesiącu i jak wykorzystane są limity poszczególnych kategorii.</p>
+  <img src="docs/screenshots/budget.png" alt="Budżet miesięczny z wykorzystaniem limitów kategorii" width="100%">
 </td>
 <td width="50%" valign="top">
-  <h3>📅 Rachunki i płatności cykliczne</h3>
-  <p>Terminy opłat, subskrypcje i koszty stałe, filtry zaległych i nadchodzących płatności, oznaczanie jako opłacone i powiązanie z historią transakcji.</p>
+  <h3>📅 Plan: płatności</h3>
+  <p>Rachunki, subskrypcje i koszty stałe ułożone według terminu, z przyciskiem „Opłać”, który zapisuje też transakcję. Przypomnienie można zapisać do kalendarza jako plik <code>.ics</code>.</p>
   <img src="docs/screenshots/payments.png" alt="Rachunki i subskrypcje z terminami płatności" width="100%">
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <h3>🏛️ Majątek netto</h3>
-  <p>Aktywa (środki płynne, cele, inwestycje, nieruchomości) minus zobowiązania, wskaźnik zadłużenia do aktywów, poduszka płynności w miesiącach i historia przepływów.</p>
-  <img src="docs/screenshots/net-worth.png" alt="Bilans majątku netto z wykresem" width="100%">
+  <h3>🎯 Plan: cele</h3>
+  <p>Cele z kwotą docelową, terminem i potrzebną miesięczną wpłatą. Pieniądze odłożone na cel zostają w saldzie jako rezerwa, więc nie są liczone podwójnie w majątku ani w kwocie do wydania.</p>
+  <img src="docs/screenshots/goals.png" alt="Cele oszczędnościowe z postępem i wymaganą wpłatą" width="100%">
 </td>
 <td width="50%" valign="top">
-  <h3>🧾 Podatki B2B / JDG 2026</h3>
-  <p>Porównanie ryczałtu, podatku liniowego i skali dla podanego przychodu i kosztów, ze składkami ZUS i zdrowotną, rezerwa podatkowa z transakcji i terminarz JDG. Wszystko liczone lokalnie.</p>
-  <img src="docs/screenshots/b2b-tax.png" alt="Kalkulator podatkowy B2B porównujący formy opodatkowania" width="100%">
+  <h3>🏛️ Majątek netto</h3>
+  <p>Co masz (konta, cele, inwestycje, nieruchomości) i co masz do spłaty, z historią zapisywaną od bieżącego miesiąca.</p>
+  <img src="docs/screenshots/net-worth.png" alt="Majątek netto z wykresem i listą aktywów oraz zobowiązań" width="100%">
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <h3>📱 Widok mobilny</h3>
-  <p>Ten sam interfejs na telefonie: w aplikacji na Androida i jako PWA. Zrzut pochodzi z przeglądarki w rozdzielczości telefonu.</p>
-  <img src="docs/screenshots/mobile-dashboard.png" alt="Pulpit Saldo na ekranie telefonu" width="60%">
+  <h3>🏠 Kredyty</h3>
+  <p>Wszystkie kredyty i karty z kwotą do spłaty, ratą i oprocentowaniem. Osobne zakładki: plan spłaty (kula śnieżna, lawina, nadpłaty), refinansowanie oraz stopy i wiedza. Dla kredytu hipotecznego jest test wzrostu stóp i monitor LTV.</p>
+  <img src="docs/screenshots/debts.png" alt="Lista kredytów z ratami, oprocentowaniem i wykorzystaniem limitu karty" width="100%">
 </td>
 <td width="50%" valign="top">
-  <h3>⚙️ Ustawienia, profile i kopie</h3>
-  <p>Profile domowe z opcjonalnym PIN-em, konta bankowe, reguły automatyzacji, eksport i import pełnej bazy, automatyczne kopie lokalne na desktopie.</p>
-  <img src="docs/screenshots/settings.png" alt="Ustawienia Saldo" width="100%">
+  <h3>📈 Analizy</h3>
+  <p>Trzy zakładki: ten miesiąc (na co poszły pieniądze w porównaniu z poprzednim), trendy z 12 miesięcy i prognoza. Stąd otworzysz też raport PDF i kalkulator podatków B2B 2026 (ryczałt, liniowy, skala, ZUS).</p>
+  <img src="docs/screenshots/analysis.png" alt="Analiza bieżącego miesiąca z podziałem wydatków na kategorie" width="100%">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <h3>🔮 Prognoza salda</h3>
+  <p>Saldo na 30, 60 lub 90 dni: wpływy, rachunki, raty i opłaty cykliczne oraz codzienne wydatki szacowane z limitów budżetu i poprzednich miesięcy.</p>
+  <img src="docs/screenshots/analysis-forecast.png" alt="Wykres prognozy salda na 30 dni z listą zaplanowanych operacji" width="100%">
+</td>
+<td width="50%" valign="top">
+  <h3>🔐 Dane i ustawienia</h3>
+  <p>Profile, konta z saldem początkowym, automatyzacja, kopie i raporty (JSON, CSV, Excel, PDF), bezpieczeństwo i wygląd. Na zrzucie wersja przeglądarkowa: dane chroni hasło, a w aplikacji na komputer klucz z sejfu systemu.</p>
+  <img src="docs/screenshots/settings.png" alt="Ustawienia bezpieczeństwa: szyfrowanie danych, automatyczna blokada i usuwanie danych" width="100%">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <h3>📱 Telefon</h3>
+  <p>Ten sam układ na telefonie, z dolnym menu i przyciskiem „Dodaj”. Zrzut pochodzi z przeglądarki w rozdzielczości telefonu, nie z aplikacji na Androida.</p>
+  <img src="docs/screenshots/mobile-start.png" alt="Ekran Start Saldo na telefonie z kwotą do wydania i najbliższymi opłatami" width="70%">
+</td>
+<td width="50%" valign="top">
+  <h3>🧭 Układ aplikacji</h3>
+  <p>Pięć działów: <b>Start</b> (ile możesz wydać do wypłaty, najbliższe opłaty, ostatnie wpisy), <b>Transakcje</b>, <b>Plan</b> (budżet, płatności, cele), <b>Majątek</b> (majątek netto, kredyty) i <b>Analizy</b>. Ustawienia i pomoc są w „Dane i ustawienia”. Paleta poleceń otwiera się skrótem <code>Cmd/Ctrl+K</code>.</p>
 </td>
 </tr>
 </table>
