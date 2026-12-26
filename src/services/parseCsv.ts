@@ -963,7 +963,9 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
     }
 
     const mbank = mbankLayout ? mbankDetails(row, mbankLayout) : null;
-    if (mbank && mbankLayout && (nameIdx === -1 || Object.values(mbankLayout).includes(nameIdx))) {
+    // Wybrana kolumna tytułu zostaje bez zmian; opis, nadawca i odbiorca mają w sobie adres i rodzaj operacji.
+    const isMbankTitle = mbankLayout !== null && nameIdx !== -1 && nameIdx === mbankLayout.title && Boolean(row[nameIdx]);
+    if (mbank && mbankLayout && !isMbankTitle && (nameIdx === -1 || Object.values(mbankLayout).includes(nameIdx))) {
       rawName = mbank.name.replace(/\s+/g, " ");
     }
 
