@@ -7,6 +7,7 @@ import { useProfileSecurity } from "../../hooks/useProfileSecurity";
 import { useAppActions } from "../../hooks/useAppActions";
 import { useModalManager } from "../../hooks/useModalManager";
 import { useTheme } from "../../hooks/useTheme";
+import { setCustomCategories } from "../../utils/categories";
 import { useToast } from "../../hooks/useToast";
 
 type BudgetData = ReturnType<typeof useBudgetState>;
@@ -60,6 +61,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const budgetData = useBudgetState();
 
   const activeProfile = budgetData.state.profiles.find((p) => p.id === budgetData.state.activeProfileId) || null;
+  // Przed dziećmi i w trakcie renderu, bo listy kategorii czyta też kod spoza Reacta (import, raporty).
+  setCustomCategories(activeProfile?.customCategories);
 
   const securityData = useProfileSecurity({
     state: budgetData.state,

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { BankAccount, Profile, SupportedCurrency } from "../../types";
 import { formatMoney, parseAmountInput } from "../../utils/format";
-import { calculateAccountBalance, openingBalanceFor } from "../../services/accountBalances";
+import { accountNameError, calculateAccountBalance, openingBalanceFor } from "../../services/accountBalances";
 import { ConfirmModal } from "../ConfirmModal";
 import { SettingsCard, fieldClass, iconButtonClass, labelClass, primaryButtonClass, secondaryButtonClass } from "./settingsUi";
 
@@ -29,6 +29,8 @@ export function BankAccountsManager({
   const [accountToDelete, setAccountToDelete] = useState<BankAccount | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editError, setEditError] = useState("");
   const [editBalance, setEditBalance] = useState("");
   const [editCurrency, setEditCurrency] = useState<SupportedCurrency>(profile.currency);
   const [editExcluded, setEditExcluded] = useState(false);
@@ -41,6 +43,8 @@ export function BankAccountsManager({
 
   const startEdit = (acc: BankAccount) => {
     setEditingId(acc.id);
+    setEditName(acc.name);
+    setEditError("");
     setEditBalance(calculateAccountBalance(profile, acc).toFixed(2).replace(".", ","));
     setEditCurrency(acc.currency || profile.currency);
     setEditExcluded(Boolean(acc.excludeFromSpending));
@@ -48,13 +52,19 @@ export function BankAccountsManager({
 
   const handleSaveEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSaveAccounts(
-      accounts.map((acc) =>
-        acc.id === editingId
-          ? withBalance({ ...acc, currency: editCurrency, excludeFromSpending: editExcluded }, editBalance)
-          : acc
-      )
-    );
+    const edited = accounts.find((acc) => acc.id === editingId);
+    if (!edited) return;
+    const nameError = accountNameError(profile, edited, editName);
+    if (nameError) {
+      setEditError(nameError);
+      return;
+    }
+    // Saldo liczymy jeszcze po starej nazwie, bo pod nią są teraz zapisane wpisy.
+    const updated = {
+      ...withBalance({ ...edited, currency: editCurrency, excludeFromSpending: editExcluded }, editBalance),
+      name: editName.trim()
+    };
+    onSaveAccounts(accounts.map((acc) => (acc.id === editingId ? updated : acc)));
     setEditingId(null);
   };
 
@@ -177,7 +187,7 @@ export function BankAccountsManager({
                   {formatMoney(calculateAccountBalance(profile, acc), acc.currency || profile.currency)}
                 </p>
                 <div className="flex shrink-0 flex-col sm:flex-row">
-                  <button type="button" onClick={() => startEdit(acc)} aria-label={`Popraw saldo konta ${acc.name}`} className={iconButtonClass}>
+                  <button type="button" onClick={() => startEdit(acc)} aria-label={`Edytuj konto ${acc.name}`} className={iconButtonClass}>
                     <Pencil className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <button type="button" onClick={() => setAccountToDelete(acc)} aria-label={`Usuń konto bankowe ${acc.name}`} className={iconButtonClass}>
@@ -187,10 +197,14 @@ export function BankAccountsManager({
               </div>
               {editingId === acc.id && (
                 <form onSubmit={handleSaveEdit} className="mt-3 space-y-3 rounded-xl border border-border/70 bg-surface-2/50 p-4">
+                  <label className="block">
+                    <span className={labelClass}>Nazwa konta</span>
+                    <input id="edit-account-name" required autoFocus type="text" value={editName} onChange={(e) => setEditName(e.target.value)} className={fieldClass} />
+                  </label>
                   <div className="grid grid-cols-3 gap-3">
                     <label className="col-span-2 block">
                       <span className={labelClass}>Stan konta dziś</span>
-                      <input id="edit-account-balance" autoFocus type="text" inputMode="decimal" value={editBalance} onChange={(e) => setEditBalance(e.target.value)} className={`${fieldClass} tabular-nums`} />
+                      <input id="edit-account-balance" type="text" inputMode="decimal" value={editBalance} onChange={(e) => setEditBalance(e.target.value)} className={`${fieldClass} tabular-nums`} />
                     </label>
                     <label className="block">
                       <span className={labelClass}>Waluta</span>
@@ -203,8 +217,9 @@ export function BankAccountsManager({
                     <input id="edit-account-excluded" type="checkbox" checked={editExcluded} onChange={(e) => setEditExcluded(e.target.checked)} className="h-5 w-5 shrink-0 accent-brand" />
                     Nie licz do kwoty do wydania
                   </label>
+                  {editError && <p role="alert" className="text-sm font-medium text-danger">{editError}</p>}
                   <div className="flex flex-wrap gap-2">
-                    <button type="submit" id="btn-save-account-balance" className={primaryButtonClass}>Zapisz saldo</button>
+                    <button type="submit" id="btn-save-account-balance" className={primaryButtonClass}>Zapisz</button>
                     <button type="button" onClick={() => setEditingId(null)} className={secondaryButtonClass}>Anuluj</button>
                   </div>
                 </form>

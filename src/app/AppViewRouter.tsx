@@ -81,6 +81,7 @@ export function AppViewRouter({
     handleAddSettlement,
     handleDeleteSettlement,
     handleSaveAccounts,
+    handleSaveCategories,
     handleAddDebt,
     handleUpdateDebt,
     handleDeleteDebt,
@@ -402,6 +403,7 @@ export function AppViewRouter({
             recurringRules={activeProfile?.recurringRules || []}
             onSaveRecurringRules={handleSaveRecurringRules}
             onSaveAccounts={handleSaveAccounts}
+            onSaveCategories={handleSaveCategories}
             onOpenExportReports={(tab) => openModal("exportReports", { initialTab: tab })}
             onOpenDataAuditor={() => openModal("dataAuditor")}
             onExportData={onExportData}

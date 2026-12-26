@@ -168,7 +168,8 @@ export function generateReportPdf(
   doc.text(cleanStr("WYDATKI WEDŁUG KATEGORII"), 14, y);
   y += 5;
 
-  const categoryExpenses = expenseCategories.map((cat) => {
+  const usedCategories = targetTransactions.filter((t) => t.type === "expense" && t.category).map((t) => t.category);
+  const categoryExpenses = [...new Set([...expenseCategories, ...usedCategories])].map((cat) => {
     const spent = targetTransactions
       .filter((t) => t.type === "expense" && t.category === cat)
       .reduce((sum, t) => sum + inCurrency(t.amount, t.currency), 0);

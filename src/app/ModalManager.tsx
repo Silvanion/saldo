@@ -74,7 +74,7 @@ export function ModalManager() {
     } else {
       handleAddTransaction(data);
     }
-    closeModal();
+    // Okno zamyka się samo, bo po zapisie może jeszcze zapytać o regułę dla tej nazwy.
   };
 
   const onDeleteTransaction = () => {

@@ -2,6 +2,7 @@ import { isPlannedExpense } from "./budgetPlanning";
 import { investmentValue } from "./investmentValue";
 import { Profile, RecurringRule, Transaction, Payment, SupportedCurrency } from "../types";
 import { getLocalDateIso, addMonthsClamped, roundCurrency, getMonthName } from "../utils";
+import { findCustomCategory } from "../utils/categories";
 import { convertAmountToCurrency } from "./currencyService";
 import { calculateExcludedBalance, calculateTotalBalance } from "./accountBalances";
 import { addDaysIso, advanceDueDate, listDebtInstallments, listDebtsWithoutDueDate } from "./debtInstallments";
@@ -677,9 +678,12 @@ export function calculate503020(
 
     const cat = (tx.category || "").toLowerCase();
 
-    if (SAVINGS_PATTERN.test(cat)) {
+    // O własnej kategorii decyduje jej ustawienie, a nie słowa w nazwie.
+    const custom = findCustomCategory(tx.category);
+
+    if (!custom?.isNeed && SAVINGS_PATTERN.test(cat)) {
       savingsAmount += amt;
-    } else if (NEEDS_PATTERN.test(cat)) {
+    } else if (custom ? custom.isNeed : NEEDS_PATTERN.test(cat)) {
       needsAmount += amt;
     } else {
       wantsAmount += amt;

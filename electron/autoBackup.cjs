@@ -91,8 +91,12 @@ function writePreMigrationBackup(dir, json, now = new Date()) {
 const PLAINTEXT_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
 
 function classifyBackup(file) {
+  try { return classifyJson(fs.readFileSync(file, "utf8")); } catch { return "unknown"; }
+}
+
+function classifyJson(json) {
   let parsed;
-  try { parsed = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return "unknown"; }
+  try { parsed = JSON.parse(json); } catch { return "unknown"; }
   if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.profiles)) return "unknown";
   if (parsed.profiles.length === 0) return "empty";
   const plain = parsed.profiles.some((p) => !p || typeof p.encryptedPayload !== "string" || p.encryptedPayload.length === 0);
@@ -136,4 +140,23 @@ function deleteAllBackups(dir) {
   return { removed };
 }
 
-module.exports = { NAME_RE, PRE_MIGRATION_RE, KEEP_DAYS, MAX_BACKUP_BYTES, PLAINTEXT_GRACE_MS, backupFileName, writeDailyBackup, writePreMigrationBackup, listBackups, readBackup, classifyBackup, purgePlaintextBackups, deleteAllBackups };
+// --- Druga kopia w folderze wybranym przez użytkownika (inny dysk, folder synchronizowany z chmurą) ---
+
+/** Własny podfolder komputera, żeby dwa komputery z tym samym folderem nie nadpisywały sobie kopii. */
+function extraBackupDir(folder, hostname) {
+  const computer = String(hostname || "").replace(/\.local$/i, "").replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "") || "komputer";
+  const name = `Saldo kopie ${computer}`;
+  return path.basename(folder) === name ? folder : path.join(folder, name);
+}
+
+/** Zapisuje kopię dzienną w wybranym folderze. Rzuca błąd z powodem, który można pokazać użytkownikowi. */
+function writeExtraBackup({ folder, dir }, json, now = new Date()) {
+  // Bez tego odłączony dysk zostałby po cichu odtworzony jako zwykły katalog na dysku głównym.
+  if (!fs.existsSync(folder)) throw new Error("Folder jest niedostępny. Podłącz dysk albo wybierz inny folder.");
+  if (classifyJson(json) !== "encrypted") {
+    throw new Error("Poza folder aplikacji Saldo zapisuje tylko zaszyfrowane kopie, a te dane nie są zaszyfrowane.");
+  }
+  return writeDailyBackup(dir, json, now);
+}
+
+module.exports = { extraBackupDir, writeExtraBackup, NAME_RE, PRE_MIGRATION_RE, KEEP_DAYS, MAX_BACKUP_BYTES, PLAINTEXT_GRACE_MS, backupFileName, writeDailyBackup, writePreMigrationBackup, listBackups, readBackup, classifyBackup, purgePlaintextBackups, deleteAllBackups };

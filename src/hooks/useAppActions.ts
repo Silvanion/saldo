@@ -1,11 +1,12 @@
 import { activeKeys, generateRandomSalt, deriveKeyFromPin } from "../services/crypto";
 import { useCallback } from "react";
-import { AppState, Profile, Transaction, Payment, Goal, Investment, RecurringRule, TransactionRule, SmartRule, BankAccount, SettlementEntry, SupportedCurrency, OwnedAsset, DebtItem, DebtPayoffScenario, FinancialActionPlan } from "../types";
+import { AppState, Profile, Transaction, Payment, Goal, Investment, CustomCategory, RecurringRule, TransactionRule, SmartRule, BankAccount, SettlementEntry, SupportedCurrency, OwnedAsset, DebtItem, DebtPayoffScenario, FinancialActionPlan } from "../types";
 import { autoCategorizeTransaction, hashPin, getLocalDateIso } from "../utils";
 import { applyGoalTransferToProfile } from "../services/goalTransfers";
 import { changeProfileCurrency } from "../services/profileCurrency";
 import { applySmartRulesToTransactions, getCategoryRules, saveListedRules } from "../services/smartRules";
-import { updateRemovedAccounts } from "../services/accountBalances";
+import { applyCategoriesChange } from "../services/customCategories";
+import { applyAccountsChange } from "../services/accountBalances";
 import { recordNetWorth } from "../services/netWorthHistory";
 import { applyRecurringRules } from "../services/recurringEngine";
 import { useTransactionActions } from "./actions/useTransactionActions";
@@ -245,7 +246,14 @@ export function useAppActions({
 
   const handleSaveAccounts = useCallback(
     (accounts: BankAccount[]) => {
-      updateActiveProfile((p) => ({ accounts, removedAccounts: updateRemovedAccounts(p, accounts) }));
+      updateActiveProfile((p) => applyAccountsChange(p, accounts));
+    },
+    [updateActiveProfile]
+  );
+
+  const handleSaveCategories = useCallback(
+    (categories: CustomCategory[]) => {
+      updateActiveProfile((p) => applyCategoriesChange(p, categories));
     },
     [updateActiveProfile]
   );
@@ -716,6 +724,7 @@ export function useAppActions({
     handleRecordNetWorth,
     handleSaveBudgets,
     handleSaveAccounts,
+    handleSaveCategories,
     handleSaveRecurringRules,
     handleApplyDueRecurringRules,
     handleSaveTransactionRules,

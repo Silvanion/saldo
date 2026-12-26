@@ -138,7 +138,8 @@ export function TransactionModal({
         setCurrency(activeProfile?.currency || "PLN");
       }
     }
-  }, [isOpen, initialData, activeProfile]);
+    // Tylko id profilu: zapis zmienia cały profil, a to czyściłoby formularz i pytanie o regułę.
+  }, [isOpen, initialData, activeProfile?.id]);
 
   useEffect(() => {
     if (type === "transfer") return; // Kategorię przelewu własnego ustawia zapis
@@ -280,7 +281,13 @@ export function TransactionModal({
     }
     onSave(payload);
 
-    const suggestion = generateSmartRuleSuggestion(
+    // Pytamy tylko wtedy, gdy kategoria jest wyborem użytkownika, a Saldo samo podpowiedziałoby inną.
+    const automatic = autoCategorizeDetailed(name, {
+      rules: getActiveWordRules(activeProfile),
+      history: (activeProfile?.transactions || []).filter((tx: any) => tx.id !== initialData?.id),
+      type
+    });
+    const suggestion = !isCategoryChosen || automatic.category === category ? null : generateSmartRuleSuggestion(
       {
         name,
         category,
@@ -309,7 +316,9 @@ export function TransactionModal({
     }
   };
 
-  const categories = type === "income" ? incomeCategories : expenseCategories;
+  const listedCategories = type === "income" ? incomeCategories : expenseCategories;
+  // Kategoria spoza listy (np. usunięta) zostaje widoczna przy edycji.
+  const categories = listedCategories.includes(category) ? listedCategories : [...listedCategories, category];
   const suggestions = ["wakacje", "remont", "rozrywka", "prezent", "zakupy", "dom", "hobby", "zdrowie"];
 
   const availableIcons = [

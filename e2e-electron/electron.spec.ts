@@ -114,6 +114,43 @@ test("automatyczna kopia: zapis, lista, odczyt, odrzucenie złych danych i path 
   } finally { await app.close(); }
 });
 
+test("druga kopia trafia do wybranego folderu tylko w postaci zaszyfrowanej, a brak folderu daje komunikat", async () => {
+  const { app, page, userData } = await launch();
+  const target = path.join(userData, "dysk zewnętrzny");
+  fs.mkdirSync(target);
+  try {
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    }, target);
+    const encrypted = JSON.stringify({ profiles: [{ id: "p1", encryptedPayload: "abc" }] });
+    const plain = JSON.stringify({ profiles: [{ id: "p1", name: "Jawny", transactions: [] }] });
+    const write = (json: string) => page.evaluate((data) => (window as any).electronAPI.writeAutoBackup(data), json);
+    const status = () => page.evaluate(() => (window as any).electronAPI.getBackupFolder());
+
+    expect(await status()).toBeNull();
+    await write(encrypted);
+    // Wybór folderu od razu kopiuje najnowszą kopię.
+    const chosen = await page.evaluate(() => (window as any).electronAPI.chooseBackupFolder());
+    expect(chosen.error).toBeNull();
+    expect(chosen.folder.startsWith(target)).toBe(true);
+    const [file] = fs.readdirSync(chosen.folder);
+    expect(fs.readFileSync(path.join(chosen.folder, file), "utf8")).toBe(encrypted);
+
+    // Kopia główna powstaje mimo błędu drugiej, a jawne dane nie wychodzą poza folder aplikacji.
+    expect((await write(plain)).ok).toBe(true);
+    expect((await status()).error).toMatch(/tylko zaszyfrowane/);
+    expect(fs.readFileSync(path.join(chosen.folder, file), "utf8")).toBe(encrypted);
+
+    fs.rmSync(target, { recursive: true, force: true });
+    expect((await write(encrypted)).ok).toBe(true);
+    expect((await status()).error).toMatch(/niedostępny/);
+    expect(fs.existsSync(target)).toBe(false);
+
+    await page.evaluate(() => (window as any).electronAPI.clearBackupFolder());
+    expect(await status()).toBeNull();
+  } finally { await app.close(); }
+});
+
 test("start aplikacji nie łączy się z Google Fonts i nie łamie CSP (okno ładowane z lokalnego serwera)", async () => {
   const { app, page } = await launch();
   const violations: string[] = [];

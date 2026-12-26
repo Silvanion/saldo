@@ -144,6 +144,16 @@ export interface SmartRule {
   createdAt: string;
 }
 
+/** Kategoria dodana przez użytkownika. Wpisy wskazują ją po nazwie, tak samo jak wbudowane. */
+export interface CustomCategory {
+  id: string;
+  name: string;
+  icon: string;
+  type: "expense" | "income";
+  /** Wydatek konieczny w podziale 50/30/20. */
+  isNeed?: boolean;
+}
+
 export interface BudgetAlert {
   id: string;
   type: "threshold_80" | "threshold_100" | "payment_due";
@@ -284,6 +294,7 @@ export interface Profile {
   accounts?: BankAccount[];
   /** Nazwy usuniętych kont. Ich wpisy zostają w historii, ale nie liczą się do salda. */
   removedAccounts?: string[];
+  customCategories?: CustomCategory[];
   transactions: Transaction[];
   payments: Payment[];
   goals: Goal[];
