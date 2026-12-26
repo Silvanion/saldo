@@ -8,6 +8,7 @@ import { PAYMENT_REPEAT_OPTIONS } from "../utils/paymentRepeat";
 import { Payment } from "../types";
 import { X, ClipboardPaste, Check, ChevronDown, ChevronUp } from "lucide-react";
 import { parseInvoiceText } from "../services/invoiceParser";
+import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 type PaymentFormData = Pick<
   Payment,
@@ -127,21 +128,16 @@ export function PaymentModal({ isOpen, onClose, initialData, onSave }: PaymentMo
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       id="payment-modal"
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="payment-modal-title"
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="relative w-full max-w-md rounded-xl bg-surface border border-border/70 shadow-lg flex flex-col max-h-[90vh] overflow-hidden"
+        {...dialogMotion}
+        className="dialog-panel relative max-w-md bg-surface border border-border/70 flex flex-col overflow-hidden"
        ref={modalRef}>
         <div className="shrink-0 p-6 pb-4 border-b border-border/70 relative bg-surface sticky top-0 z-20">
           <button
@@ -155,7 +151,7 @@ export function PaymentModal({ isOpen, onClose, initialData, onSave }: PaymentMo
           <p className="text-xs font-bold text-text-faint uppercase tracking-wider mb-0.5 truncate" title={initialData?.id ? "Edycja Płatności" : "Nowa Płatność"}>
             {initialData?.id ? "Edycja Płatności" : "Nowa Płatność"}
           </p>
-          <h2 id="payment-modal-title" className="text-xl sm:text-2xl font-bold text-text-main min-w-0 truncate" title={initialData?.id ? "Edytuj rachunek" : "Dodaj rachunek"}>
+          <h2 id="payment-modal-title" className="text-xl font-semibold text-text-main min-w-0" title={initialData?.id ? "Edytuj rachunek" : "Dodaj rachunek"}>
             {initialData?.id ? "Edytuj rachunek" : "Dodaj rachunek"}
           </h2>
         </div>
@@ -362,7 +358,7 @@ export function PaymentModal({ isOpen, onClose, initialData, onSave }: PaymentMo
 
           </div>
           
-          <div className="shrink-0 p-6 pt-4 border-t border-border bg-surface rounded-b-3xl flex items-center justify-end gap-3">
+          <div className="shrink-0 p-6 pt-4 border-t border-border bg-surface flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}

@@ -1,0 +1,248 @@
+export interface HelpArticle {
+  id: string;
+  section: string;
+  question: string;
+  /** Akapity odpowiedzi. */
+  answer: string[];
+  /** Słowa, których nie ma w treści, a pod którymi ktoś może szukać (także dawne nazwy funkcji). */
+  keywords?: string;
+}
+
+/** Kolejność jak w menu aplikacji. */
+export const HELP_SECTIONS = [
+  "Pierwsze kroki",
+  "Start",
+  "Transakcje",
+  "Plan",
+  "Majątek i kredyty",
+  "Analizy",
+  "Dane i bezpieczeństwo"
+] as const;
+
+export const helpArticles: HelpArticle[] = [
+  {
+    id: "first-steps",
+    section: "Pierwsze kroki",
+    question: "Od czego zacząć?",
+    answer: [
+      "1. W Ustawieniach → Konta dodaj swoje konta i wpisz ich stan z banku. Od tej chwili Saldo zmienia ten stan o każdy wpis.",
+      "2. W Ustawieniach → Automatyzacja dodaj wypłatę jako wpis cykliczny. Bez niej kwota do wydania liczy się do końca miesiąca, a nie do wypłaty.",
+      "3. W Planie → Płatności dodaj rachunki z terminami.",
+      "4. W Transakcjach zaimportuj wyciąg z banku albo dodawaj wpisy ręcznie."
+    ],
+    keywords: "początek instrukcja szybki start"
+  },
+  {
+    id: "search",
+    section: "Pierwsze kroki",
+    question: "Jak szybko coś znaleźć lub dodać?",
+    answer: [
+      "Naciśnij Cmd+K (Mac), Ctrl+K (Windows, Linux) albo „/”. Na telefonie dotknij lupy. Wyszukiwarka otwiera widoki, działy ustawień i pojedyncze transakcje.",
+      "Możesz też wpisać całe zdanie, na przykład „kawa 18 zł” albo „prąd 340 zł za 3 dni”, i dodać z niego wydatek lub rachunek."
+    ],
+    keywords: "paleta komend skróty klawiszowe cmdk"
+  },
+  {
+    id: "profiles",
+    section: "Pierwsze kroki",
+    question: "Jak prowadzić wspólny budżet?",
+    answer: [
+      "Utwórz profil wspólny w Ustawieniach → Profile. Każdy profil ma osobne konta, wpisy i cele.",
+      "Przy wydatku zaznacz, kto płacił i jak dzielicie koszt. Saldo podaje jedną kwotę wyrównania."
+    ],
+    keywords: "partner rozliczenia podział 50/50 domowy"
+  },
+  {
+    id: "to-spend",
+    section: "Start",
+    question: "Jak liczy się kwota do wydania?",
+    answer: [
+      "Stan kont do wydawania − nieopłacone rachunki − opłaty cykliczne − raty kredytów − cele, których nie pokrywają konta oszczędnościowe.",
+      "Okres trwa do dnia przed najbliższą wypłatą. Bez cyklicznego przychodu trwa do końca miesiąca.",
+      "Konto oszczędnościowe wyłącz z tej kwoty w Ustawieniach → Konta. Cały rachunek zobaczysz na Starcie pod „Jak to policzyliśmy?”."
+    ],
+    keywords: "safe-to-spend bezpieczna kwota pulpit"
+  },
+  {
+    id: "action-plans",
+    section: "Start",
+    question: "Czym są plany działania?",
+    answer: [
+      "To gotowe listy kroków: poduszka finansowa, spłata długów, przegląd stałych kosztów i budżet 50/30/20. Kwoty pochodzą z Twoich danych, a kroki odhaczasz.",
+      "Plany powstają ze stałych reguł, bez sztucznej inteligencji."
+    ],
+    keywords: "doradca finansowy umiejętności skills"
+  },
+  {
+    id: "import",
+    section: "Transakcje",
+    question: "Jak zaimportować wyciąg z banku?",
+    answer: [
+      "Pobierz wyciąg ze strony banku i wybierz „Importuj wyciąg”. Jeśli bank daje wybór, weź MT940, CAMT.053 albo OFX: nie trzeba w nich wskazywać kolumn, a Saldo sprawdza zgodność z saldem końcowym, o ile bank je podał.",
+      "Przy pliku CSV wybierz bank. Gotowe układy mają mBank, PKO BP, ING, Santander, Millennium, Pekao, Alior, BNP Paribas i Revolut. Działa też wklejony tekst i PDF, w którym da się zaznaczyć tekst.",
+      "Przed zapisem zobaczysz podgląd. Operacje podobne do zapisanych wcześniej są oznaczone, żeby się nie podwoiły."
+    ],
+    keywords: "csv sta xml excel duplikaty format"
+  },
+  {
+    id: "own-transfer",
+    section: "Transakcje",
+    question: "Jak zapisać przelew między własnymi kontami?",
+    answer: [
+      "Wybierz typ „Przelew własny”. Zmieni stan obu kont, ale nie policzy się jako przychód ani wydatek. Tak samo zapisz spłatę własnej karty.",
+      "Po imporcie dwóch wyciągów ten sam przelew bywa zapisany dwa razy. Zakładka „Do sprawdzenia” wskazuje takie pary i łączy je po Twojej zgodzie."
+    ],
+    keywords: "karta kredytowa oszczędności łączenie"
+  },
+  {
+    id: "categories",
+    section: "Transakcje",
+    question: "Jak kategorie mogą nadawać się same?",
+    answer: [
+      "W Ustawieniach → Automatyzacja dodaj regułę, na przykład „Biedronka” → Żywność. Działa przy imporcie i podpowiada kategorię przy ręcznym wpisie.",
+      "Paragon z różnymi zakupami podziel w formularzu przyciskiem „Podziel na kilka kategorii”."
+    ],
+    keywords: "reguły smart rules automatyczna kategoryzacja podział"
+  },
+  {
+    id: "currencies",
+    section: "Transakcje",
+    question: "Jak przeliczane są waluty?",
+    answer: [
+      "Po średnim kursie NBP z najnowszej pobranej tabeli, a nie po kursie z dnia operacji. Nowa tabela zmienia więc także przeliczenie starszych wpisów.",
+      "Saldo pobiera tabelę najwyżej raz na dobę i tylko wtedy, gdy używasz obcej waluty. Bez internetu korzysta z ostatniej tabeli, a gdy jej nie ma, z kursów przybliżonych i mówi o tym."
+    ],
+    keywords: "nbp eur usd gbp chf euro dolar kurs"
+  },
+  {
+    id: "budget",
+    section: "Plan",
+    question: "Kiedy budżet ostrzega?",
+    answer: [
+      "Gdy wydasz 80% limitu kategorii i gdy go przekroczysz. Rachunki i raty znane z góry nie wywołują ostrzeżenia, dopóki mieszczą się w limicie.",
+      "Przy ustalaniu limitów Saldo podpowiada średnią z ostatnich pełnych miesięcy."
+    ],
+    keywords: "limity kategorie przekroczenie"
+  },
+  {
+    id: "payments",
+    section: "Plan",
+    question: "Co się dzieje po opłaceniu rachunku?",
+    answer: [
+      "„Opłać” pyta o datę, kwotę, konto i kategorię, a potem dodaje wydatek do Transakcji. Rachunek, który się powtarza, dostaje następny termin. Pomyłkę cofniesz.",
+      "Saldo nie wykonuje przelewów. Rachunek trzeba opłacić w banku."
+    ],
+    keywords: "subskrypcje czynsz termin zaległe przypomnienie kalendarz ics"
+  },
+  {
+    id: "goals",
+    section: "Plan",
+    question: "Czy wpłata na cel jest wydatkiem?",
+    answer: [
+      "Nie. Pieniądze zostają na Twoim koncie, a cel tylko je rezerwuje, więc spada kwota do wydania.",
+      "Jeśli podasz termin, Saldo pokaże, ile odkładać co miesiąc."
+    ],
+    keywords: "skarbonka oszczędzanie wypłać"
+  },
+  {
+    id: "net-worth",
+    section: "Majątek i kredyty",
+    question: "Co wchodzi do majątku netto?",
+    answer: [
+      "Konta, inwestycje i rzeczy z Twojej listy (mieszkanie, samochód), pomniejszone o długi i nieopłacone rachunki.",
+      "Wartości rzeczy i inwestycji wpisujesz ręcznie, bo Saldo nie pobiera wycen. Mieszkanie powiązane z kredytem liczy się raz. Historia zapisuje się raz w miesiącu."
+    ],
+    keywords: "net worth aktywa pasywa inwestycje nieruchomość"
+  },
+  {
+    id: "overpay",
+    section: "Majątek i kredyty",
+    question: "Jak sprawdzić, co da nadpłata kredytu?",
+    answer: [
+      "Otwórz szczegóły kredytu i wpisz kwotę nadpłaty. Zobaczysz nowy termin końca i oszczędność na odsetkach.",
+      "Przy kilku długach otwórz „Plan spłaty”. Metoda lawiny zaczyna od najwyższego oprocentowania i kosztuje najmniej odsetek. Metoda kuli śnieżnej zaczyna od najmniejszego długu, więc pierwszy znika szybciej.",
+      "Wynik jest szacunkiem przy stałym oprocentowaniu. Nie obejmuje prowizji banku za wcześniejszą spłatę."
+    ],
+    keywords: "hipoteka kula śnieżna lawina snowball avalanche what-if scenariusz symulator rata mortgage pro"
+  },
+  {
+    id: "refinance",
+    section: "Majątek i kredyty",
+    question: "Jak porównać ofertę innego banku?",
+    answer: [
+      "W Kredytach otwórz „Refinansowanie” i wpisz oprocentowanie, okres i prowizję z oferty. Saldo nie pobiera ofert z rynku.",
+      "Porównuj łączny koszt, nie samą ratę. Dłuższy okres obniża ratę, ale zwykle podnosi sumę odsetek."
+    ],
+    keywords: "przeniesienie kredytu konsolidacja"
+  },
+  {
+    id: "analysis",
+    section: "Analizy",
+    question: "Z czym porównywany jest trwający miesiąc?",
+    answer: [
+      "Z tymi samymi dniami poprzedniego miesiąca. Porównanie kilku dni z całym miesiącem wyglądałoby na spadek wydatków.",
+      "Dłuższe zmiany pokazuje zakładka „Trendy”, a saldo na 30, 60 i 90 dni „Prognoza”."
+    ],
+    keywords: "wykres statystyki"
+  },
+  {
+    id: "cushion",
+    section: "Analizy",
+    question: "Na ile miesięcy wystarczy poduszka?",
+    answer: [
+      "Saldo dzieli dostępne oszczędności przez Twoje średnie miesięczne wydatki. Wynik jest w zakładce „Prognoza”.",
+      "Często zaleca się 3–6 miesięcy. To ogólna wskazówka, a nie próg dobry dla każdego."
+    ],
+    keywords: "runway bufor płynność fundusz awaryjny burn rate"
+  },
+  {
+    id: "rule",
+    section: "Analizy",
+    question: "Co oznacza podział 50/30/20?",
+    answer: [
+      "To popularna wskazówka: 50% dochodu na potrzeby, 30% na zachcianki, 20% na oszczędności. Saldo zalicza raty kredytów do potrzeb."
+    ],
+    keywords: "potrzeby zachcianki oszczędności"
+  },
+  {
+    id: "where-data",
+    section: "Dane i bezpieczeństwo",
+    question: "Gdzie są moje dane?",
+    answer: [
+      "Tylko na tym urządzeniu. Saldo nie ma konta, chmury ani statystyk użycia i nie korzysta ze sztucznej inteligencji.",
+      "Z internetu pobiera kursy NBP, gdy używasz obcej waluty. Wersja na komputer sprawdza też aktualizacje, co wyłączysz w Ustawieniach → Wygląd i aplikacja."
+    ],
+    keywords: "prywatność serwer ai local-first internet"
+  },
+  {
+    id: "lost-password",
+    section: "Dane i bezpieczeństwo",
+    question: "Co, jeśli zapomnę hasła lub PIN-u?",
+    answer: [
+      "Na komputerze i w przeglądarce dane otworzy klucz odzyskiwania, pokazany przy włączaniu szyfrowania. Trzymaj go poza tym urządzeniem.",
+      "Na Androidzie zapomnianego PIN-u profilu nie da się odzyskać. Zostaje przywrócenie kopii.",
+      "Bez klucza i bez kopii danych nie odczyta nikt, także autorzy Saldo."
+    ],
+    keywords: "szyfrowanie recovery blokada"
+  },
+  {
+    id: "backup",
+    section: "Dane i bezpieczeństwo",
+    question: "Jak zrobić kopię lub przenieść dane?",
+    answer: [
+      "W Ustawieniach → Kopie i raporty zapisz kopię zaszyfrowaną hasłem i wczytaj ją na drugim urządzeniu.",
+      "Na komputerze Saldo samo trzyma kopie z ostatnich 7 dni, ale na tym samym dysku. Co jakiś czas zapisz kopię w innym miejscu."
+    ],
+    keywords: "backup eksport json google drive nowy komputer przywracanie"
+  },
+  {
+    id: "doctor",
+    section: "Dane i bezpieczeństwo",
+    question: "Jak znaleźć błędy we wpisach?",
+    answer: [
+      "W Ustawieniach → Kopie i raporty wybierz „Sprawdź dane”. Doktor Saldo szuka powtórzonych wpisów, brakujących kategorii i kont, błędnych dat oraz niezgodnych kwot.",
+      "Przejrzyj listę przed naprawą: dwa takie same zakupy jednego dnia mogą być prawdziwe."
+    ],
+    keywords: "doktor saldo duplikaty samonaprawa self-healing audyt"
+  }
+];

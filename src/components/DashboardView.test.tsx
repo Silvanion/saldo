@@ -41,8 +41,8 @@ describe("DashboardView - Deep Integration (Doktor Saldo & Action Plans)", () =>
       />
     );
 
-    expect(screen.queryByText(/Doktor Saldo • Wykryto niespójności/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: /Napraw w Doktor Saldo/i })).toBeNull();
+    expect(screen.queryByText(/Wpisy do sprawdzenia/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sprawdź" })).toBeNull();
   });
 
   it("wyświetla baner Doktora Saldo gdy w profilu wykryto anomalie (np. duplikaty transakcji)", () => {
@@ -89,8 +89,8 @@ describe("DashboardView - Deep Integration (Doktor Saldo & Action Plans)", () =>
       />
     );
 
-    expect(screen.getByText(/Doktor Saldo • Wykryto niespójności/i)).toBeTruthy();
-    const fixButton = screen.getByRole("button", { name: /Napraw w Doktor Saldo/i });
+    expect(screen.getByText(/Wpisy do sprawdzenia/)).toBeTruthy();
+    const fixButton = screen.getByRole("button", { name: "Sprawdź" });
     expect(fixButton).toBeTruthy();
     fireEvent.click(fixButton);
     expect(onOpenAuditor).toHaveBeenCalledTimes(1);

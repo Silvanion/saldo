@@ -41,10 +41,10 @@ export function ExportPasswordModal({ mode, onClose, onSubmit }: ExportPasswordM
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="export-pw-title" className="w-full max-w-md bg-surface border border-border rounded-2xl p-6 shadow-sm">
+    <div className="dialog-backdrop z-[100]">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="export-pw-title" className="dialog-panel max-w-md bg-surface border border-border p-6">
         <form onSubmit={submit} className="space-y-4">
-          <h2 id="export-pw-title" className="text-lg font-bold text-text-main">
+          <h2 id="export-pw-title" className="text-xl font-semibold text-text-main">
             {isExport ? "Hasło do zaszyfrowanej kopii" : "Kopia jest zaszyfrowana"}
           </h2>
           <p className="text-sm text-text-muted">

@@ -20,10 +20,10 @@ test.describe("Security & Privacy E2E Flows", () => {
     // Verify privacy card is reachable
     const privacyCard = page.locator("#settings-privacy-card");
     await expect(privacyCard).toBeVisible({ timeout: 5000 });
-    await expect(privacyCard.getByText("Prywatność i zarządzanie urządzeniem")).toBeVisible();
+    await expect(privacyCard.getByText("Usuwanie danych")).toBeVisible();
 
     // Verify local device reset button is present
-    const resetDeviceBtn = privacyCard.getByRole("button", { name: /Zresetuj urządzenie \/ Wyczyść dane lokalne/i });
+    const resetDeviceBtn = privacyCard.locator("#btn-device-reset");
     await expect(resetDeviceBtn).toBeVisible();
 
     // Click to open confirmation modal
@@ -32,7 +32,7 @@ test.describe("Security & Privacy E2E Flows", () => {
     // Verify confirmation modal opens with dangerous tone warning
     const confirmModal = page.getByRole("dialog");
     await expect(confirmModal).toBeVisible({ timeout: 5000 });
-    await expect(confirmModal.getByText("Zresetować Saldo na tym urządzeniu?")).toBeVisible();
+    await expect(confirmModal.getByText("Wyczyścić Saldo z tego urządzenia?")).toBeVisible();
 
     // Cancel modal safely without executing destructive wipe
     const cancelBtn = confirmModal.getByRole("button", { name: "Anuluj" });
@@ -51,7 +51,7 @@ test.describe("Security & Privacy E2E Flows", () => {
     await expect(page.locator("#settings-view-container")).toBeVisible({ timeout: 5000 });
 
     // Verify security configuration card exists in settings
-    const securityHeader = page.getByRole("heading", { name: /Zabezpieczenie aktywnego profilu|Prywatność/i });
+    const securityHeader = page.getByRole("heading", { name: /Kod PIN profilu/i });
     await expect(securityHeader.first()).toBeVisible({ timeout: 5000 });
   });
 

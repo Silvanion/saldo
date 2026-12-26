@@ -3,8 +3,14 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
-import { SettingsView } from './SettingsView';
-import React from 'react';
+import { SettingsView as ControlledSettingsView, type SettingsViewProps } from './SettingsView';
+import type { SettingsTab } from './settings/settingsTabs';
+import React, { useState } from 'react';
+
+function SettingsView({ initialTab = null, ...props }: Omit<SettingsViewProps, 'tab' | 'onTabChange'> & { initialTab?: SettingsTab | null }) {
+  const [tab, setTab] = useState<SettingsTab | null>(initialTab);
+  return <ControlledSettingsView {...props} tab={tab} onTabChange={setTab} />;
+}
 
 const mockState = {
   profiles: [],
@@ -29,7 +35,7 @@ describe('SettingsView Diagnostic Loop', () => {
 
     const { container } = render(
       <SettingsView
-        initialTab="all"
+        initialTab="profiles"
         showToast={vi.fn()}
         state={mockState as any}
         saveState={saveState}
@@ -63,29 +69,23 @@ describe('SettingsView Diagnostic Loop', () => {
       fireEvent.click(saveProfileBtn);
     }
 
-    // 2. Try adding a bank account
-    const addAccountBtn = screen.getByText('+ Dodaj konto');
-    const accNameInput = screen.getByPlaceholderText('np. Konto bieżące, Gotówka');
-    fireEvent.change(accNameInput, { target: { value: 'Nowe konto test' } });
-    fireEvent.click(addAccountBtn);
+    // 2. Konto: przy pustej liście formularz jest od razu otwarty
+    fireEvent.click(screen.getByRole('button', { name: /^Konta/ }));
+    fireEvent.change(screen.getByLabelText('Nazwa konta'), { target: { value: 'Nowe konto test' } });
+    fireEvent.click(screen.getByText('Zapisz konto'));
+    expect(onSaveAccounts).toHaveBeenCalledWith([expect.objectContaining({ name: 'Nowe konto test' })]);
 
-    // 3. Try adding a transaction rule
-    const addRuleBtn = screen.getByText('＋ Zapisz dopasowanie');
-    const rulePatternInput = screen.getByPlaceholderText('np. biedronka, netflix, orlen');
-    fireEvent.change(rulePatternInput, { target: { value: 'testrule' } });
-    fireEvent.click(addRuleBtn);
+    // 3. Reguła kategorii i wpis cykliczny
+    fireEvent.click(screen.getByRole('button', { name: /^Automatyzacja/ }));
+    fireEvent.change(screen.getByLabelText('Słowo w opisie'), { target: { value: 'testrule' } });
+    fireEvent.click(screen.getByText('Dodaj regułę'));
+    expect(onSaveTransactionRules).toHaveBeenCalledWith([expect.objectContaining({ pattern: 'testrule' })]);
 
-    // 4. Try adding a recurring rule
-    const addRecRuleBtn = screen.getByText('＋ Dodaj harmonogram płatności');
-    const recNameInput = screen.getByPlaceholderText('np. Abonament Netflix, Pensja');
-    fireEvent.change(recNameInput, { target: { value: 'Nowa platnosc' } });
-    const recAmountInput = screen.getByPlaceholderText('np. 43.99');
-    fireEvent.change(recAmountInput, { target: { value: '123' } });
-    const dateInput = container.querySelector('input[type="date"]');
-    if (dateInput) {
-      fireEvent.change(dateInput, { target: { value: '2026-10-10' } });
-    }
-    fireEvent.click(addRecRuleBtn);
+    fireEvent.change(screen.getByLabelText('Nazwa'), { target: { value: 'Nowa platnosc' } });
+    fireEvent.change(screen.getByLabelText('Kwota (PLN)'), { target: { value: '123,50' } });
+    fireEvent.change(container.querySelector('input[type="date"]')!, { target: { value: '2026-10-10' } });
+    fireEvent.click(screen.getByText('Zapisz wpis cykliczny'));
+    expect(onSaveRecurringRules).toHaveBeenCalledWith([expect.objectContaining({ name: 'Nowa platnosc', amount: 123.5 })]);
   });
 
   it('shows error toast when importing JSON without valid database structure', async () => {
@@ -105,7 +105,7 @@ describe('SettingsView Diagnostic Loop', () => {
     const showToast = vi.fn();
     render(
       <SettingsView
-        initialTab="all"
+        initialTab="backup"
         state={mockState as any}
         saveState={vi.fn()}
         profiles={mockProfiles as any}
@@ -129,7 +129,7 @@ describe('SettingsView Diagnostic Loop', () => {
       />
     );
 
-    const dropZone = screen.getAllByText('Wczytaj kopię z pliku JSON')[0].closest('div');
+    const dropZone = document.getElementById('btn-restore-backup');
     expect(dropZone).toBeTruthy();
 
     const jsonStr = JSON.stringify({ notProfiles: [] });
@@ -165,7 +165,7 @@ describe('SettingsView Diagnostic Loop', () => {
     const showToast = vi.fn();
     render(
       <SettingsView
-        initialTab="all"
+        initialTab="backup"
         state={mockState as any}
         saveState={vi.fn()}
         profiles={mockProfiles as any}
@@ -189,7 +189,7 @@ describe('SettingsView Diagnostic Loop', () => {
       />
     );
 
-    const dropZone = screen.getAllByText('Wczytaj kopię z pliku JSON')[0].closest('div');
+    const dropZone = document.getElementById('btn-restore-backup');
     expect(dropZone).toBeTruthy();
 
     const corruptedStr = '{ not valid json :';
@@ -214,7 +214,7 @@ describe('SettingsView Diagnostic Loop', () => {
 
     render(
       <SettingsView
-        initialTab="all"
+        initialTab="backup"
         state={mockState as any}
         saveState={vi.fn()}
         profiles={mockProfiles as any}
@@ -272,7 +272,7 @@ describe('SettingsView Diagnostic Loop', () => {
 
     render(
       <SettingsView
-        initialTab="all"
+        initialTab="backup"
         state={mockState as any}
         saveState={vi.fn()}
         profiles={mockProfiles as any}
@@ -340,11 +340,14 @@ describe('SettingsView Diagnostic Loop', () => {
     expect(document.getElementById('btn-settings-tab-cloud')).toBeNull();
     expect(screen.queryByText(/Google/)).toBeNull();
 
-    // Tab navigation test: switch to Accounts
-    const accountsTabBtn = screen.getByRole('button', { name: /Konta bankowe/i });
-    fireEvent.click(accountsTabBtn);
-    expect(screen.getByText('+ Dodaj konto')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Konta/ }));
+    expect(screen.getByLabelText('Nazwa konta')).toBeTruthy();
+
+    // Telefon: powrót do spisu ustawień
+    fireEvent.click(document.getElementById('btn-settings-back')!);
+    expect(document.querySelector('#settings-panel')!.className).toContain('hidden');
   });
+
   it('encrypted backup asks for a separate export password and rejects a short one (SEC-02 C)', async () => {
     const createObjectURL = vi.fn(() => 'blob:mock-url');
     URL.createObjectURL = createObjectURL as any;
@@ -355,7 +358,7 @@ describe('SettingsView Diagnostic Loop', () => {
 
     render(
       <SettingsView
-        initialTab="all"
+        initialTab="backup"
         state={stateWithUnprotectedProfile as any}
         saveState={vi.fn()}
         profiles={stateWithUnprotectedProfile.profiles as any}

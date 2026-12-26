@@ -1,27 +1,27 @@
 import { Settings, WalletCards, Lock, ArrowRight, Plus } from "lucide-react";
 import { useApp } from "./providers/AppContext";
-import React, { Suspense, lazy, useState, useEffect } from "react";
-import { motion } from "motion/react";
+import React, { Suspense, useState, useEffect } from "react";
 import { Profile, Payment, Goal } from "../types";
 import { AppView } from "../uiTypes";
 import { DashboardView } from "../components/DashboardView";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { lazyView, preloadViewsWhenIdle } from "./lazyView";
 import { ModernAvatar } from "../components/avatar/ModernAvatar";
 
-const TransactionsView = lazy(() => import("../components/TransactionsView").then(m => ({ default: m.TransactionsView })));
-const PaymentsView = lazy(() => import("../components/PaymentsView").then(m => ({ default: m.PaymentsView })));
-const BudgetView = lazy(() => import("../components/BudgetView").then(m => ({ default: m.BudgetView })));
-const GoalsView = lazy(() => import("../components/GoalsView").then(m => ({ default: m.GoalsView })));
-const DebtsView = lazy(() => import("../components/DebtsView").then(m => ({ default: m.DebtsView })));
-const NetWorthView = lazy(() => import("../components/wealth/NetWorthView").then(m => ({ default: m.NetWorthView })));
-const AnalysisView = lazy(() => import("../components/AnalysisView").then(m => ({ default: m.AnalysisView })));
-const SettingsView = lazy(() => import("../components/SettingsView").then(m => ({ default: m.SettingsView })));
-const HelpView = lazy(() => import("../components/HelpView").then(m => ({ default: m.HelpView })));
+const TransactionsView = lazyView(() => import("../components/TransactionsView").then(m => m.TransactionsView));
+const PaymentsView = lazyView(() => import("../components/PaymentsView").then(m => m.PaymentsView));
+const BudgetView = lazyView(() => import("../components/BudgetView").then(m => m.BudgetView));
+const GoalsView = lazyView(() => import("../components/GoalsView").then(m => m.GoalsView));
+const DebtsView = lazyView(() => import("../components/DebtsView").then(m => m.DebtsView));
+const NetWorthView = lazyView(() => import("../components/wealth/NetWorthView").then(m => m.NetWorthView));
+const AnalysisView = lazyView(() => import("../components/AnalysisView").then(m => m.AnalysisView));
+const SettingsView = lazyView(() => import("../components/SettingsView").then(m => m.SettingsView));
+const HelpView = lazyView(() => import("../components/HelpView").then(m => m.HelpView));
 
 function ViewFallback() {
   return (
     <div
-      className="flex flex-col items-center justify-center py-24 min-h-[300px] text-center animate-in fade-in duration-150"
+      className="flex flex-col items-center justify-center py-24 min-h-[300px] text-center"
       role="status"
       aria-label="Ładowanie widoku..."
     >
@@ -55,6 +55,7 @@ export function AppViewRouter({
   const {
     state, saveState,
     activeView, setActiveView,
+    settingsTab, setSettingsTab,
     activeProfile,
     selectedDate, handlePrevMonth, handleNextMonth,
     handleUndoPayPayment,
@@ -152,6 +153,8 @@ export function AppViewRouter({
   const onResetData = handleResetData;
   const onImportLocalData = handleImportLocalData;
   const onThemeChange = handleThemeChange;
+
+  useEffect(() => preloadViewsWhenIdle(), []);
 
   useEffect(() => {
     if (!window.electronAPI?.updateBadge || !activeProfile?.payments) return;
@@ -380,12 +383,13 @@ export function AppViewRouter({
       case "settings":
         return (
           <SettingsView
+            tab={settingsTab}
+            onTabChange={setSettingsTab}
             showToast={showToast}
             state={state}
             saveState={saveState}
             profiles={profiles}
             activeProfileId={activeProfileId}
-            selectedDate={selectedDate}
             onSelectProfile={onSelectProfile}
             onUpdateProfile={handleUpdateProfile}
             onDeleteProfile={handleDeleteProfile}
@@ -414,14 +418,11 @@ export function AppViewRouter({
   };
 
   // Bez animacji wyjścia: `AnimatePresence mode="wait"` przy szybkim klikaniu w menu potrafiło nie doczekać się jej końca
-  // i zostawić na ekranie poprzedni widok.
+  // i zostawić na ekranie poprzedni widok. Wejście jest w CSS, więc nie przycina się, gdy widok jeszcze liczy.
   return (
-    <motion.div
+    <div
       key={activeView}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
-      className="w-full min-h-full flex flex-col min-w-0"
+      className="view-enter w-full min-h-full flex flex-col min-w-0"
     >
       <ErrorBoundary
         resetKeys={[activeView]}
@@ -434,6 +435,6 @@ export function AppViewRouter({
           {renderView()}
         </Suspense>
       </ErrorBoundary>
-    </motion.div>
+    </div>
   );
 }

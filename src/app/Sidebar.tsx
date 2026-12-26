@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { PanelLeftClose, PanelLeftOpen, WalletCards } from "lucide-react";
+import { TabMarker } from "../components/ui/TabMarker";
 import { useApp } from "./providers/AppContext";
 import { getUnpaidAndUrgentPayments } from "../services/budgetCalculations";
 import { NAV_SECTIONS, SETTINGS_SECTION, getSectionForView, type NavSection } from "./navigation";
@@ -171,17 +172,18 @@ export function SectionTabs() {
               id={`tab-${view}`}
               aria-current={isActive ? "page" : undefined}
               onClick={() => setActiveView(view)}
-              className={`min-h-[44px] px-4 rounded-lg text-[15px] whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                isActive ? "bg-surface text-text-main font-semibold shadow-xs" : "text-text-muted font-medium hover:text-text-main"
+              className={`relative isolate min-h-[44px] px-4 rounded-lg text-[15px] whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                isActive ? "text-text-main font-semibold" : "text-text-muted font-medium hover:text-text-main"
               }`}
             >
+              {isActive && <TabMarker group={section.id} pill />}
               {label}
             </button>
           );
         })}
       </nav>
       {section.id === "settings" && (
-        <div className="flex gap-1">
+        <div className={`gap-1 ${activeView === "help" ? "flex" : "hidden lg:flex"}`}>
           <button id="btn-changelog" onClick={() => openModal("changelog")} className={textButtonClass}>Co nowego</button>
           <button id="btn-bug-report" onClick={() => openModal("bugReport")} className={textButtonClass}>Zgłoś błąd</button>
         </div>

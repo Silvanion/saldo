@@ -11,6 +11,9 @@ interface TransactionDayListProps extends TransactionRowsProps {
   isSelecting: boolean;
 }
 
+const dayThisYear = new Intl.DateTimeFormat("pl-PL", { weekday: "short", day: "numeric", month: "long" });
+const dayOtherYear = new Intl.DateTimeFormat("pl-PL", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+
 function dayLabel(isoDate: string): string {
   const today = getLocalDateIso();
   const date = new Date(`${isoDate}T12:00:00`);
@@ -19,12 +22,7 @@ function dayLabel(isoDate: string): string {
   yesterday.setDate(yesterday.getDate() - 1);
   if (isoDate === today) return "Dzisiaj";
   if (isoDate === getLocalDateIso(yesterday)) return "Wczoraj";
-  return date.toLocaleDateString("pl-PL", {
-    weekday: "short",
-    day: "numeric",
-    month: "long",
-    ...(isoDate.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" })
-  });
+  return (isoDate.slice(0, 4) === today.slice(0, 4) ? dayThisYear : dayOtherYear).format(date);
 }
 
 export function TransactionDayList({

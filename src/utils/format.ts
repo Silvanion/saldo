@@ -81,7 +81,12 @@ export function resolveCurrency(
   return itemCurrency ?? profileCurrency ?? appCurrency ?? "PLN";
 }
 
+const moneyFormatters = new Map<string, Intl.NumberFormat>();
+
 export function formatMoney(value: number, currency: string) {
+  const cached = moneyFormatters.get(currency);
+  if (cached) return cached.format(value);
+
   // Map currency to appropriate locale for formatting (thousands separator, decimal point)
   const localeMap: Record<string, string> = {
     "PLN": "pl-PL",
@@ -92,11 +97,13 @@ export function formatMoney(value: number, currency: string) {
   };
   const locale = localeMap[currency] || "pl-PL";
 
-  return new Intl.NumberFormat(locale, {
+  const formatter = new Intl.NumberFormat(locale, {
     style: "currency",
     currency: currency,
     minimumFractionDigits: 2,
-  }).format(value);
+  });
+  moneyFormatters.set(currency, formatter);
+  return formatter.format(value);
 }
 
 /**

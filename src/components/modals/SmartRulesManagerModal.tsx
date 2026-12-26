@@ -5,6 +5,7 @@ import { X, Settings2, Trash2, Power, Filter, Sparkles, AlertCircle } from "luci
 import { SmartRule } from "../../types";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { dialogMotion } from "../ui/dialogMotion";
 
 export interface SmartRulesManagerModalProps {
   isOpen: boolean;
@@ -62,14 +63,11 @@ export function SmartRulesManagerModal({
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
+      <div className="dialog-backdrop z-50">
         <motion.div
           ref={modalRef}
-          initial={{ opacity: 0, scale: 0.95, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 8 }}
-          transition={{ duration: 0.15 }}
-          className="bg-surface border border-border/70 w-full max-w-3xl rounded-xl shadow-lg overflow-hidden flex flex-col max-h-[90vh]"
+          {...dialogMotion}
+          className="dialog-panel bg-surface border border-border/70 max-w-3xl overflow-hidden flex flex-col"
           role="dialog"
           aria-modal="true"
           aria-labelledby="smart-rules-manager-title"
@@ -81,10 +79,10 @@ export function SmartRulesManagerModal({
                 <Settings2 className="w-5 h-5" />
               </div>
               <div>
-                <h2 id="smart-rules-manager-title" className="text-base sm:text-lg font-bold text-text-main">
+                <h2 id="smart-rules-manager-title" className="text-xl font-semibold text-text-main">
                   Zarządzaj inteligentnymi regułami
                 </h2>
-                <p className="text-xs text-text-muted">
+                <p className="text-sm text-text-muted">
                   Przeglądaj, włączaj lub usuwaj reguły automatycznej kategoryzacji.
                 </p>
               </div>
@@ -192,7 +190,7 @@ export function SmartRulesManagerModal({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.15 }}
-              className="absolute inset-0 flex items-center justify-center z-50 p-4 bg-black/40 backdrop-blur-xs"
+              className="absolute inset-0 flex items-center justify-center z-50 p-4 bg-black/40"
             >
               <div
                 className="bg-surface p-6 rounded-xl max-w-sm w-full border border-border/70 shadow-lg"
@@ -204,7 +202,7 @@ export function SmartRulesManagerModal({
                   <div className="w-10 h-10 rounded-full bg-status-expense/10 flex items-center justify-center shrink-0">
                     <AlertCircle className="w-5 h-5" />
                   </div>
-                  <h3 id="smart-rules-delete-title" className="text-lg font-bold text-text-main">Usuń regułę</h3>
+                  <h3 id="smart-rules-delete-title" className="text-xl font-semibold text-text-main">Usuń regułę</h3>
                 </div>
                 <p className="text-text-muted text-sm mb-6">
                   Czy na pewno chcesz usunąć tę regułę? Transakcje już nią przypisane nie zmienią się. Tej akcji nie można cofnąć.

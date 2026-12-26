@@ -115,16 +115,34 @@
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: scale(0.98) translateY(4px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translateY(0);
+  }
+}
+
+/* Wejście widoku po zmianie zakładki w menu. */
+@keyframes viewIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.view-enter {
+  animation: viewIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes backdropIn {
+  from {
+    opacity: 0;
   }
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes shake {
@@ -144,7 +162,7 @@
   }
 }
 .animate-slide-up {
-  animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes pulse-slow {
@@ -153,6 +171,68 @@
 }
 .animate-pulse-slow {
   animation: pulse-slow 3s infinite ease-in-out;
+}
+
+/*
+ * Okna dialogowe: jedno tło i jeden panel dla całej aplikacji.
+ * Na telefonie okno jest arkuszem przy dolnej krawędzi (przyciski w zasięgu kciuka), od `sm` stoi na środku.
+ */
+@layer components {
+  .dialog-panel {
+    overflow-y: auto;
+  }
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  animation: backdropIn 0.15s ease-out;
+}
+
+/* Okno rysuje własne, klikalne tło. */
+.dialog-backdrop-clear {
+  background: none;
+}
+
+.dialog-panel {
+  width: 100%;
+  max-width: none;
+  max-height: calc(100% - max(1.5rem, var(--safe-area-top)));
+  border-width: 1px 0 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  /* Pasek gestów: tło panelu sięga krawędzi, treść kończy się nad nim. */
+  border-bottom: var(--safe-area-bottom) solid transparent;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
+  animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Pola w oknach: 16 px na telefonie, bo przy mniejszych Safari przybliża stronę. Duże pola (PIN) zachowują swój rozmiar. */
+.dialog-panel :is(input, select, textarea):not([type="checkbox"], [type="radio"], [class*="text-xl"], [class*="text-3xl"]) {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+@media (min-width: 40rem) {
+  .dialog-backdrop {
+    align-items: center;
+    padding: 1.5rem;
+  }
+
+  .dialog-panel {
+    max-width: revert-layer;
+    max-height: min(90vh, 100%);
+    border-width: revert-layer;
+    border-bottom: revert-layer;
+    border-radius: 1rem;
+  }
+
+  .dialog-panel :is(input, select, textarea):not([type="checkbox"], [type="radio"], [class*="text-xl"], [class*="text-3xl"]) {
+    font-size: 0.9375rem;
+  }
 }
 
 /* Custom scrollbars for a cleaner panel view */

@@ -164,7 +164,7 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.96, y: -6 }}
                   transition={{ duration: 0.15, ease: "easeOut" }}
-                  className="bg-surface/95 backdrop-blur-md border border-border/80 rounded-2xl shadow-xl overflow-hidden py-1.5 ring-1 ring-black/5 dark:ring-white/10"
+                  className="bg-surface border border-border/80 rounded-2xl shadow-xl overflow-hidden py-1.5 ring-1 ring-black/5 dark:ring-white/10"
                 >
                   {/* Nagłówek danych profilu */}
                   <div className="px-4 py-2.5 border-b border-border/50">
