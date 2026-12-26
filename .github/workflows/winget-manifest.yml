@@ -45,8 +45,17 @@ jobs:
         timeout-minutes: 6
         run: |
           winget settings --enable LocalManifestFiles
-          winget install --manifest $env:MANIFEST --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $p = Start-Process winget -PassThru -NoNewWindow -ArgumentList "install --manifest `"$env:MANIFEST`" --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
+          $null = $p.Handle
+          if (-not $p.WaitForExit(150000)) {
+            Get-CimInstance Win32_Process | Where-Object CreationDate -gt (Get-Date).AddMinutes(-4) |
+              Format-Table ProcessId, ParentProcessId, Name, CommandLine -Wrap | Out-String -Width 250
+            Get-Process | Where-Object MainWindowTitle | Format-Table Id, Name, MainWindowTitle
+            Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir" |
+              Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 40
+            throw 'winget install nie zakończył się w 150 s'
+          }
+          if ($p.ExitCode -ne 0) { throw "winget install: $($p.ExitCode)" }
 
       - name: Check installed app
         timeout-minutes: 2
