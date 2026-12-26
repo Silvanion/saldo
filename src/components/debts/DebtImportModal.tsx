@@ -13,9 +13,10 @@ import {
   RotateCcw
 } from "lucide-react";
 import { DebtItem, DebtType, SupportedCurrency } from "../../types";
-import { formatMoney, parseAmountInput } from "../../utils/format";
+import { formatNumber, formatMoney, parseAmountInput } from "../../utils/format";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { dialogMotion } from "../ui/dialogMotion";
 
 export interface DebtImportModalProps {
   isOpen: boolean;
@@ -408,14 +409,11 @@ export function DebtImportModal({
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
+      <div className="dialog-backdrop z-50">
         <motion.div
           ref={modalRef}
-          initial={{ opacity: 0, scale: 0.96, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 8 }}
-          transition={{ duration: 0.15 }}
-          className="bg-surface border border-border/70 w-full max-w-2xl rounded-xl shadow-lg overflow-hidden flex flex-col max-h-[90vh]"
+          {...dialogMotion}
+          className="dialog-panel bg-surface border border-border/70 max-w-2xl overflow-hidden flex flex-col"
           role="dialog"
           aria-modal="true"
           aria-labelledby="import-debts-modal-title"
@@ -427,10 +425,10 @@ export function DebtImportModal({
                 <FileSpreadsheet className="w-5 h-5" />
               </div>
               <div>
-                <h2 id="import-debts-modal-title" className="text-base sm:text-lg font-bold text-text-main">
+                <h2 id="import-debts-modal-title" className="text-xl font-semibold text-text-main">
                   Import zobowiązań z pliku CSV
                 </h2>
-                <p className="text-xs text-text-muted">
+                <p className="text-sm text-text-muted">
                   Wczytaj plik CSV z listą kredytów, pożyczek lub kart, aby dodać je do portfela
                 </p>
               </div>
@@ -631,7 +629,7 @@ export function DebtImportModal({
                                   {formatMoney(row.data.balance, row.data.currency)}
                                 </span>
                                 <span className="text-xs text-text-muted block">
-                                  Rata: {formatMoney(row.data.monthlyPayment, row.data.currency)} • {row.data.interestRate}%
+                                  Rata: {formatMoney(row.data.monthlyPayment, row.data.currency)} • {formatNumber(row.data.interestRate)}%
                                 </span>
                               </div>
                             ) : (

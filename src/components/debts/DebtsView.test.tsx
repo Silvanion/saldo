@@ -13,7 +13,6 @@ import {
 import { DebtDetailsModal } from "./DebtDetailsModal";
 import { OverpaymentSimulatorModal } from "./OverpaymentSimulatorModal";
 import { DebtImportModal, parseDebtCsv, mapDebtType, parseDebtNumber } from "./DebtImportModal";
-import { DebtScenarioChooserModal } from "./DebtScenarioChooserModal";
 import { DebtStrategyGuidanceCard } from "./DebtStrategyGuidanceCard";
 import { DebtStrategyContextHint } from "./DebtStrategyContextHint";
 import { DebtScenarioFallbackState } from "./DebtScenarioFallbackState";
@@ -31,6 +30,8 @@ import {
   formatMilestoneForecastDate,
   calculateDebtMilestoneOverpaymentImpact
 } from "./DebtPortfolioCard";
+import { convertAmountToCurrency } from "../../services/currencyService";
+import { formatMoney } from "../../utils/format";
 import { DashboardView } from "../DashboardView";
 import { DebtItem, Profile, Transaction } from "../../types";
 import * as csvUtils from "../../utils/csv";
@@ -104,14 +105,9 @@ describe("DebtsView (Sprint 1 MVP)", () => {
 
     render(<DebtsView profile={emptyProfile} onAddDebt={onAddDebt} />);
 
-    expect(screen.getByText("Zarządzaj całym portfelem zadłużenia w jednym miejscu")).toBeTruthy();
-    expect(screen.getByText("Kredyt hipoteczny")).toBeTruthy();
-    expect(screen.getByText("Karty i limity")).toBeTruthy();
-    expect(screen.getByText("Dodaj pierwsze zobowiązanie")).toBeTruthy();
-
-    // KPIs show 0
-    expect(screen.getByText("Łączne saldo")).toBeTruthy();
-    expect(screen.getByText("0 aktywne długi")).toBeTruthy();
+    expect(screen.getByText("Nie masz tu jeszcze żadnego kredytu")).toBeTruthy();
+    expect(screen.getByText("Dodaj pierwszy kredyt")).toBeTruthy();
+    expect(screen.queryByText("Miesięczne raty")).toBeNull();
   });
 
   it("opens add debt modal and submits new debt", () => {
@@ -120,7 +116,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
 
     const { container } = render(<DebtsView profile={emptyProfile} onAddDebt={onAddDebt} />);
 
-    const addBtn = screen.getByRole("button", { name: /Dodaj pierwsze zobowiązanie/i });
+    const addBtn = screen.getByRole("button", { name: "Dodaj pierwszy kredyt" });
     fireEvent.click(addBtn);
 
     expect(screen.getByText("Dodaj nowe zobowiązanie")).toBeTruthy();
@@ -156,7 +152,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
   it("renders real debts and computed portfolio KPIs", () => {
     render(<DebtsView profile={mockProfile} />);
 
-    expect(screen.getByText("Kredyty i Hipoteka")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Kredyty" })).toBeTruthy();
 
     // Real computed total balance: 350000 + 8000 = 358000
     expect(screen.getAllByText(/358\s*000/).length).toBeGreaterThanOrEqual(1);
@@ -164,7 +160,8 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     expect(screen.getAllByText(/3\s*000/).length).toBeGreaterThanOrEqual(1);
     // Highest APR debt
     expect(screen.getAllByText("Karta Visa").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("APR 18.5%")).toBeTruthy();
+    // Średnia ważona: (350000 * 6,85 + 8000 * 18,5) / 358000 = 7,1%
+    expect(screen.getByText("7,1% rocznie")).toBeTruthy();
 
     // Debts cards
     expect(screen.getAllByText("Kredyt hipoteczny").length).toBeGreaterThanOrEqual(1);
@@ -174,16 +171,16 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     const { container } = render(<DebtsView profile={mockProfile} />);
 
     // Filter by Hipoteka
-    const mortgageChip = screen.getByRole("button", { name: /Hipoteka/i });
-    fireEvent.click(mortgageChip);
+    const filter = screen.getByLabelText("Rodzaj kredytu");
+    fireEvent.change(filter, { target: { value: "mortgage" } });
 
     const cardsList = container.querySelector("#debt-cards-list") as HTMLElement;
     expect(within(cardsList).getAllByText("Kredyt hipoteczny").length).toBeGreaterThanOrEqual(1);
     expect(within(cardsList).queryByText("Karta Visa")).toBeNull();
 
     // Filter by Zamknięte
-    const closedChip = screen.getByRole("button", { name: /Zamknięte \(1\)/i });
-    fireEvent.click(closedChip);
+    expect(screen.getByRole("option", { name: "Spłacone (1)" })).toBeTruthy();
+    fireEvent.change(filter, { target: { value: "closed" } });
 
     expect(within(cardsList).getByText("Stary kredyt gotówkowy")).toBeTruthy();
     expect(within(cardsList).queryByText("Kredyt hipoteczny")).toBeNull();
@@ -244,16 +241,15 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     expect(screen.getByText("Efekt nadpłaty")).toBeTruthy();
   });
 
-  it("renders deeper debt analytics signals and mix breakdown", () => {
-    render(<DebtsView profile={mockProfile} />);
+  it("sumuje kredyty w różnych walutach w walucie profilu", () => {
+    const eurMortgage = { ...mockDebts[0], currency: "EUR" as const, balance: 100000, monthlyPayment: 1000 };
+    render(<DebtsView profile={{ ...mockProfile, debts: [eurMortgage, mockDebts[1]] }} />);
 
-    expect(screen.getByText("Struktura portfela i sygnały decyzyjne")).toBeTruthy();
-    expect(screen.getByText("Rozkład kapitału i miesięcznego obciążenia wg typu")).toBeTruthy();
-
-    // Toggle collapse/expand
-    const toggleBtn = screen.getByRole("button", { name: "Zwiń" });
-    fireEvent.click(toggleBtn);
-    expect(screen.queryByText("Rozkład kapitału i miesięcznego obciążenia wg typu")).toBeNull();
+    const total = 8000 + convertAmountToCurrency(100000, "EUR", "PLN");
+    const kpis = document.getElementById("portfolio-kpis-grid")!;
+    expect(kpis.textContent).toContain(formatMoney(total, "PLN"));
+    // Karta pokazuje kwotę z umowy, bez przeliczania
+    expect(within(document.getElementById("debt-cards-list")!).getAllByText(/100\.000,00/).length).toBeGreaterThan(0);
   });
 
   it("opens multi-offer refinance comparison modal and simulates offers", () => {
@@ -284,13 +280,13 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={mockProfile} />);
 
     // Click 'Porównaj strategie'
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     expect(screen.getByText("Symulator strategii spłaty całego portfela")).toBeTruthy();
     expect(screen.getAllByText("Metoda Lawiny (Avalanche)")[0]).toBeTruthy();
     expect(screen.getAllByText("Metoda Kuli Śnieżnej (Snowball)")[0]).toBeTruthy();
-    expect(screen.getAllByText("Status Quo (Tylko raty)")[0]).toBeTruthy();
+    expect(screen.getAllByText("Same raty, bez nadpłat")[0]).toBeTruthy();
 
     // Click preset +1 000 zł
     const preset1000Btn = screen.getByRole("button", { name: /\+1\s*000/i });
@@ -310,7 +306,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={mockProfile} />);
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // 1. Verify Custom card and copy
@@ -382,7 +378,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={singleDebtProfile} />);
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // Click Custom strategy card
@@ -416,7 +412,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     );
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // Verify Saved Scenarios empty state
@@ -482,7 +478,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     );
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // Verify counter and rendered scenario cards
@@ -520,7 +516,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={fullScenariosProfile} />);
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     expect(screen.getByText("Zapisane scenariusze (5 / 5)")).toBeTruthy();
@@ -572,7 +568,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
       screen.getByText(/Użytkownik ręcznie określa listę/i)
     ).toBeTruthy();
 
-    expect(screen.getAllByText("Status Quo (Plan bazowy)").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Same raty, bez nadpłat").length).toBeGreaterThanOrEqual(1);
     expect(
       screen.getByText(/Scenariusz odniesienia oparty wyłącznie na bieżących, minimalnych ratach/i)
     ).toBeTruthy();
@@ -585,7 +581,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     expect(screen.getAllByText("Łączny koszt odsetek").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Harmonogram i kolejność spłaty")).toBeTruthy();
     expect(
-      screen.getByText(/Pokazuje modelową różnicę kosztu odsetek względem planu bazowego \(Status Quo\)/i)
+      screen.getByText(/Pokazuje modelową różnicę kosztu odsetek względem planu bez nadpłat/i)
     ).toBeTruthy();
 
     // 7. Verify educational disclaimer
@@ -655,7 +651,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={profileWith3Scenarios} showToast={showToast} />);
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // 1. Check compare button initially disabled (0/2)
@@ -727,7 +723,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={profileWithScenario} onSavePayoffScenario={onSavePayoffScenario} />);
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // Click "Zmień nazwę"
@@ -774,7 +770,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={profileWithCustomScenario} onSavePayoffScenario={onSavePayoffScenario} />);
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // Click "Duplikuj"
@@ -814,7 +810,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={fullScenariosProfile} />);
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // Verify duplicate buttons are disabled
@@ -860,7 +856,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     );
 
     // 1. Navigate to simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // 2. Test strategy selection: Switch to Custom
@@ -933,11 +929,8 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={mockProfile} />);
 
     // Progress block presence
-    expect(screen.getByText("Postęp spłaty portfela zadłużenia")).toBeTruthy();
-    expect(screen.getByText("Saldo początkowe:")).toBeTruthy();
-    expect(screen.getByText("Aktualne saldo:")).toBeTruthy();
-    expect(screen.getByText("Czynne umowy:")).toBeTruthy();
-    expect(screen.getByText("Spłacone umowy:")).toBeTruthy();
+    expect(screen.getByText("Koszt i postęp spłaty")).toBeTruthy();
+    expect(screen.getByText("Odsetki, które jeszcze zapłacisz")).toBeTruthy();
     expect(screen.getByRole("progressbar")).toBeTruthy();
   });
 
@@ -945,7 +938,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={mockProfile} />);
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     const extraInput = screen.getByLabelText(/Dodatkowy budżet na nadpłatę/i);
@@ -970,7 +963,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={mockProfile} />);
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // Milestone card
@@ -1005,7 +998,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={profileWithScenarios} />);
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // Quick scenario summary text
@@ -1032,7 +1025,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     render(<DebtsView profile={mockProfile} />);
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // Expand What-If panel
@@ -1095,15 +1088,15 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     );
 
     // Switch to Payoff Strategy simulator tab
-    const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+    const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
     fireEvent.click(strategyTopBtn);
 
     // Expand What-If panel
     const toggleWhatIfBtn = screen.getByRole("button", { name: /Symulacja wariantowa \(What-If\)/i });
     fireEvent.click(toggleWhatIfBtn);
 
-    // Click preview strategy 'Status Quo'
-    const previewStatusQuoBtn = screen.getByRole("button", { name: "Status Quo" });
+    // Click preview strategy 'Same raty'
+    const previewStatusQuoBtn = screen.getByRole("button", { name: "Same raty" });
     fireEvent.click(previewStatusQuoBtn);
 
     // Result summary box renders comparison against baseline
@@ -1200,21 +1193,18 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     const cardsList = container.querySelector("#debt-cards-list") as HTMLElement;
 
     // Filter: Karty i limity (matches both credit_card and revolving)
-    const cardsAndLimitsChip = screen.getByRole("button", { name: /Karty i limity \(2\)/i });
-    fireEvent.click(cardsAndLimitsChip);
+    fireEvent.change(screen.getByLabelText("Rodzaj kredytu"), { target: { value: "cards_and_limits" } });
     expect(within(cardsList).getByText("Karta Kredytowa")).toBeTruthy();
     expect(within(cardsList).getByText("Limit w ROR")).toBeTruthy();
     expect(within(cardsList).queryByText("Hipoteka Dom")).toBeNull();
 
     // Filter: Ratalne
-    const bnplChip = screen.getByRole("button", { name: /Ratalne \(1\)/i });
-    fireEvent.click(bnplChip);
+    fireEvent.change(screen.getByLabelText("Rodzaj kredytu"), { target: { value: "bnpl" } });
     expect(within(cardsList).getByText("Allegro Pay")).toBeTruthy();
     expect(within(cardsList).queryByText("Karta Kredytowa")).toBeNull();
 
     // Filter: Inne
-    const otherChip = screen.getByRole("button", { name: /Inne \(1\)/i });
-    fireEvent.click(otherChip);
+    fireEvent.change(screen.getByLabelText("Rodzaj kredytu"), { target: { value: "other" } });
     expect(within(cardsList).getByText("Pożyczka Rodzinna")).toBeTruthy();
   });
 
@@ -1841,7 +1831,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
       render(<DebtsView profile={closedDebtsProfile} />);
 
       // Switch to Payoff Strategy simulator tab
-      const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+      const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
       fireEvent.click(strategyTopBtn);
 
       expect(screen.getByText("Wszystkie zobowiązania zostały już spłacone")).toBeTruthy();
@@ -1852,7 +1842,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
       render(<DebtsView profile={mockProfile} />);
 
       // Switch to Payoff Strategy simulator tab
-      const strategyTopBtn = screen.getByRole("button", { name: /Porównaj strategie/i });
+      const strategyTopBtn = screen.getByRole("tab", { name: "Plan spłaty" });
       fireEvent.click(strategyTopBtn);
 
       // Reset extra monthly payoff to 0 zł
@@ -1863,11 +1853,11 @@ describe("DebtsView (Sprint 1 MVP)", () => {
       expect(screen.getByText(/Przy nadpłacie 0 zł symulacja nie dodaje dodatkowego budżetu do spłaty/i)).toBeTruthy();
 
       // Switch to baseline strategy
-      const baselineCard = screen.getAllByText("Status Quo (Tylko raty)")[0];
+      const baselineCard = screen.getAllByText("Same raty, bez nadpłat")[0];
       fireEvent.click(baselineCard);
 
       // In baseline, reference plan explanation is displayed
-      expect(screen.getByText(/Plan odniesienia \(Status Quo\) — punkt odniesienia bez dodatkowej nadpłaty/i)).toBeTruthy();
+      expect(screen.getByText(/Plan odniesienia: same raty, bez nadpłat/i)).toBeTruthy();
 
       // Switch to Avalanche
       const avalancheCard = screen.getAllByText("Metoda Lawiny (Avalanche)")[0];
@@ -1878,7 +1868,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
       fireEvent.click(plus500Btn);
 
       // With +500 zł extra payment, savings are modeled with explicit disclaimer
-      expect(screen.getByText(/Modelowa różnica względem planu bazowego \(Status Quo\)/i)).toBeTruthy();
+      expect(screen.getByText(/Modelowa różnica względem planu bez nadpłat/i)).toBeTruthy();
     });
 
     it("Sprint 34: renders linking status, allows picking candidate transaction, and confirms link", () => {
@@ -3276,10 +3266,10 @@ describe("DebtsView (Sprint 1 MVP)", () => {
 
         const heroCard = document.getElementById("portfolio-nearest-milestone-card");
         expect(heroCard).toBeTruthy();
-        expect(within(heroCard!).getByText("Najbliższy kamień milowy")).toBeTruthy();
+        expect(within(heroCard!).getByText("Najbliższy próg spłaty")).toBeTruthy();
         expect(within(heroCard!).getByText("Kredyt Hipoteczny PKO")).toBeTruthy();
         expect(within(heroCard!).getByText(/za około 1 miesiąc/i)).toBeTruthy();
-        expect(within(heroCard!).getByText("Cel: 25%")).toBeTruthy();
+        expect(within(heroCard!).getByText("25%")).toBeTruthy();
       });
 
       it("8. DebtsView hides hero card when no eligible debt exists", () => {
@@ -3291,7 +3281,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
         };
 
         render(<DebtsView profile={profile} />);
-        expect(screen.queryByText("Najbliższy kamień milowy")).toBeNull();
+        expect(screen.queryByText("Najbliższy próg spłaty")).toBeNull();
       });
     });
 
@@ -3408,7 +3398,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
         const select = screen.getByLabelText(/Sortuj zobowiązania/i) as HTMLSelectElement;
         expect(select).toBeTruthy();
 
-        const option = screen.getByRole("option", { name: "Najbliżej kolejnego kamienia milowego" });
+        const option = screen.getByRole("option", { name: "Najbliżej kolejnego progu spłaty" });
         expect(option).toBeTruthy();
       });
 
@@ -3552,74 +3542,6 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
       });
     });
 
-    describe("Sprint 49: New Offer / New Scenario Entry Flow v1", () => {
-      it("1. DebtScenarioChooserModal renders both Offer and Scenario options", () => {
-        render(
-          <DebtScenarioChooserModal
-            isOpen={true}
-            onClose={vi.fn()}
-            onSelectOffer={vi.fn()}
-            onSelectScenario={vi.fn()}
-          />
-        );
-
-        expect(screen.getByText("Wybierz rodzaj analizy")).toBeTruthy();
-        expect(screen.getByText("Nowa oferta / Refinansowanie")).toBeTruthy();
-        expect(screen.getByText("Scenariusz spłaty portfela")).toBeTruthy();
-      });
-
-      it("2. DebtScenarioChooserModal calls onSelectOffer when selecting offer option", () => {
-        const onSelectOffer = vi.fn();
-        const onClose = vi.fn();
-
-        render(
-          <DebtScenarioChooserModal
-            isOpen={true}
-            onClose={onClose}
-            onSelectOffer={onSelectOffer}
-            onSelectScenario={vi.fn()}
-          />
-        );
-
-        const offerBtn = screen.getByRole("button", { name: /Nowa oferta refinansowania/i });
-        fireEvent.click(offerBtn);
-
-        expect(onSelectOffer).toHaveBeenCalled();
-        expect(onClose).toHaveBeenCalled();
-      });
-
-      it("3. DebtScenarioChooserModal calls onSelectScenario when selecting scenario option", () => {
-        const onSelectScenario = vi.fn();
-        const onClose = vi.fn();
-
-        render(
-          <DebtScenarioChooserModal
-            isOpen={true}
-            onClose={onClose}
-            onSelectOffer={vi.fn()}
-            onSelectScenario={onSelectScenario}
-          />
-        );
-
-        const scenarioBtn = screen.getByRole("button", { name: /Nowy scenariusz spłaty/i });
-        fireEvent.click(scenarioBtn);
-
-        expect(onSelectScenario).toHaveBeenCalled();
-        expect(onClose).toHaveBeenCalled();
-      });
-
-      it("4. DebtsView opens DebtScenarioChooserModal when clicking header scenario button", () => {
-        render(<DebtsView profile={mockProfile} />);
-
-        const addScenarioBtn = screen.getByText(/Nowa oferta \/ scenariusz/i);
-        fireEvent.click(addScenarioBtn);
-
-        expect(screen.getByText("Wybierz rodzaj analizy")).toBeTruthy();
-        expect(screen.getByText("Nowa oferta / Refinansowanie")).toBeTruthy();
-        expect(screen.getByText("Scenariusz spłaty portfela")).toBeTruthy();
-      });
-    });
-
     describe("Sprint 50: Debts Entry Flows Acceptance & Polish v1", () => {
       it("1. DebtImportModal does not render when isOpen is false", () => {
         const { container } = render(
@@ -3630,30 +3552,6 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
           />
         );
         expect(container.innerHTML).toBe("");
-      });
-
-      it("2. DebtScenarioChooserModal does not render when isOpen is false", () => {
-        const { container } = render(
-          <DebtScenarioChooserModal
-            isOpen={false}
-            onClose={vi.fn()}
-            onSelectOffer={vi.fn()}
-            onSelectScenario={vi.fn()}
-          />
-        );
-        expect(container.innerHTML).toBe("");
-      });
-
-      it("3. All top header action buttons in DebtsView coexist without conflicts", () => {
-        render(<DebtsView profile={mockProfile} />);
-
-        const addDebtBtn = screen.getByRole("button", { name: /dodaj zobowiązanie/i });
-        const scenarioBtn = screen.getByRole("button", { name: /nowa oferta \/ scenariusz/i });
-        const importBtn = screen.getByRole("button", { name: /importuj/i });
-
-        expect(addDebtBtn).toBeTruthy();
-        expect(scenarioBtn).toBeTruthy();
-        expect(importBtn).toBeTruthy();
       });
     });
 
@@ -3695,7 +3593,7 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
         render(<DebtsView profile={mockProfile} />);
 
         // Switch to Scenarios tab
-        const scenariosTabBtn = screen.getByRole("button", { name: /scenariusze/i });
+        const scenariosTabBtn = screen.getByRole("tab", { name: "Plan spłaty" });
         fireEvent.click(scenariosTabBtn);
 
         expect(screen.getByText("Przewodnik po strategiach spłaty")).toBeTruthy();
@@ -3744,7 +3642,7 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
       it("5. DebtsView renders strategy context hint inside Scenarios tab", () => {
         render(<DebtsView profile={mockProfile} />);
 
-        const scenariosTabBtn = screen.getByRole("button", { name: /scenariusze/i });
+        const scenariosTabBtn = screen.getByRole("tab", { name: "Plan spłaty" });
         fireEvent.click(scenariosTabBtn);
 
         expect(screen.getByText(/Aktywny wybór: Metoda Lawiny/i)).toBeTruthy();
@@ -3766,7 +3664,7 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
         expect(screen.getByText("Brak czynnych zobowiązań do symulacji spłaty")).toBeTruthy();
         expect(screen.getByText(/Dodaj co najmniej jedno zobowiązanie/i)).toBeTruthy();
 
-        const addBtn = screen.getByRole("button", { name: /Dodaj zobowiązanie/i });
+        const addBtn = screen.getByRole("button", { name: "Dodaj kredyt" });
         fireEvent.click(addBtn);
         expect(onAdd).toHaveBeenCalledTimes(1);
 
@@ -3814,13 +3712,13 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
         const emptyProfile = { ...mockProfile, debts: [] };
         render(<DebtsView profile={emptyProfile} />);
 
-        const scenariosTabBtn = screen.getByRole("button", { name: /scenariusze/i });
+        const scenariosTabBtn = screen.getByRole("tab", { name: "Plan spłaty" });
         fireEvent.click(scenariosTabBtn);
 
         expect(screen.getByText("Brak czynnych zobowiązań do symulacji spłaty")).toBeTruthy();
         const emptyContainer = document.getElementById("debt-scenarios-empty-no-debts");
         expect(emptyContainer).toBeTruthy();
-        expect(within(emptyContainer!).getByRole("button", { name: /Dodaj zobowiązanie/i })).toBeTruthy();
+        expect(within(emptyContainer!).getByRole("button", { name: "Dodaj kredyt" })).toBeTruthy();
       });
     });
 
@@ -3867,7 +3765,7 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
 
         render(<DebtsView profile={testProfile} />);
 
-        const scenariosTabBtn = screen.getByRole("button", { name: /scenariusze/i });
+        const scenariosTabBtn = screen.getByRole("tab", { name: "Plan spłaty" });
         fireEvent.click(scenariosTabBtn);
 
         // Should render defensive message without crashing
@@ -4212,7 +4110,7 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
           render(<DebtsView profile={mockProfile} />);
 
           // Switch to Scenarios tab
-          const scenariosTabBtn = screen.getByRole("button", { name: /scenariusze/i });
+          const scenariosTabBtn = screen.getByRole("tab", { name: "Plan spłaty" });
           fireEvent.click(scenariosTabBtn);
 
           // Canonical guidance card should exist
@@ -4230,7 +4128,7 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
         it("2. Payoff strategy selection via DebtStrategyGuidanceCard updates active strategy correctly", () => {
           render(<DebtsView profile={mockProfile} />);
 
-          const scenariosTabBtn = screen.getByRole("button", { name: /scenariusze/i });
+          const scenariosTabBtn = screen.getByRole("tab", { name: "Plan spłaty" });
           fireEvent.click(scenariosTabBtn);
 
           // Initially avalanche is selected
@@ -4249,7 +4147,7 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
           render(<DebtsView profile={mockProfile} />);
 
           // Switch to Knowledge tab
-          const knowledgeTabBtn = screen.getByRole("button", { name: /wiedza & benchmarki/i });
+          const knowledgeTabBtn = screen.getByRole("tab", { name: "Stopy i wiedza" });
           fireEvent.click(knowledgeTabBtn);
 
           expect(screen.getByText("Jak działają strategie spłaty?")).toBeTruthy();
@@ -4273,11 +4171,11 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
           };
           render(<DebtsView profile={emptyProfile} />);
 
-          const scenariosTabBtn = screen.getByRole("button", { name: /scenariusze/i });
+          const scenariosTabBtn = screen.getByRole("tab", { name: "Plan spłaty" });
           fireEvent.click(scenariosTabBtn);
 
           expect(screen.getByText("Brak czynnych zobowiązań do symulacji spłaty")).toBeTruthy();
-          expect(screen.getAllByRole("button", { name: /Dodaj zobowiązanie/i }).length).toBeGreaterThanOrEqual(2);
+          expect(screen.getAllByRole("button", { name: "Dodaj kredyt" }).length).toBeGreaterThanOrEqual(2);
           expect(screen.getByRole("button", { name: /Zobacz jak działają strategie/i })).toBeTruthy();
         });
 
@@ -4305,7 +4203,7 @@ Kredyt prywatny,,InnyDziwnyTyp,5000,100,5`;
           };
           render(<DebtsView profile={closedProfile} />);
 
-          const scenariosTabBtn = screen.getByRole("button", { name: /scenariusze/i });
+          const scenariosTabBtn = screen.getByRole("tab", { name: "Plan spłaty" });
           fireEvent.click(scenariosTabBtn);
 
           expect(screen.getByText("Wszystkie zobowiązania zostały już spłacone")).toBeTruthy();

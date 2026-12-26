@@ -24,7 +24,7 @@ describe("ForecastWidget", () => {
   it("pokazuje prognozę i poduszkę, a przyciski prowadzą do Analiz", () => {
     const onChangeView = vi.fn();
     render(<ForecastWidget currency="PLN" endOfMonthForecast={forecast} runway={runway} onChangeView={onChangeView} />);
-    expect(screen.getByText("6.5 mies.")).toBeTruthy();
+    expect(screen.getByText("6,5 mies.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Szczegóły płynności" }));
     expect(onChangeView).toHaveBeenCalledWith("analysis");
   });

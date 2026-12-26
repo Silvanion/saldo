@@ -28,8 +28,11 @@ const CONTROL_CLASS =
   "min-h-[48px] w-full rounded-xl border border-border bg-surface px-3 text-base text-text-main focus-visible:ring-2 focus-visible:ring-focus-ring md:min-h-[40px] md:text-sm";
 const LABEL_CLASS = "block text-sm font-medium text-text-muted";
 
+const monthAndYear = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" });
+
 function monthLabel(month: string): string {
-  const label = new Date(`${month}-15T12:00:00`).toLocaleDateString("pl-PL", { month: "long", year: "numeric" });
+  const date = new Date(`${month}-15T12:00:00`);
+  const label = Number.isNaN(date.getTime()) ? month : monthAndYear.format(date);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -79,8 +82,8 @@ export function TransactionFilters({ profile, filters, onChange, search, onSearc
       </div>
 
       <div id="tx-filters" className={`${isOpenOnPhone ? "block" : "hidden"} space-y-3 md:block`}>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-[auto_repeat(3,minmax(0,1fr))_auto]">
-          <div className="space-y-1 md:col-span-3 xl:col-span-1">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3 2xl:grid-cols-[auto_repeat(3,minmax(0,1fr))_auto]">
+          <div className="space-y-1 md:col-span-3 2xl:col-span-1">
             <span className={LABEL_CLASS} id="tx-type-label">Rodzaj</span>
             <div role="group" aria-labelledby="tx-type-label" className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-2 p-1 sm:inline-grid sm:grid-cols-4">
               {TYPE_OPTIONS.map(({ value, label, id }) => (

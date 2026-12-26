@@ -19,7 +19,7 @@ import {
   RefreshCw
 } from "lucide-react";
 import { DebtItem } from "../../types";
-import { formatMoney, parseAmountInput } from "../../utils/format";
+import { formatNumber, formatMoney, parseAmountInput } from "../../utils/format";
 import {
   calculateMultiOfferRefinanceComparison,
   RefinanceOfferInput,
@@ -27,6 +27,7 @@ import {
 } from "../../services/debtCalculations";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { dialogMotion } from "../ui/dialogMotion";
 
 interface RefinanceComparisonModalProps {
   isOpen: boolean;
@@ -215,14 +216,11 @@ export function RefinanceComparisonModal({
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
+      <div className="dialog-backdrop z-50">
         <motion.div
           ref={modalRef}
-          initial={{ opacity: 0, scale: 0.96, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 8 }}
-          transition={{ duration: 0.15 }}
-          className="bg-surface border border-border/70 w-full max-w-4xl rounded-xl shadow-lg overflow-hidden flex flex-col max-h-[92vh]"
+          {...dialogMotion}
+          className="dialog-panel bg-surface border border-border/70 max-w-4xl overflow-hidden flex flex-col"
           role="dialog"
           aria-modal="true"
           aria-labelledby="refinance-modal-title"
@@ -234,11 +232,11 @@ export function RefinanceComparisonModal({
                 <Scale className="w-5 h-5" />
               </div>
               <div>
-                <h2 id="refinance-modal-title" className="text-base sm:text-lg font-bold text-text-main">
+                <h2 id="refinance-modal-title" className="text-xl font-semibold text-text-main">
                   Wieloofertowy kalkulator refinansowania
                 </h2>
-                <p className="text-xs text-text-muted">
-                  {debt.name} ({debt.institution}) • Saldo: {formatMoney(debt.balance, currency)} • Obecne oprocentowanie: {debt.interestRate.toFixed(2)}%
+                <p className="text-sm text-text-muted">
+                  {debt.name} ({debt.institution}) • Saldo: {formatMoney(debt.balance, currency)} • Obecne oprocentowanie: {formatNumber(debt.interestRate, 2)}%
                 </p>
               </div>
             </div>
@@ -500,7 +498,7 @@ export function RefinanceComparisonModal({
                       <tr className="hover:bg-surface-hover/50 transition-colors">
                         <td className="py-2.5 px-4 font-semibold text-text-main">Oprocentowanie nominalne</td>
                         <td className="py-2.5 px-3 text-right font-bold text-text-main tabular-nums bg-surface-2/20">
-                          {debt.interestRate.toFixed(2)}%
+                          {formatNumber(debt.interestRate, 2)}%
                         </td>
                         {multiComparison.offers.map((item) => (
                           <td
@@ -509,7 +507,7 @@ export function RefinanceComparisonModal({
                               item.isBestOffer ? "bg-brand-subtle/30 text-brand border-x border-brand/20 font-black" : "text-text-main"
                             }`}
                           >
-                            {item.offer.newRate.toFixed(2)}%
+                            {formatNumber(item.offer.newRate, 2)}%
                           </td>
                         ))}
                       </tr>

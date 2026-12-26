@@ -8,7 +8,7 @@ export function getBenchmarkFreshnessStatus(
 ): BenchmarkFreshnessStatus {
   if (!snapshot) return "no_data";
 
-  const asOfDate = new Date(snapshot.asOf);
+  const asOfDate = new Date(snapshot.checkedAt ?? snapshot.asOf);
   if (isNaN(asOfDate.getTime())) return "no_data";
 
   // Oblicz różnicę w dniach

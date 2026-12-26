@@ -24,12 +24,14 @@ export function addMonthsClamped(dateString: string, monthsToAdd: number): strin
 }
 
 
-export function formatDate(isoDate: string, lang?: AppLanguage): string {
+// Tworzenie formatera trwa wielokrotnie dłużej niż samo formatowanie, a listy mają setki dat.
+const shortDate = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "short", year: "numeric" });
+
+export function formatDate(isoDate: string, _lang?: AppLanguage): string {
   if (!isoDate) return "";
   try {
     const d = new Date(`${isoDate}T12:00:00`);
-    const locale = lang ? "pl-PL" : 'pl-PL';
-    return d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+    return Number.isNaN(d.getTime()) ? String(d) : shortDate.format(d);
   } catch {
     return isoDate;
   }

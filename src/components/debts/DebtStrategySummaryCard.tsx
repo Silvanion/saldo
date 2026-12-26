@@ -86,13 +86,13 @@ export function DebtStrategySummaryCard({
         ) : (
           <>
             <div className="flex justify-between items-center">
-              <span className="text-text-faint" title="Porównanie względem scenariusza bazowego">Odsetki vs Status Quo:</span>
+              <span className="text-text-faint" title="Porównanie względem scenariusza bazowego">Odsetki wobec samych rat:</span>
               <span className="font-bold text-brand">
                 +{formatMoney(result.interestSavedVsBaseline, currency)}
               </span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-text-faint" title="Porównanie względem scenariusza bazowego">Czas vs Status Quo:</span>
+              <span className="text-text-faint" title="Porównanie względem scenariusza bazowego">Czas wobec samych rat:</span>
               <span className="font-bold text-success">
                 {result.monthsSavedVsBaseline > 0
                   ? `-${result.monthsSavedVsBaseline} mies.`

@@ -21,9 +21,9 @@ describe('SettingsAppearanceSection', () => {
   it('renders theme options without desktop card when electronAPI is not present', () => {
     render(<SettingsAppearanceSection theme="light" onThemeChange={vi.fn()} />);
 
-    expect(screen.getByText('Motyw i wygląd aplikacji')).toBeDefined();
-    expect(screen.getByText('Jasny motyw')).toBeDefined();
-    expect(screen.queryByText('Aplikacja Desktopowa')).toBeNull();
+    expect(screen.getByText('Motyw')).toBeDefined();
+    expect(screen.getByText('Jasny')).toBeDefined();
+    expect(screen.queryByText('Aplikacja na komputerze')).toBeNull();
   });
 
   it('renders desktop card and toggles autostart when electronAPI is present', async () => {
@@ -41,7 +41,7 @@ describe('SettingsAppearanceSection', () => {
     render(<SettingsAppearanceSection theme="light" onThemeChange={vi.fn()} />);
 
     await waitFor(() => {
-      expect(screen.getByText('Aplikacja Desktopowa')).toBeDefined();
+      expect(screen.getByText('Aplikacja na komputerze')).toBeDefined();
     });
 
     expect(getLoginItemMock).toHaveBeenCalled();

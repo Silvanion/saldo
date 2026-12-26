@@ -20,6 +20,8 @@ function filterCandidates(
   return existingTransactions.filter((tx) => {
     if (tx.type !== newTx.type) return false;
     if (tx.currency !== newTx.currency) return false;
+    // Równe części jednego podzielonego wpisu to nie duplikaty.
+    if (tx.splitFrom && tx.splitFrom.id === newTx.splitFrom?.id) return false;
     if (newTx.type === "transfer" && (tx.account !== newTx.account || tx.toAccount !== newTx.toAccount)) return false;
     
     const existingAmount = Math.abs(Number(tx.amount) || 0);
@@ -38,6 +40,18 @@ export function checkDuplicate(
   existingTransactions: Transaction[]
 ): DuplicateCheckResult {
   const newNameNorm = normalizeText(newTx.name);
+
+  // Ten sam wiersz CSV rozpoznajemy po całej treści: wpis z wcześniejszego importu może mieć inną nazwę lub kierunek,
+  // bo odczyt nazw został poprawiony. Kreska oddziela komórki, więc tytuły z MT940 tu nie trafiają.
+  const sameRow = newTx.rawSource?.includes(" | ") && existingTransactions.find((tx) => tx.rawSource === newTx.rawSource);
+  if (sameRow) {
+    return {
+      isLikelyDuplicate: true,
+      confidence: "high",
+      matchedTransactionId: sameRow.id,
+      reason: `Ten sam wiersz wyciągu jest już zapisany jako „${sameRow.name}”.`
+    };
+  }
 
   // Pre-filter to reduce comparisons
   const candidates = filterCandidates(newTx, existingTransactions);

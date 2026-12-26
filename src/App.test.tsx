@@ -74,42 +74,37 @@ describe('Full App Diagnostic Loop - Forms', () => {
       );
     });
 
-    const allSectionsBtn = await screen.findByText('Wszystkie sekcje', {}, { timeout: 5000 });
-    await act(async () => {
-      fireEvent.click(allSectionsBtn);
-    });
+    const openTab = async (name: RegExp) => {
+      const button = await screen.findByRole('button', { name }, { timeout: 5000 });
+      await act(async () => {
+        fireEvent.click(button);
+      });
+    };
+    const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-    // 1. Dodaj konto
-    const addAccountBtn = screen.getByRole('button', { name: /\+\s*Dodaj konto/i });
-    const accNameInput = screen.getByPlaceholderText('np. Konto bieżące, Gotówka');
+    await openTab(/^Konta/);
     await act(async () => {
-      fireEvent.change(accNameInput, { target: { value: 'Nowe Konto' } });
-      fireEvent.click(addAccountBtn);
+      fill('Nazwa konta', 'Nowe Konto');
     });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Zapisz konto' }));
+    });
+    expect(screen.getByLabelText('Popraw saldo konta Nowe Konto')).toBeTruthy();
 
-    // 2. Dodaj regułę transakcji
-    const addTxRuleBtn = screen.getByRole('button', { name: /Zapisz dopasowanie/i });
-    const txRuleInput = screen.getByPlaceholderText('np. biedronka, netflix, orlen');
+    await openTab(/^Automatyzacja/);
     await act(async () => {
-      fireEvent.change(txRuleInput, { target: { value: 'Biedronka' } });
-      fireEvent.click(addTxRuleBtn);
+      fill('Słowo w opisie', 'Biedronka');
+      fireEvent.click(screen.getByRole('button', { name: 'Dodaj regułę' }));
     });
-
-    // 3. Dodaj regułę płatności cyklicznej
-    const addRecRuleBtn = screen.getByRole('button', { name: /Dodaj harmonogram płatności/i });
-    const recRuleName = screen.getByPlaceholderText('np. Abonament Netflix, Pensja');
-    const recRuleAmount = screen.getByPlaceholderText('np. 43.99');
-    // For date we need querySelector
-    const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
-    
     await act(async () => {
-      fireEvent.change(recRuleName, { target: { value: 'Czynsz' } });
-      fireEvent.change(recRuleAmount, { target: { value: '1500' } });
-      if (dateInput) {
-        fireEvent.change(dateInput, { target: { value: '2026-08-01' } });
-      }
-      fireEvent.click(addRecRuleBtn);
+      fill('Nazwa', 'Czynsz');
+      fill('Kwota (PLN)', '1500');
+      fill('Pierwszy termin', '2026-08-01');
     });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Zapisz wpis cykliczny' }));
+    });
+    expect(screen.getByLabelText('Edytuj regułę cykliczną Czynsz')).toBeTruthy();
 
     // Expect no errors to have been logged
     expect(console.error).not.toHaveBeenCalled();

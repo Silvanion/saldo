@@ -1,7 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const IMPORT_EXTENSIONS = ['.csv', '.pdf'];
+// Bez .xml: w folderze pobranych to zwykle e-faktury i inne pliki, a nie wyciągi.
+const IMPORT_EXTENSIONS = ['.csv', '.pdf', '.sta', '.mt940', '.940', '.ofx', '.qfx'];
 
 // Watches a single folder (non-recursive) for NEW bank statement files.
 // A browser writes a download in pieces, so a file is reported only after

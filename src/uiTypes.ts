@@ -48,7 +48,7 @@ export type ModalState =
   | { type: "payment"; payload?: Payment | Partial<Payment> }
   | { type: "payPayment"; payload: Payment }
   | { type: "goal"; payload?: Partial<Goal> }
-  | { type: "goalDeposit"; payload: Goal }
+  | { type: "goalDeposit"; payload: { goal: Goal; direction: "deposit" | "withdraw" } }
   | { type: "profile" }
   | { type: "pin" }
   | { type: "budget" }

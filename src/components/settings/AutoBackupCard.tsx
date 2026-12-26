@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { History, FolderOpen, RotateCcw } from "lucide-react";
 import { isVaultMode } from "../../services/masterKey";
+import { formatNumber } from "../../utils/format";
+import { SettingsCard, secondaryButtonClass, textButtonClass } from "./settingsUi";
 
 interface AutoBackupEntry { name: string; date: string; size: number; modifiedAt: string }
 
-const formatSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} kB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+const formatSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} kB` : `${formatNumber(bytes / 1024 / 1024, 1)} MB`);
 
 /**
  * Lista automatycznych kopii lokalnych (UX-01, tylko aplikacja desktopowa). „Przywróć” przekazuje treść
@@ -35,36 +36,38 @@ export function AutoBackupCard({ onRestore }: { onRestore: (json: string) => voi
   };
 
   return (
-    <div className="bg-surface border border-border rounded-xl p-4 shadow-xs" id="auto-backup-card">
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <h4 className="text-sm font-bold text-text-main flex items-center gap-2"><History className="w-4 h-4 text-brand" /> Automatyczna kopia lokalna</h4>
-        <button type="button" onClick={() => api.openBackupsFolder?.()} className="inline-flex items-center gap-1.5 text-xs font-bold text-brand bg-surface hover:bg-surface-2 border border-border px-3 py-1.5 rounded-lg cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring">
-          <FolderOpen className="w-3.5 h-3.5" /> Otwórz folder kopii
+    <SettingsCard
+      id="auto-backup-card"
+      title="Kopie automatyczne"
+      description={`Saldo zapisuje na tym komputerze jedną kopię dziennie i trzyma ostatnie 7 dni. ${
+        isVaultMode()
+          ? "Kopie są zaszyfrowane. Na innym komputerze otworzy je klucz odzyskiwania, więc trzymaj go osobno. Kopie leżą na tym samym dysku co dane: na wypadek awarii dysku skopiuj je w inne miejsce."
+          : "Kopie mają taką samą ochronę jak dane w aplikacji: profile z PIN-em są zaszyfrowane, a profile bez PIN-u nie są zaszyfrowane."
+      }`}
+      action={
+        <button type="button" onClick={() => api.openBackupsFolder?.()} className={secondaryButtonClass}>
+          Otwórz folder kopii
         </button>
-      </div>
-      <p className="text-xs text-text-muted mb-3">
-        Saldo zapisuje na tym komputerze jedną kopię dziennie i trzyma ostatnie 7 dni. {isVaultMode()
-          ? "Kopie są zaszyfrowane. Na innym komputerze otworzysz je kluczem odzyskiwania, więc trzymaj go osobno. Kopie leżą na tym samym dysku co dane: na wypadek awarii dysku skopiuj je w inne miejsce."
-          : "Kopie mają taką samą ochronę jak dane w aplikacji: profile z PIN-em są zaszyfrowane, a profile bez PIN-u nie są zaszyfrowane."}
-      </p>
+      }
+    >
       {backups === null ? (
-        <p className="text-xs text-text-muted">Wczytywanie…</p>
+        <p className="text-sm text-text-muted">Wczytywanie…</p>
       ) : backups.length === 0 ? (
-        <p className="text-xs text-text-muted">Brak kopii — pierwsza powstanie po pierwszej zmianie danych.</p>
+        <p className="text-sm text-text-muted">Brak kopii. Pierwsza powstanie po pierwszej zmianie danych.</p>
       ) : (
         <ul className="divide-y divide-border/60">
           {backups.map((b) => (
-            <li key={b.name} className="flex items-center justify-between gap-2 py-2 text-xs">
-              <span className="font-semibold text-text-main tabular-nums">{b.date}</span>
-              <span className="text-text-muted tabular-nums">{formatSize(b.size)}</span>
-              <button type="button" onClick={() => restore(b.name)} aria-label={`Przywróć kopię z ${b.date}`} className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring rounded">
-                <RotateCcw className="w-3.5 h-3.5" /> Przywróć
+            <li key={b.name} className="flex items-center justify-between gap-3 py-1 text-sm">
+              <span className="text-base font-medium tabular-nums text-text-main">{b.date}</span>
+              <span className="ml-auto tabular-nums text-text-muted">{formatSize(b.size)}</span>
+              <button type="button" onClick={() => restore(b.name)} aria-label={`Przywróć kopię z ${b.date}`} className={textButtonClass}>
+                Przywróć
               </button>
             </li>
           ))}
         </ul>
       )}
-      {error && <p className="text-xs text-danger mt-2" role="alert">{error}</p>}
-    </div>
+      {error && <p className="mt-2 text-sm text-danger" role="alert">{error}</p>}
+    </SettingsCard>
   );
 }

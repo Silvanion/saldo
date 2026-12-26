@@ -1,6 +1,7 @@
 
+import { lazyView } from "./lazyView";
 import { useApp } from "./providers/AppContext";
-import React, { useState, useEffect, Suspense, lazy, useSyncExternalStore } from "react";
+import React, { useState, useEffect, Suspense, useSyncExternalStore } from "react";
 import { Profile } from "../types";
 import { AppView } from "../uiTypes";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -14,7 +15,7 @@ import { useMobileHardwareBack } from "../hooks/useMobileHardwareBack";
 import { useMobileStatusBar } from "../hooks/useMobileStatusBar";
 import { hasPendingSaves, subscribePendingSaves } from "../services/pendingSaves";
 
-const CommandPaletteModal = lazy(() => import("../components/CommandPaletteModal").then(m => ({ default: m.CommandPaletteModal })));
+const CommandPaletteModal = lazyView(() => import("../components/CommandPaletteModal").then(m => m.CommandPaletteModal));
 import { AlertTriangle, Compass, Database, Plus, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
 
 
@@ -29,11 +30,10 @@ export function AppShell({
 }) {
   const {
     state,
-    activeView, setActiveView,
+    activeView, setActiveView, setSettingsTab,
     activeProfile,
     handleSwitchProfile,
     handleSelectProfile,
-    handleExportData,
     theme,
     handleThemeChange,
     setPendingImportFile,
@@ -130,11 +130,11 @@ export function AppShell({
     };
   }, [openModal, setActiveView, setPendingImportFile]);
 
-  // Statement file (CSV/PDF) dragged from the OS straight onto the app
+  // Statement file dragged from the OS straight onto the app
   // window while it's running — distinct from the modal's own dropzone,
   // which only reacts once the import modal is already open.
   useEffect(() => {
-    const isImportableFile = (file: File) => /\.(csv|pdf)$/i.test(file.name);
+    const isImportableFile = (file: File) => /\.(csv|pdf|sta|mt940|940|xml|ofx|qfx)$/i.test(file.name);
 
     const handleWindowDragOver = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes("Files")) {
@@ -209,7 +209,7 @@ export function AppShell({
         )}
 
         {/* HIGH-DENSITY CONSOLIDATED TOP BAR HEADER */}
-        <header className={`flex items-center justify-between bg-surface/90 backdrop-blur-md border-b border-border/60 px-4 sm:px-6 py-2.5 sm:py-3 shrink-0 shadow-2xs z-20 gap-3 ${isElectron ? "[-webkit-app-region:drag] pl-[72px] lg:pl-6" : ""}`} id="top-bar-header">
+        <header className={`flex items-center justify-between bg-surface border-b border-border/60 px-4 sm:px-6 py-2.5 sm:py-3 shrink-0 shadow-2xs z-20 gap-3 ${isElectron ? "[-webkit-app-region:drag]" : ""}`} id="top-bar-header">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -263,17 +263,17 @@ export function AppShell({
               </kbd>
             </button>
 
-            {/* Doradca Finansowy (Plany Taktyczne & Analiza) */}
+            {/* Plany działania */}
             {activeProfile && !isProfileLocked && (
               <button
                 onClick={() => openModal("financialSkills")}
                 className="hidden sm:inline-flex items-center gap-1.5 py-1.5 px-2.5 sm:px-3 bg-surface border border-border/70 hover:bg-surface-2 hover:border-brand/30 text-text-muted hover:text-text-main text-xs font-semibold rounded-lg active:scale-[0.98] transition-all cursor-pointer shadow-2xs focus-visible:ring-2 focus-visible:ring-focus-ring [-webkit-app-region:no-drag]"
                 id="btn-open-financial-advisor"
-                title="Doradca Finansowy: Plany taktyczne (spłata długów, poduszka, optymalizacja subskrypcji)"
-                aria-label="Doradca Finansowy"
+                title="Plany działania: spłata długów, poduszka, przegląd subskrypcji"
+                aria-label="Plany działania"
               >
                 <Compass className="w-3.5 h-3.5 text-brand" strokeWidth={1.75} />
-                <span className="hidden xl:inline">Doradca Finansowy</span>
+                <span className="hidden xl:inline">Plany działania</span>
               </button>
             )}
 
@@ -407,7 +407,10 @@ export function AppShell({
               onOpenFinancialSkills={() => openModal("financialSkills")}
               onOpenSmartRulesManager={() => openModal("smartRulesManager")}
               onOpenExportReports={(tab) => openModal("exportReports", { initialTab: tab })}
-              onExportData={handleExportData}
+              onOpenSettings={(tab) => {
+                setSettingsTab(tab);
+                setActiveView("settings");
+              }}
               theme={theme === "dark" ? "dark" : "light"}
               onToggleTheme={() => handleThemeChange(theme === "dark" ? "light" : "dark")}
             />

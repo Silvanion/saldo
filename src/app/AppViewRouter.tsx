@@ -1,27 +1,27 @@
 import { Settings, WalletCards, Lock, ArrowRight, Plus } from "lucide-react";
 import { useApp } from "./providers/AppContext";
-import React, { Suspense, lazy, useState, useEffect } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import React, { Suspense, useState, useEffect } from "react";
 import { Profile, Payment, Goal } from "../types";
 import { AppView } from "../uiTypes";
 import { DashboardView } from "../components/DashboardView";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { lazyView, preloadViewsWhenIdle } from "./lazyView";
 import { ModernAvatar } from "../components/avatar/ModernAvatar";
 
-const TransactionsView = lazy(() => import("../components/TransactionsView").then(m => ({ default: m.TransactionsView })));
-const PaymentsView = lazy(() => import("../components/PaymentsView").then(m => ({ default: m.PaymentsView })));
-const BudgetView = lazy(() => import("../components/BudgetView").then(m => ({ default: m.BudgetView })));
-const GoalsView = lazy(() => import("../components/GoalsView").then(m => ({ default: m.GoalsView })));
-const DebtsView = lazy(() => import("../components/DebtsView").then(m => ({ default: m.DebtsView })));
-const NetWorthView = lazy(() => import("../components/wealth/NetWorthView").then(m => ({ default: m.NetWorthView })));
-const AnalysisView = lazy(() => import("../components/AnalysisView").then(m => ({ default: m.AnalysisView })));
-const SettingsView = lazy(() => import("../components/SettingsView").then(m => ({ default: m.SettingsView })));
-const HelpView = lazy(() => import("../components/HelpView").then(m => ({ default: m.HelpView })));
+const TransactionsView = lazyView(() => import("../components/TransactionsView").then(m => m.TransactionsView));
+const PaymentsView = lazyView(() => import("../components/PaymentsView").then(m => m.PaymentsView));
+const BudgetView = lazyView(() => import("../components/BudgetView").then(m => m.BudgetView));
+const GoalsView = lazyView(() => import("../components/GoalsView").then(m => m.GoalsView));
+const DebtsView = lazyView(() => import("../components/DebtsView").then(m => m.DebtsView));
+const NetWorthView = lazyView(() => import("../components/wealth/NetWorthView").then(m => m.NetWorthView));
+const AnalysisView = lazyView(() => import("../components/AnalysisView").then(m => m.AnalysisView));
+const SettingsView = lazyView(() => import("../components/SettingsView").then(m => m.SettingsView));
+const HelpView = lazyView(() => import("../components/HelpView").then(m => m.HelpView));
 
 function ViewFallback() {
   return (
     <div
-      className="flex flex-col items-center justify-center py-24 min-h-[300px] text-center animate-in fade-in duration-150"
+      className="flex flex-col items-center justify-center py-24 min-h-[300px] text-center"
       role="status"
       aria-label="Ładowanie widoku..."
     >
@@ -47,7 +47,7 @@ export function AppViewRouter({
   onOpenPaymentModal: (payment?: Payment) => void;
   onTriggerCalendarReminder: (p: Payment) => void;
   onOpenGoalModal: () => void;
-  onOpenGoalDepositModal: (g: Goal) => void;
+  onOpenGoalDepositModal: (goal: Goal, direction: "deposit" | "withdraw") => void;
   onOpenProfileModal: () => void;
   onOpenPinModal: () => void;
   openModal: (type: import("../uiTypes").ModalType, payload?: any) => void;
@@ -55,6 +55,7 @@ export function AppViewRouter({
   const {
     state, saveState,
     activeView, setActiveView,
+    settingsTab, setSettingsTab,
     activeProfile,
     selectedDate, handlePrevMonth, handleNextMonth,
     handleUndoPayPayment,
@@ -67,6 +68,8 @@ export function AppViewRouter({
     handleAddInvestment,
     handleUpdateInvestment,
     handleDeleteInvestment,
+    handleSaveOwnedAsset,
+    handleDeleteOwnedAsset,
     handleDeleteGoal,
     handleSelectProfile,
     handleDeleteProfile,
@@ -150,6 +153,8 @@ export function AppViewRouter({
   const onResetData = handleResetData;
   const onImportLocalData = handleImportLocalData;
   const onThemeChange = handleThemeChange;
+
+  useEffect(() => preloadViewsWhenIdle(), []);
 
   useEffect(() => {
     if (!window.electronAPI?.updateBadge || !activeProfile?.payments) return;
@@ -309,6 +314,8 @@ export function AppViewRouter({
           <BudgetView
             profile={activeProfile}
             selectedDate={selectedDate}
+            onPrevMonth={onPrevMonth}
+            onNextMonth={onNextMonth}
             onOpenBudgetModal={onOpenBudgetModal}
           />
         );
@@ -347,16 +354,27 @@ export function AppViewRouter({
           />
         );
       case "netWorth":
-        return activeProfile ? <NetWorthView profile={activeProfile} onChangeView={onChangeView} /> : null;
+        return activeProfile ? (
+          <NetWorthView
+            profile={activeProfile}
+            onChangeView={onChangeView}
+            onSaveAsset={handleSaveOwnedAsset}
+            onDeleteAsset={handleDeleteOwnedAsset}
+            onOpenDebt={(debtId) => {
+              handleNavigateToDebts(debtId);
+            }}
+          />
+        ) : null;
       case "analysis":
         return (
           <AnalysisView
             profile={activeProfile}
             selectedDate={selectedDate}
             recurringRules={state?.recurringRules || activeProfile?.recurringRules || []}
-            showToast={showToast}
+            onPrevMonth={onPrevMonth}
+            onNextMonth={onNextMonth}
             onChangeView={onChangeView}
-            onOpenExportReports={(tab) => openModal("exportReports", { initialTab: tab })}
+            onOpenExportReports={() => openModal("exportReports", { initialTab: "pdf" })}
             onOpenFinancialSkills={() => openModal("financialSkills")}
             onOpenFinancialStory={(year, monthIdx) => openModal("financialStory", { year, monthIdx })}
             onOpenB2bTax={() => openModal("b2bTax")}
@@ -365,12 +383,13 @@ export function AppViewRouter({
       case "settings":
         return (
           <SettingsView
+            tab={settingsTab}
+            onTabChange={setSettingsTab}
             showToast={showToast}
             state={state}
             saveState={saveState}
             profiles={profiles}
             activeProfileId={activeProfileId}
-            selectedDate={selectedDate}
             onSelectProfile={onSelectProfile}
             onUpdateProfile={handleUpdateProfile}
             onDeleteProfile={handleDeleteProfile}
@@ -398,28 +417,24 @@ export function AppViewRouter({
     }
   };
 
+  // Bez animacji wyjścia: `AnimatePresence mode="wait"` przy szybkim klikaniu w menu potrafiło nie doczekać się jej końca
+  // i zostawić na ekranie poprzedni widok. Wejście jest w CSS, więc nie przycina się, gdy widok jeszcze liczy.
   return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={activeView}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -12 }}
-        transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
-        className="w-full min-h-full flex flex-col min-w-0"
+    <div
+      key={activeView}
+      className="view-enter w-full min-h-full flex flex-col min-w-0"
+    >
+      <ErrorBoundary
+        resetKeys={[activeView]}
+        showHomeButton={activeView !== "dashboard"}
+        onNavigateHome={() => setActiveView("dashboard")}
+        title="Nie udało się załadować widoku"
+        message="Wystąpił błąd podczas renderowania wybranego widoku. Twoje dane lokalne są bezpieczne."
       >
-        <ErrorBoundary
-          resetKeys={[activeView]}
-          showHomeButton={activeView !== "dashboard"}
-          onNavigateHome={() => setActiveView("dashboard")}
-          title="Nie udało się załadować widoku"
-          message="Wystąpił błąd podczas renderowania wybranego widoku. Twoje dane lokalne są bezpieczne."
-        >
-          <Suspense fallback={<ViewFallback />}>
-            {renderView()}
-          </Suspense>
-        </ErrorBoundary>
-      </motion.div>
-    </AnimatePresence>
+        <Suspense fallback={<ViewFallback />}>
+          {renderView()}
+        </Suspense>
+      </ErrorBoundary>
+    </div>
   );
 }

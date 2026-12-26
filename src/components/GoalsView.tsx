@@ -3,10 +3,10 @@ import { Profile, Goal, Investment } from "../types";
 import type { InvestmentInput } from "../hooks/useAppActions";
 import { formatDate, getLocalDateIso } from "../utils";
 import { convertAmountToCurrency } from "../services/currencyService";
-import { formatMoney, parseAmountInput } from "../utils/format";
-import { calculateNetWorthSummary } from "../services/netWorthCalculations";
-import { NetWorthHeroCard } from "./wealth/NetWorthHeroCard";
-import { Plus, Pencil, Trash2, ArrowLeftRight, Target, TrendingUp, Trophy } from "lucide-react";
+import { formatMoney, parseAmountInput, pluralize } from "../utils/format";
+import { getGoalPace, summarizeGoals } from "../services/goalPlan";
+import { investmentValue } from "../services/investmentValue";
+import { Plus, Pencil, Trash2, Target, TrendingUp, Trophy } from "lucide-react";
 
 const INVESTMENT_TYPES = [
   "Poduszka finansowa",
@@ -20,7 +20,7 @@ const INVESTMENT_TYPES = [
 interface GoalsViewProps {
   profile: Profile;
   onOpenGoalModal: () => void;
-  onOpenGoalDepositModal: (goal: Goal) => void;
+  onOpenGoalDepositModal: (goal: Goal, direction: "deposit" | "withdraw") => void;
   onEditGoal: (goal: Goal) => void;
   onAddInvestment: (data: InvestmentInput) => void;
   onUpdateInvestment: (investmentId: string, data: InvestmentInput) => void;
@@ -41,15 +41,18 @@ export function GoalsView({
   const [invName, setInvName] = useState("");
   const [invAmount, setInvAmount] = useState("");
   const [invType, setInvType] = useState("Poduszka finansowa");
+  const [invValue, setInvValue] = useState("");
   const [invDate, setInvDate] = useState(getLocalDateIso());
   const [editedInvestment, setEditedInvestment] = useState<Investment | null>(null);
 
-  const netWorthData = calculateNetWorthSummary(profile);
+  const today = getLocalDateIso();
+  const goalsSummary = summarizeGoals(profile, today);
 
   const resetInvestmentForm = () => {
     setEditedInvestment(null);
     setInvName("");
     setInvAmount("");
+    setInvValue("");
     setInvDate(getLocalDateIso());
   };
 
@@ -57,6 +60,7 @@ export function GoalsView({
     setEditedInvestment(investment);
     setInvName(investment.name);
     setInvAmount(String(investment.amount));
+    setInvValue(investment.currentValue === undefined ? "" : String(investment.currentValue));
     setInvType(investment.type || "Inne");
     setInvDate(investment.isoDate);
     document.getElementById("input-inv-name")?.focus();
@@ -66,7 +70,19 @@ export function GoalsView({
     e.preventDefault();
     const amountNum = parseAmountInput(invAmount);
     if (!invName.trim() || amountNum === null || amountNum <= 0) return;
-    const data: InvestmentInput = { name: invName.trim(), amount: amountNum, isoDate: invDate || getLocalDateIso(), type: invType };
+    const currentValue = parseAmountInput(invValue) ?? undefined;
+    if (currentValue !== undefined && currentValue < 0) return;
+    // Data wyceny zmienia się tylko razem z kwotą, żeby poprawka nazwy nie odświeżała starej wyceny.
+    const valueDate =
+      currentValue === undefined ? undefined : currentValue === editedInvestment?.currentValue ? editedInvestment.valueDate : today;
+    const data: InvestmentInput = {
+      name: invName.trim(),
+      amount: amountNum,
+      isoDate: invDate || today,
+      type: invType,
+      currentValue,
+      valueDate
+    };
     if (editedInvestment) {
       onUpdateInvestment(editedInvestment.id, data);
     } else {
@@ -77,21 +93,37 @@ export function GoalsView({
 
   return (
     <div className="space-y-8" id="goals-view-container">
-      {/* HERO SECTION: NET WORTH / WEALTH SYNTHESIS */}
-      <NetWorthHeroCard netWorthData={netWorthData} currency={profile?.currency || "PLN"} />
+      {profile.goals.length > 0 && (
+        <dl className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-surface p-4 sm:grid-cols-3 sm:p-6" id="goals-summary">
+          <div>
+            <dt className="text-sm text-text-muted">Odłożone na cele</dt>
+            <dd className="text-2xl font-semibold tabular-nums text-text-main">{formatMoney(goalsSummary.saved, profile.currency)}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-text-muted">Brakuje do celów</dt>
+            <dd className="text-2xl font-semibold tabular-nums text-text-main">{formatMoney(goalsSummary.remaining, profile.currency)}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-text-muted">Potrzebna wpłata co miesiąc</dt>
+            <dd className="text-2xl font-semibold tabular-nums text-text-main">{formatMoney(goalsSummary.monthlyNeeded, profile.currency)}</dd>
+            {goalsSummary.withoutDate > 0 && (
+              <dd className="text-sm text-text-muted">
+                Nie obejmuje {pluralize(goalsSummary.withoutDate, "celu", "celów", "celów")} bez terminu lub po terminie.
+              </dd>
+            )}
+          </div>
+        </dl>
+      )}
 
       {/* SECTION 1: SAVINGS GOALS */}
       <div>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 min-w-0">
           <div className="min-w-0">
-            <p className="text-xs font-bold text-text-faint uppercase tracking-wider mb-0.5 truncate" title="Planowanie Przyszłości">
-              Planowanie Przyszłości
-            </p>
             <h2 className="text-xl font-bold text-text-main truncate" title="Cele oszczędnościowe">
               Cele oszczędnościowe
             </h2>
-            <p className="text-xs text-text-muted mt-1 max-w-lg leading-relaxed">
-              <strong>Zarezerwowane na cele:</strong> wpłaty nie tworzą wydatków. Środki odłożone na cele są po prostu odejmowane od salda &bdquo;Do wydania&rdquo; jako rezerwa.
+            <p className="text-sm text-text-muted mt-1 max-w-lg">
+              Wpłata na cel nie jest wydatkiem. Odłożona kwota zmniejsza tylko to, co możesz wydać.
             </p>
           </div>
           <button
@@ -109,7 +141,7 @@ export function GoalsView({
             <div className="w-12 h-12 rounded-xl bg-brand-subtle flex items-center justify-center mb-3 border border-brand/20 shadow-xs">
               <Target className="w-6 h-6 text-brand" />
             </div>
-            <h3 className="text-sm font-semibold text-text-main">Nie zdefiniowałeś jeszcze celów oszczędnościowych</h3>
+            <h3 className="text-sm font-semibold text-text-main">Nie masz jeszcze celów oszczędnościowych</h3>
             <p className="text-xs text-text-muted max-w-sm mt-1 mb-4">
               Wyznacz cel oszczędnościowy (np. wakacje, poduszka finansowa), aby łatwo odkładać rezerwę.
             </p>
@@ -126,7 +158,7 @@ export function GoalsView({
             {profile.goals.map((g) => {
               const percent = g.target > 0 ? Math.min(100, Math.round((g.saved / g.target) * 100)) : 0;
               const isCompleted = g.saved >= g.target;
-              const remaining = Math.max(0, g.target - g.saved);
+              const goalCurrency = g.currency || profile.currency || "PLN";
               
               let paceText = "";
               let badgeInfo = null;
@@ -141,22 +173,12 @@ export function GoalsView({
                 badgeInfo = { text: "Do startu", colorClass: "bg-surface-2 text-text-muted border-border/70" };
               }
 
+              const pace = getGoalPace(g, today);
               if (!isCompleted) {
-                if (g.targetDate) {
-                  const targetD = new Date(g.targetDate);
-                  const now = new Date();
-                  const monthsDiff = (targetD.getFullYear() - now.getFullYear()) * 12 + targetD.getMonth() - now.getMonth();
-                  if (monthsDiff > 0) {
-                    const required = remaining / monthsDiff;
-                    paceText = `Potrzeba ok. ${formatMoney(required, g.currency || profile?.currency || 'PLN')} / m-c`;
-                  } else if (monthsDiff === 0) {
-                    paceText = "To ostatni miesiąc na realizację!";
-                  } else {
-                    paceText = "Czas minął! Zaktualizuj termin.";
-                  }
-                } else {
-                  paceText = `Brakuje ${formatMoney(remaining, g.currency || profile?.currency || 'PLN')}`;
-                }
+                if (pace.monthsLeft === null) paceText = `Brakuje ${formatMoney(pace.remaining, goalCurrency)}`;
+                else if (pace.monthsLeft < 0) paceText = "Termin minął. Ustaw nowy w edycji celu.";
+                else if (pace.monthsLeft === 0) paceText = `Ostatni miesiąc, brakuje ${formatMoney(pace.remaining, goalCurrency)}`;
+                else paceText = `Odkładaj ${formatMoney(pace.monthlyNeeded ?? 0, goalCurrency)} miesięcznie, do ${formatDate(g.targetDate!)}`;
               }
 
               return (
@@ -203,7 +225,7 @@ export function GoalsView({
                       <span className="tabular-nums">{formatMoney(g.target, g.currency || profile?.currency || 'PLN')}</span>
                     </p>
                     {paceText && (
-                      <p className="text-xs text-text-muted mt-2 font-medium bg-surface-2/60 inline-block px-2.5 py-1 rounded-md border border-border/70 truncate max-w-full" title={paceText}>
+                      <p className="text-xs text-text-muted mt-2" title={paceText}>
                         {paceText}
                       </p>
                     )}
@@ -221,16 +243,44 @@ export function GoalsView({
                       <span className="text-xs font-semibold text-text-muted tabular-nums shrink-0 truncate" title={`${percent}% celu`}>
                         {percent}% celu
                       </span>
-                      <button
-                        onClick={() => onOpenGoalDepositModal(g)}
-                        className="text-xs font-semibold text-brand hover:text-brand-hover bg-brand-subtle hover:bg-brand-subtle/80 border border-brand/20 active:scale-[0.98] transition-all shrink-0 truncate cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none rounded-xl px-3 py-2 min-h-[44px] flex items-center gap-1.5 shadow-xs"
-                        id={`btn-deposit-goal-${g.id}`}
-                        aria-label={`Wpłata lub wypłata: ${g.name}`}
-                      >
-                        <ArrowLeftRight className="w-3.5 h-3.5" />
-                        <span>Wpłać lub wypłać</span>
-                      </button>
+                      <div className="flex gap-2">
+                        {g.saved > 0 && (
+                          <button
+                            onClick={() => onOpenGoalDepositModal(g, "withdraw")}
+                            className="min-h-[44px] cursor-pointer rounded-xl border border-border px-3 text-sm font-medium text-text-main hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-focus-ring"
+                            id={`btn-withdraw-goal-${g.id}`}
+                            aria-label={`Wypłać: ${g.name}`}
+                          >
+                            Wypłać
+                          </button>
+                        )}
+                        <button
+                          onClick={() => onOpenGoalDepositModal(g, "deposit")}
+                          className="min-h-[44px] cursor-pointer rounded-xl bg-brand-subtle px-3 text-sm font-medium text-brand hover:bg-brand-subtle/80 focus-visible:ring-2 focus-visible:ring-focus-ring"
+                          id={`btn-deposit-goal-${g.id}`}
+                          aria-label={`Wpłać: ${g.name}`}
+                        >
+                          Wpłać
+                        </button>
+                      </div>
                     </div>
+                    {g.transfers && g.transfers.length > 0 && (
+                      <details className="mt-3 border-t border-border pt-1 text-sm">
+                        <summary className="flex min-h-[44px] cursor-pointer items-center rounded-lg text-text-muted focus-visible:ring-2 focus-visible:ring-focus-ring">
+                          Historia ({g.transfers.length})
+                        </summary>
+                        <ul className="max-h-48 space-y-1 overflow-y-auto">
+                          {g.transfers.map((transfer) => (
+                            <li key={transfer.id} className="flex justify-between gap-2">
+                              <span className="text-text-muted">{formatDate(transfer.isoDate)}</span>
+                              <span className="tabular-nums text-text-main">
+                                {transfer.amount > 0 ? "+" : "-"}{formatMoney(Math.abs(transfer.amount), goalCurrency)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                   </div>
                 </div>
               );
@@ -248,19 +298,16 @@ export function GoalsView({
           <h2 className="text-xl font-bold text-text-main truncate" title="Inwestycje długoterminowe">
             Inwestycje długoterminowe
           </h2>
-          <span className="text-xs font-bold uppercase tracking-wider bg-surface text-text-muted px-2 py-0.5 rounded-full border border-border shrink-0 whitespace-nowrap">
-            Moduł informacyjny
-          </span>
         </div>
-        <p className="text-xs text-text-muted max-w-3xl leading-relaxed mb-6">
-          Ta sekcja służy wyłącznie do ewidencji wpłat kapitałowych. Wpisy <strong>nie są</strong> traktowane jako zysk, <strong>nie są</strong> oszczędnościami bieżącymi i <strong>nie wpływają</strong> na wynik budżetu ani <em>Safe-to-spend</em>.
+        <p className="text-xs text-text-muted max-w-3xl mb-6">
+          Wpłaty na inwestycje nie są wydatkami i nie zmieniają kwoty do wydania. Do majątku liczy się wartość dziś, a bez niej wpłacona kwota.
         </p>
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Quick contribute form */}
           <div className="bg-surface border border-border/70 rounded-xl p-5 shadow-xs space-y-4">
             <div>
-              <h3 className="text-sm font-semibold text-text-main">Rejestruj wpłatę kapitałową</h3>
+              <h3 className="text-sm font-semibold text-text-main">{editedInvestment ? "Edytuj wpis" : "Dodaj inwestycję"}</h3>
               <p className="text-xs text-text-muted leading-relaxed mt-1">
                 Zapisz kwoty odkładane na IKE, IKZE, fundusze, akcje lub obligacje skarbowe.
               </p>
@@ -317,6 +364,20 @@ export function GoalsView({
                   id="input-inv-date"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1" htmlFor="input-inv-value">Wartość dziś ({editedInvestment?.currency || profile.currency || "PLN"}), opcjonalnie</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={invValue}
+                  onChange={(e) => setInvValue(e.target.value)}
+                  aria-describedby="inv-value-hint"
+                  className="w-full min-h-[44px] rounded-xl border bg-surface border-border/70 px-3 py-2.5 text-xs font-medium focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none text-text-main transition-shadow"
+                  id="input-inv-value"
+                />
+                <p id="inv-value-hint" className="mt-1 text-xs text-text-muted">Przepisz ją z banku lub domu maklerskiego. Saldo nie pobiera notowań.</p>
+              </div>
               <button
                 type="submit"
                 className="w-full min-h-[44px] bg-brand text-text-inverse font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-hover active:scale-[0.98] transition-all text-xs shadow-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none flex items-center justify-center gap-1.5"
@@ -340,12 +401,12 @@ export function GoalsView({
           {/* Investment log book */}
           <div className="lg:col-span-2 space-y-4">
             <div className="bg-surface border border-border/70 rounded-xl p-5 shadow-xs">
-              <h3 className="text-sm font-semibold text-text-main mb-3">Wniesiony kapitał (podsumowanie)</h3>
+              <h3 className="text-sm font-semibold text-text-main mb-3">Wartość według rodzaju</h3>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {Object.entries(
                   profile.investments.reduce((acc, inv) => {
                     const t = inv.type || "Inne";
-                    acc[t] = (acc[t] || 0) + convertAmountToCurrency(Number(inv.amount) || 0, inv.currency, profile.currency);
+                    acc[t] = (acc[t] || 0) + convertAmountToCurrency(investmentValue(inv), inv.currency, profile.currency);
                     return acc;
                   }, {} as Record<string, number>)
                 ).map(([type, total]) => (
@@ -361,12 +422,12 @@ export function GoalsView({
             </div>
 
             <div className="bg-surface border border-border/70 rounded-xl p-5 shadow-xs">
-              <h3 className="text-sm font-semibold text-text-main mb-3">Historia wpłat kapitałowych</h3>
+              <h3 className="text-sm font-semibold text-text-main mb-3">Wpisy</h3>
               <div className="divide-y divide-border/60 overflow-y-auto max-h-[14rem] pr-1">
                 {profile.investments.length === 0 ? (
                   <div className="text-center py-8 px-4 bg-surface-2/20 rounded-xl border border-dashed border-border/70 my-1">
                     <p className="text-xs text-text-muted font-medium">Brak historii wpłat</p>
-                    <p className="text-xs text-text-faint mt-0.5">Użyj formularza obok, aby zarejestrować pierwszą wpłatę kapitałową.</p>
+                    <p className="text-xs text-text-faint mt-0.5">Dodaj pierwszą inwestycję w formularzu.</p>
                   </div>
                 ) : (
                   [...profile.investments]
@@ -382,7 +443,15 @@ export function GoalsView({
                             )}
                           </div>
                         </div>
-                        <strong className="text-sm font-bold text-text-main tabular-nums shrink-0 whitespace-nowrap" title={formatMoney(inv.amount, inv.currency || profile?.currency || 'PLN')}>{formatMoney(inv.amount, inv.currency || profile?.currency || 'PLN')}</strong>
+                        <div className="shrink-0 text-right tabular-nums">
+                          <strong className="block text-sm text-text-main">{formatMoney(investmentValue(inv), inv.currency || profile.currency)}</strong>
+                          {inv.currentValue !== undefined && (
+                            <span className="block text-xs text-text-muted">
+                              wpłacono {formatMoney(inv.amount, inv.currency || profile.currency)}
+                              {inv.valueDate && <>, stan na {formatDate(inv.valueDate)}</>}
+                            </span>
+                          )}
+                        </div>
                         <div className="flex shrink-0">
                           <button
                             type="button"

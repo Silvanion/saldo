@@ -27,7 +27,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onImportFileDropped: (callback) => {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on('import-file-dropped', handler);
-    return () => ipcRenderer.removeListener('import-file-dropped', handler);
+    ipcRenderer.send('import-listener-ready', true);
+    return () => {
+      ipcRenderer.removeListener('import-file-dropped', handler);
+      ipcRenderer.send('import-listener-ready', false);
+    };
   },
   getImportWatchFolder: () => ipcRenderer.invoke('get-import-watch-folder'),
   chooseImportWatchFolder: () => ipcRenderer.invoke('choose-import-watch-folder'),

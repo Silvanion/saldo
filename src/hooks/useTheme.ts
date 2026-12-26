@@ -16,32 +16,15 @@ export function useTheme() {
   };
 
   useEffect(() => {
+    const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)");
     const applyTheme = () => {
-      const root = document.documentElement;
-      let isDark = false;
-
-      if (theme === "dark") {
-        isDark = true;
-      } else if (theme === "light") {
-        isDark = false;
-      } else {
-        const currentHour = new Date().getHours();
-        isDark = currentHour >= 18 || currentHour < 6;
-      }
-
-      if (isDark) {
-        root.classList.add("dark");
-      } else {
-        root.classList.remove("dark");
-      }
+      document.documentElement.classList.toggle("dark", theme === "dark" || (theme === "auto" && Boolean(systemDark?.matches)));
     };
-
     applyTheme();
 
-    if (theme === "auto") {
-      const interval = setInterval(applyTheme, 60000);
-      return () => clearInterval(interval);
-    }
+    if (theme !== "auto" || !systemDark) return;
+    systemDark.addEventListener("change", applyTheme);
+    return () => systemDark.removeEventListener("change", applyTheme);
   }, [theme]);
 
   return { theme, handleThemeChange };

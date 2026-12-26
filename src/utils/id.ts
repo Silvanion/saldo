@@ -22,6 +22,7 @@ export const ID_PREFIXES = {
   heal: 'tx-heal',
   financialPlan: 'plan',
   planItem: 'item',
+  asset: 'asset',
 } as const;
 
 /**

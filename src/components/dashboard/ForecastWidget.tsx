@@ -2,7 +2,7 @@ import React, { memo } from "react";
 import { AlertTriangle, CalendarClock, ChevronRight, Hourglass } from "lucide-react";
 import type { CalculationReason } from "../../types";
 import type { RunwayCalculation, calculateEndOfMonthForecast } from "../../services/budgetCalculations";
-import { formatMoney } from "../../utils/format";
+import { formatNumber, formatMoney } from "../../utils/format";
 import { ReasonCard } from "../shared/ReasonCard";
 
 interface ForecastWidgetProps {
@@ -143,7 +143,7 @@ export const ForecastWidget = memo(function ForecastWidget({ currency, endOfMont
               <div className="bg-surface-2/60 p-3 rounded-lg border border-border/50 min-w-0 flex flex-col">
                 <span className="text-[11px] uppercase font-semibold text-text-muted block mb-0.5">Długość poduszki</span>
                 <span className="text-lg font-bold text-text-main tabular-nums">
-                  {runway.runwayMonths === Infinity ? "Nielimitowana" : `${runway.runwayMonths} mies.`}
+                  {runway.runwayMonths === Infinity ? "Nielimitowana" : `${formatNumber(runway.runwayMonths)} mies.`}
                 </span>
               </div>
               <div className="bg-surface-2/60 p-3 rounded-lg border border-border/50 min-w-0 flex flex-col">

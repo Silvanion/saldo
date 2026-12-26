@@ -494,7 +494,7 @@ export function generateReportPdf(
   } else if (emergencySim.monthsToTarget !== null) {
     doc.text(cleanStr(`Do celu: ok. ${emergencySim.monthsToTarget} mies.`), 17, y + 21);
   } else {
-    doc.text(cleanStr("Brak nadwyzki do oszczedzania"), 17, y + 21);
+    doc.text(cleanStr(emergencySim.status === "no_data" ? "Brak danych o wydatkach" : "Brak nadwyzki do oszczedzania"), 17, y + 21);
   }
 
   // Karta: Spłata zobowiązań
@@ -1392,7 +1392,7 @@ export function generateMortgageReportPdf(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(...colors.mutedText);
-  doc.text("Centrum Hipoteczne Mortgage Pro", 14, y + 11);
+  doc.text("Kalkulator hipoteki", 14, y + 11);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
@@ -1567,7 +1567,7 @@ export function generateMortgageReportPdf(
   doc.setFontSize(7.5);
   doc.setTextColor(...colors.mutedText);
 
-  const footerLeft = cleanStr(`Saldo Mortgage Pro | Raport Kredytu: ${debt.name} (${debt.institution})`);
+  const footerLeft = cleanStr(`Saldo | Raport kredytu: ${debt.name} (${debt.institution})`);
   const footerRight = cleanStr("Strona 1 z 1");
 
   doc.text(footerLeft, 14, 287);

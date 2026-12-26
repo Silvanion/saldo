@@ -7,6 +7,7 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { ImportTransactionsModal } from "./ImportTransactionsModal";
 import { Profile, Transaction } from "../types";
 import { MAX_IMPORT_ROWS } from "../services/parseCsv";
+import { extractPdfText } from "../services/parsePdf";
 
 let mockAppState = {};
 const mockShowToast = vi.fn();
@@ -150,6 +151,36 @@ invalid_date;100;Błędna data;PLN
     expect(toggleAllBtn).toBeTruthy();
   });
 
+  it("przelewy na cele mBanku zapisują się między kontem wybranym w podglądzie a kontem celów", () => {
+    const onImport = vi.fn();
+    const previousProfile = mockActiveProfile;
+    const [account] = previousProfile.accounts || [];
+    mockActiveProfile = { ...previousProfile, accounts: [account, { ...account, id: "acc-2", name: "eKonto" }] };
+    try {
+      render(<ImportTransactionsModal isOpen={true} onClose={vi.fn()} onImport={onImport} />);
+      const csv = [
+        "#Data operacji;#Opis operacji;#Rachunek;#Kategoria;#Kwota;",
+        '2026-12-20;"PRZELEW NA TWOJE CELE";eKonto;Bez kategorii;-2,50 PLN;',
+        '2026-12-19;"PRZELEW NA TWOJE CELE";eKonto;Bez kategorii;40,00 PLN;',
+        '2026-12-18;"SKLEP TESTOWY  ZAKUP PRZY UŻYCIU KARTY";eKonto;Bez kategorii;-7,00 PLN;'
+      ].join("\n");
+      fireEvent.change(screen.getByPlaceholderText(/Tutaj możesz wkleić skopiowane wiersze/i), { target: { value: csv } });
+      fireEvent.click(screen.getByRole("button", { name: /Przetwórz wklejony tekst CSV/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Generuj podgląd/i }));
+      expect(screen.getByText(/Przelewy na cele i z celów mBanku: 2/)).toBeTruthy();
+      fireEvent.change(screen.getByLabelText(/konto/i), { target: { value: "eKonto" } });
+      fireEvent.click(screen.getByRole("button", { name: /Zaimportuj wybrane/i }));
+      const rows = (onImport.mock.calls[0][0] as Transaction[]).map((tx) => [tx.type, tx.account, tx.toAccount]);
+      expect(rows).toEqual([
+        ["transfer", "eKonto", "Cele mBank"],
+        ["transfer", "Cele mBank", "eKonto"],
+        ["expense", "eKonto", undefined]
+      ]);
+    } finally {
+      mockActiveProfile = previousProfile;
+    }
+  });
+
   it("3. clicking 'Anuluj' closes without calling onImport", () => {
     const onImport = vi.fn();
     const onClose = vi.fn();
@@ -261,6 +292,14 @@ invalid_date;100;Błędna data;PLN
     expect(screen.getAllByLabelText("Operacja na koncie kredytowym")).toHaveLength(2);
     // nazwą jest kontrahent, a nie własne imię z kolumny nadawcy
     expect(screen.getByText("Autopay S.A.")).toBeTruthy();
+  });
+
+  it("podgląd PDF pokazuje walutę odczytanych operacji", async () => {
+    vi.mocked(extractPdfText).mockResolvedValueOnce("Data Opis Kwota\n11.09.2026 Piekarnia -24,50 PLN\n12.09.2026 Wynagrodzenie 5000,00 PLN");
+    const file = new File(["%PDF"], "wyciag.pdf", { type: "application/pdf" });
+    render(<ImportTransactionsModal isOpen={true} onClose={vi.fn()} onImport={vi.fn()} initialFile={file} onConsumeInitialFile={vi.fn()} />);
+
+    expect(await screen.findByText("PLN: 2")).toBeTruthy();
   });
 
   it("skan PDF bez warstwy tekstowej wyświetla czytelny komunikat błędu", async () => {

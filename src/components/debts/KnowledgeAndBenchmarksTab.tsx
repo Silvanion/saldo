@@ -13,7 +13,8 @@ import {
   ArrowRight
 } from "lucide-react";
 import { DebtItem } from "../../types";
-import { formatMoney } from "../../utils/format";
+import { formatDate } from "../../utils/date";
+import { formatNumber, formatMoney } from "../../utils/format";
 import { 
   getBenchmarkFreshnessStatus, 
   calculateLTV,
@@ -84,7 +85,7 @@ export function KnowledgeAndBenchmarksTab({
           </h4>
           {ltv !== null ? (
             <div>
-              <div className="text-2xl font-black text-text-main">{ltv.toFixed(1)}%</div>
+              <div className="text-2xl font-black text-text-main">{formatNumber(ltv, 1)}%</div>
               <p className="text-xs text-text-muted mt-1">Stosunek salda kredytu do wartości nieruchomości.</p>
               <div className="mt-3 pt-3 border-t border-border/60 text-xs text-text-faint">
                 <span className="flex items-center gap-1">
@@ -106,12 +107,12 @@ export function KnowledgeAndBenchmarksTab({
           </h4>
           {primaryMortgage.margin !== undefined && marginBenchmark && marginBenchmark.minValue !== undefined && marginBenchmark.maxValue !== undefined ? (
             <div className="flex-1 flex flex-col">
-              <div className="text-2xl font-black text-text-main">{primaryMortgage.margin.toFixed(2)}%</div>
+              <div className="text-2xl font-black text-text-main">{formatNumber(primaryMortgage.margin, 2)}%</div>
               <p className="text-xs text-text-muted mt-1">Twoja marża z umowy kredytowej.</p>
               
               <div className="mt-auto pt-3 border-t border-border/60 text-xs text-text-faint space-y-2">
                 <div>
-                  Zakres benchmarku: <strong className="text-text-main">{marginBenchmark.minValue.toFixed(2)}% – {marginBenchmark.maxValue.toFixed(2)}%</strong>
+                  Na rynku: <strong className="text-text-main">{formatNumber(marginBenchmark.minValue, 2)}% – {formatNumber(marginBenchmark.maxValue, 2)}%</strong>
                 </div>
                 <div>
                   Twoja marża {
@@ -123,13 +124,13 @@ export function KnowledgeAndBenchmarksTab({
                   }
                 </div>
                 <div className="pt-1 flex items-center justify-between text-xs">
-                  <span>Data benchmarku: {marginBenchmark.asOf}</span>
+                  <span>Dane z {formatDate(marginBenchmark.asOf)}</span>
                   <a href={marginBenchmark.sourceUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-brand transition">
                     Źródło: {marginBenchmark.sourceName} <ExternalLink className="w-2.5 h-2.5" />
                   </a>
                 </div>
                 <div className="pt-1 border-t border-border/30 text-xs text-text-faint italic">
-                  Benchmark orientacyjny. {marginBenchmark.limitationsNote ? marginBenchmark.limitationsNote + ". " : ""}To porównanie ma charakter informacyjny, nie stanowi rekomendacji.
+                  Dane orientacyjne. {marginBenchmark.limitationsNote ? marginBenchmark.limitationsNote + ". " : ""}To porównanie ma charakter informacyjny, nie stanowi rekomendacji.
                 </div>
               </div>
             </div>
@@ -160,7 +161,7 @@ export function KnowledgeAndBenchmarksTab({
                   {freshness === "needs_refresh" && (
                     <span className="flex items-center gap-1 text-xs font-semibold text-warning-main">
                       <AlertTriangle className="w-3 h-3" />
-                      Wymaga odświeżenia
+                      Może być nieaktualne
                     </span>
                   )}
                 </div>
@@ -187,7 +188,10 @@ export function KnowledgeAndBenchmarksTab({
                 )}
                 <p>{benchmark.methodologyNote}</p>
                 <div className="flex justify-between items-center pt-1">
-                  <span className="text-text-faint">Aktualizacja: {benchmark.asOf}</span>
+                  <span className="text-text-muted">
+                    {benchmark.metric === "reference-rate" ? "Od" : "Dane z"} {formatDate(benchmark.asOf)}
+                    {benchmark.checkedAt && `, sprawdzone ${formatDate(benchmark.checkedAt)}`}
+                  </span>
                   <a
                     href={benchmark.sourceUrl}
                     target="_blank"
@@ -268,7 +272,7 @@ export function KnowledgeAndBenchmarksTab({
 
           {series.points.length < 2 ? (
             <div className="p-8 text-center text-text-muted bg-surface-2 border border-border rounded-xl border-dashed">
-              Brak wystarczająco porównywalnej historii dla tego benchmarku.
+              Brak wystarczająco porównywalnej historii dla tej wartości.
             </div>
           ) : rangePoints.length === 0 ? (
             <div className="p-8 text-center text-text-muted bg-surface-2 border border-border rounded-xl border-dashed">
@@ -314,7 +318,7 @@ export function KnowledgeAndBenchmarksTab({
                                 {trend === "up" && <ChevronUp className="w-3.5 h-3.5" />}
                                 {trend === "down" && <ChevronDown className="w-3.5 h-3.5" />}
                                 {trend === "flat" && <span className="px-1">-</span>}
-                                {Math.abs(delta).toFixed(series.unit === "percent" ? 2 : 0)}{series.unit === "percent" ? "%" : ""}
+                                {formatNumber(Math.abs(delta), series.unit === "percent" ? 2 : 0)}{series.unit === "percent" ? "%" : ""}
                              </span>
                            ) : <span className="text-text-faint">-</span>}
                         </td>
@@ -347,7 +351,7 @@ export function KnowledgeAndBenchmarksTab({
     <div className="space-y-8 animate-fade-in">
       {/* Header */}
       <div>
-        <h2 className="text-lg sm:text-xl font-bold text-text-main">Wiedza & Benchmarki</h2>
+        <h2 className="text-lg sm:text-xl font-bold text-text-main">Stopy i wiedza</h2>
         <p className="text-sm text-text-muted mt-1">
           Edukacja i orientacyjne dane rynkowe dla kredytów hipotecznych w Polsce.
         </p>
@@ -361,13 +365,13 @@ export function KnowledgeAndBenchmarksTab({
 
       {/* Benchmarki rynkowe */}
       <section className="space-y-4">
-        <h3 className="text-base font-bold text-text-main">Benchmarki rynku polskiego</h3>
+        <h3 className="text-base font-bold text-text-main">Rynek w Polsce</h3>
         {renderMarketBenchmarks()}
       </section>
 
-      {/* Historia benchmarków */}
+      {/* Jak się zmieniały */}
       <section className="space-y-4">
-        <h3 className="text-base font-bold text-text-main">Historia benchmarków</h3>
+        <h3 className="text-base font-bold text-text-main">Jak się zmieniały</h3>
         {renderHistorySection()}
       </section>
 

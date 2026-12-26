@@ -201,7 +201,8 @@ export function calculateSingleTaxForm(
 
   if (form === "ryczalt") {
     formLabel = `Ryczałt (${ryczaltRate}%)`;
-    healthInsurance = calculateHealthInsurance("ryczalt", monthlyRevenue, 0, constants);
+    // Próg składki zdrowotnej zależy od przychodu pomniejszonego o składki społeczne.
+    healthInsurance = calculateHealthInsurance("ryczalt", monthlyRevenue - zusSocial, 0, constants);
 
     // Ryczałt: odliczenie ZUS społecznego oraz 50% zapłaconej składki zdrowotnej
     const healthDeduction = healthInsurance * 0.5;
@@ -357,9 +358,8 @@ export function calculateCurrentMonthTaxBuffer(
         catLower.includes("podatek") ||
         catLower.includes("zus") ||
         catLower.includes("urząd skarbowy") ||
-        nameLower.includes("pit") ||
-        nameLower.includes("vat") ||
-        nameLower.includes("zus");
+        // Całe słowa: „pit” jest też w „szpital”, a „vat” w „private”.
+        /(?<!\p{L})(pit|vat|zus)(?!\p{L})/u.test(nameLower);
 
       if (!isTaxPayment) {
         costs += amount;

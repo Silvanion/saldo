@@ -37,21 +37,21 @@ describe("KnowledgeAndBenchmarksTab — Porównanie Marży", () => {
     render(<KnowledgeAndBenchmarksTab activeDebts={[mortgageWithMargin]} onNavigateToTools={() => {}} />);
     
     // User margin displayed
-    expect(screen.getByText("2.10%")).toBeTruthy();
+    expect(screen.getByText("2,1%")).toBeTruthy();
     expect(screen.getByText("Twoja marża z umowy kredytowej.")).toBeTruthy();
     
     // Benchmark range is rendered
-    expect(screen.getAllByText(/1.49% – 3.55%/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1,49% – 3,55%/).length).toBeGreaterThan(0);
     
     // Relation logic check (2.1 is within 1.49 - 3.55)
     expect(screen.getByText(/mieści się w obserwowanym zakresie/)).toBeTruthy();
     
     // Date and Source
-    expect(screen.getByText(/Data benchmarku: 2026-08-01/)).toBeTruthy();
+    expect(screen.getAllByText(/Dane z 1 sie 2026/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Raport rynkowy \(Totalmoney\)/).length).toBeGreaterThan(0);
     
     // Microcopy
-    expect(screen.getByText(/Benchmark orientacyjny/)).toBeTruthy();
+    expect(screen.getAllByText(/Dane orientacyjne/).length).toBeGreaterThan(0);
     expect(screen.getByText(/To porównanie ma charakter informacyjny, nie stanowi rekomendacji/)).toBeTruthy();
   });
 

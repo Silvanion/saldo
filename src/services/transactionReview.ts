@@ -1,6 +1,7 @@
 import type { Profile, Transaction } from "../types";
 import { FALLBACK_CATEGORY, iconByCategory, TRANSFER_CATEGORY } from "../utils/categories";
 import { normalizeText } from "../utils/text";
+import { MBANK_GOALS_ACCOUNT } from "./bankLayouts";
 
 /** Wpływ może się zaksięgować nawet kilka dni po wypływie (weekend, święta), a rzadko dzień przed nim. */
 const MAX_DAYS_AFTER = 4;
@@ -101,6 +102,8 @@ export function groupUncategorized(transactions: Transaction[]): UncategorizedGr
 export function findRecordedTransfer(row: Transaction, account: string, existing: Transaction[]): Transaction | undefined {
   if (row.type === "transfer" || !account) return undefined;
   return existing.find((tx) => {
+    // Drobne przelewy na cele mBanku nie mają drugiej strony w żadnym wyciągu, a kwotą łatwo trafiają w zwykły zakup.
+    if (tx.account === MBANK_GOALS_ACCOUNT || tx.toAccount === MBANK_GOALS_ACCOUNT) return false;
     if (tx.type !== "transfer" || tx.currency !== row.currency || cents(tx.amount) !== cents(row.amount)) return false;
     if (row.type === "expense") return accountKey(tx.account) === accountKey(account) && Math.abs(dayNumber(tx.isoDate) - dayNumber(row.isoDate)) <= 1;
     if (accountKey(tx.toAccount) !== accountKey(account)) return false;
@@ -108,4 +111,17 @@ export function findRecordedTransfer(row: Transaction, account: string, existing
       ? Math.abs(dayNumber(tx.incomeSideDate) - dayNumber(row.isoDate)) <= 1
       : transferDelay(tx.isoDate, row.isoDate) !== null;
   });
+}
+
+/** Zapisany wpis podzielony na kategorie, którego całość jest tym wierszem wyciągu. */
+export function findRecordedSplit(row: Transaction, account: string, existing: Transaction[]): Transaction | undefined {
+  return existing.find(
+    (tx) =>
+      tx.splitFrom !== undefined &&
+      tx.type === row.type &&
+      tx.currency === row.currency &&
+      accountKey(tx.account) === accountKey(account) &&
+      cents(tx.splitFrom.amount) === cents(row.amount) &&
+      Math.abs(dayNumber(tx.isoDate) - dayNumber(row.isoDate)) <= 1
+  );
 }

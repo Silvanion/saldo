@@ -36,6 +36,8 @@ export interface Transaction {
   notTransferWith?: string[];
   /** Data wpływu na konto docelowe w przelewie połączonym z dwóch wpisów. Rozpoznaje tę stronę przy ponownym imporcie. */
   incomeSideDate?: string;
+  /** Wpis powstał z podziału większego; kwota całości pozwala rozpoznać go przy ponownym imporcie. */
+  splitFrom?: { id: string; amount: number };
 }
 
 export type BalanceContinuityStatus =
@@ -83,6 +85,9 @@ export interface Investment {
   type?: string;
   notes?: string;
   currency?: SupportedCurrency;
+  /** Wartość wpisana ręcznie na dzień valueDate; bez niej liczy się wpłacony kapitał. */
+  currentValue?: number;
+  valueDate?: string;
 }
 
 export interface RecurringRule {
@@ -232,6 +237,31 @@ export interface FinancialActionPlan {
   items: FinancialActionPlanItem[];
 }
 
+export type OwnedAssetType = "property" | "vehicle" | "other";
+
+/** Rzecz liczona do majątku: mieszkanie, samochód, inne. Wartość wpisywana ręcznie. */
+export interface OwnedAsset {
+  id: string;
+  name: string;
+  type: OwnedAssetType;
+  value: number;
+  currency?: SupportedCurrency;
+  /** Dzień, z którego pochodzi wartość. */
+  valueDate: string;
+  /** Kredyt na tę rzecz; jej wartość z kredytu nie liczy się wtedy drugi raz. */
+  debtId?: string;
+}
+
+/** Stan majątku zapisany raz w miesiącu. */
+export interface NetWorthSnapshot {
+  /** „RRRR-MM” */
+  month: string;
+  isoDate: string;
+  assets: number;
+  liabilities: number;
+  currency: SupportedCurrency;
+}
+
 export interface Profile {
   id: string;
   name: string;
@@ -262,6 +292,8 @@ export interface Profile {
   debts?: DebtItem[];
   debtPayoffScenarios?: DebtPayoffScenario[];
   financialPlans?: FinancialActionPlan[];
+  ownedAssets?: OwnedAsset[];
+  netWorthHistory?: NetWorthSnapshot[];
   currency: SupportedCurrency;
 }
 

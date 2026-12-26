@@ -3,7 +3,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import { DataAuditorModal } from "./DataAuditorModal";
 import { Profile } from "../../types";
 
@@ -78,7 +78,7 @@ describe("DataAuditorModal", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("renders clean state with 100% health score when there are no issues", () => {
+  it("pokazuje pusty stan, gdy nie ma problemów", () => {
     render(
       <DataAuditorModal
         isOpen={true}
@@ -89,43 +89,49 @@ describe("DataAuditorModal", () => {
     );
 
     expect(screen.getByText("Doktor Saldo")).toBeTruthy();
-    expect(screen.getByText("100%")).toBeTruthy();
-    expect(screen.getByText("Baza danych w 100% spójna!")).toBeTruthy();
+    expect(screen.getByText("Nie ma nic do poprawienia")).toBeTruthy();
   });
 
-  it("displays issues and allows repairing all when issues exist", () => {
-    const onApplyRepairMock = vi.fn();
-    render(
-      <DataAuditorModal
-        isOpen={true}
-        onClose={vi.fn()}
-        profile={messyProfile}
-        onApplyRepair={onApplyRepairMock}
-      />
-    );
+  it("poprawia zbiorczo tylko to, co nie wymaga decyzji i nie zostało odrzucone", () => {
+    const onApplyRepair = vi.fn();
+    const entry = (id: string, name: string, amount: number) => ({ ...cleanProfile.transactions[0], id, name, amount, type: "expense" as const, category: "" });
+    const profile = { ...messyProfile, transactions: [...messyProfile.transactions, entry("a", "Lidl", 11), entry("b", "Qwxz", 22)] };
+    render(<DataAuditorModal isOpen onClose={vi.fn()} profile={profile} onApplyRepair={onApplyRepair} />);
 
-    expect(screen.getByText(/Prawdopodobny duplikat/i)).toBeTruthy();
-    const healAllBtn = screen.getByRole("button", { name: /Napraw wszystko/i });
-    expect(healAllBtn).toBeTruthy();
+    fireEvent.click(within(screen.getByText("Wpis bez kategorii: Qwxz").closest("li")!).getByRole("button", { name: "To nie błąd" }));
+    fireEvent.click(screen.getByRole("button", { name: "Popraw pozostałe (1)" }));
 
-    fireEvent.click(healAllBtn);
-    expect(onApplyRepairMock).toHaveBeenCalledTimes(1);
+    const repaired: Profile = onApplyRepair.mock.calls[0][0];
+    expect(repaired.transactions.map(({ id, category }) => [id, category])).toEqual([
+      ["t1", "Wynagrodzenie"], ["t-dup", "Wynagrodzenie"], ["a", "Żywność"], ["b", ""]
+    ]);
+  });
+
+  it("nie proponuje naprawy zbiorczej, gdy są same duplikaty", () => {
+    render(<DataAuditorModal isOpen onClose={vi.fn()} profile={messyProfile} onApplyRepair={vi.fn()} />);
+    expect(screen.getByText(/Możliwy duplikat/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Popraw pozostałe/ })).toBeNull();
   });
 
   it("allows single issue repair", () => {
     const onApplyRepairMock = vi.fn();
+    const showToast = vi.fn();
     render(
       <DataAuditorModal
         isOpen={true}
         onClose={vi.fn()}
         profile={messyProfile}
         onApplyRepair={onApplyRepairMock}
+        showToast={showToast}
       />
     );
 
-    const singleRepairBtn = screen.getByRole("button", { name: "Usuń duplikat" });
+    const singleRepairBtn = screen.getByRole("button", { name: "Usuń drugi wpis" });
     fireEvent.click(singleRepairBtn);
     expect(onApplyRepairMock).toHaveBeenCalledTimes(1);
+
+    showToast.mock.calls[0][2].onClick();
+    expect(onApplyRepairMock).toHaveBeenLastCalledWith(messyProfile);
   });
 
   it("calls onClose when clicking close button", () => {
@@ -139,7 +145,7 @@ describe("DataAuditorModal", () => {
       />
     );
 
-    const closeBtn = screen.getByLabelText("Zamknij modal audytora");
+    const closeBtn = screen.getByLabelText("Zamknij Doktora Saldo");
     fireEvent.click(closeBtn);
     expect(onCloseMock).toHaveBeenCalledTimes(1);
   });

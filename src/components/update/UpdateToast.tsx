@@ -83,7 +83,7 @@ export const UpdateToast: React.FC = () => {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 20, scale: 0.95 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
-              className="pointer-events-auto bg-surface/95 backdrop-blur-xl border border-border/80 shadow-2xl rounded-2xl p-4 text-text-main ring-1 ring-black/5 dark:ring-white/10"
+              className="pointer-events-auto bg-surface border border-border/80 shadow-2xl rounded-2xl p-4 text-text-main ring-1 ring-black/5 dark:ring-white/10"
               id="floating-update-toast"
             >
               {/* STATE: AVAILABLE */}

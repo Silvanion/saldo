@@ -91,6 +91,15 @@ describe("cashflowForecast Service", () => {
     expect(result.summary30.projectedBalance).toBe(900);
   });
 
+  it("zaległy rachunek obciąża prognozę od dziś", () => {
+    const profile = createMockProfile({
+      payments: [{ id: "late", name: "Prąd", amount: 400, dueDate: "2026-08-01", status: "Do opłacenia", category: "Opłaty", currency: "PLN" }]
+    });
+    const result = calculateCashflowForecast(profile, [], { todayIsoStr: "2026-08-15", includeDailyRunRate: false });
+    expect(result.timeline[0].projectedBalance).toBe(3600);
+    expect(result.summary30.totalBills).toBe(400);
+  });
+
   it("converts foreign-currency transactions and payments to profile currency", () => {
     const profile = createMockProfile({
       transactions: [
@@ -125,7 +134,7 @@ describe("cashflowForecast Service", () => {
       includeDailyRunRate: true,
     });
 
-    expect(result.monthlyPlannedBudget).toBe(2100);
+    expect(result.everydaySpending).toEqual({ monthlyAmount: 2100, basis: "limits" });
     expect(result.dailyBurnRate).toBe(70);
 
     // Day 1: 4000 - 70 = 3930
@@ -135,6 +144,40 @@ describe("cashflowForecast Service", () => {
     // In 30 days: 4000 - (30 * 70) = 4000 - 2100 = 1900
     expect(result.summary30.totalVariableSpend).toBe(2100);
     expect(result.summary30.projectedBalance).toBe(1900);
+  });
+
+  it("nie liczy dwa razy rachunku, który mieści się w limicie swojej kategorii", () => {
+    const profile = createMockProfile({
+      budgets: { "Dom i rachunki": 3000, "Żywność": 600 },
+      payments: [
+        { id: "czynsz", name: "Czynsz", amount: 2400, dueDate: "2026-08-25", status: "Do opłacenia", currency: "PLN" },
+      ],
+    });
+
+    const result = calculateCashflowForecast(profile, [], { todayIsoStr: "2026-08-15" });
+
+    // (3000 - 2400) + 600; rachunek bez kategorii trafia do „Dom i rachunki”, jak przy opłacaniu
+    expect(result.everydaySpending).toEqual({ monthlyAmount: 1200, basis: "limits" });
+    expect(result.summary30.totalExpenses).toBe(3600);
+  });
+
+  it("bez limitów bierze typowy miesiąc z historii, bez jednorazowego zakupu", () => {
+    const expense = (id: string, isoDate: string, amount: number, category = "Żywność") =>
+      ({ id, name: id, amount, type: "expense" as const, category, account: "Konto", isoDate, currency: "PLN" as const });
+    const profile = createMockProfile({
+      budgets: {},
+      payments: [],
+      transactions: [
+        expense("maj", "2026-05-10", 900),
+        expense("czerwiec", "2026-06-10", 1000),
+        expense("lipiec", "2026-07-10", 1100),
+        expense("pralka", "2026-07-12", 4000, "Dom i rachunki"),
+        expense("sierpien", "2026-08-02", 5000),
+      ],
+    });
+
+    const result = calculateCashflowForecast(profile, [], { todayIsoStr: "2026-08-15" });
+    expect(result.everydaySpending).toEqual({ monthlyAmount: 1000, basis: "history" });
   });
 
   it("projects recurring income and expense rules across multi-month horizon", () => {

@@ -91,7 +91,7 @@ describe("ExportReportsModal", () => {
   it("renderuje nagłówek, 3 zakładki i domyślną treść raportu PDF", () => {
     render(<ExportReportsModal {...defaultProps} />);
 
-    expect(screen.getByText("Centrum Raportów i Eksportu")).toBeDefined();
+    expect(screen.getByText("Raporty i eksport")).toBeDefined();
     expect(screen.getByText("Raporty PDF")).toBeDefined();
     expect(screen.getByText("Eksporty CSV & Excel")).toBeDefined();
     expect(screen.getByText("Kopia bazy")).toBeDefined();

@@ -70,7 +70,7 @@ describe("B2bTaxModal", () => {
       />
     );
 
-    expect(screen.getByText("Kalkulator Podatkowy & B2B / JDG")).toBeTruthy();
+    expect(screen.getByText("Kalkulator podatkowy B2B i JDG")).toBeTruthy();
     expect(screen.getByText("Podatek Liniowy (19%)")).toBeTruthy();
     expect(screen.getByText("Skala Podatkowa (12% / 32%)")).toBeTruthy();
     expect(screen.getByText(/Najbardziej opłacalny wybór/i)).toBeTruthy();

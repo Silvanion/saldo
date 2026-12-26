@@ -26,6 +26,7 @@ import {
 import { formatMoney } from "../../utils";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { dialogMotion } from "../ui/dialogMotion";
 
 export interface FinancialSkillsModalProps {
   isOpen: boolean;
@@ -86,18 +87,15 @@ export function FinancialSkillsModal({
   return (
     <AnimatePresence>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto"
+        className="dialog-backdrop z-50"
         role="dialog"
         aria-modal="true"
         aria-labelledby="financial-skills-modal-title"
       >
         <motion.div
           ref={modalRef}
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          transition={{ duration: 0.2 }}
-          className="relative w-full max-w-4xl bg-surface border border-border/70 rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden my-auto"
+          {...dialogMotion}
+          className="dialog-panel relative max-w-4xl bg-surface border border-border/70 flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-5 border-b border-border/60 bg-surface-2/30 shrink-0">

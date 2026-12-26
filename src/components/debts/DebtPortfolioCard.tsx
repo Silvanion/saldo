@@ -271,6 +271,7 @@ export interface DebtPortfolioCardProps {
   onEdit: (debt: DebtItem) => void;
   onDelete: (debtId: string) => void;
   onToggleStatus: (debtId: string) => void;
+  onOpenMortgageCalculator?: (debt: DebtItem) => void;
 }
 
 export const DebtPortfolioCard = memo(function DebtPortfolioCard({
@@ -280,7 +281,8 @@ export const DebtPortfolioCard = memo(function DebtPortfolioCard({
   onOpenRefinance,
   onEdit,
   onDelete,
-  onToggleStatus
+  onToggleStatus,
+  onOpenMortgageCalculator
 }: DebtPortfolioCardProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
@@ -327,18 +329,15 @@ export const DebtPortfolioCard = memo(function DebtPortfolioCard({
   const badges: Array<{ label: string; tone: "brand" | "danger" | "warning" | "neutral" }> = [];
 
   if (isClosed) {
-    badges.push({ label: "Zamknięte / Spłacone", tone: "neutral" });
+    badges.push({ label: "Spłacone", tone: "neutral" });
   } else {
     if (debt.type === "mortgage" && debt.fixedRateEndDate) {
       badges.push({ label: `Stała stopa do ${debt.fixedRateEndDate}`, tone: "brand" });
     }
     if (debt.interestRate >= 15) {
-      badges.push({ label: `Wysoki APR (${debt.interestRate}%)`, tone: "danger" });
+      badges.push({ label: "Drogi kredyt", tone: "danger" });
     } else if (debt.interestRate === 0) {
-      badges.push({ label: "0% RRSO", tone: "neutral" });
-    }
-    if (debt.type === "mortgage") {
-      badges.push({ label: "Refi candidate", tone: "warning" });
+      badges.push({ label: "0%", tone: "neutral" });
     }
   }
 
@@ -380,17 +379,14 @@ export const DebtPortfolioCard = memo(function DebtPortfolioCard({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-base font-bold text-text-main truncate group-hover:text-brand transition-colors">
+                <h3 className="text-lg font-semibold text-text-main break-words">
                   {debt.name}
                 </h3>
               </div>
-              <p className="text-xs text-text-muted truncate">
-                {debt.institution} • <span className="font-semibold text-text-faint">{getTypeLabel()}</span>
+              <p className="text-sm text-text-muted">
+                {debt.institution}, <span className="font-semibold text-text-faint">{getTypeLabel()}</span>
               </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
+              <div className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
             {badges.map((b, idx) => (
               <span
                 key={idx}
@@ -399,25 +395,29 @@ export const DebtPortfolioCard = memo(function DebtPortfolioCard({
                 {b.label}
               </span>
             ))}
+              </div>
+            </div>
+          </div>
 
+          <div className="flex shrink-0">
             {/* Quick action buttons */}
             <div className="flex items-center gap-1 ml-1">
               <button
                 onClick={() => onEdit(debt)}
-                className="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-2 rounded-lg transition cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-95"
+                className="flex h-12 w-12 items-center justify-center text-text-muted hover:text-text-main hover:bg-surface-2 rounded-xl transition cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-95"
                 title="Edytuj zobowiązanie"
                 aria-label="Edytuj zobowiązanie"
               >
-                <Pencil className="w-3.5 h-3.5" />
+                <Pencil className="w-4 h-4" />
               </button>
 
               <button
                 onClick={() => setShowDeleteConfirm(true)}
-                className="p-1.5 text-text-muted hover:text-danger hover:bg-danger-subtle rounded-lg transition cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-95"
+                className="flex h-12 w-12 items-center justify-center text-text-muted hover:text-danger hover:bg-danger-subtle rounded-xl transition cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-95"
                 title="Usuń zobowiązanie"
                 aria-label="Usuń zobowiązanie"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -450,40 +450,40 @@ export const DebtPortfolioCard = memo(function DebtPortfolioCard({
         {/* Financial Metrics Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3 my-2 border-y border-border/50 bg-surface-2/40 rounded-xl px-3">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-text-faint block">
-              Aktualne saldo
+            <span className="text-sm text-text-muted block">
+              Do spłaty
             </span>
-            <span className="text-sm sm:text-base font-black text-text-main tabular-nums">
+            <span className="text-sm sm:text-base font-semibold text-text-main tabular-nums">
               {formatMoney(debt.balance, currency)}
             </span>
           </div>
 
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-text-faint block">
+            <span className="text-sm text-text-muted block">
               Miesięczna rata
             </span>
-            <span className="text-sm sm:text-base font-black text-text-main tabular-nums">
+            <span className="text-sm sm:text-base font-semibold text-text-main tabular-nums">
               {formatMoney(debt.monthlyPayment, currency)}
-              <span className="text-xs text-text-muted font-normal"> /mc</span>
+              <span className="text-xs text-text-muted font-normal"> / mies.</span>
             </span>
           </div>
 
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-text-faint block">
-              Oprocentowanie / APR
+            <span className="text-sm text-text-muted block">
+              Oprocentowanie
             </span>
             <span
-              className={`text-sm sm:text-base font-black tabular-nums ${
+              className={`text-sm sm:text-base font-semibold tabular-nums ${
                 debt.interestRate > 15 ? "text-danger" : "text-text-main"
               }`}
             >
-              {debt.interestRate.toFixed(2)}%
+              {debt.interestRate.toLocaleString("pl-PL", { maximumFractionDigits: 2 })}%
             </span>
           </div>
 
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-text-faint block">
-              Horyzont spłaty
+            <span className="text-sm text-text-muted block">
+              Koniec spłaty
             </span>
             <span className="text-sm sm:text-base font-bold text-text-main truncate block" title={debt.endDate || "Brak"}>
               {debt.endDate || (debt.remainingMonths ? `${debt.remainingMonths} mies.` : "Nie określono")}
@@ -581,9 +581,19 @@ export const DebtPortfolioCard = memo(function DebtPortfolioCard({
           {(debt.type === "mortgage" || debt.type === "cash_loan") && !isClosed && (
             <button
               onClick={() => onOpenOverpayment(debt)}
-              className="px-3 py-1.5 bg-brand-subtle hover:bg-brand-subtle/80 text-brand text-xs font-bold rounded-lg border border-brand/20 transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98]"
+              className="min-h-12 px-4 bg-brand-subtle hover:bg-brand-subtle/80 text-brand text-base font-medium rounded-xl border border-brand/20 transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98]"
             >
               Symulator nadpłaty
+            </button>
+          )}
+
+          {debt.type === "mortgage" && !isClosed && onOpenMortgageCalculator && (
+            <button
+              onClick={() => onOpenMortgageCalculator(debt)}
+              className="min-h-12 px-4 bg-surface hover:bg-surface-2 text-text-main text-base font-medium rounded-xl border border-border cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
+              data-testid="btn-mortgage-calculator"
+            >
+              Kalkulator hipoteki
             </button>
           )}
 
@@ -591,7 +601,7 @@ export const DebtPortfolioCard = memo(function DebtPortfolioCard({
           {debt.type === "mortgage" && !isClosed && (
             <button
               onClick={() => onOpenRefinance(debt)}
-              className="px-3 py-1.5 bg-surface hover:bg-surface-hover text-text-muted hover:text-text-main text-xs font-bold rounded-lg border border-border transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98]"
+              className="min-h-12 px-4 bg-surface hover:bg-surface-hover text-text-muted hover:text-text-main text-base font-medium rounded-xl border border-border transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98]"
             >
               Refinansowanie
             </button>
@@ -600,7 +610,7 @@ export const DebtPortfolioCard = memo(function DebtPortfolioCard({
           {/* Close/Reopen Toggle Button */}
           <button
             onClick={() => onToggleStatus(debt.id)}
-            className="px-2.5 py-1.5 text-text-muted hover:text-text-main hover:bg-surface-2 text-xs font-bold rounded-lg border border-border/60 transition cursor-pointer flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98]"
+            className="min-h-12 px-4 text-text-muted hover:text-text-main hover:bg-surface-2 text-base font-medium rounded-xl border border-border/60 transition cursor-pointer flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98]"
           >
             {isClosed ? (
               <>
@@ -618,7 +628,7 @@ export const DebtPortfolioCard = memo(function DebtPortfolioCard({
 
         <button
           onClick={() => onOpenDetails(debt, "overview")}
-          className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:text-brand-hover px-2.5 py-1.5 rounded-lg hover:bg-brand-subtle/30 transition-colors cursor-pointer group/btn ml-auto focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98]"
+          className="inline-flex items-center gap-1 text-base font-medium text-brand hover:text-brand-hover min-h-12 px-4 rounded-xl hover:bg-brand-subtle/30 transition-colors cursor-pointer group/btn ml-auto focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98]"
         >
           <span>Szczegóły</span>
           <ChevronRight className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 transition-transform" />

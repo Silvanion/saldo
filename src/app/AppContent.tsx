@@ -44,6 +44,7 @@ export function AppContent() {
     isSecurityInfoOpen,
     showToast,
     handleApplyDueRecurringRules,
+    handleRecordNetWorth,
   } = useApp();
 
   // Transakcje cykliczne: przy wejściu do profilu, po zmianie reguł i po powrocie do aplikacji
@@ -64,6 +65,12 @@ export function AppContent() {
     if (isDemoMode || !activeProfile || isProfileLocked) return;
     handleApplyDueRecurringRules(recurringCheckDay);
   }, [isDemoMode, activeProfile?.id, activeProfile?.recurringRules, isProfileLocked, recurringCheckDay]);
+
+  // Historia majątku: jeden zapis na miesiąc, zakładany przy pierwszym wejściu w danym miesiącu.
+  useEffect(() => {
+    if (isDemoMode || !activeProfile || isProfileLocked) return;
+    handleRecordNetWorth(recurringCheckDay);
+  }, [isDemoMode, activeProfile?.id, isProfileLocked, recurringCheckDay]);
 
   // Check and display browser notifications for upcoming payments
   useEffect(() => {
@@ -166,7 +173,7 @@ export function AppContent() {
               onOpenPaymentModal={(p: any) => openModal("payment", p?.nativeEvent ? undefined : p)}
               onTriggerCalendarReminder={(p: any) => openModal("calendarReminder", p?.nativeEvent ? undefined : p)}
               onOpenGoalModal={() => openModal("goal")}
-              onOpenGoalDepositModal={(g) => openModal("goalDeposit", g)}
+              onOpenGoalDepositModal={(goal, direction) => openModal("goalDeposit", { goal, direction })}
               onOpenProfileModal={() => openModal("profile")}
               onOpenPinModal={() => openModal("pin")}
               openModal={openModal}

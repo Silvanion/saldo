@@ -3,7 +3,7 @@ import React from "react";
 export function ModalFallback({ label = "Ładowanie..." }: { label?: string }) {
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 animate-fade-in"
       role="status"
       aria-label="Ładowanie okna dialogowego..."
     >

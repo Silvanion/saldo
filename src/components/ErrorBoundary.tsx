@@ -89,7 +89,7 @@ export class ErrorBoundary extends BaseComponent {
         <div
           role="alert"
           aria-live="assertive"
-          className="flex flex-col items-center justify-center p-6 sm:p-10 text-center min-h-[280px] h-full w-full bg-surface/50 border border-border/80 rounded-2xl animate-in fade-in duration-200"
+          className="flex flex-col items-center justify-center p-6 sm:p-10 text-center min-h-[280px] h-full w-full bg-surface/50 border border-border/80 rounded-2xl"
           id="error-boundary-card"
         >
           <div className="p-3 bg-danger-subtle text-danger rounded-2xl mb-4 border border-danger/20 shadow-xs">

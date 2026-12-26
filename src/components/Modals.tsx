@@ -5,10 +5,12 @@ import { useApp } from "../app/providers/AppContext";
 import React, { useState, useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import { Profile, SupportedCurrency } from "../types";
-import { formatMoney } from "../utils/format";
+import { formatMoney, pluralize } from "../utils/format";
+import { suggestLimit, type SpendingAverage } from "../services/budgetPlanning";
 import { expenseCategories, incomeCategories, budgetCategories, iconByCategory, getLocalDateIso, parseAmountInput } from "../utils";
 import { checkDuplicate } from "../services/duplicateDetector";
 import { isValidNewProfilePin, PROFILE_PIN_HINT, PROFILE_PIN_MIN, PROFILE_PIN_MAX } from "../services/pinPolicy";
+import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 export * from "./TransactionModal";
 
@@ -58,26 +60,21 @@ export function GoalModal({ isOpen, onClose, onSave, initialData, currency = "PL
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       id="goal-modal"
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="goal-modal-title"
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="relative w-full max-w-md rounded-2xl bg-bg-base/95 backdrop-blur-2xl border border-border flex flex-col max-h-[90vh] shadow-sm overflow-hidden"
+        {...dialogMotion}
+        className="dialog-panel relative max-w-md bg-bg-base border border-border flex flex-col overflow-hidden"
        ref={modalRef}>
         <div className="shrink-0 p-6 pb-4 border-b border-border flex items-start justify-between min-w-0">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-text-muted truncate" title="Oszczędności">Oszczędności</p>
-            <h2 id="goal-modal-title" className="text-2xl font-bold text-text-main truncate" >{isEditing ? "Edytuj cel" : "Nowy cel oszczędnościowy"}</h2>
+            <h2 id="goal-modal-title" className="text-xl font-semibold text-text-main" >{isEditing ? "Edytuj cel" : "Nowy cel oszczędnościowy"}</h2>
           </div>
           <button
             onClick={onClose}
@@ -135,7 +132,7 @@ export function GoalModal({ isOpen, onClose, onSave, initialData, currency = "PL
           </form>
         </div>
 
-        <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base/95 rounded-b-2xl">
+        <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base">
           <button
             type="submit"
             form="goal-modal-form"
@@ -153,6 +150,7 @@ export function GoalModal({ isOpen, onClose, onSave, initialData, currency = "PL
 
 interface GoalDepositModalProps {
   isOpen: boolean;
+  initialDirection?: "deposit" | "withdraw";
   goalName: string;
   /** Kwota odłożona dotąd na cel; górna granica wypłaty. */
   saved?: number;
@@ -168,6 +166,7 @@ interface GoalDepositModalProps {
 
 export function GoalDepositModal({
   isOpen,
+  initialDirection = "deposit",
   goalName,
   saved = 0,
   target,
@@ -177,7 +176,7 @@ export function GoalDepositModal({
   onClose,
   onSave
 }: GoalDepositModalProps) {
-  const [direction, setDirection] = useState<"deposit" | "withdraw">("deposit");
+  const [direction, setDirection] = useState<"deposit" | "withdraw">(initialDirection);
   const modalRef = useRef<HTMLDivElement>(null);
   useScrollLock(isOpen);
   useFocusTrap(modalRef, isOpen, onClose);
@@ -187,10 +186,10 @@ export function GoalDepositModal({
   useEffect(() => {
     if (isOpen) {
       setIsSubmitting(false);
-      setDirection("deposit");
+      setDirection(initialDirection);
       setAmount("");
     }
-  }, [isOpen]);
+  }, [isOpen, initialDirection]);
 
   if (!isOpen) return null;
 
@@ -212,26 +211,21 @@ export function GoalDepositModal({
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       id="goal-deposit-modal"
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="goal-deposit-modal-title"
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="relative w-full max-w-md rounded-2xl bg-bg-base/95 backdrop-blur-2xl border border-border flex flex-col max-h-[90vh] shadow-sm overflow-hidden"
+        {...dialogMotion}
+        className="dialog-panel relative max-w-md bg-bg-base border border-border flex flex-col overflow-hidden"
        ref={modalRef}>
         <div className="shrink-0 p-6 pb-4 border-b border-border flex items-start justify-between min-w-0">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-text-muted ">Wpłata lub wypłata</p>
-            <h2 id="goal-deposit-modal-title" className="text-2xl font-bold text-text-main break-words">{goalName}</h2>
+            <h2 id="goal-deposit-modal-title" className="text-xl font-semibold text-text-main break-words">{goalName}</h2>
           </div>
           <button
             onClick={onClose}
@@ -296,7 +290,7 @@ export function GoalDepositModal({
           </form>
         </div>
 
-        <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base/95 rounded-b-2xl">
+        <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base">
           <button
             type="submit"
             form="goal-deposit-modal-form"
@@ -317,10 +311,12 @@ interface BudgetModalProps {
   onClose: () => void;
   currentBudgets: Record<string, number>;
   currency?: string;
+  /** Średnie wydatki z poprzednich miesięcy; podpowiedź przy każdym limicie. */
+  averages?: SpendingAverage;
   onSave: (budgets: Record<string, number>) => void;
 }
 
-export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN", onSave }: BudgetModalProps) {
+export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN", averages, onSave }: BudgetModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   useScrollLock(isOpen);
   useFocusTrap(modalRef, isOpen, onClose);
@@ -348,6 +344,14 @@ export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN",
 
   if (!isOpen) return null;
 
+  const averageOf = (cat: string) => averages?.byCategory[cat] || 0;
+  const emptyWithAverage = categories.filter((cat) => !parseAmountInput(budgets[cat]) && averageOf(cat) >= 1);
+  const fillEmpty = () =>
+    setBudgets((prev) => ({
+      ...prev,
+      ...Object.fromEntries(emptyWithAverage.map((cat) => [cat, String(suggestLimit(averageOf(cat)))]))
+    }));
+
   const handleChange = (cat: string, val: string) => {
     setBudgets((prev) => ({ ...prev, [cat]: val }));
   };
@@ -367,26 +371,20 @@ export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN",
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       id="budget-modal"
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="budget-modal-title"
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="relative w-full max-w-md rounded-2xl bg-bg-base/95 backdrop-blur-2xl border border-border flex flex-col max-h-[90vh] shadow-sm overflow-hidden"
+        {...dialogMotion}
+        className="dialog-panel relative max-w-md bg-bg-base border border-border flex flex-col overflow-hidden"
        ref={modalRef}>
         <div className="shrink-0 p-6 pb-4 border-b border-border flex items-start justify-between min-w-0">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-text-muted truncate" title="Limity Miesięczne">Limity Miesięczne</p>
-            <h2 id="budget-modal-title" className="text-2xl font-bold text-text-main truncate" title="Ustaw limity wydatków">Ustaw limity wydatków</h2>
+            <h2 id="budget-modal-title" className="text-xl font-semibold text-text-main">Limity miesięczne</h2>
           </div>
           <button
             onClick={onClose}
@@ -400,6 +398,21 @@ export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN",
 
         <div className="flex-1 overflow-y-auto min-w-0 p-6 custom-scrollbar">
           <form id="budget-modal-form" onSubmit={handleSubmit} className="space-y-3">
+            {averages && averages.months > 0 && (
+              <div className="space-y-2 text-sm text-text-muted">
+                <p>Średnie pochodzą z {pluralize(averages.months, "ostatniego pełnego miesiąca", "ostatnich pełnych miesięcy", "ostatnich pełnych miesięcy")}.</p>
+                {emptyWithAverage.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={fillEmpty}
+                    className="min-h-[44px] cursor-pointer rounded-xl border border-border bg-surface px-4 font-medium text-brand hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    id="btn-budget-fill-averages"
+                  >
+                    Wypełnij puste średnimi
+                  </button>
+                )}
+              </div>
+            )}
             {categories.map((category) => (
               <div key={category}>
                 <label className="block text-xs font-medium text-text-muted mb-1 truncate" title={`${category} (${currency})`} htmlFor={`input-budget-${category}`}>{category} ({currency})</label>
@@ -413,12 +426,25 @@ export function BudgetModal({ isOpen, onClose, currentBudgets, currency = "PLN",
                   className="w-full min-h-[44px] rounded-xl border border-border bg-surface px-3 py-2.5 text-xs font-semibold text-text-main placeholder:text-text-faint focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none transition-colors"
                   id={`input-budget-${category}`}
                 />
+                {averageOf(category) >= 1 && (
+                  <p className="mt-1 flex items-center justify-between gap-2 text-sm text-text-muted">
+                    <span className="tabular-nums">Średnio {formatMoney(averageOf(category), currency as SupportedCurrency)}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleChange(category, String(suggestLimit(averageOf(category))))}
+                      aria-label={`${category}: ustaw limit ${suggestLimit(averageOf(category))}`}
+                      className="min-h-[44px] shrink-0 cursor-pointer rounded-lg px-2 font-medium text-brand hover:underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    >
+                      Ustaw {suggestLimit(averageOf(category))}
+                    </button>
+                  </p>
+                )}
               </div>
             ))}
           </form>
         </div>
 
-        <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base/95 rounded-b-2xl">
+        <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base">
           <button
             type="submit"
             form="budget-modal-form"
@@ -478,26 +504,21 @@ export function PinModal({ isOpen, onClose, onSave, onExportData }: PinModalProp
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       id="pin-modal"
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="pin-modal-title"
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="relative w-full max-w-md rounded-2xl bg-bg-base/95 backdrop-blur-2xl border border-border flex flex-col max-h-[90vh] shadow-sm overflow-hidden"
+        {...dialogMotion}
+        className="dialog-panel relative max-w-md bg-bg-base border border-border flex flex-col overflow-hidden"
        ref={modalRef}>
         <div className="shrink-0 p-6 pb-4 border-b border-border flex items-start justify-between min-w-0">
           <div className="min-w-0">
             <p className="text-xs font-medium text-text-muted truncate" title="Ochrona profilu">Ochrona profilu</p>
-            <h2 id="pin-modal-title" className="text-2xl font-bold text-text-main truncate" title="Ustaw kod PIN">Ustaw kod PIN</h2>
+            <h2 id="pin-modal-title" className="text-xl font-semibold text-text-main">Ustaw kod PIN</h2>
           </div>
           <button onClick={onClose} aria-label="Zamknij" className="text-2xl text-text-muted hover:text-text-main hover:bg-surface-offset w-8 h-8 flex items-center justify-center rounded-full transition-colors active:scale-95 ml-4 shrink-0 leading-none cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring" id="close-pin-modal">
             &times;
@@ -565,7 +586,7 @@ export function PinModal({ isOpen, onClose, onSave, onExportData }: PinModalProp
           </form>
         </div>
 
-        <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base/95 rounded-b-2xl">
+        <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base">
           <button
             type="submit"
             form="pin-modal-form"
@@ -675,21 +696,16 @@ export function UnlockModal({ isOpen, profileName, profileId, onUnlock, onSelect
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       id="unlock-modal"
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="unlock-modal-title"
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className={`w-full max-w-sm rounded-xl bg-bg-base/95 backdrop-blur-2xl border border-border/70 flex flex-col max-h-[90vh] shadow-lg overflow-hidden ${isShaking ? 'animate-[shake_0.5s_ease-in-out]' : ''}`}
+        {...dialogMotion}
+        className={`dialog-panel max-w-sm bg-bg-base border border-border/70 flex flex-col overflow-hidden ${isShaking ? 'animate-[shake_0.5s_ease-in-out]' : ''}`}
        ref={modalRef}>
         <div className="flex-1 overflow-y-auto min-w-0 p-8 custom-scrollbar flex flex-col">
           <div className="flex justify-center mb-6 shrink-0">
@@ -700,7 +716,7 @@ export function UnlockModal({ isOpen, profileName, profileId, onUnlock, onSelect
           
           <div className="shrink-0">
             <p className="text-xs font-medium text-center text-text-muted truncate" title="Zabezpieczony Profil">Zabezpieczony Profil</p>
-            <h2 id="unlock-modal-title" className="text-2xl font-bold text-text-main text-center mb-2 truncate" title="Podaj PIN">Podaj PIN</h2>
+            <h2 id="unlock-modal-title" className="text-xl font-semibold text-text-main text-center mb-2">Podaj PIN</h2>
             <p className="text-sm text-text-faint text-center mb-8 line-clamp-2" title={`Profil ${profileName} wymaga autoryzacji.`}>
               Profil <strong>{profileName}</strong> wymaga autoryzacji.
             </p>
@@ -747,7 +763,7 @@ export function UnlockModal({ isOpen, profileName, profileId, onUnlock, onSelect
           </form>
         </div>
 
-        <div className="shrink-0 p-8 pt-4 border-t border-border bg-bg-base/95 rounded-b-3xl">
+        <div className="shrink-0 p-8 pt-4 border-t border-border bg-bg-base">
           <div className="space-y-3">
             {isBiometricsAvailable && !isLockedOut && (
               <button

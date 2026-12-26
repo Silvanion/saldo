@@ -42,7 +42,7 @@ export function PayoffStrategiesKnowledgeCenter({
       case "custom":
         return "Własna kolejność (Custom)";
       case "baseline":
-        return "Status Quo (Plan bazowy)";
+        return "Same raty, bez nadpłat";
       default:
         return null;
     }
@@ -100,7 +100,7 @@ export function PayoffStrategiesKnowledgeCenter({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* 1. Status Quo */}
+            {/* 1. Same raty */}
             <div
               data-selected={selectedStrategy === "baseline"}
               className={`p-5 rounded-2xl border flex flex-col justify-between space-y-4 transition-all ${
@@ -115,7 +115,7 @@ export function PayoffStrategiesKnowledgeCenter({
                     <div className="w-8 h-8 rounded-full bg-surface-2 flex items-center justify-center shrink-0 text-text-muted">
                       <RotateCcw className="w-4 h-4" />
                     </div>
-                    <h5 className="font-semibold text-text-main text-sm truncate">Status Quo (Plan bazowy)</h5>
+                    <h5 className="font-semibold text-text-main text-sm truncate">Same raty, bez nadpłat</h5>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {selectedStrategy === "baseline" ? (
@@ -419,7 +419,7 @@ export function PayoffStrategiesKnowledgeCenter({
                   Zaoszczędzone odsetki
                 </span>
                 <p className="text-sm text-text-muted leading-relaxed">
-                  Pokazuje modelową różnicę kosztu odsetek względem planu bazowego (Status Quo). To porównanie teoretyczne w ramach modelu, a nie obietnica oszczędności.
+                  Pokazuje modelową różnicę kosztu odsetek względem planu bez nadpłat. To porównanie teoretyczne w ramach modelu, a nie obietnica oszczędności.
                 </p>
               </div>
 

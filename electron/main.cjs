@@ -51,13 +51,15 @@ let mainWindow;
 let localServer;
 let tray = null;
 let cachedBadgeOverlayIcon; // undefined = not attempted yet, null = attempted and failed
-let pendingImportFilePath; // set when a statement file is opened before the window/renderer is ready
+let pendingImportFilePath; // set when a statement file is opened before the renderer can take it
+// Import odbiera dopiero otwarty profil. Na ekranie odblokowania (albo przed załadowaniem okna) nikt by pliku nie dostał.
+let importListenerReady = false;
 
 // Statement file opened via Finder/Explorer "Open with", a Dock/taskbar-icon
 // drop, or a double-click while the app is already running — distinct from
 // the in-app dropzone (ImportTransactionsModal), which only reacts to drops
 // made while that modal is already open.
-const IMPORT_FILE_EXTENSIONS = ['.csv', '.pdf'];
+const IMPORT_FILE_EXTENSIONS = ['.csv', '.pdf', '.sta', '.mt940', '.940', '.xml', '.ofx', '.qfx'];
 
 function isImportableFile(filePath) {
   return typeof filePath === 'string' && IMPORT_FILE_EXTENSIONS.includes(path.extname(filePath).toLowerCase());
@@ -65,15 +67,19 @@ function isImportableFile(filePath) {
 
 async function openImportFile(filePath) {
   if (!isImportableFile(filePath)) return;
-  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoadingMainFrame()) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    pendingImportFilePath = filePath;
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!mainWindow.isVisible()) mainWindow.show();
+  mainWindow.focus();
+  if (!importListenerReady) {
     pendingImportFilePath = filePath;
     return;
   }
   try {
     const bytes = await fs.promises.readFile(filePath);
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    if (!mainWindow.isVisible()) mainWindow.show();
-    mainWindow.focus();
     mainWindow.webContents.send('import-file-dropped', { name: path.basename(filePath), bytes });
   } catch (err) {
     log.error("[OpenFile] Błąd odczytu pliku do zaimportowania:", err);
@@ -451,6 +457,15 @@ ipcMain.handle('auto-backup-open-folder', async (event) => {
   await shell.openPath(autoBackupDir());
 });
 
+ipcMain.on('import-listener-ready', (event, ready) => {
+  if (!isMainWindowSender(event)) return;
+  importListenerReady = Boolean(ready);
+  if (!importListenerReady || !pendingImportFilePath) return;
+  const filePath = pendingImportFilePath;
+  pendingImportFilePath = undefined;
+  openImportFile(filePath);
+});
+
 // Pozostałe kanały: ta sama zasada, obcy nadawca dostaje `denied` i nic się nie wykonuje.
 const handleFromMain = (channel, denied, handler) => {
   ipcMain.handle(channel, (event, ...args) => (isMainWindowSender(event) ? handler(event, ...args) : denied));
@@ -468,8 +483,11 @@ handleFromMain('storage-scrub-restart', DENIED, (event, json) => {
     return { ok: false, error: err.message };
   }
   // AppImage i wersja przenośna na Windows działają z tymczasowego katalogu, który znika z zamknięciem programu.
+  // `portable.unpackDirName: true` w package.json daje każdemu uruchomieniu własny katalog. Przy wspólnym drugie
+  // uruchomienie (np. przeciągnięcie wyciągu na plik .exe) kasowało pliki już działającego Saldo.
   const original = process.env.APPIMAGE || process.env.PORTABLE_EXECUTABLE_FILE;
-  app.relaunch(original ? { execPath: original } : undefined);
+  // Sam `execPath` gubi parametry uruchomienia, np. własny katalog danych, i Saldo otworzyłoby pustą bazę.
+  app.relaunch(original ? { execPath: original, args: process.argv.slice(1) } : undefined);
   app.exit(0);
   return { ok: true };
 });
@@ -662,6 +680,14 @@ handleFromMain('start-download-update', undefined, async () => {
     await shell.openExternal(RELEASES_URL);
     return { manual: true };
   }
+  // Wersja przenośna Windows nie ma własnego mechanizmu aktualizacji: latest.yml
+  // wskazuje instalator, więc autoUpdater zainstalowałby obok osobną kopię
+  // w AppData\Local\Programs, a plik .exe, z którego użytkownik startuje,
+  // zostałby stary. Zamiast tego otwieramy stronę wydania z nowym plikiem .exe.
+  if (isPortableWindowsBuild()) {
+    await shell.openExternal(RELEASES_URL);
+    return { manual: true };
+  }
   isUserInitiatedUpdate = true;
   await autoUpdater.downloadUpdate();
   return { manual: false };
@@ -742,6 +768,11 @@ let isManualUpdateCheck = false;
 // True once the user clicked download/install, so a later failure is reported
 // to the renderer instead of leaving the toast stuck on "Pobieranie...".
 let isUserInitiatedUpdate = false;
+
+// electron-builder ustawia PORTABLE_EXECUTABLE_FILE tylko w wersji przenośnej (target „portable”).
+function isPortableWindowsBuild() {
+  return process.platform === 'win32' && Boolean(process.env.PORTABLE_EXECUTABLE_FILE);
+}
 
 let developerIdSignedPromise;
 function isDeveloperIdSigned() {
@@ -1070,13 +1101,10 @@ async function createWindow(port) {
     if (isMainFrame) log.error(`[Renderer] Błąd ładowania ${validatedURL}: ${errorDescription} (${errorCode})`);
   });
 
-  mainWindow.webContents.on('did-finish-load', () => {
-    if (pendingImportFilePath) {
-      const filePath = pendingImportFilePath;
-      pendingImportFilePath = undefined;
-      openImportFile(filePath);
-    }
-  });
+  // Nowe okno albo przeładowanie strony: poprzedni odbiorca plików już nie istnieje.
+  // Nie `did-start-loading`, bo to zdarzenie wywołuje też zwykły eksport pliku.
+  importListenerReady = false;
+  mainWindow.webContents.on('did-navigate', () => { importListenerReady = false; });
 
   // Load the web app served by our embedded Express server
   mainWindow.loadURL(`http://localhost:${port}`);

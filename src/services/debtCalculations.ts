@@ -424,12 +424,6 @@ export interface DebtAnalyticsSummary {
     debt: DebtItem;
     reason: string;
   }>;
-  insightSignals: Array<{
-    id: string;
-    tone: "brand" | "warning" | "danger" | "neutral";
-    title: string;
-    description: string;
-  }>;
 }
 
 /**
@@ -2463,54 +2457,14 @@ export function calculateDebtPortfolioAnalytics(debts: DebtItem[] = []): DebtAna
     if (item.debt.type === "mortgage" && item.balance >= 50000 && item.rate >= 6.2) {
       refinanceCandidates.push({
         debt: item.debt,
-        reason: `Oprocentowanie ${item.rate.toFixed(2)}% przy saldzie ${Math.round(item.balance).toLocaleString()} zł stwarza przestrzeń do weryfikacji ofert refinansowania.`
+        reason: `Oprocentowanie ${item.rate.toLocaleString("pl-PL")}% jest na tyle wysokie, że inny bank może dać tańszą ofertę.`
       });
     } else if (item.debt.type === "cash_loan" && item.balance >= 15000 && item.rate >= 10.0) {
       refinanceCandidates.push({
         debt: item.debt,
-        reason: `Wysoki koszt pożyczki (${item.rate.toFixed(1)}%) — potencjalna konsolidacja lub refinansowanie.`
+        reason: `Oprocentowanie ${item.rate.toLocaleString("pl-PL")}% to dużo. Sprawdź tańszy kredyt na spłatę tego.`
       });
     }
-  }
-
-  // 6. Insight Signals
-  const insightSignals: Array<{ id: string; tone: "brand" | "warning" | "danger" | "neutral"; title: string; description: string }> = [];
-
-  if (top1Debt && top1Debt.sharePct >= 60) {
-    insightSignals.push({
-      id: "signal-concentration",
-      tone: "brand",
-      title: "Wysoka koncentracja kosztu odsetkowego",
-      description: `${top1Debt.name} generuje aż ${top1Debt.sharePct}% całkowitego szacowanego kosztu odsetkowego portfela.`
-    });
-  }
-
-  if (refinanceCandidates.length > 0) {
-    insightSignals.push({
-      id: "signal-refi",
-      tone: "brand",
-      title: `Kandydat do refinansowania: ${refinanceCandidates[0].debt.name}`,
-      description: refinanceCandidates[0].reason
-    });
-  }
-
-  const highAprDebt = debtsWithInterest.find((d) => d.rate >= 15.0 && d.balance > 1000);
-  if (highAprDebt) {
-    insightSignals.push({
-      id: "signal-expensive",
-      tone: "danger",
-      title: `Najdroższe zadłużenie: ${highAprDebt.debt.name} (APR ${highAprDebt.rate.toFixed(1)}%)`,
-      description: "Zalecany priorytet spłaty w pierwszej kolejności, aby ograniczyć bieżące koszty finansowe."
-    });
-  }
-
-  if (rateExposure.fixedSharePct > 0 && rateExposure.variableSharePct > 0) {
-    insightSignals.push({
-      id: "signal-exposure",
-      tone: "neutral",
-      title: "Struktura ryzyka stóp procentowych",
-      description: `${rateExposure.fixedSharePct}% salda ma stałe oprocentowanie, a ${rateExposure.variableSharePct}% jest wrażliwe na zmiany stóp WIBOR/WIRON.`
-    });
   }
 
   return {
@@ -2527,8 +2481,7 @@ export function calculateDebtPortfolioAnalytics(debts: DebtItem[] = []): DebtAna
       shortest,
       longest
     },
-    refinanceCandidates,
-    insightSignals
+    refinanceCandidates
   };
 }
 
@@ -2597,7 +2550,7 @@ function simulateSinglePayoffStrategy(
   const strategyInfo = {
     avalanche: {
       label: "Metoda Lawiny (Avalanche)",
-      badge: "Najwyższy APR",
+      badge: "Najwyższe oprocentowanie",
       description: "Matematycznie optymalna — nadpłacasz dług o najwyższym oprocentowaniu, oszczędzając najwięcej na odsetkach."
     },
     snowball: {
@@ -2611,7 +2564,7 @@ function simulateSinglePayoffStrategy(
       description: "Elastyczna — spłacasz zobowiązania według ustalonej przez Ciebie kolejności priorytetów."
     },
     baseline: {
-      label: "Status Quo (Tylko raty)",
+      label: "Same raty, bez nadpłat",
       badge: "Brak nadpłat",
       description: "Spłacasz wyłącznie minimalne wymagane raty każdego kredytu bez dodatkowych nadpłat."
     }

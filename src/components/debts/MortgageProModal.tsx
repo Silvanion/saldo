@@ -19,7 +19,7 @@ import {
   Download
 } from "lucide-react";
 import { DebtItem } from "../../types";
-import { formatMoney, parseAmountInput } from "../../utils/format";
+import { formatNumber, formatMoney, parseAmountInput } from "../../utils/format";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import {
@@ -28,6 +28,7 @@ import {
   calculateCreditVacationImpact,
   compareAnnuityVsDecreasing
 } from "../../services/mortgageCalculations";
+import { dialogMotion } from "../ui/dialogMotion";
 
 export type MortgageProTab = "stress_test" | "vacation" | "annuity_vs_decreasing" | "ltv";
 
@@ -163,14 +164,11 @@ export function MortgageProModal({
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
+      <div className="dialog-backdrop z-50">
         <motion.div
           ref={modalRef}
-          initial={{ opacity: 0, scale: 0.96, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 8 }}
-          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="bg-surface border border-border/70 w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+          {...dialogMotion}
+          className="dialog-panel bg-surface border border-border/70 max-w-4xl overflow-hidden flex flex-col"
           role="dialog"
           aria-modal="true"
           aria-labelledby="mortgage-pro-modal-title"
@@ -183,15 +181,15 @@ export function MortgageProModal({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 id="mortgage-pro-modal-title" className="text-base sm:text-lg font-black text-text-main tracking-tight truncate">
-                    Centrum Hipoteczne Mortgage Pro
+                  <h2 id="mortgage-pro-modal-title" className="text-xl font-semibold text-text-main">
+                    Kalkulator hipoteki
                   </h2>
                   <span className="px-2 py-0.5 rounded-full bg-brand-subtle text-brand text-[10px] font-bold border border-brand/20 uppercase tracking-wider">
                     PRO
                   </span>
                 </div>
                 <p className="text-xs text-text-muted truncate">
-                  Zaawansowana analityka stóp procentowych, wakacji kredytowych, rat malejących i LTV
+                  Wyższe stopy, wakacje kredytowe, raty malejące i udział kredytu w wartości nieruchomości
                 </p>
               </div>
             </div>
@@ -249,7 +247,7 @@ export function MortgageProModal({
               {currentDebt && (
                 <div className="flex items-center gap-3 text-text-muted tabular-nums">
                   <span>Saldo: <strong className="text-text-main font-semibold">{formatMoney(currentDebt.balance, currency)}</strong></span>
-                  <span>Oprocentowanie: <strong className="text-text-main font-semibold">{currentDebt.interestRate}%</strong></span>
+                  <span>Oprocentowanie: <strong className="text-text-main font-semibold">{formatNumber(currentDebt.interestRate)}%</strong></span>
                   <span>Rata: <strong className="text-brand font-semibold">{formatMoney(currentDebt.monthlyPayment, currency)}</strong></span>
                 </div>
               )}
@@ -268,7 +266,7 @@ export function MortgageProModal({
               id="tab-mortgage-stress-test"
             >
               <Percent className="w-3.5 h-3.5" />
-              <span>Stress-Test Stóp (KNF)</span>
+              <span>Gdy stopy wzrosną</span>
             </button>
 
             <button
@@ -307,7 +305,7 @@ export function MortgageProModal({
               id="tab-mortgage-ltv"
             >
               <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Monitor LTV i Marży</span>
+              <span>Kredyt a wartość domu</span>
             </button>
           </div>
 
@@ -317,13 +315,13 @@ export function MortgageProModal({
               <div className="text-center py-12 text-text-muted">
                 <Landmark className="w-12 h-12 mx-auto mb-3 opacity-40 text-brand" />
                 <p className="text-sm font-semibold text-text-main mb-1">Brak aktywnego kredytu hipotecznego</p>
-                <p className="text-xs">Dodaj kredyt hipoteczny w sekcji Kredyty, aby skorzystać z zaawansowanych symulacji Mortgage Pro.</p>
+                <p className="text-xs">Dodaj kredyt hipoteczny w sekcji Kredyty, aby policzyć nadpłaty i raty.</p>
               </div>
             ) : (
               <>
                 {/* TAB 1: STRESS TEST */}
                 {activeTab === "stress_test" && stressTest && (
-                  <div className="space-y-6 animate-in fade-in duration-150">
+                  <div className="space-y-6 animate-fade-in">
                     {/* KNF Recommendation 300 pb Card */}
                     <div className="bg-brand-subtle/40 border border-brand/20 rounded-xl p-4 flex items-start gap-3.5 shadow-xs">
                       <Sparkles className="w-5 h-5 text-brand shrink-0 mt-0.5" />
@@ -333,7 +331,7 @@ export function MortgageProModal({
                         </strong>
                         <p className="text-text-muted leading-relaxed">
                           Komisja Nadzoru Finansowego nakazuje bankom testować odporność kredytobiorców na skok stóp o 300 pb.
-                          Przy stopie <strong className="text-text-main font-semibold tabular-nums">{stressTest.baseRate + 3.0}%</strong> Twoja rata wzrośnie z{" "}
+                          Przy stopie <strong className="text-text-main font-semibold tabular-nums">{formatNumber(stressTest.baseRate + 3)}%</strong> Twoja rata wzrośnie z{" "}
                           <strong className="text-text-main font-semibold tabular-nums">{formatMoney(stressTest.currentPayment, currency)}</strong> do{" "}
                           <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPlus300PbPayment, currency)}</strong>{" "}
                           (wzrost o <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPlus300PbDiff, currency)}/mc</strong>, czyli{" "}
@@ -359,10 +357,10 @@ export function MortgageProModal({
                             }`}
                           >
                             <span className="block truncate">
-                              {sc.rateDelta > 0 ? `+${sc.rateDelta}%` : sc.rateDelta === 0 ? "0%" : `${sc.rateDelta}%`}
+                              {sc.rateDelta > 0 ? `+${formatNumber(sc.rateDelta)}%` : sc.rateDelta === 0 ? "0%" : `${formatNumber(sc.rateDelta)}%`}
                             </span>
                             <span className="text-[10px] opacity-75 block mt-0.5 tabular-nums">
-                              {sc.simulatedRate}%
+                              {formatNumber(sc.simulatedRate)}%
                             </span>
                           </button>
                         ))}
@@ -380,7 +378,7 @@ export function MortgageProModal({
                             {formatMoney(activeScenario.simulatedMonthlyPayment, currency)}
                           </span>
                           <span className="text-xs text-text-faint mt-1 block">
-                            Stopa: {activeScenario.simulatedRate}%
+                            Stopa: {formatNumber(activeScenario.simulatedRate)}%
                           </span>
                         </div>
 
@@ -407,7 +405,7 @@ export function MortgageProModal({
                             </span>
                           </div>
                           <span className="text-xs text-text-faint mt-1 block tabular-nums">
-                            {activeScenario.percentageChange > 0 ? `+${activeScenario.percentageChange}%` : `${activeScenario.percentageChange}%`} raty
+                            {activeScenario.percentageChange > 0 ? `+${formatNumber(activeScenario.percentageChange)}%` : `${formatNumber(activeScenario.percentageChange)}%`} raty
                           </span>
                         </div>
 
@@ -460,9 +458,9 @@ export function MortgageProModal({
                                 }`}
                               >
                                 <td className="px-4 py-2.5 font-bold">
-                                  {sc.rateDelta > 0 ? `+${sc.rateDelta}%` : sc.rateDelta === 0 ? "Obecna stopa" : `${sc.rateDelta}%`}
+                                  {sc.rateDelta > 0 ? `+${formatNumber(sc.rateDelta)}%` : sc.rateDelta === 0 ? "Obecna stopa" : `${formatNumber(sc.rateDelta)}%`}
                                 </td>
-                                <td className="px-4 py-2.5">{sc.simulatedRate}%</td>
+                                <td className="px-4 py-2.5">{formatNumber(sc.simulatedRate)}%</td>
                                 <td className="px-4 py-2.5">{formatMoney(sc.simulatedMonthlyPayment, currency)}</td>
                                 <td
                                   className={`px-4 py-2.5 ${
@@ -489,7 +487,7 @@ export function MortgageProModal({
 
                 {/* TAB 2: WAKACJE KREDYTOWE */}
                 {activeTab === "vacation" && vacationImpact && (
-                  <div className="space-y-6 animate-in fade-in duration-150">
+                  <div className="space-y-6 animate-fade-in">
                     <div className="bg-surface border border-border/70 rounded-xl p-5 shadow-xs space-y-4">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
@@ -577,7 +575,7 @@ export function MortgageProModal({
                         </span>
                         <span className="text-xs text-text-faint mt-1 block">
                           {reinvestInOverpayment
-                            ? `(ok. ${(vacationImpact.monthsShortened / 12).toFixed(1)} roku wcześniej)`
+                            ? `(ok. ${formatNumber(vacationImpact.monthsShortened / 12, 1)} roku wcześniej)`
                             : `spłata wydłuży się o ${vacationImpact.vacationMonthsCount} mies.`}
                         </span>
                       </div>
@@ -608,7 +606,7 @@ export function MortgageProModal({
 
                 {/* TAB 3: ANNUITY VS DECREASING */}
                 {activeTab === "annuity_vs_decreasing" && comparison && (
-                  <div className="space-y-6 animate-in fade-in duration-150">
+                  <div className="space-y-6 animate-fade-in">
                     {/* Summary Highlight */}
                     <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-5 shadow-xs flex items-start gap-3.5">
                       <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
@@ -682,7 +680,7 @@ export function MortgageProModal({
 
                 {/* TAB 4: LTV MONITOR */}
                 {activeTab === "ltv" && (
-                  <div className="space-y-6 animate-in fade-in duration-150">
+                  <div className="space-y-6 animate-fade-in">
                     {/* Property Value Settings Header */}
                     <div className="bg-surface border border-border/70 rounded-xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>
@@ -757,7 +755,7 @@ export function MortgageProModal({
                                 : "bg-danger-subtle text-danger border-danger/20"
                             }`}
                           >
-                            LTV: {ltvMetrics.ltvPercent}%
+                            LTV: {formatNumber(ltvMetrics.ltvPercent)}%
                           </span>
                         </div>
 

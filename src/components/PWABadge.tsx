@@ -41,7 +41,7 @@ export function PWABadge() {
         <div
           role="status"
           aria-live="polite"
-          className="bg-warning-subtle text-warning px-4 py-3 rounded-xl shadow-lg border border-warning/20 flex items-center gap-3 animate-in slide-in-from-bottom-2"
+          className="bg-warning-subtle text-warning px-4 py-3 rounded-xl shadow-lg border border-warning/20 flex items-center gap-3 animate-slide-up"
         >
           <WifiOff className="w-5 h-5 text-warning shrink-0" aria-hidden="true" />
           <div className="text-xs">
@@ -55,7 +55,7 @@ export function PWABadge() {
         <div
           role="status"
           aria-live="polite"
-          className="bg-surface text-text-main px-4 py-3 rounded-2xl shadow-xl border border-border flex items-center justify-between gap-4 animate-in slide-in-from-bottom-2"
+          className="bg-surface text-text-main px-4 py-3 rounded-2xl shadow-xl border border-border flex items-center justify-between gap-4 animate-slide-up"
           id="pwa-update-prompt"
         >
           <div className="text-xs">
@@ -81,7 +81,7 @@ export function PWABadge() {
         <div
           role="status"
           aria-live="polite"
-          className="bg-brand-subtle text-brand px-4 py-2.5 rounded-xl shadow-lg border border-brand/20 flex items-center justify-between gap-2 animate-in slide-in-from-bottom-2 duration-300"
+          className="bg-brand-subtle text-brand px-4 py-2.5 rounded-xl shadow-lg border border-brand/20 flex items-center justify-between gap-2 animate-slide-up"
         >
           <span className="text-xs font-bold">Aplikacja gotowa do pracy offline</span>
           <button

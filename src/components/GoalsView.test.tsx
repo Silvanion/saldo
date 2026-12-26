@@ -42,7 +42,7 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
       />
     );
 
-    expect(screen.getByText("Nie zdefiniowałeś jeszcze celów oszczędnościowych")).toBeTruthy();
+    expect(screen.getByText("Nie masz jeszcze celów oszczędnościowych")).toBeTruthy();
 
     const emptyCta = screen.getByRole("button", { name: "Stwórz swój pierwszy cel" });
     expect(emptyCta).toBeTruthy();
@@ -97,10 +97,12 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
     expect(screen.getByText("100% celu")).toBeTruthy();
 
     // Test deposit / transfer button
-    const depositBtn = screen.getByRole("button", { name: "Wpłata lub wypłata: Wakacje Grecja" });
+    const depositBtn = screen.getByRole("button", { name: "Wpłać: Wakacje Grecja" });
     expect(depositBtn).toBeTruthy();
     fireEvent.click(depositBtn);
-    expect(onOpenGoalDepositModal).toHaveBeenCalledWith(goal1);
+    expect(onOpenGoalDepositModal).toHaveBeenCalledWith(goal1, "deposit");
+    fireEvent.click(screen.getByRole("button", { name: "Wypłać: Wakacje Grecja" }));
+    expect(onOpenGoalDepositModal).toHaveBeenLastCalledWith(goal1, "withdraw");
 
     // Test delete button
     const deleteBtn = screen.getByRole("button", { name: "Usuń cel Wakacje Grecja" });
@@ -139,7 +141,7 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
     );
 
     // Summary block and history entry
-    expect(screen.getByText("Wniesiony kapitał (podsumowanie)")).toBeTruthy();
+    expect(screen.getByText("Wartość według rodzaju")).toBeTruthy();
     expect(screen.getByText("Obligacje Skarbowe COI")).toBeTruthy();
 
     // Fill and submit contribution form
@@ -159,32 +161,14 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
     });
   });
 
-  it("uses the complete net-worth calculation including property and debt", () => {
-    const profile: Profile = {
-      ...mockProfile,
-      transactions: [
-        { id: "income", name: "Wpłata", amount: 10000, type: "income", category: "Praca", account: "Konto", isoDate: "2026-08-01", currency: "PLN" },
-      ],
-      goals: [{ id: "goal", name: "Cel", target: 2000, saved: 1000, currency: "PLN" }],
-      investments: [{ id: "investment", name: "ETF", amount: 5000, isoDate: "2026-08-01", currency: "PLN" }],
-      debts: [{
-        id: "mortgage",
-        name: "Hipoteka",
-        institution: "Bank",
-        type: "mortgage",
-        currency: "PLN",
-        balance: 150000,
-        monthlyPayment: 1000,
-        interestRate: 5,
-        propertyValue: 200000,
-        status: "active",
-        createdAt: "2025-01-01",
-      }],
+  it("sums goals and shows their transfer history", () => {
+    const goal: Goal = {
+      id: "g", name: "Cel", target: 2000, saved: 500, currency: "PLN",
+      transfers: [{ id: "t", amount: 500, isoDate: "2026-08-01" }]
     };
-
     render(
       <GoalsView
-        profile={profile}
+        profile={{ ...mockProfile, goals: [goal] }}
         onOpenGoalModal={vi.fn()}
         onOpenGoalDepositModal={vi.fn()}
         onEditGoal={vi.fn()}
@@ -194,8 +178,10 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
         onDeleteGoal={vi.fn()}
       />
     );
-
-    expect(screen.getByText(/65[\s\u00a0]000,00/)).toBeTruthy();
+    const summary = document.getElementById("goals-summary")!.textContent;
+    expect(summary).toMatch(/Brakuje do celów1\s?500,00/);
+    expect(summary).toContain("Nie obejmuje 1 celu bez terminu");
+    expect(screen.getByText("Historia (1)")).toBeTruthy();
   });
 
   it("edits and deletes an existing investment entry, keeping its date", () => {
@@ -224,6 +210,11 @@ describe("GoalsView (Savings Goals, Card Actions & Empty State)", () => {
       isoDate: "2026-08-01",
       type: "Lokaty / Obligacje",
     });
+
+    fireEvent.click(screen.getByRole("button", { name: "Edytuj wpis Obligacje" }));
+    fireEvent.change(screen.getByLabelText(/Wartość dziś/), { target: { value: "120" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(onUpdateInvestment).toHaveBeenLastCalledWith("inv-1", expect.objectContaining({ amount: 100, currentValue: 120, valueDate: getLocalDateIso() }));
 
     fireEvent.click(screen.getByRole("button", { name: "Usuń wpis Obligacje" }));
     expect(onDeleteInvestment).toHaveBeenCalledWith("inv-1");

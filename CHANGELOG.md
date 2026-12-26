@@ -7,6 +7,20 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+### Bezpieczeństwo
+- **Android szyfruje wszystkie dane**, tak jak komputer. Klucz leży w sejfie telefonu i działa dopiero po odcisku palca albo blokadzie ekranu; przy pierwszym uruchomieniu Saldo pokazuje klucz odzyskiwania. Telefon bez blokady ekranu musi ją najpierw włączyć.
+- **Android usuwa jawne resztki po zaszyfrowaniu danych**, tak jak desktop: uruchamia się raz ponownie i zapisuje bazę od nowa. Czego to nie obejmuje: `SECURITY_AUTH_PRIVACY.md`.
+
+### Naprawione
+- Blokada po bezczynności działa też po powrocie do aplikacji z tła: system zatrzymuje wtedy odliczanie, więc Saldo sprawdza czas przy powrocie.
+
+## [v1.8.0] - Grudzień 2026
+Pierwsze wydanie po 1.6.7: bez AI, bez konta i chmury. Komputer szyfruje wszystkie dane kluczem z sejfu systemu, a przeglądarka hasłem. Nowy układ (Start, Transakcje, Plan, Majątek, Analizy), ustawienia w sześciu działach, płynniejsze okna i nowa pomoc, salda kont, przelewy własne i import MT940, CAMT.053 i OFX. Zawiera też wszystkie zmiany z sekcji [v1.7.0] poniżej; wersja 1.7.0 nie została wydana osobno.
+
+**Przed aktualizacją:** na desktopie pierwsze uruchomienie szyfruje wszystkie dane i pokazuje klucz odzyskiwania, który trzeba zapisać. Na Androidzie APK ma nowy podpis i nie zainstaluje się na 1.6.7 (najpierw eksport danych, potem odinstalowanie; docs/ANDROID_RELEASE.md). Kto korzystał z synchronizacji Google, powinien przed aktualizacją upewnić się, że ma dane lokalnie lub w pliku eksportu.
+
+**Aktualizacja z 1.6.7 jest ręczna:** pobierz plik ze strony wydania i zainstaluj go na starą wersję, dane zostają. Na Windowsie 1.6.7 przyjmuje tylko aktualizacje podpisane przez SignPath Foundation, a 1.8.0 nie ma podpisu kodu, więc jej przycisk aktualizacji kończy się błędem. Kolejne wersje po 1.8.0 zainstalują się na Windowsie same.
+
 ### Nowości
 - **Saldo każdego konta** (Ustawienia → Konta): wpisz stan z banku, a Saldo aktualizuje go transakcjami. Konto może mieć własną walutę i może być wyłączone z kwoty do wydania (np. oszczędności). Konta bez podanego stanu liczą się jak dotąd, z samych transakcji.
 - **Przelew własny** jako trzeci typ wpisu obok wydatku i przychodu: przenosi pieniądze między kontami, nie wchodzi do przychodów, wydatków ani budżetów. Osobny filtr na liście transakcji; eksport CSV ma kolumnę „Konto docelowe”, a w Excelu przelew to dwa wiersze (minus i plus).
@@ -21,8 +35,31 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Transakcje**: filtry miesiąca, konta i kategorii z sumą wpływów i wydatków, zaznaczanie wielu wpisów (kategoria, konto, tag, usunięcie) i „Cofnij” po każdej takiej zmianie. Na telefonie zwarta lista podzielona na dni.
 - **„Do sprawdzenia”** w Transakcjach: Saldo wskazuje wpisy, które wyglądają na dwie strony przelewu między Twoimi kontami, i łączy je po potwierdzeniu. Zbiera też zaimportowane wpisy bez rozpoznanej kategorii.
 - **Import**: kategorię i rodzaj wpisu można poprawić już w podglądzie, a operacje zapisane wcześniej jako przelew własny są domyślnie odznaczone.
+- **Budżet jako zwarta lista** z nazwą i przełącznikiem miesiąca: kategorie najbliżej limitu na górze, wpisy po rozwinięciu, puste kategorie w jednym zdaniu. Okno limitów podpowiada średnią z 3 ostatnich pełnych miesięcy.
+- **Cele** pokazują sumę, brakującą kwotę i potrzebną wpłatę miesięczną, mają osobne przyciski „Wpłać” i „Wypłać” oraz historię.
+- **Majątek netto**: własna lista rzeczy (mieszkanie, samochód, inne) i historia zapisywana raz w miesiącu, razem z długami. Mieszkanie powiązane z kredytem liczy się raz i zostaje w majątku po jego spłacie.
+- **Kredyty**: trzy najważniejsze liczby i lista na górze, reszta w zakładkach „Plan spłaty”, „Refinansowanie” oraz „Stopy i wiedza”. Polskie nazwy zamiast „Mortgage Pro”, „WACD” i „Status Quo”. Przy stopie NBP osobno data zmiany i data sprawdzenia.
+- **Wartość inwestycji dziś**, wpisywana ręcznie. Liczy się do majątku od dnia wpisania; wcześniej liczy się wpłacony kapitał.
+- **Analizy w trzech zakładkach**: „Ten miesiąc” (bilans, kategorie ze zmianą i wpisami, 50/30/20), „Trendy” (12 miesięcy, także jednej kategorii, i zmiany średnich) oraz „Prognoza” (saldo na 30, 60 i 90 dni, poduszka, kondycja). Teksty są w formie neutralnej.
+- **Import MT940, CAMT.053 i OFX** bez wskazywania kolumn. Saldo sprawdza, czy operacje z pliku dają saldo końcowe podane przez bank, i pokazuje końcówkę numeru rachunku. Odczytuje też kodowania CP852 i ISO 8859-2.
+- **Podział wpisu na kilka kategorii** (np. paragon z marketu) i podpowiedź kategorii podczas wpisywania opisu, na podstawie reguł i historii.
+- **Ustawienia w sześciu działach**: Profile, Konta, Automatyzacja, Kopie i raporty, Bezpieczeństwo oraz Wygląd i aplikacja. Na telefonie jest spis, z którego wchodzi się do działu. Każdy dział można otworzyć z wyszukiwarki.
 
 ### Zmienione
+- **Odczyt wyciągów CSV** dopasowany do układów PKO BP, ING, mBanku, Millennium, Pekao, Aliora, Revoluta i Erste (dawnego Santandera, którego plik nie ma nagłówków). Nazwą wpisu jest sklep albo druga strona przelewu, a kategoria banku jest zamieniana na odpowiednik w Saldo, gdy nie pasuje żadna reguła ani znany sklep. Przelewy na cele w mBanku zapisują się jako przelewy własne, więc nie zawyżają wydatków. Import ostrzega, gdy plik ma operacje z kilku rachunków albo saldo nie zgadza się z kwotami.
+- **Odczyt PDF** sprawdza kwoty i kierunek ze zmianą salda po każdej operacji.
+- **Pomoc napisana od nowa**: krótkie odpowiedzi ułożone jak menu i wyszukiwarka, która zna też dawne nazwy funkcji. Stare zrzuty ekranu zniknęły, więc aplikacja jest mniejsza o 3,5 MB.
+- **Doktor Saldo** nie usuwa już zbiorczo domniemanych duplikatów i nie zmienia dat bez pytania. Pomija wpisy oznaczone „To nie błąd”, a każdą poprawkę można cofnąć. Wcześniej nadawał też kategorie, których nie ma w budżecie („Spożywcze”, „Różne”).
+- **Okna w jednym stylu**, na telefonie wysuwane od dołu, z polami w czytelnym rozmiarze. Animacje są krótkie i jednakowe, a systemowe „ogranicz ruch” je wyłącza.
+- **Płynniejsze przejścia**: animacje okien, widoków i zakładek nie zacinają się, gdy Saldo liczy dane. Start i Majątek z kilkoma tysiącami wpisów otwierają się około dwa razy szybciej. Zniknęło rozmycie tła, które obciążało kartę graficzną.
+- Motyw „automatyczny” idzie za ustawieniem systemu. Wcześniej włączał ciemny między 18 a 6.
+- Usunięcie konta, profilu i danych wymaga potwierdzenia, a eksport czytelnej kopii zawsze pokazuje ostrzeżenie.
+- **Trwający miesiąc jest porównywany z tymi samymi dniami poprzedniego.** Wcześniej kilka dni zestawione z całym miesiącem wyglądało na spadek wydatków.
+- **Prognoza salda** nie liczy już dwa razy rachunku, który mieści się w limicie swojej kategorii. Kategorie bez limitu mają teraz przewidywane codzienne wydatki z ostatnich pełnych miesięcy, zamiast zera. Zmienia to także ocenę płynności w kondycji finansowej.
+- **Poduszka finansowa** w Analizach i raporcie PDF liczy wpisane salda kont i średnią nadwyżkę z pełnych miesięcy. Bez wydatków nie zakłada już 3000 zł miesięcznie.
+- Symulator spłaty długów jest tylko w Kredytach, a „Doradca Finansowy” w nagłówku nazywa się „Plany działania”.
+- Kredyty w różnych walutach są sumowane po przeliczeniu na walutę profilu. Wcześniej 1000 € i 1000 zł dawało 2000.
+- Z Majątku netto zniknął symulator spłaty długu: pokazywał wzrost majątku, choć spłata z własnych pieniędzy go nie zmienia.
 - **Nowe kolory** w trybie jasnym i ciemnym, większe napisy i przyciski na Starcie. Kafelki zdrowia finansowego, prognozy, osi płatności i wykresu są domyślnie ukryte; włącza się je w układzie ekranu Start.
 - **Bezpieczna kwota do wydania liczy do najbliższej wypłaty** (cykliczny przychód, najpierw z kategorii Wynagrodzenie, do 35 dni naprzód), a nie do końca miesiąca. Odejmuje też raty aktywnych kredytów, o ile nie są już wpisane jako płatność, reguła lub zapłacony wydatek. Bez cyklicznej wypłaty okres nadal kończy się z końcem miesiąca.
 - **Opłacone rachunki wchodzą do budżetu.** Dawna kategoria „Rachunki” spoza listy zmienia się w istniejących danych na „Dom i rachunki”, więc wydatki budżetowe za minione miesiące mogą wzrosnąć.
@@ -33,9 +70,8 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Kalkulator B2B ma stawki ZUS na 2027 r. (od 1 stycznia). Zdrowotna na ryczałcie zostaje z 2026 r. do czasu ogłoszenia nowych kwot.
 
 ### Bezpieczeństwo
-- **Android szyfruje wszystkie dane**, tak jak komputer. Klucz leży w sejfie telefonu i działa dopiero po odcisku palca albo blokadzie ekranu; przy pierwszym uruchomieniu Saldo pokazuje klucz odzyskiwania. Telefon bez blokady ekranu musi ją najpierw włączyć.
-- **Przeglądarka i Linux bez systemowego magazynu haseł szyfrują wszystkie dane** kluczem chronionym hasłem (co najmniej 12 znaków). Hasło wpisuje się przy każdym otwarciu i przeładowaniu strony, a zapomniane zastępuje klucz odzyskiwania. Istniejące dane są szyfrowane przy pierwszym otwarciu.
-- **Desktop i Android usuwają jawne resztki po zaszyfrowaniu danych.** Stare pliki bazy zachowywały dane sprzed szyfrowania. Saldo uruchamia się raz ponownie i zapisuje bazę od nowa. Czego to nie obejmuje: `SECURITY_AUTH_PRIVACY.md`.
+- **Przeglądarka i Linux bez systemowego magazynu haseł szyfrują wszystkie dane** kluczem chronionym hasłem (co najmniej 12 znaków). Hasło wpisuje się przy każdym otwarciu i przeładowaniu strony, a zapomniane zastępuje klucz odzyskiwania. Istniejące dane są szyfrowane przy pierwszym otwarciu. Android zostaje na razie przy PIN-ie profilu.
+- **Desktop usuwa jawne resztki po zaszyfrowaniu danych.** Stare pliki bazy zachowywały dane sprzed szyfrowania. Saldo uruchamia się raz ponownie i zapisuje bazę od nowa. Czego to nie obejmuje: `SECURITY_AUTH_PRIVACY.md`.
 - „Zresetuj urządzenie” zgłasza błąd, gdy danych nie udało się usunąć z bazy.
 - Desktop: przy zajętym porcie Saldo z założonym skarbcem nie proponuje już innego portu, bo nowy skarbiec mógłby zastąpić klucz w sejfie systemu.
 - Zaktualizowane zależności, w tym Electron 44.13.3; `npm audit` nie zgłasza podatności w paczkach, które trafiają do aplikacji.
@@ -43,10 +79,32 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Desktop: wyłączone sprawdzanie pisowni (Chromium pobierał słownik z serwera Google), żadnych okien potomnych, IPC tylko z okna głównego, narzędzia deweloperskie tylko w wersji deweloperskiej, `.env` z katalogu roboczego ignorowany, kontrola integralności pakietu aplikacji (fuses ASAR), macOS bez uprawnienia `allow-dyld-environment-variables`.
 - Android i hosting statyczny mają CSP w samym `index.html`. Android ukrywa zawartość na ekranie ostatnich aplikacji.
 - Akcje GitHub są przypięte do konkretnych commitów.
+- Przy starcie aplikacja usuwa pozostałości po starszych wersjach: sesję logowania Firebase (z tokenem odświeżania) w `localStorage`, `sessionStorage` i IndexedDB oraz znaczniki synchronizacji.
+- CSP: `connect-src` bez hostów Google/Firebase (web: tylko `'self'` i `api.nbp.pl`), `script-src 'self'`, `frame-src 'none'`, `img-src` bez `googleusercontent.com`, `Cross-Origin-Opener-Policy: same-origin`.
+- Aplikacja desktopowa nie otwiera już żadnych okien pop-up (wcześniej dopuszczała okna logowania Google i `about:blank`).
+- **Desktop: szyfrowanie wszystkich danych jest teraz domyślne i obowiązkowe.** Przy pierwszym uruchomieniu aplikacja tworzy klucz w sejfie systemu (Keychain/DPAPI/libsecret), pokazuje klucz odzyskiwania do zapisania i szyfruje wszystkie profile, także te bez PIN-u. Nie ma już przycisku „Nie teraz”. Wyjątek: Linux bez keyringa (backend `basic_text`), gdzie zostaje dotychczasowy tryb. Build z `VITE_DEVICE_VAULT=false` wyłącza skarbiec.
+- **Nowe kody PIN mają co najmniej 6 cyfr** (PIN profilu 6–8, PIN odblokowania skarbca 6–12). Istniejące 4-cyfrowe PIN-y nadal otwierają profil. Na komputerze ze skarbcem nie ustawia się osobnego PIN-u profilu (chroni go skarbiec).
+- Ekran wyboru profilu nie sprawdza już PIN-u automatycznie po 4. cyfrze (przy dłuższym PIN-ie każda taka próba liczyła się jako błędna i przybliżała blokadę); PIN zatwierdza się przyciskiem.
+- **Jawne kopie zapasowe są sprzątane:** po włączeniu skarbca kopia „saldo-przed-szyfrowaniem” i dawne kopie dzienne z jawnymi danymi są usuwane przy kolejnym uruchomieniu, gdy mają co najmniej 3 dni i istnieje już zaszyfrowana kopia dzienna. Zwykłe usunięcie pliku nie nadpisuje danych na dysku SSD.
 
 ### Naprawione
+- **Import CSV**: zwrot za kartę w PKO BP, Millennium i Pekao zapisywał się jako wydatek, kwoty z eurokonta w mBanku jako złote, a zakup w obcej walucie w Aliorze w walucie sklepu zamiast kwoty pobranej z rachunku. W Revolucie opłaty były pomijane, a wchodziły operacje cofnięte i oczekujące.
+- **Import PDF**: numer przed kwotą („BIEDRONKA 1234 45,00”) dawał 123 445 zł, a stopka z saldem końcowym doklejała się do ostatniej operacji.
+- **Prognoza na 30, 60 i 90 dni** pomijała zaległe rachunki. Kwota do wydania i prognoza na koniec miesiąca już je uwzględniały.
+- **Liczba miesięcy, na które starczy pieniędzy**, liczy średnią z pełnych miesięcy. Na początku miesiąca wychodziła zawyżona. Procent zmiany na Starcie porównuje te same dni obu miesięcy.
+- **Podatki B2B**: próg składki zdrowotnej na ryczałcie liczy się od przychodu po odjęciu składek społecznych, a „szpital” w nazwie wydatku nie jest już brany za PIT.
+- Procenty i liczby miesięcy w Kredytach, raportach i na Starcie mają przecinek zamiast kropki.
+- Filtry w Transakcjach nie są ucięte na węższym oknie, a nagłówek na Macu nie ma zbędnego odstępu przy widocznym menu bocznym.
+- Podgląd importu z PDF pokazuje walutę operacji. Wcześniej pole było puste albo pokazywało walutę z poprzedniego pliku.
+- Szybkie klikanie w menu potrafiło zostawić na ekranie poprzedni widok, choć menu pokazywało już nowy.
+- **Kwota z przecinkiem** przy angielskim systemie lub przeglądarce gubiła przecinek: „19,99” zapisywało się jako 1999. Teraz pola kwot przyjmują przecinek i kropkę w każdym języku.
+- Wyciąg otwarty przez system („Otwórz za pomocą”, ikona aplikacji, powiadomienie o nowym pliku), gdy Saldo czekało na PIN, znikał bez śladu. Teraz import otwiera się po odblokowaniu.
+- Windows, wersja przenośna: wyciąg przeciągnięty na plik .exe działającego Saldo nie otwierał importu, bo drugie uruchomienie kasowało pliki pierwszego. Restart po włączeniu szyfrowania zachowuje teraz parametry uruchomienia, np. własny katalog danych.
 - **Prognoza na koniec miesiąca i prognoza 30/60/90 dni uwzględniają raty kredytów** z modułu Kredyty i Hipoteka. Rata wpisana też jako rachunek (także o nieco innej kwocie) liczy się raz.
 - Edycja istniejącej transakcji nie jest już blokowana ostrzeżeniem o duplikacie jej samej ani podobnego wpisu.
+- Raty, opłacone rachunki i wpisy cykliczne nie wywołują ostrzeżenia „blisko limitu”, bo są zaplanowane. Przekroczenie limitu nadal jest zgłaszane.
+- Powiadomienia obejmują rachunki po terminie i mówią wprost, że działają tylko przy otwartej aplikacji. Sumy w Płatnościach przeliczają waluty, a przyciski rachunku mieszczą się na telefonie.
+- Podobny wpis można dodać mimo ostrzeżenia o duplikacie, a powiązanie z kredytem lub długiem da się zdjąć w edycji.
 - Raport tagów przelicza waluty.
 - **Import wyciągu** wymaga wyboru konta, gdy jest ich kilka, i nie gubi dwóch jednakowych operacji z jednego dnia. Podejrzane duplikaty są odznaczone, ale można je zaznaczyć.
 - **Majątek netto** liczy tę samą kartę raz, także gdy jest wpisana jako konto, dług i rachunek.
@@ -62,29 +120,13 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Automatyczna kopia ze skarbca** zawiera klucz danych opakowany kluczem odzyskiwania, więc da się ją otworzyć na nowym komputerze (na ekranie powitalnym i w Ustawieniach). W tym samym skarbcu przywraca się od razu, bez ponownego uruchamiania.
 - Wczytanie kopii nie gubi już reguł kategoryzacji ani zapisanych scenariuszy spłaty długów.
 - **Plany działań** z Doradcy Finansowego nie znikają po ponownym uruchomieniu i są szyfrowane razem z resztą profilu.
-- Blokada po bezczynności działa też po powrocie do aplikacji z tła: system zatrzymuje wtedy odliczanie, więc Saldo sprawdza czas przy powrocie.
 - Reset urządzenia usuwa też klucz z sejfu systemu i zapisane PIN-y biometrii, a na życzenie także automatyczne kopie.
+- Windows, wersja przenośna: przycisk aktualizacji otwiera stronę wydania. Wcześniej pobierał instalator i instalował obok osobną kopię, a uruchamiany plik `.exe` zostawał stary.
 
 ### Usunięte
 - Karta „Skarbiec v2 • Hasło Główne” w Ustawieniach: tworzyła klucz, ale niczego nim nie szyfrowała.
-
-## [v1.8.0] - Grudzień 2026
-Pierwsze wydanie po 1.6.7: bez AI, bez konta i chmury, z obowiązkowym szyfrowaniem na desktopie. Zawiera też wszystkie zmiany z sekcji [v1.7.0] poniżej; wersja 1.7.0 nie została wydana osobno.
-
-**Przed aktualizacją:** na desktopie pierwsze uruchomienie szyfruje wszystkie dane i pokazuje klucz odzyskiwania, który trzeba zapisać. Na Androidzie APK ma nowy podpis i nie zainstaluje się na 1.6.7 (najpierw eksport danych, potem odinstalowanie; docs/ANDROID_RELEASE.md). Kto korzystał z synchronizacji Google, powinien przed aktualizacją upewnić się, że ma dane lokalnie lub w pliku eksportu.
-
-### Usunięte
 - **Logowanie Google i e-mail, synchronizacja z Firestore i kopia na Dysku Google.** Saldo nie ma już konta ani chmury: dane są tylko na urządzeniu, a na inne urządzenie przenosi się je eksportem pliku. Plik `saldo_budget.json` z Dysku Google wczytasz zwykłym importem JSON. Usunięte też: SDK `firebase`, `firestore.rules`, `firebase.json` (hosting), testy reguł i krok CI z emulatorem Firestore.
 - **Kalendarz Google:** przypomnienie o płatności pobiera teraz plik `.ics`, który otworzy każdy kalendarz (Apple, Outlook, Google, Thunderbird, Android), bez konta i bez internetu.
-
-### Bezpieczeństwo
-- Przy starcie aplikacja usuwa pozostałości po starszych wersjach: sesję logowania Firebase (z tokenem odświeżania) w `localStorage`, `sessionStorage` i IndexedDB oraz znaczniki synchronizacji.
-- CSP: `connect-src` bez hostów Google/Firebase (web: tylko `'self'` i `api.nbp.pl`), `script-src 'self'`, `frame-src 'none'`, `img-src` bez `googleusercontent.com`, `Cross-Origin-Opener-Policy: same-origin`.
-- Aplikacja desktopowa nie otwiera już żadnych okien pop-up (wcześniej dopuszczała okna logowania Google i `about:blank`).
-- **Desktop: szyfrowanie wszystkich danych jest teraz domyślne i obowiązkowe.** Przy pierwszym uruchomieniu aplikacja tworzy klucz w sejfie systemu (Keychain/DPAPI/libsecret), pokazuje klucz odzyskiwania do zapisania i szyfruje wszystkie profile, także te bez PIN-u. Nie ma już przycisku „Nie teraz”. Wyjątek: Linux bez keyringa (backend `basic_text`), gdzie zostaje dotychczasowy tryb. Build z `VITE_DEVICE_VAULT=false` wyłącza skarbiec.
-- **Nowe kody PIN mają co najmniej 6 cyfr** (PIN profilu 6–8, PIN odblokowania skarbca 6–12). Istniejące 4-cyfrowe PIN-y nadal otwierają profil. Na komputerze ze skarbcem nie ustawia się osobnego PIN-u profilu (chroni go skarbiec).
-- Ekran wyboru profilu nie sprawdza już PIN-u automatycznie po 4. cyfrze (przy dłuższym PIN-ie każda taka próba liczyła się jako błędna i przybliżała blokadę); PIN zatwierdza się przyciskiem.
-- **Jawne kopie zapasowe są sprzątane:** po włączeniu skarbca kopia „saldo-przed-szyfrowaniem” i dawne kopie dzienne z jawnymi danymi są usuwane przy kolejnym uruchomieniu, gdy mają co najmniej 3 dni i istnieje już zaszyfrowana kopia dzienna. Zwykłe usunięcie pliku nie nadpisuje danych na dysku SSD.
 
 ## [v1.7.0] - niewydana osobno, zawarta w 1.8.0
 Pierwsze wydanie bez modułów AI. **Android:** APK od 1.8.0 jest podpisany nowym kluczem wydania, więc nie zainstaluje się jako aktualizacja 1.6.7 (patrz „Bezpieczeństwo” i docs/ANDROID_RELEASE.md).
