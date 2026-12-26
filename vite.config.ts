@@ -31,7 +31,7 @@ export default defineConfig(() => {
           name: 'Saldo',
           short_name: 'Saldo',
           description: 'Aplikacja do zarządzania budżetem domowym i osobistym.',
-          theme_color: '#137566',
+          theme_color: '#113a2f',
           lang: 'pl-PL',
           icons: [
             {
@@ -45,10 +45,10 @@ export default defineConfig(() => {
               type: 'image/png'
             },
             {
-              src: 'pwa-512x512.png',
+              src: 'pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
-              purpose: 'any maskable'
+              purpose: 'maskable'
             }
           ]
         },

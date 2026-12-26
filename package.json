@@ -44,7 +44,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png",
+      "icon": "build/icon-mac.png",
       "category": "public.app-category.finance",
       "hardenedRuntime": true,
       "entitlements": "build/entitlements.mac.plist",
