@@ -30,24 +30,39 @@ jobs:
           Install-Module Microsoft.WinGet.Client -Repository PSGallery -Force
           Repair-WinGetPackageManager -Latest -Force
 
-      - name: Validate, install, uninstall
+      - name: Validate
+        timeout-minutes: 3
         run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $ErrorActionPreference = 'Stop'
           winget --version
           $dir = Get-ChildItem .github/winget/manifests/s/Silvanion/Saldo -Directory |
             Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          "MANIFEST=$($dir.FullName)" >> $env:GITHUB_ENV
+          "VERSION=$($dir.Name)" >> $env:GITHUB_ENV
           winget validate --manifest $dir.FullName --disable-interactivity
-          winget settings --enable LocalManifestFiles
-          winget install --manifest $dir.FullName --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Install
+        timeout-minutes: 6
+        run: |
+          winget settings --enable LocalManifestFiles
+          winget install --manifest $env:MANIFEST --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Check installed app
+        timeout-minutes: 2
+        run: |
           $entry = Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall |
             Get-ItemProperty | Where-Object DisplayName -like 'Saldo*'
-          $entry | Format-List PSChildName, DisplayName, DisplayVersion, Publisher, InstallLocation, QuietUninstallString
-          if ($entry.DisplayVersion -ne $dir.Name) { throw "Zainstalowana wersja: $($entry.DisplayVersion), manifest: $($dir.Name)" }
+          $entry | Format-List PSChildName, DisplayName, DisplayVersion, Publisher, QuietUninstallString
+          if ($entry.DisplayVersion -ne $env:VERSION) { throw "Zainstalowana wersja: $($entry.DisplayVersion), manifest: $env:VERSION" }
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Saldo.exe | Select-Object -First 1
           if (-not $exe) { throw 'Brak Saldo.exe po instalacji' }
+          "EXE=$($exe.FullName)" >> $env:GITHUB_ENV
 
-          winget uninstall --manifest $dir.FullName --silent --disable-interactivity
+      - name: Uninstall
+        timeout-minutes: 4
+        run: |
+          winget uninstall --manifest $env:MANIFEST --silent --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Start-Sleep -Seconds 10
-          if (Test-Path $exe.FullName) { throw 'Saldo.exe zostało po odinstalowaniu' }
+          if (Test-Path $env:EXE) { throw 'Saldo.exe zostało po odinstalowaniu' }
