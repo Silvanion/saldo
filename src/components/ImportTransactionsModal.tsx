@@ -44,6 +44,7 @@ import { backupFileAccept } from "../utils/nativeFileSave";
 import { decodeBankFile } from "../utils/bankFileEncoding";
 import { detectStatementFormat, parseStatementFile, StatementFileResult, StatementFormat } from "../services/parseStatementFile";
 import { extractPdfText, parsePdfTransactions } from "../services/parsePdf";
+import { MBANK_GOALS_ACCOUNT } from "../services/bankLayouts";
 import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 // Android nie zna części tych rozszerzeń i wyszarza pliki, więc tam filtr obejmuje wszystko.
@@ -153,6 +154,13 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     return { enriched, duplicateCount };
   }, [mappedTransactions, duplicateWarningsByTxId]);
 
+  // Przelew własny z eksportu Saldo ma już oba konta, a przelew na cele mBanku tylko konto celów.
+  // Pozostałe operacje trafiają na konto wybrane w oknie.
+  const withImportAccount = (tx: Transaction, account = importAccount): Transaction => {
+    if (tx.account === MBANK_GOALS_ACCOUNT) return { ...tx, toAccount: account };
+    return tx.type === "transfer" && tx.toAccount !== MBANK_GOALS_ACCOUNT ? tx : { ...tx, account };
+  };
+
   // Jedyne miejsce, w którym faktycznie biegnie checkDuplicate dla nowego zestawu
   // transakcji z importu. Zwraca zarówno mapę ostrzeżeń (do stanu/UI), jak i zbiór id
   // transakcji NIE będących duplikatami (do domyślnego zaznaczenia) — bez powtórnego skanu.
@@ -161,7 +169,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     const warningsMap: Record<string, DuplicateCheckResult> = {};
     const nonDuplicateIds = new Set<string>();
     for (const tx of transactions) {
-      const res = checkDuplicate(tx, existing);
+      const res = checkDuplicate(withImportAccount(tx, account), existing);
       const recordedTransfer = findRecordedTransfer(tx, account, existing);
       const recordedSplit = findRecordedSplit(tx, account, existing);
       if (res.isLikelyDuplicate) {
@@ -207,6 +215,10 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   const balanceErrorCount = hasManyAccounts
     ? 0
     : mappedTransactions.filter((tx) => tx.balanceContinuity === "BALANCE_CONTINUITY_ERROR").length;
+
+  const goalTransferCount = mappedTransactions.filter(
+    (tx) => tx.account === MBANK_GOALS_ACCOUNT || tx.toAccount === MBANK_GOALS_ACCOUNT
+  ).length;
 
   const updateRow = (id: string, patch: Partial<Transaction>) =>
     setMappedTransactions((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
@@ -565,15 +577,11 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     });
   };
 
-  // Przelew własny z eksportu Saldo ma już oba konta; pozostałe operacje trafiają na konto wybrane w oknie.
-  const accountForRow = (tx: Transaction) => (tx.type === "transfer" ? tx.account : importAccount);
-
   const handleConfirmImport = () => {
     const toImport = mappedTransactions
       .filter((tx) => selectedTxIds.has(tx.id))
       .map((tx) => ({
-        ...tx,
-        account: accountForRow(tx),
+        ...withImportAccount(tx),
         ...(tx.type !== "transfer" && tx.category === FALLBACK_CATEGORY ? { needsReview: true } : {})
       }));
     if (!importAccount || toImport.length === 0) return;
@@ -1108,6 +1116,11 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <span>Ten plik zawiera operacje z {sourceAccounts.length} rachunków ({sourceAccounts.join(", ")}), a import zapisze wszystkie na jednym koncie. Aby salda się zgadzały, pobierz z banku osobny plik dla każdego rachunku.</span>
                 </p>
               )}
+              {goalTransferCount > 0 && (
+                <p className="text-sm text-text-muted">
+                  Przelewy na cele i z celów mBanku: {goalTransferCount}. Zapiszą się jako przelewy własne z kontem „{MBANK_GOALS_ACCOUNT}”, więc nie zmienią przychodów ani wydatków.
+                </p>
+              )}
               {balanceErrorCount > 0 && (
                 <p className="text-sm text-text-main bg-warning-subtle border border-warning/30 p-3 rounded-xl flex items-start gap-2 shrink-0">
                   <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
@@ -1280,7 +1293,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                               </select>
                             )}
                           </td>
-                          <td className="hidden md:table-cell py-2 px-3 text-text-muted">{accountForRow(tx) || "—"}</td>
+                          <td className="hidden md:table-cell py-2 px-3 text-text-muted">{withImportAccount(tx).account || "—"}</td>
                           {mappedTransactions.some((t) => t.balanceAfter !== undefined) && (
                             <td className="py-2 px-3 text-right font-mono text-xs text-text-muted">
                               {tx.balanceAfter !== undefined ? (

@@ -1,6 +1,6 @@
 import Papa from "papaparse";
 import { SupportedCurrency, Transaction, TransactionRule } from "../types";
-import { autoCategorizeTransaction, iconByCategory } from "../utils";
+import { autoCategorizeTransaction, iconByCategory, TRANSFER_CATEGORY } from "../utils";
 import {
   detectDirection,
   looksLikeCreditColumn,
@@ -13,7 +13,16 @@ import { validateTransactionsBalanceContinuity } from "./balanceValidator";
 import { detectAliorLayout, aliorName, aliorImportHint } from "./aliorImport";
 import { detectZenLayout, zenOwnerFromPreamble, zenName, zenImportHint } from "./zenImport";
 import type { ImportHint } from "./importHints";
-import { detectSantanderLayout, findRevolutFeeColumn, isUnsettledState, pkoDetails } from "./bankLayouts";
+import {
+  detectMbankLayout,
+  detectSantanderLayout,
+  findRevolutFeeColumn,
+  isUnsettledState,
+  mapBankCategory,
+  MBANK_GOALS_ACCOUNT,
+  mbankDetails,
+  pkoDetails
+} from "./bankLayouts";
 
 export type BankPresetId =
   | "generic"
@@ -828,6 +837,8 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
   const importHints: Record<string, ImportHint> = {};
   const aliorLayout = detectAliorLayout(headers);
   const zenLayout = detectZenLayout(headers);
+  const mbankLayout = detectMbankLayout(headers);
+  const goalTransfers: Transaction[] = [];
   const stateIdx = headers.findIndex((h) => /^(state|status|stan)$/i.test(h));
   const feeIdx = findRevolutFeeColumn(headers);
   const blockedIdx = headers.findIndex((h) => /^kwota blokady/i.test(h));
@@ -951,6 +962,11 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
       rawName = zenName(row[zenLayout.description] || "", row[zenLayout.type] || "") || rawName;
     }
 
+    const mbank = mbankLayout ? mbankDetails(row, mbankLayout) : null;
+    if (mbank && mbankLayout && (nameIdx === -1 || Object.values(mbankLayout).includes(nameIdx))) {
+      rawName = mbank.name.replace(/\s+/g, " ");
+    }
+
     let type: Transaction["type"];
     let directionSource: ImportDirectionInfo["source"];
     let directionConfident: boolean;
@@ -979,7 +995,7 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
     let category = defaultCat;
     let categoryIcon = "✨";
 
-    // Kategorie banku („Żywność i chemia domowa”) nie mają odpowiednika w budżecie, więc bierzemy tylko znane Saldo.
+    // Reguły użytkownika i nazwa sklepu mają pierwszeństwo; kategoria banku rozstrzyga dopiero, gdy nic nie pasuje.
     if (catIdx !== -1 && row[catIdx] && (row[catIdx] in iconByCategory || toAccountIdx !== -1)) {
       category = row[catIdx];
       categoryIcon = iconByCategory[category] || "✨";
@@ -989,8 +1005,9 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
         byName.category === defaultCat
           ? autoCategorizeTransaction(pko ? pko.title : descriptions.join(" "), rules, defaultCat)
           : byName;
-      category = autoCat.category;
-      categoryIcon = autoCat.categoryIcon;
+      const bankCategory = autoCat.category === defaultCat && catIdx !== -1 ? mapBankCategory(row[catIdx] || "", type) : undefined;
+      category = bankCategory || autoCat.category;
+      categoryIcon = bankCategory ? iconByCategory[bankCategory] : autoCat.categoryIcon;
     }
 
     // Row-level currency detection with fallback
@@ -1022,7 +1039,12 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
       ? aliorImportHint(row, aliorLayout)
       : zenLayout
         ? zenImportHint(row[zenLayout.type] || "", row[zenLayout.description] || "", zenOwner)
-        : null;
+        : mbank?.isOwnTransfer
+          ? {
+              kind: "own-transfer" as const,
+              reason: "Bank oznaczył tę operację jako przelew własny, czyli między Twoimi rachunkami, a nie prawdziwy przychód lub wydatek."
+            }
+          : null;
     if (hint) importHints[transactionId] = hint;
     transactions.push({
       id: transactionId,
@@ -1043,12 +1065,26 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
       validationStatus: "VALID"
     });
     directions.push({ transactionId, source: directionSource, confident: directionConfident });
+    if (mbank?.isGoalTransfer) goalTransfers.push(transactions[transactions.length - 1]);
   }
 
   // Walidacja ciągłości salda (Balance Continuity)
   // WAŻNE: Nie modyfikuje validationStatus (kwota, data i typ pozostają VALID).
   // Status ciągłości salda zapisywany jest w odrębnym polu balanceContinuity.
   validateTransactionsBalanceContinuity(transactions);
+
+  // Pieniądze odłożone na cel nadal należą do użytkownika. Zamieniamy dopiero tutaj, bo saldo sprawdza się po znaku kwoty.
+  for (const tx of goalTransfers) {
+    const isWithdrawal = tx.type === "income";
+    Object.assign(tx, {
+      name: isWithdrawal ? "Wypłata z celów mBank" : tx.name,
+      type: "transfer",
+      category: TRANSFER_CATEGORY,
+      categoryIcon: iconByCategory[TRANSFER_CATEGORY],
+      account: isWithdrawal ? MBANK_GOALS_ACCOUNT : tx.account,
+      toAccount: isWithdrawal ? tx.account : MBANK_GOALS_ACCOUNT
+    } satisfies Partial<Transaction>);
+  }
 
   return {
     headers,

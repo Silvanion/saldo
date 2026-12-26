@@ -79,6 +79,10 @@ describe("findRecordedTransfer", () => {
     expect(findRecordedTransfer(incoming, "Oszczędności", [merged])?.id).toBe("out");
   });
 
+  it("zakup za tę samą kwotę co przelew na cele mBanku nie jest jego powtórzeniem", () => {
+    expect(findRecordedTransfer(outgoing, "Osobiste", [{ ...merged, toAccount: "Cele mBank" }])).toBeUndefined();
+  });
+
   it("nie myli strony, konta ani odległej daty", () => {
     expect(findRecordedTransfer(incoming, "Osobiste", [merged])).toBeUndefined();
     expect(findRecordedTransfer(outgoing, "Oszczędności", [merged])).toBeUndefined();

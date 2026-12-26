@@ -134,9 +134,79 @@ describe("Eksporty CSV polskich banków", () => {
       expect(result.rejectedRows).toHaveLength(0);
       expect(result.transactions[2].balanceAfter).toBe(5500);
     });
-    it("kategorie banku nie trafiają do Saldo, a opis nie ma ciągów spacji", () => {
+    it("nazwą jest sklep albo druga strona, a kategoria pasuje do budżetu", () => {
       expect(result.transactions.map((t) => t.category)).toEqual(["Żywność", "Dom i rachunki", expect.any(String)]);
-      expect(names(result)[0]).toBe("BIEDRONKA 0001 WARSZAWA ZAKUP PRZY UŻYCIU KARTY");
+      expect(names(result)).toEqual(["BIEDRONKA 0001", "ANNA PRZYKŁADOWA", "FIRMA TESTOWA"]);
+    });
+  });
+
+  describe("mBank, układ z numerem rachunku w opisie", () => {
+    const pad = (text: string, length: number) => text.padEnd(length);
+    const line = (description: string, category: string, amount: string) =>
+      `2026-12-20;"${description}";"eKonto 0011 ... 0000";"${category}";${amount} PLN;`;
+    const file = (...lines: string[]) => ["#Data operacji;#Opis operacji;#Rachunek;#Kategoria;#Kwota;", ...lines].join("\n");
+    const goal = pad("PRZELEW NA TWOJE CELE  JAN TESTOWY", 90) + pad("AL.TESTOWA 5", 35) + pad("00-850 WARSZAWA", 36) + "PRZELEW NA TWOJE CELE";
+    const account = "00000000000000000000000000";
+
+    it("przelewy na cele i z celów nie są wydatkiem ani wpływem", () => {
+      const [saved, withdrawn] = importLikeModal(file(line(goal, "Regularne oszczędzanie", "-2,50"), line(goal, "Bez kategorii", "100,00"))).transactions;
+      expect(saved).toMatchObject({ type: "transfer", amount: 2.5, account: "Konto główne", toAccount: "Cele mBank", category: "Przelew własny" });
+      expect(withdrawn).toMatchObject({ type: "transfer", amount: 100, account: "Cele mBank", toAccount: "Konto główne", name: "Wypłata z celów mBank" });
+    });
+
+    it("saldo sprawdza się także przy przelewach na cele", () => {
+      const text = [
+        "#Data operacji;#Opis operacji;#Rachunek;#Kategoria;#Kwota;#Saldo po operacji;",
+        `2026-12-20;"${goal}";eKonto;Inne;50,00 PLN;150,00 PLN;`,
+        `2026-12-19;"${goal}";eKonto;Inne;-20,00 PLN;100,00 PLN;`,
+        `2026-12-18;"SKLEP  ZAKUP PRZY UŻYCIU KARTY";eKonto;Inne;-5,00 PLN;120,00 PLN;`
+      ].join("\n");
+      expect(importLikeModal(text).transactions.map((t) => t.balanceContinuity)).toEqual(["VALID", "VALID", "CONTINUITY_UNVERIFIABLE"]);
+    });
+
+    it("z opisu przelewu zostaje nazwa bez adresu, rodzaju operacji i rachunku", () => {
+      const rows = [
+        pad("JAN PRZYKŁADOWY  UL.TESTOWA 1", 60) + pad("00-000 MIASTO", 60) + pad("PRZELEW ZEWNĘTRZNY WYCHODZĄCY", 82) + account,
+        `JAN PRZYKŁADOWY UL. TESTOWA 1 00-000 MIASTO PRZELEW ZEWNĘTRZNY WYCHODZĄCY ${account}`,
+        pad("WSPÓLNOTA PRZYKŁADOWA, CZYNSZ 12/2026", 118) + pad("PRZELEW ZEWNĘTRZNY WYCHODZĄCY", 82) + account,
+        pad("APTEKA DELTA", 81) + pad("BLIK ZAKUP E-COMMERCE", 84),
+        pad("OPŁATA ZA KARTĘ", 31),
+        "BLIK WYPŁATA ATM"
+      ];
+      expect(names(importLikeModal(file(...rows.map((row) => line(row, "Bez kategorii", "-1,00")))))).toEqual([
+        "JAN PRZYKŁADOWY",
+        "JAN PRZYKŁADOWY",
+        "WSPÓLNOTA PRZYKŁADOWA, CZYNSZ 12/2026",
+        "APTEKA DELTA",
+        "OPŁATA ZA KARTĘ",
+        "BLIK WYPŁATA ATM"
+      ]);
+    });
+
+    it("kategoria banku działa, gdy nazwa nic nie mówi, a reguła użytkownika ma pierwszeństwo", () => {
+      const rawCsvText = file(
+        line("XYZ 1  ZAKUP PRZY UŻYCIU KARTY", "Paliwo", "-1,00"),
+        line("XYZ 2  ZAKUP PRZY UŻYCIU KARTY", "Elektronika", "-1,00"),
+        line("XYZ 3  ZAKUP PRZY UŻYCIU KARTY", "Paliwo", "1,00"),
+        line("BIEDRONKA  ZAKUP PRZY UŻYCIU KARTY", "Zdrowie i uroda", "-1,00")
+      );
+      expect(importLikeModal(rawCsvText).transactions.map((t) => t.category)).toEqual(["Transport", "Inne", "Inne", "Żywność"]);
+      const rules = [{ id: "r1", pattern: "XYZ 1", category: "Rozrywka" }];
+      expect(parseAndMapCsv({ rawCsvText, rules, ...autoDetectBankColumns(parseAndMapCsv({ rawCsvText }).headers) }).transactions[0].category).toBe("Rozrywka");
+    });
+
+    it("„Przelew własny” dostaje ostrzeżenie", () => {
+      const result = importLikeModal(file(line(pad("JAN TESTOWY", 81) + pad("PRZELEW WŁASNY", 82) + account, "Bez kategorii", "-10,00")));
+      expect(Object.values(result.importHints).map((hint) => hint.kind)).toEqual(["own-transfer"]);
+    });
+
+    it("starszy układ z osobnym tytułem i nadawcą bierze nazwę z nich, a nie z rodzaju operacji", () => {
+      const text = [
+        "#Data operacji;#Data księgowania;#Opis operacji;#Tytuł;#Nadawca/Odbiorca;#Numer konta;#Kwota;#Saldo po operacji;",
+        `2026-12-17;2026-12-19;ZAKUP PRZY UŻYCIU KARTY;"SKLEP TESTOWY /WARSZAWA";"  ";'';-21,99;978,01;`,
+        `2026-12-16;2026-12-16;PRZELEW ZEWNĘTRZNY WYCHODZĄCY;"CZYNSZ";"SPÓŁDZIELNIA PRZYKŁAD  UL.TESTOWA 5   00-950 WARSZAWA";'${account}';-600,00;1 000,00;`
+      ].join("\n");
+      expect(names(importLikeModal(text))).toEqual(["SKLEP TESTOWY /WARSZAWA", "SPÓŁDZIELNIA PRZYKŁAD"]);
     });
   });
 

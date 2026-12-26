@@ -32,7 +32,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Ustawienia w sześciu działach**: Profile, Konta, Automatyzacja, Kopie i raporty, Bezpieczeństwo oraz Wygląd i aplikacja. Na telefonie jest spis, z którego wchodzi się do działu. Każdy dział można otworzyć z wyszukiwarki.
 
 ### Zmienione
-- **Odczyt wyciągów CSV** dopasowany do układów PKO BP, ING, mBanku, Millennium, Pekao, Aliora, Revoluta i Erste (dawnego Santandera, którego plik nie ma nagłówków). Nazwą wpisu jest sklep albo druga strona przelewu, a kategorie banku nie trafiają do budżetu. Import ostrzega, gdy plik ma operacje z kilku rachunków albo saldo nie zgadza się z kwotami.
+- **Odczyt wyciągów CSV** dopasowany do układów PKO BP, ING, mBanku, Millennium, Pekao, Aliora, Revoluta i Erste (dawnego Santandera, którego plik nie ma nagłówków). Nazwą wpisu jest sklep albo druga strona przelewu, a kategoria banku jest zamieniana na odpowiednik w Saldo, gdy nie pasuje żadna reguła ani znany sklep. Przelewy na cele w mBanku zapisują się jako przelewy własne, więc nie zawyżają wydatków. Import ostrzega, gdy plik ma operacje z kilku rachunków albo saldo nie zgadza się z kwotami.
 - **Odczyt PDF** sprawdza kwoty i kierunek ze zmianą salda po każdej operacji.
 - **Pomoc napisana od nowa**: krótkie odpowiedzi ułożone jak menu i wyszukiwarka, która zna też dawne nazwy funkcji. Stare zrzuty ekranu zniknęły, więc aplikacja jest mniejsza o 3,5 MB.
 - **Doktor Saldo** nie usuwa już zbiorczo domniemanych duplikatów i nie zmienia dat bez pytania. Pomija wpisy oznaczone „To nie błąd”, a każdą poprawkę można cofnąć. Wcześniej nadawał też kategorie, których nie ma w budżecie („Spożywcze”, „Różne”).

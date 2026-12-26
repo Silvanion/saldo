@@ -43,3 +43,51 @@ export function findRevolutFeeColumn(headers: string[]): number {
   const find = (pattern: RegExp) => headers.findIndex((header) => pattern.test(header));
   return find(/^(product|produkt)$/i) !== -1 && find(/^(state|stan|status)$/i) !== -1 ? find(/^(fee|opłata)$/i) : -1;
 }
+
+/** Konto, na którym mBank trzyma pieniądze odłożone na cele. Nie ma go w wyciągu, więc nadajemy mu nazwę. */
+export const MBANK_GOALS_ACCOUNT = "Cele mBank";
+
+const MBANK_GOAL_TRANSFER = /przelew (na twoje cele|z twoich celów)/i;
+/** Rodzaj operacji stoi w opisie na końcu, za nim bywa jeszcze numer rachunku. */
+const MBANK_KIND =
+  /\s+(zakup przy użyciu|blik (zakup|p2p|wypłata|zwrot|kor)|przelew (zewn|wewn|własny|mtransfer|express|podatkowy|sepa|walutowy|regularne|na twoje cele|z twoich celów)).*$/i;
+const ADDRESS = /\s+(?:(?:ul|al|os|pl)\.\s*\S|\d{2}-\d{3}\s).*$/i;
+
+export interface MbankLayout {
+  description: number;
+  title: number;
+  party: number;
+}
+
+export function detectMbankLayout(headers: string[]): MbankLayout | null {
+  const find = (name: string) => headers.findIndex((header) => header.trim().toLowerCase() === name);
+  const description = find("#opis operacji");
+  return description === -1 ? null : { description, title: find("#tytuł"), party: find("#nadawca/odbiorca") };
+}
+
+export function mbankDetails(row: string[], layout: MbankLayout): { name: string; isGoalTransfer: boolean; isOwnTransfer: boolean } {
+  const description = (row[layout.description] || "").trim();
+  if (MBANK_GOAL_TRANSFER.test(description)) return { name: "Przelew na cele mBank", isGoalTransfer: true, isOwnTransfer: false };
+
+  const text = (row[layout.party] || "").trim() || (row[layout.title] || "").trim() || description;
+  // Pola w opisie są wyrównane spacjami: nazwa, adres, rodzaj operacji.
+  const name = text.replace(MBANK_KIND, "").split(/\s{2,}/)[0].replace(ADDRESS, "").replace(/\s*\d{26}$/, "").trim();
+  return {
+    name: name.length < 2 ? text : name,
+    isGoalTransfer: false,
+    isOwnTransfer: /(^|\s)przelew własny(\s|$)/i.test(description)
+  };
+}
+
+/** Kategorie banków, które mają jednoznaczny odpowiednik w Saldo. Pozostałe („Elektronika”, „Osobiste”) zostają do sprawdzenia. */
+const BANK_CATEGORIES: ReadonlyArray<readonly [RegExp, "expense" | "income", string]> = [
+  [/^(żywność|artykuły spożywcze|alkohol)/i, "expense", "Żywność"],
+  [/^(przejazdy|paliwo|serwis i części|parking|ubezpieczenie auta|auto i transport)/i, "expense", "Transport"],
+  [/^(zdrowie|lekarz|leki)/i, "expense", "Zdrowie"],
+  [/^(jedzenie poza domem|rozrywka|wyjścia i wydarzenia|podróże|sport i hobby|multimedia, książki)/i, "expense", "Rozrywka"],
+  [/^(czynsz|prąd$|gaz$|ogrzewanie|woda|(tv, )?internet|telefon|remont|wyposażenie|usługi domowe|ubezpieczenie domu)/i, "expense", "Dom i rachunki"],
+  [/^wynagrodzenie/i, "income", "Wynagrodzenie"]
+];
+
+export const mapBankCategory = (bankCategory: string, type: string): string | undefined =>
+  BANK_CATEGORIES.find(([pattern, forType]) => forType === type && pattern.test(bankCategory.trim()))?.[2];
