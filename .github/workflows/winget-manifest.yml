@@ -71,6 +71,7 @@ jobs:
       - name: Uninstall
         timeout-minutes: 4
         run: |
+          winget settings --enable LocalManifestFiles
           winget uninstall --manifest $env:MANIFEST --silent --disable-interactivity
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Start-Sleep -Seconds 10
