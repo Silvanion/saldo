@@ -1,7 +1,7 @@
 name: Winget manifest
 
 # Sprawdza manifest z .github/winget tak, jak wymaga tego szablon PR w microsoft/winget-pkgs:
-# walidacja, instalacja z opublikowanego wydania i odinstalowanie na czystym Windowsie.
+# walidacja, instalacja pliku z opublikowanego wydania i odinstalowanie na czystym Windowsie.
 on:
   pull_request:
     paths:
@@ -41,21 +41,21 @@ jobs:
           winget validate --manifest $dir.FullName --disable-interactivity
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - name: Install
-        timeout-minutes: 6
+      # Nie przez `winget install --manifest`: plik z lokalnego manifestu dostaje oznaczenie „z internetu”
+      # i na maszynie bez użytkownika instalację zatrzymuje okno SmartScreen. Ten sam plik i argument (/S).
+      - name: Download, verify hash, install
+        timeout-minutes: 5
         run: |
-          winget settings --enable LocalManifestFiles
-          $p = Start-Process winget -PassThru -NoNewWindow -ArgumentList "install --manifest `"$env:MANIFEST`" --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
-          $null = $p.Handle
-          if (-not $p.WaitForExit(150000)) {
-            Get-CimInstance Win32_Process | Where-Object CreationDate -gt (Get-Date).AddMinutes(-4) |
-              Format-Table ProcessId, ParentProcessId, Name, CommandLine -Wrap | Out-String -Width 250
-            Get-Process | Where-Object MainWindowTitle | Format-Table Id, Name, MainWindowTitle
-            Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir" |
-              Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 40
-            throw 'winget install nie zakończył się w 150 s'
-          }
-          if ($p.ExitCode -ne 0) { throw "winget install: $($p.ExitCode)" }
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $yaml = Get-Content "$env:MANIFEST/Silvanion.Saldo.installer.yaml" -Raw
+          $url = [regex]::Match($yaml, 'InstallerUrl: (\S+)').Groups[1].Value
+          $sha = [regex]::Match($yaml, 'InstallerSha256: (\S+)').Groups[1].Value
+          $setup = "$env:RUNNER_TEMP\saldo-setup.exe"
+          Invoke-WebRequest $url -OutFile $setup
+          $actual = (Get-FileHash $setup -Algorithm SHA256).Hash
+          if ($actual -ne $sha) { throw "SHA-256 pliku: $actual, w manifeście: $sha" }
+          Start-Process $setup -ArgumentList '/S' -Wait
 
       - name: Check installed app
         timeout-minutes: 2
