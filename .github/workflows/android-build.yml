@@ -160,7 +160,15 @@ jobs:
       - name: "Test: native unit tests"
         if: env.MODE == 'test'
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        shell: bash
+        # JUnit pobiera tylko ten krok, a Maven Central potrafi odpowiedzieć 429. Ponawiamy samo
+        # pobranie i kompilację; testy uruchamiają się raz.
+        run: |
+          for wait in 30 90 0; do
+            ./gradlew :app:compileDebugUnitTestJavaWithJavac --no-daemon && break
+            sleep "$wait"
+          done
+          ./gradlew :app:testDebugUnitTest --no-daemon
 
       # Zatrzymaj wydanie, jeśli APK jest podpisany kluczem debug albo innym kluczem niż
       # oczekiwany. ANDROID_CERT_SHA256 to zmienna repozytorium (nie sekret: odcisk certyfikatu
