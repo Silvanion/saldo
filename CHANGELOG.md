@@ -7,6 +7,11 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+## [v1.9.0] - Grudzień 2026
+Wydanie na macOS i Windows. Samouczek dla nowych użytkowników, własne kategorie, zmiana nazwy konta, druga kopia automatyczna w wybranym folderze, nowe logo i poprawki obliczeń przy kilku walutach i usuniętych kontach. APK na Androida nadal pojawi się wkrótce.
+
+**Aktualizacja z 1.8.0:** na Windowsie instalator pobierze i zainstaluje się sam. Na macOS aplikacja bez podpisu Apple otwiera stronę wydania; pobierz dmg i zastąp starą wersję, dane zostają. Kto aktualizuje z 1.6.7, niech przeczyta uwagi przy [v1.8.0].
+
 ### Dodano
 - **Samouczek po utworzeniu pierwszego profilu**: pięć krótkich animowanych scen, po jednej na dział menu, i trzy pierwsze kroki do wyboru. Można go pominąć i otworzyć ponownie z Pomocy.
 - **Własne kategorie** wydatków i przychodów (Ustawienia → Kategorie), z ikoną i oznaczeniem wydatku koniecznego dla podziału 50/30/20. Zmiana nazwy obejmuje też zapisane wpisy, reguły i limity.
