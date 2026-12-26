@@ -10,6 +10,7 @@ import { formatMoney } from "../../utils/format";
 import { PayoffScenarioComparisonModal } from "./PayoffScenarioComparisonModal";
 import { DebtPayoffStrategyType } from "./DebtScenarioConfigSection";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { backdropMotion, dialogMotion } from "../ui/dialogMotion";
 
 export interface DebtScenarioModalsProps {
   currency: SupportedCurrency;
@@ -88,19 +89,13 @@ export function DebtScenarioModals({
       {isSaveScenarioModalOpen && (
         <motion.div
           key="save-scenario-modal"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          {...backdropMotion}
+          className="dialog-backdrop z-50"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 8 }}
-            transition={{ duration: 0.15 }}
+            {...dialogMotion}
             ref={saveModalRef}
-            className="bg-surface border border-border rounded-2xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-4"
+            className="dialog-panel bg-surface border border-border p-5 sm:p-6 max-w-md space-y-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="save-scenario-modal-title"
@@ -110,7 +105,7 @@ export function DebtScenarioModals({
                 <div className="w-8 h-8 rounded-xl bg-brand-subtle text-brand flex items-center justify-center">
                   <Bookmark className="w-4 h-4" />
                 </div>
-                <h3 id="save-scenario-modal-title" className="text-base font-bold text-text-main">
+                <h3 id="save-scenario-modal-title" className="text-xl font-semibold text-text-main">
                   Zapisz scenariusz spłaty
                 </h3>
               </div>
@@ -205,19 +200,13 @@ export function DebtScenarioModals({
       {renameModalScenario && (
         <motion.div
           key="rename-scenario-modal"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          {...backdropMotion}
+          className="dialog-backdrop z-50"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 8 }}
-            transition={{ duration: 0.15 }}
+            {...dialogMotion}
             ref={renameModalRef}
-            className="bg-surface border border-border rounded-2xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-4"
+            className="dialog-panel bg-surface border border-border p-5 sm:p-6 max-w-md space-y-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="rename-scenario-modal-title"
@@ -227,7 +216,7 @@ export function DebtScenarioModals({
                 <div className="w-8 h-8 rounded-xl bg-brand-subtle text-brand flex items-center justify-center">
                   <Edit3 className="w-4 h-4" />
                 </div>
-                <h3 id="rename-scenario-modal-title" className="text-base font-bold text-text-main">
+                <h3 id="rename-scenario-modal-title" className="text-xl font-semibold text-text-main">
                   Zmień nazwę scenariusza
                 </h3>
               </div>
@@ -284,19 +273,13 @@ export function DebtScenarioModals({
       {duplicateModalScenario && (
         <motion.div
           key="duplicate-scenario-modal"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          {...backdropMotion}
+          className="dialog-backdrop z-50"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 8 }}
-            transition={{ duration: 0.15 }}
+            {...dialogMotion}
             ref={duplicateModalRef}
-            className="bg-surface border border-border rounded-2xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-4"
+            className="dialog-panel bg-surface border border-border p-5 sm:p-6 max-w-md space-y-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="duplicate-scenario-modal-title"
@@ -306,7 +289,7 @@ export function DebtScenarioModals({
                 <div className="w-8 h-8 rounded-xl bg-brand-subtle text-brand flex items-center justify-center">
                   <Copy className="w-4 h-4" />
                 </div>
-                <h3 id="duplicate-scenario-modal-title" className="text-base font-bold text-text-main">
+                <h3 id="duplicate-scenario-modal-title" className="text-xl font-semibold text-text-main">
                   Duplikuj scenariusz spłaty
                 </h3>
               </div>

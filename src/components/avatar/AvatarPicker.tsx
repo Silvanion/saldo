@@ -24,7 +24,7 @@ export function AvatarPicker({ iconId, colorId, onChange, label = "Ikona profilu
           </div>
           <span className="group-open:rotate-180 transition-transform mr-2 text-text-muted">▼</span>
         </summary>
-        <div className="p-3 border-t border-border bg-bg-base/95 backdrop-blur-2xl absolute w-full z-10 shadow-lg rounded-b-lg space-y-3">
+        <div className="p-3 border-t border-border bg-bg-base absolute w-full z-10 shadow-lg rounded-b-lg space-y-3">
           <div className="grid grid-cols-7 gap-2">
             {AVATAR_ICON_IDS.map((id) => {
               const isSelected = resolvedIcon === id;

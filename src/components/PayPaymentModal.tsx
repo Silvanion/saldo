@@ -7,6 +7,7 @@ import { PaymentSettlement } from "../hooks/actions/useTransactionActions";
 import { advanceDueDate } from "../services/debtInstallments";
 import { Payment, Profile } from "../types";
 import { DEFAULT_PAYMENT_CATEGORY, expenseCategories, formatDate, getLocalDateIso, parseAmountInput } from "../utils";
+import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 interface PayPaymentModalProps {
   payment: Payment;
@@ -54,10 +55,8 @@ export function PayPaymentModal({ payment, profile, onClose, onConfirm }: PayPay
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       id="pay-payment-modal"
     >
       <motion.div
@@ -65,15 +64,12 @@ export function PayPaymentModal({ payment, profile, onClose, onConfirm }: PayPay
         role="dialog"
         aria-modal="true"
         aria-labelledby="pay-payment-title"
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md rounded-xl bg-surface border border-border/70 shadow-lg flex flex-col max-h-[90vh] overflow-hidden"
+        {...dialogMotion}
+        className="dialog-panel max-w-md bg-surface border border-border/70 flex flex-col overflow-hidden"
       >
         <div className="shrink-0 p-6 pb-4 border-b border-border/70 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 id="pay-payment-title" className="text-xl font-bold text-text-main">Opłać rachunek</h2>
+            <h2 id="pay-payment-title" className="text-xl font-semibold text-text-main">Opłać rachunek</h2>
             <p className="text-sm text-text-muted truncate" title={payment.name}>{payment.name}</p>
           </div>
           <button

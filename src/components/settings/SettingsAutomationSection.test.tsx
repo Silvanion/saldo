@@ -17,8 +17,6 @@ function setup(recurringRules: RecurringRule[] = [rule]) {
   const showToast = vi.fn();
   render(
     <SettingsAutomationSection
-      state={{} as any}
-      saveState={vi.fn()}
       transactionRules={[]}
       onSaveTransactionRules={vi.fn()}
       recurringRules={recurringRules}
@@ -36,9 +34,9 @@ describe("SettingsAutomationSection — transakcje cykliczne", () => {
 
   it("odrzuca kwotę ujemną i zapisuje regułę na wybrane konto", () => {
     const { onSaveRecurringRules, showToast } = setup([]);
-    fireEvent.change(screen.getByLabelText("Nazwa transakcji"), { target: { value: "Pensja" } });
-    fireEvent.change(screen.getByLabelText("Typ"), { target: { value: "income" } });
-    fireEvent.change(screen.getByLabelText("Pierwszy termin płatności"), { target: { value: "2027-01-10" } });
+    fireEvent.change(screen.getByLabelText("Nazwa"), { target: { value: "Pensja" } });
+    fireEvent.change(screen.getByLabelText("Rodzaj"), { target: { value: "income" } });
+    fireEvent.change(screen.getByLabelText("Pierwszy termin"), { target: { value: "2027-01-10" } });
     const amount = screen.getByLabelText("Kwota (PLN)");
     fireEvent.change(amount, { target: { value: "-100" } });
     fireEvent.submit(amount.closest("form")!);
@@ -56,7 +54,7 @@ describe("SettingsAutomationSection — transakcje cykliczne", () => {
     const { onSaveRecurringRules } = setup();
     fireEvent.click(screen.getByRole("button", { name: "Edytuj regułę cykliczną Netflix" }));
     expect((screen.getByLabelText("Konto") as HTMLSelectElement).value).toBe("Stare konto");
-    fireEvent.change(screen.getByLabelText("Kwota (EUR)"), { target: { value: "49.99" } });
+    fireEvent.change(screen.getByLabelText("Kwota (EUR)"), { target: { value: "49,99" } });
     fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(onSaveRecurringRules).toHaveBeenCalledWith([{ ...rule, amount: 49.99, categoryIcon: "🎬" }]);
   });

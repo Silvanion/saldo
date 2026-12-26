@@ -1,6 +1,9 @@
 import { Profile, Transaction, Payment, Goal, BankAccount } from "../types";
 import { checkDuplicate } from "./duplicateDetector";
+import { autoCategorizeDetailed } from "./autoCategorizer";
 import { findMatchingRule } from "./smartRules";
+import { formatDate } from "../utils/date";
+import { formatMoney } from "../utils/format";
 import { generateEntityId } from "../utils/id";
 
 export type AuditIssueType =
@@ -36,6 +39,12 @@ export interface DataAuditReport {
     goals: number;
   };
 }
+
+const hasNoCategory = (tx: Transaction) =>
+  ["", "brak", "bez kategorii"].includes(tx.category?.trim().toLowerCase() || "");
+
+/** Duplikat i datę rozstrzyga człowiek: dwa takie same zakupy mogą być prawdziwe, a właściwej daty Saldo nie zna. */
+export const needsDecision = (issue: DataAuditIssue) => issue.type === "duplicate" || issue.type === "date_anomaly";
 
 export function runDataAudit(profile: Profile): DataAuditReport {
   const issues: DataAuditIssue[] = [];
@@ -91,9 +100,9 @@ export function runDataAudit(profile: Profile): DataAuditReport {
               id: `dup-${tx.id}-${dupResult.matchedTransactionId}`,
               type: "duplicate",
               severity: "warning",
-              title: `Prawdopodobny duplikat: ${tx.name}`,
-              description: `Wykryto zdublowaną transakcję na kwotę ${tx.amount} ${tx.currency} (${tx.isoDate}). ${dupResult.reason || ""}`,
-              suggestedActionLabel: "Usuń duplikat",
+              title: `Możliwy duplikat: ${tx.name}`,
+              description: `Dwa podobne wpisy na ${formatMoney(Number(tx.amount) || 0, tx.currency || profile.currency)}, ${formatDate(tx.isoDate)}. Jeśli to dwa osobne zakupy, wybierz „To nie błąd”.`,
+              suggestedActionLabel: "Usuń drugi wpis",
               targetEntityId: dupResult.matchedTransactionId,
               metadata: {
                 originalTxId: tx.id,
@@ -113,11 +122,11 @@ export function runDataAudit(profile: Profile): DataAuditReport {
         id: `orphan-acc-${tx.id}`,
         type: "orphaned_account",
         severity: "warning",
-        title: `Brakujące lub nieznane konto: ${tx.name}`,
+        title: `Wpis bez istniejącego konta: ${tx.name}`,
         description: txAccount
-          ? `Transakcja jest przypisana do nieistniejącego konta „${txAccount}”.`
-          : `Transakcja nie posiada przypisanego żadnego konta bankowego.`,
-        suggestedActionLabel: "Przypisz do konta głównego",
+          ? `Konta „${txAccount}” nie ma na liście kont.`
+          : "Wpis nie ma konta.",
+        suggestedActionLabel: accounts[0] ? `Przypisz do: ${accounts[0].name}` : "Utwórz konto i przypisz",
         targetEntityId: tx.id,
         metadata: {
           currentAccount: txAccount
@@ -126,15 +135,14 @@ export function runDataAudit(profile: Profile): DataAuditReport {
     }
 
     // Missing Category check
-    const cat = tx.category?.trim().toLowerCase() || "";
-    if (!cat || cat === "brak" || cat === "inne" || cat === "bez kategorii") {
+    if (tx.type !== "transfer" && hasNoCategory(tx)) {
       issues.push({
         id: `cat-${tx.id}`,
         type: "missing_category",
         severity: "info",
-        title: `Nieskategoryzowany wydatek: ${tx.name}`,
-        description: `Transakcja nie posiada sprecyzowanej kategorii (${tx.category || "Pusta"}). Wpływa to na dokładność analizy 50/30/20.`,
-        suggestedActionLabel: "Dopasuj kategorię automatycznie",
+        title: `Wpis bez kategorii: ${tx.name}`,
+        description: "Nie wejdzie do budżetu ani do podziału wydatków.",
+        suggestedActionLabel: "Dopasuj kategorię",
         targetEntityId: tx.id,
         metadata: {
           txName: tx.name
@@ -148,8 +156,8 @@ export function runDataAudit(profile: Profile): DataAuditReport {
         id: `date-empty-${tx.id}`,
         type: "date_anomaly",
         severity: "critical",
-        title: `Brak daty w transakcji: ${tx.name}`,
-        description: "Transakcja nie zawiera poprawnej daty ISO (YYYY-MM-DD).",
+        title: `Wpis bez daty: ${tx.name}`,
+        description: "Bez daty wpis nie trafi do żadnego miesiąca.",
         suggestedActionLabel: "Ustaw dzisiejszą datę",
         targetEntityId: tx.id
       });
@@ -162,8 +170,8 @@ export function runDataAudit(profile: Profile): DataAuditReport {
           type: "date_anomaly",
           severity: "warning",
           title: `Nietypowa data: ${tx.name} (${tx.isoDate})`,
-          description: `Data transakcji (${tx.isoDate}) wykracza poza standardowy zakres operacyjny.`,
-          suggestedActionLabel: "Popraw rok na bieżący",
+          description: "Rok wygląda na pomyłkę.",
+          suggestedActionLabel: "Ustaw bieżący rok",
           targetEntityId: tx.id,
           metadata: {
             invalidYear: year,
@@ -194,9 +202,9 @@ export function runDataAudit(profile: Profile): DataAuditReport {
           id: `unlinked-pay-${payment.id}`,
           type: "unlinked_payment",
           severity: "info",
-          title: `Opłacony rachunek bez transakcji: ${payment.name}`,
-          description: `Rachunek „${payment.name}” (${pAmount} ${payment.currency}) jest oznaczony jako opłacony w ${payment.dueDate}, lecz brak odpowiadającej mu transakcji wydatkowej w historii.`,
-          suggestedActionLabel: "Dodaj transakcję do historii",
+          title: `Opłacony rachunek bez wydatku: ${payment.name}`,
+          description: `${formatMoney(pAmount, payment.currency || profile.currency)}, termin ${formatDate(payment.dueDate)}. W Transakcjach nie ma takiego wydatku.`,
+          suggestedActionLabel: "Dodaj wydatek",
           targetEntityId: payment.id,
           metadata: {
             paymentName: payment.name,
@@ -219,9 +227,9 @@ export function runDataAudit(profile: Profile): DataAuditReport {
           id: `goal-desync-${goal.id}`,
           type: "goal_desync",
           severity: "info",
-          title: `Niespójność kwoty w celu: ${goal.name}`,
-          description: `Zadeklarowana kwota (${currentSaved} ${goal.currency || "PLN"}) różni się od sumy zarejestrowanych transferów (${transfersSum} ${goal.currency || "PLN"}).`,
-          suggestedActionLabel: "Zsynchronizuj stan z transferami",
+          title: `Kwota celu nie zgadza się z historią: ${goal.name}`,
+          description: `Zapisano ${formatMoney(currentSaved, goal.currency || profile.currency)}, a suma wpłat i wypłat to ${formatMoney(transfersSum, goal.currency || profile.currency)}.`,
+          suggestedActionLabel: "Ustaw sumę z historii",
           targetEntityId: goal.id,
           metadata: {
             transfersSum,
@@ -305,37 +313,13 @@ export function repairAuditIssue(profile: Profile, issueId: string): Profile {
     // Smart categorize using rules or heuristics
     newTransactions = newTransactions.map((t) => {
       if (t.id === issue.targetEntityId) {
-        let smartCat: string | null = null;
-        if (profile.smartRules && profile.smartRules.length > 0) {
-          const matched = findMatchingRule(t, profile.smartRules);
-          if (matched?.action?.categoryId) {
-            smartCat = matched.action.categoryId;
-          }
-        }
-        if (!smartCat && profile.transactionRules && profile.transactionRules.length > 0) {
-          const tLower = (t.name || "").toLowerCase();
-          const matched = profile.transactionRules.find((r) =>
-            r.pattern && tLower.includes(r.pattern.toLowerCase())
-          );
-          if (matched?.category) {
-            smartCat = matched.category;
-          }
-        }
-
-        let fallbackCat = "Różne";
-        const nLower = (t.name || "").toLowerCase();
-        if (nLower.includes("biedronka") || nLower.includes("lidl") || nLower.includes("auchan") || nLower.includes("żabka") || nLower.includes("sklep")) {
-          fallbackCat = "Spożywcze";
-        } else if (nLower.includes("uber") || nLower.includes("bolt") || nLower.includes("paliwo") || nLower.includes("orlen") || nLower.includes("bilet")) {
-          fallbackCat = "Transport";
-        } else if (nLower.includes("netflix") || nLower.includes("spotify") || nLower.includes("kino") || nLower.includes("steam")) {
-          fallbackCat = "Rozrywka";
-        } else if (nLower.includes("apteka") || nLower.includes("lekarz") || nLower.includes("dentysta")) {
-          fallbackCat = "Zdrowie";
-        } else if (nLower.includes("czynsz") || nLower.includes("prąd") || nLower.includes("gaz") || nLower.includes("woda")) {
-          fallbackCat = "Dom i rachunki";
-        }
-        return { ...t, category: smartCat || fallbackCat };
+        const smartRule = profile.smartRules?.length ? findMatchingRule(t, profile.smartRules) : null;
+        const category = smartRule?.action?.categoryId || autoCategorizeDetailed(t.name || "", {
+          rules: profile.transactionRules,
+          history: profile.transactions.filter((other) => other.id !== t.id && !hasNoCategory(other)),
+          fallback: "Inne"
+        }).category;
+        return { ...t, category };
       }
       return t;
     });
@@ -391,37 +375,11 @@ export function repairAuditIssue(profile: Profile, issueId: string): Profile {
   };
 }
 
-/**
- * Wykonuje masową, automatyczną samonaprawę (Self-Healing) wszystkich wykrytych problemów.
- */
-export function autoRepairAllIssues(profile: Profile): {
-  updatedProfile: Profile;
-  repairedCount: number;
-  messages: string[];
-} {
-  let currentProfile = { ...profile };
-  const report = runDataAudit(currentProfile);
-
-  if (report.issues.length === 0) {
-    return {
-      updatedProfile: currentProfile,
-      repairedCount: 0,
-      messages: ["Baza danych jest w idealnym stanie (100% spójności)."]
-    };
-  }
-
-  const messages: string[] = [];
-  let repairedCount = 0;
-
-  for (const issue of report.issues) {
-    currentProfile = repairAuditIssue(currentProfile, issue.id);
-    repairedCount++;
-    messages.push(`Naprawiono: ${issue.title}`);
-  }
-
+/** Poprawia wskazane problemy naraz, bez tych, które wymagają decyzji (`needsDecision`). */
+export function repairAuditIssues(profile: Profile, issues: DataAuditIssue[]): { updatedProfile: Profile; repairedCount: number } {
+  const repairable = issues.filter((issue) => !needsDecision(issue));
   return {
-    updatedProfile: currentProfile,
-    repairedCount,
-    messages
+    updatedProfile: repairable.reduce((current, issue) => repairAuditIssue(current, issue.id), profile),
+    repairedCount: repairable.length
   };
 }

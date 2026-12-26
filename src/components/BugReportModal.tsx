@@ -5,6 +5,7 @@ import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { buildIssueUrl } from "../utils/bugReport";
 import { UpdateManager } from "../services/UpdateManager";
+import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 export function BugReportModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const modalRef = React.useRef<HTMLDivElement>(null);
@@ -52,25 +53,19 @@ export function BugReportModal({ isOpen, onClose }: { isOpen: boolean; onClose: 
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 8 }}
-        transition={{ duration: 0.15 }}
+        {...dialogMotion}
         ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="bug-report-title"
-        className="w-full max-w-lg rounded-2xl border border-border bg-surface shadow-sm"
+        className="dialog-panel max-w-lg border border-border bg-surface"
       >
         <header className="flex items-center justify-between border-b border-border px-5 py-4">
           <div className="flex items-center gap-3">
@@ -84,10 +79,10 @@ export function BugReportModal({ isOpen, onClose }: { isOpen: boolean; onClose: 
               </div>
             )}
             <div>
-              <h2 id="bug-report-title" className="font-bold text-text-main">
-                Zgłoś {type === "bug" ? "Błąd" : "Sugestię"}
+              <h2 id="bug-report-title" className="text-xl font-semibold text-text-main">
+                Zgłoś {type === "bug" ? "błąd" : "sugestię"}
               </h2>
-              <p className="text-xs text-text-muted">Pomóż nam ulepszyć aplikację Saldo</p>
+              <p className="text-sm text-text-muted">Pomóż nam ulepszyć aplikację Saldo</p>
             </div>
           </div>
           <button
@@ -101,7 +96,7 @@ export function BugReportModal({ isOpen, onClose }: { isOpen: boolean; onClose: 
 
         <div className="p-5">
           {success ? (
-            <div className="flex flex-col items-center justify-center py-8 text-center animate-in fade-in zoom-in duration-300">
+            <div className="flex flex-col items-center justify-center py-8 text-center animate-fade-in">
               <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/20 text-success">
                 <Send className="h-8 w-8" />
               </div>

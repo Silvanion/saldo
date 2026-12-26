@@ -33,18 +33,28 @@ describe("SettingsAccountsSection: saldo konta", () => {
 
   it("dodaje konto oszczędnościowe poza kwotą do wydania", () => {
     const onSave = setup();
-    fireEvent.change(screen.getByPlaceholderText("np. Konto bieżące, Gotówka"), { target: { value: "Oszczędności" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj konto" }));
+    fireEvent.change(screen.getByLabelText("Nazwa konta"), { target: { value: "Oszczędności" } });
     fireEvent.change(screen.getByLabelText("Stan konta dziś (opcjonalnie)"), { target: { value: "3000" } });
     fireEvent.click(screen.getByLabelText(/Nie licz tego konta/));
-    fireEvent.click(screen.getByRole("button", { name: "+ Dodaj konto" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz konto" }));
     expect(onSave.mock.calls[0][0][1]).toMatchObject({ name: "Oszczędności", openingBalance: 3000, excludeFromSpending: true });
   });
 
   it("nie pozwala na drugie konto o tej samej nazwie", () => {
     const onSave = setup();
-    fireEvent.change(screen.getByPlaceholderText("np. Konto bieżące, Gotówka"), { target: { value: "osobiste" } });
-    fireEvent.click(screen.getByRole("button", { name: "+ Dodaj konto" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj konto" }));
+    fireEvent.change(screen.getByLabelText("Nazwa konta"), { target: { value: "osobiste" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz konto" }));
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toContain("już istnieje");
+  });
+
+  it("usuwa konto dopiero po potwierdzeniu", async () => {
+    const onSave = setup();
+    fireEvent.click(screen.getByLabelText("Usuń konto bankowe Osobiste"));
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Usuń konto" }));
+    expect(onSave).toHaveBeenCalledWith([]);
   });
 });

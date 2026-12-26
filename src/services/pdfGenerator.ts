@@ -1567,7 +1567,7 @@ export function generateMortgageReportPdf(
   doc.setFontSize(7.5);
   doc.setTextColor(...colors.mutedText);
 
-  const footerLeft = cleanStr(`Saldo Mortgage Pro | Raport Kredytu: ${debt.name} (${debt.institution})`);
+  const footerLeft = cleanStr(`Saldo | Raport kredytu: ${debt.name} (${debt.institution})`);
   const footerRight = cleanStr("Strona 1 z 1");
 
   doc.text(footerLeft, 14, 287);

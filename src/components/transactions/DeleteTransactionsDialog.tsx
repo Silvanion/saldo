@@ -21,16 +21,16 @@ export function DeleteTransactionsDialog({ transactions, onCancel, onConfirm }: 
   const paysDebt = transactions.some((tx) => tx.debtId && tx.type === "expense");
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+    <div className="dialog-backdrop z-[100] dialog-backdrop-clear">
       <div onClick={onCancel} className="absolute inset-0 bg-black/60" />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-tx-title"
-        className="relative z-10 w-full max-w-md space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-xl"
+        className="dialog-panel relative z-10 max-w-md space-y-4 border border-border bg-surface p-6"
       >
-        <h3 id="delete-tx-title" className="text-lg font-semibold text-text-main">
+        <h3 id="delete-tx-title" className="text-xl font-semibold text-text-main">
           {isSingle ? "Usunąć ten wpis?" : `Usunąć ${countEntries(transactions.length)}?`}
         </h3>
         {isSingle && (

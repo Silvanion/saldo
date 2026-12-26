@@ -8,7 +8,6 @@ import {
   Receipt,
   Target,
   FileSpreadsheet,
-  Download,
   Moon,
   Sun,
   LayoutDashboard,
@@ -30,6 +29,7 @@ import {
 } from "lucide-react";
 import { Payment, Profile, Transaction, SupportedCurrency } from "../types";
 import { AppView } from "../uiTypes";
+import { SETTINGS_TABS, type SettingsTab } from "./settings/settingsTabs";
 import { formatMoney, transactionAccountLabel, transactionSign } from "../utils/format";
 import { formatDate, getLocalDateIso } from "../utils/date";
 import { parseQuickEntry } from "../services/localParsers";
@@ -52,7 +52,7 @@ export interface CommandPaletteModalProps {
   onOpenSmartRulesManager?: () => void;
   onOpenExportReports?: (tab?: "pdf" | "csv" | "backup") => void;
   onOpenImportCsvModal?: () => void;
-  onExportData?: () => void;
+  onOpenSettings?: (tab: SettingsTab) => void;
   theme?: "dark" | "light";
   onToggleTheme?: () => void;
 }
@@ -85,7 +85,7 @@ export function CommandPaletteModal({
   onOpenSmartRulesManager,
   onOpenExportReports,
   onOpenImportCsvModal,
-  onExportData,
+  onOpenSettings,
   theme = "dark",
   onToggleTheme
 }: CommandPaletteModalProps) {
@@ -285,7 +285,7 @@ export function CommandPaletteModal({
       items.push({
         id: "action-export-reports",
         category: "actions",
-        title: "Centrum Raportów i Eksportu (PDF, CSV)",
+        title: "Raporty i eksport (PDF, CSV)",
         subtitle: "Generuj raporty PDF, pobieraj pliki CSV lub twórz kopię bazy",
         icon: <FileSpreadsheet className="w-4 h-4 text-brand" />,
         keywords: ["raport", "eksport", "pdf", "csv", "zestawienie", "roczne", "miesięczne", "pobierz"],
@@ -305,16 +305,18 @@ export function CommandPaletteModal({
       });
     }
 
-    if (onExportData) {
-      items.push({
-        id: "action-export-json",
-        category: "actions",
-        title: "Eksportuj kopię zapasową JSON",
-        subtitle: "Pobierz czytelny plik z całą bazą danych",
-        icon: <Download className="w-4 h-4 text-brand" />,
-        keywords: ["eksport", "kopia", "backup", "json", "pobierz", "zapisz"],
-        onSelect: () => onExportData()
-      });
+    if (onOpenSettings) {
+      items.push(
+        ...SETTINGS_TABS.map(({ id, label, hint, keywords, icon: Icon }): PaletteItem => ({
+          id: `settings-${id}`,
+          category: "actions",
+          title: `Ustawienia: ${label}`,
+          subtitle: hint,
+          icon: <Icon className="w-4 h-4 text-brand" />,
+          keywords,
+          onSelect: () => onOpenSettings(id)
+        }))
+      );
     }
 
     if (onToggleTheme) {
@@ -330,7 +332,7 @@ export function CommandPaletteModal({
     }
 
     return items;
-  }, [onOpenTransactionModal, onOpenPaymentModal, onOpenGoalModal, onOpenExportReports, onOpenImportCsvModal, onExportData, theme, onToggleTheme, setActiveView]);
+  }, [onOpenTransactionModal, onOpenPaymentModal, onOpenGoalModal, onOpenExportReports, onOpenImportCsvModal, onOpenSettings, theme, onToggleTheme, setActiveView]);
 
   // Build profile items
   const profileItems: PaletteItem[] = useMemo(() => {
@@ -473,7 +475,7 @@ export function CommandPaletteModal({
 
   const content = (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[120] flex items-start justify-center p-4 sm:p-6 md:pt-20 bg-black/60 backdrop-blur-xs">
+      <div className="fixed inset-0 z-[120] flex items-start justify-center p-4 sm:p-6 md:pt-20 bg-black/60">
         <motion.div
           ref={modalRef}
           role="dialog"
@@ -483,7 +485,7 @@ export function CommandPaletteModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: -10 }}
           transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="bg-bg-base/95 backdrop-blur-2xl border border-border rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[80vh] ring-1 ring-white/5"
+          className="bg-bg-base border border-border rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[80vh] ring-1 ring-white/5"
           onKeyDown={handleKeyDown}
         >
           {/* SEARCH INPUT BAR */}

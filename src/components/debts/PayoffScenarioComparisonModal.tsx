@@ -20,6 +20,7 @@ import {
   Calendar,
   TrendingDown
 } from "lucide-react";
+import { backdropMotion, dialogMotion } from "../ui/dialogMotion";
 
 export interface PayoffScenarioComparisonModalProps {
   isOpen: boolean;
@@ -127,19 +128,13 @@ export function PayoffScenarioComparisonModal({
     <AnimatePresence>
       {isOpen && (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-50"
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 8 }}
-        transition={{ duration: 0.15 }}
+        {...dialogMotion}
         ref={modalRef}
-        className="bg-surface border border-border rounded-2xl p-5 sm:p-6 w-full max-w-3xl shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto"
+        className="dialog-panel bg-surface border border-border p-5 sm:p-6 max-w-3xl space-y-5 overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="scenario-comparison-modal-title"
@@ -151,10 +146,10 @@ export function PayoffScenarioComparisonModal({
               <GitCompare className="w-4 h-4" />
             </div>
             <div>
-              <h3 id="scenario-comparison-modal-title" className="text-base font-bold text-text-main">
+              <h3 id="scenario-comparison-modal-title" className="text-xl font-semibold text-text-main">
                 Porównanie scenariuszy spłaty
               </h3>
-              <p className="text-xs text-text-muted mt-0.5">
+              <p className="text-sm text-text-muted mt-0.5">
                 Zestawienie parametrów wybranych scenariuszy spłaty
               </p>
             </div>

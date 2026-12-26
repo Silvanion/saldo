@@ -4,6 +4,7 @@ import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { ConfirmPayload } from "../uiTypes";
 import { AlertTriangle, AlertCircle, Info, Loader2, X } from "lucide-react";
+import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 export interface ConfirmModalProps {
   isOpen: boolean;
@@ -46,23 +47,17 @@ export function ConfirmModal({ isOpen, onClose, payload }: ConfirmModalProps) {
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       id="confirm-modal"
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 8 }}
-        transition={{ duration: 0.15 }}
+        {...dialogMotion}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-modal-title"
         aria-describedby="confirm-modal-description"
-        className="relative w-full max-w-md rounded-2xl bg-bg-base/95 backdrop-blur-2xl border border-border flex flex-col shadow-xl overflow-hidden"
+        className="dialog-panel relative max-w-md bg-bg-base border border-border flex flex-col overflow-hidden"
         ref={modalRef}
       >
         <div className="p-6">

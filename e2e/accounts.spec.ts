@@ -7,13 +7,15 @@ test("saldo kont i przelew własny: konta się zmieniają, przychody i wydatki n
 
   const card = page.locator("#settings-bank-accounts-card");
   const addAccount = async (name: string, balance: string, excluded = false) => {
-    await card.getByPlaceholder("np. Konto bieżące, Gotówka").fill(name);
+    await page.locator("#input-account-name").fill(name);
     await page.locator("#input-account-balance").fill(balance);
     if (excluded) await page.locator("#checkbox-account-excluded").check();
-    await card.getByRole("button", { name: "+ Dodaj konto" }).click();
+    await card.getByRole("button", { name: "Zapisz konto" }).click();
     await expect(card.getByLabel(`Popraw saldo konta ${name}`)).toBeVisible();
   };
   await addAccount("E2E Osobiste", "2000");
+  // Przy pustej liście formularz jest od razu otwarty, przy kolejnych kontach otwiera go przycisk.
+  await page.locator("#btn-open-add-account").click();
   await addAccount("E2E Oszczędności", "500", true);
 
   await navigateToView(page, "transactions");

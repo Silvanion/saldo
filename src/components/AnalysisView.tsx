@@ -1,3 +1,4 @@
+import { TabMarker } from "./ui/TabMarker";
 import React, { useState } from "react";
 import { Briefcase, Compass, FileText, Images, type LucideIcon } from "lucide-react";
 import type { Profile, RecurringRule } from "../types";
@@ -65,16 +66,17 @@ export function AnalysisView({
             aria-controls="analysis-panel"
             onClick={() => setTab(id)}
             id={`analysis-tab-${id}`}
-            className={`min-h-12 cursor-pointer whitespace-nowrap border-b-2 px-3 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring ${
-              tab === id ? "border-brand text-brand" : "border-transparent text-text-muted hover:text-text-main"
+            className={`relative min-h-12 cursor-pointer whitespace-nowrap px-3 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring ${
+              tab === id ? "text-brand" : "text-text-muted hover:text-text-main"
             }`}
           >
             {label}
+            {tab === id && <TabMarker group="analysis" />}
           </button>
         ))}
       </div>
 
-      <div className="space-y-4" role="tabpanel" id="analysis-panel" aria-labelledby={`analysis-tab-${tab}`}>
+      <div key={tab} className="animate-fade-in space-y-4" role="tabpanel" id="analysis-panel" aria-labelledby={`analysis-tab-${tab}`}>
         {tab === "month" && (
           <MonthSection
             profile={profile}

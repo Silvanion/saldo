@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { runDataAudit, repairAuditIssue, autoRepairAllIssues } from "./dataAuditor";
+import { runDataAudit, repairAuditIssue, repairAuditIssues } from "./dataAuditor";
 import { Profile } from "../types";
 
 describe("dataAuditor service", () => {
@@ -212,7 +212,7 @@ describe("dataAuditor service", () => {
     expect(repaired.goals[0].saved).toBe(1500); // 600 + 900
   });
 
-  it("autoRepairAllIssues repairs all anomalies in one click", () => {
+  it("repairAuditIssues zostawia duplikaty, a resztę poprawia", () => {
     const messyProfile: Profile = {
       ...cleanProfile,
       transactions: [
@@ -242,12 +242,16 @@ describe("dataAuditor service", () => {
       ]
     };
 
-    const result = autoRepairAllIssues(messyProfile);
-    expect(result.repairedCount).toBeGreaterThanOrEqual(2);
-    expect(result.messages.length).toBeGreaterThanOrEqual(2);
+    const result = repairAuditIssues(messyProfile, runDataAudit(messyProfile).issues);
+    expect(result.repairedCount).toBe(1);
+    expect(result.updatedProfile.transactions).toHaveLength(messyProfile.transactions.length);
+    expect(result.updatedProfile.transactions.find((t) => t.id === "tx-nocat-2")?.category).toBe("Żywność");
+    expect(runDataAudit(result.updatedProfile).issues.map((i) => i.type)).toEqual(["duplicate"]);
+  });
 
-    const postAudit = runDataAudit(result.updatedProfile);
-    expect(postAudit.issues.filter((i) => i.type === "duplicate")).toHaveLength(0);
-    expect(postAudit.issues.filter((i) => i.type === "missing_category")).toHaveLength(0);
+  it("„Inne” to zwykła kategoria, a przelew własny jej nie potrzebuje", () => {
+    const [first, second] = cleanProfile.transactions;
+    const transactions = [{ ...first, category: "Inne" }, { ...second, type: "transfer" as const, category: "" }];
+    expect(runDataAudit({ ...cleanProfile, transactions }).issues.filter((i) => i.type === "missing_category")).toEqual([]);
   });
 });

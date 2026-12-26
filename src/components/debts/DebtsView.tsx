@@ -1,3 +1,4 @@
+import { TabMarker } from "../ui/TabMarker";
 import React, { useState, useMemo, useEffect } from "react";
 import { convertAmountToCurrency } from "../../services/currencyService";
 import { listDebtsWithoutDueDate } from "../../services/debtInstallments";
@@ -602,7 +603,7 @@ export function DebtsView({
   };
 
   return (
-    <div className="space-y-6 animate-fade-in" id="debts-view-container">
+    <div className="space-y-6" id="debts-view-container">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold text-text-main">Kredyty</h2>
         <div className="flex gap-2">
@@ -667,11 +668,12 @@ export function DebtsView({
             aria-selected={activeMainTab === tab.id}
             onClick={() => setActiveMainTab(tab.id)}
             id={`tab-btn-${tab.id}`}
-            className={`min-h-12 cursor-pointer whitespace-nowrap border-b-2 px-3 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring ${
-              activeMainTab === tab.id ? "border-brand text-brand" : "border-transparent text-text-muted hover:text-text-main"
+            className={`relative min-h-12 cursor-pointer whitespace-nowrap px-3 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring ${
+              activeMainTab === tab.id ? "text-brand" : "text-text-muted hover:text-text-main"
             }`}
           >
             {tab.label}
+            {activeMainTab === tab.id && <TabMarker group="debts" />}
           </button>
         ))}
       </div>

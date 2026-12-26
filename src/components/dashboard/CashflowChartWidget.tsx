@@ -33,7 +33,7 @@ export const CashflowChartWidget = memo(function CashflowChartWidget({ chartData
       <div className="flex-1 flex items-end justify-between gap-1.5 sm:gap-3 pt-6 border-b border-border pb-3 h-48 relative z-10">
         {!hasData && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none pb-6 z-20">
-            <span className="text-xs text-text-faint font-medium bg-surface/80 px-3 py-1.5 rounded-lg border border-border/50 backdrop-blur-xs">
+            <span className="text-xs text-text-faint font-medium bg-surface/80 px-3 py-1.5 rounded-lg border border-border/50">
               Brak zarejestrowanych przepływów
             </span>
           </div>

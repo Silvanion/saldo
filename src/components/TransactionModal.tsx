@@ -12,6 +12,7 @@ import { categoriesForType, FALLBACK_CATEGORY } from "../utils/categories";
 import { SplitDraft, SplitEditor, toSplitParts } from "./transactions/SplitEditor";
 import { ChevronDown, Sparkles, X } from "lucide-react";
 import { generateSmartRuleSuggestion, SmartRuleSuggestion } from "../services/smartRules";
+import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 export interface TransactionModalProps {
   isOpen: boolean;
@@ -319,21 +320,16 @@ export function TransactionModal({
   if (pendingSuggestion) {
     return (
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+        {...backdropMotion}
+        className="dialog-backdrop z-[100]"
         id="tx-rule-suggestion-backdrop"
       >
         <motion.div
           role="dialog"
           aria-modal="true"
           aria-labelledby="tx-rule-suggestion-title"
-          initial={{ opacity: 0, scale: 0.95, y: 12 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 12 }}
-          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-md rounded-xl bg-bg-base/95 backdrop-blur-2xl shadow-lg flex flex-col overflow-hidden border border-border/70"
+          {...dialogMotion}
+          className="dialog-panel relative max-w-md bg-bg-base flex flex-col overflow-hidden border border-border/70"
           ref={modalRef}
         >
           {/* Header */}
@@ -343,10 +339,10 @@ export function TransactionModal({
                 <Sparkles className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h2 id="tx-rule-suggestion-title" className="text-base font-bold text-text-main truncate">
+                <h2 id="tx-rule-suggestion-title" className="text-xl font-semibold text-text-main">
                   Utworzyć regułę dla podobnych wpisów?
                 </h2>
-                <p className="text-xs text-text-muted truncate">
+                <p className="text-sm text-text-muted">
                   Transakcja została pomyślnie zapisana.
                 </p>
               </div>
@@ -426,27 +422,22 @@ export function TransactionModal({
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       id="tx-modal"
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="tx-modal-title"
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="relative w-full max-w-md rounded-xl bg-bg-base/95 backdrop-blur-2xl shadow-lg flex flex-col max-h-[90vh] overflow-hidden border border-border/70"
+        {...dialogMotion}
+        className="dialog-panel relative max-w-md bg-bg-base flex flex-col overflow-hidden border border-border/70"
        ref={modalRef}>
-        <div className="shrink-0 p-6 pb-4 border-b border-border/70 relative bg-bg-base/95 backdrop-blur-2xl sticky top-0 z-20">
+        <div className="shrink-0 p-6 pb-4 border-b border-border/70 relative bg-bg-base sticky top-0 z-20">
           <button onClick={onClose} aria-label="Zamknij" className="absolute top-5 right-5 text-text-muted hover:text-text-main hover:bg-surface-offset p-2 rounded-xl transition-colors active:scale-95 shrink-0 w-10 h-10 flex items-center justify-center focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer" id="close-tx-modal">
             <X className="w-5 h-5" />
           </button>
-          <h2 id="tx-modal-title" className="pr-12 text-2xl font-bold text-text-main">
+          <h2 id="tx-modal-title" className="text-xl font-semibold pr-12 text-text-main">
             {isEditing ? "Edytuj wpis" : "Dodaj wpis"}
           </h2>
         </div>
@@ -820,7 +811,7 @@ export function TransactionModal({
 
           </div>
 
-          <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base/95 backdrop-blur-2xl rounded-b-3xl">
+          <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base">
             {isEditing ? (
               <div className="mb-3 flex gap-3">
                 {onDelete && (

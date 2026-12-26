@@ -31,6 +31,7 @@ import {
   calculateCurrentMonthTaxBuffer,
   getTaxRates,
 } from "../../services/taxCalculations";
+import { dialogMotion } from "../ui/dialogMotion";
 
 function getB2bTaxReason(revenue: number): CalculationReason | null {
   if (revenue <= 0) {
@@ -131,14 +132,11 @@ export function B2bTaxModal({
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
+      <div className="dialog-backdrop z-50">
         <motion.div
           ref={modalRef}
-          initial={{ opacity: 0, scale: 0.96, y: 10 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 10 }}
-          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="bg-surface border border-border/70 w-full max-w-5xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+          {...dialogMotion}
+          className="dialog-panel bg-surface border border-border/70 max-w-5xl overflow-hidden flex flex-col"
           role="dialog"
           aria-modal="true"
           aria-labelledby="b2b-tax-modal-title"
@@ -151,8 +149,8 @@ export function B2bTaxModal({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 id="b2b-tax-modal-title" className="text-base sm:text-lg font-black text-text-main tracking-tight truncate">
-                    Kalkulator Podatkowy & B2B / JDG
+                  <h2 id="b2b-tax-modal-title" className="text-xl font-semibold text-text-main">
+                    Kalkulator podatkowy B2B i JDG
                   </h2>
                   <span className="px-2 py-0.5 rounded-full bg-brand-subtle text-brand text-[10px] font-bold border border-brand/20 uppercase tracking-wider">
                     Stawki {taxRates.year}

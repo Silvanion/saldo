@@ -39,7 +39,7 @@ describe("CommandPaletteModal", () => {
     onOpenPaymentModal: vi.fn(),
     onOpenGoalModal: vi.fn(),
     onOpenImportCsvModal: vi.fn(),
-    onExportData: vi.fn(),
+    onOpenSettings: vi.fn(),
     theme: "dark" as const,
     onToggleTheme: vi.fn()
   };
@@ -212,5 +212,13 @@ describe("CommandPaletteModal — szybki wpis", () => {
   it("pusty formularz nie generuje propozycji", () => {
     render(<CommandPaletteModal {...makeProps()} />);
     expect(screen.queryByText("Szybki wpis")).toBeNull();
+  });
+
+  it("znajduje dział ustawień po haśle i otwiera go", () => {
+    const onOpenSettings = vi.fn();
+    render(<CommandPaletteModal {...makeProps({ onOpenSettings })} />);
+    typeQuery("touch id");
+    fireEvent.click(screen.getByText("Ustawienia: Bezpieczeństwo"));
+    expect(onOpenSettings).toHaveBeenCalledWith("security");
   });
 });

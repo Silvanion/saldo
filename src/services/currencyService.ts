@@ -192,5 +192,7 @@ export function convertAmountToCurrency(
   from: SupportedCurrency | undefined,
   to: SupportedCurrency
 ): number {
+  // Ta sama waluta: bez sięgania po kursy, bo sumy liczą to dla każdego wpisu z osobna.
+  if (!from || from === to) return amount;
   return convertCurrency(amount, from || to, to, getCachedRates()?.rates);
 }

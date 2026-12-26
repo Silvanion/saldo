@@ -345,7 +345,7 @@ export function FinancialStoryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85"
       role="dialog"
       aria-modal="true"
       aria-labelledby="financial-story-modal-title"
@@ -469,7 +469,7 @@ export function FinancialStoryModal({
               {/* Badge & Subtitle */}
               <div>
                 {currentSlide.badge && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-black/30 backdrop-blur-md border border-white/15 text-white/90 shadow-sm mb-3">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-black/30 border border-white/15 text-white/90 shadow-sm mb-3">
                     {currentSlide.badge}
                   </span>
                 )}
@@ -483,7 +483,7 @@ export function FinancialStoryModal({
               <div className="my-auto py-4">
                 {currentSlide.type === "intro" && (
                   <div className="flex flex-col items-center text-center space-y-4">
-                    <div className="p-4 rounded-3xl bg-black/25 backdrop-blur-md border border-white/10 w-full shadow-lg">
+                    <div className="p-4 rounded-3xl bg-black/25 border border-white/10 w-full shadow-lg">
                       <span className="text-xs uppercase tracking-wider text-white/60 font-semibold">
                         Wynik netto miesiąca
                       </span>
@@ -512,7 +512,7 @@ export function FinancialStoryModal({
                     </div>
 
                     {currentSlide.savingsRate !== null && (
-                      <div className="w-full bg-black/20 backdrop-blur-sm p-3.5 rounded-2xl border border-white/10">
+                      <div className="w-full bg-black/20 p-3.5 rounded-2xl border border-white/10">
                         <div className="flex justify-between items-center text-xs text-white/80 mb-1.5">
                           <span>Stopa oszczędności</span>
                           <span className="font-bold text-white">
@@ -543,7 +543,7 @@ export function FinancialStoryModal({
                         currentSlide.categories.map((cat, idx) => (
                           <div
                             key={idx}
-                            className="p-3 rounded-xl bg-black/25 backdrop-blur-sm border border-white/10 flex flex-col gap-1.5"
+                            className="p-3 rounded-xl bg-black/25 border border-white/10 flex flex-col gap-1.5"
                           >
                             <div className="flex justify-between items-center text-sm font-semibold">
                               <span>
@@ -577,7 +577,7 @@ export function FinancialStoryModal({
 
                 {currentSlide.type === "habits" && (
                   <div className="space-y-4 text-center">
-                    <div className="p-4 rounded-2xl bg-black/30 backdrop-blur-sm border border-white/10 flex flex-col items-center">
+                    <div className="p-4 rounded-2xl bg-black/30 border border-white/10 flex flex-col items-center">
                       <span className="text-xs uppercase text-white/60 font-semibold mb-1">
                         Dzień największych zakupów
                       </span>
@@ -592,7 +592,7 @@ export function FinancialStoryModal({
                     </div>
 
                     {currentSlide.biggestTransaction && (
-                      <div className="p-3.5 rounded-xl bg-black/20 backdrop-blur-sm border border-white/10 text-left">
+                      <div className="p-3.5 rounded-xl bg-black/20 border border-white/10 text-left">
                         <span className="text-[11px] uppercase tracking-wider text-white/50 block mb-1">
                           Największa transakcja
                         </span>
@@ -622,7 +622,7 @@ export function FinancialStoryModal({
 
                 {currentSlide.type === "wealth" && (
                   <div className="space-y-4">
-                    <div className="p-4 rounded-2xl bg-black/30 backdrop-blur-sm border border-white/10 text-center">
+                    <div className="p-4 rounded-2xl bg-black/30 border border-white/10 text-center">
                       <span className="text-xs uppercase text-white/60 font-semibold">
                         Twój majątek netto
                       </span>
@@ -701,7 +701,7 @@ export function FinancialStoryModal({
 
                 {currentSlide.type === "executive" && (
                   <div className="flex flex-col items-center text-center space-y-4 p-2">
-                    <div className="w-full p-4 rounded-2xl bg-black/40 backdrop-blur-md border border-white/10 shadow-2xl space-y-3">
+                    <div className="w-full p-4 rounded-2xl bg-black/40 border border-white/10 shadow-2xl space-y-3">
                       <div className="flex justify-between items-center text-xs text-white/70 border-b border-white/10 pb-2">
                         <span>{currentSlide.monthName} {currentSlide.year}</span>
                         <span className="font-bold text-indigo-400">Saldo Summary</span>
