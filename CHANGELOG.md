@@ -7,6 +7,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+### Dodano
+- **Samouczek po utworzeniu pierwszego profilu**: pięć krótkich animowanych scen, po jednej na dział menu, i trzy pierwsze kroki do wyboru. Można go pominąć i otworzyć ponownie z Pomocy.
+
 ### Zmieniono
 - **Nowe logo Saldo**, jedno we wszystkich miejscach: ikona na Macu, Windowsie i Androidzie, w przeglądarce, na pasku menu i w aplikacji.
 

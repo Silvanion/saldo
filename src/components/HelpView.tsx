@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown, CirclePlay, Search } from "lucide-react";
 import { HELP_SECTIONS, helpArticles, type HelpArticle } from "../content/helpContent";
 import { normalizeSmartRuleText } from "../utils/text";
 
@@ -9,7 +9,7 @@ function matches(article: HelpArticle, query: string) {
   return normalizeSmartRuleText(query).split(/\s+/).every((word) => text.includes(word));
 }
 
-export function HelpView() {
+export function HelpView({ onOpenTour }: { onOpenTour: () => void }) {
   const [query, setQuery] = useState("");
   const isSearching = query.trim() !== "";
   const found = isSearching ? helpArticles.filter((article) => matches(article, query)) : helpArticles;
@@ -17,7 +17,17 @@ export function HelpView() {
   return (
     <div className="w-full max-w-3xl space-y-6 pb-8" id="help-view-container">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight text-text-main">Pomoc</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold tracking-tight text-text-main">Pomoc</h2>
+          <button
+            type="button"
+            id="btn-open-tour"
+            onClick={onOpenTour}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-text-main hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            <CirclePlay className="h-4 w-4 text-brand" aria-hidden="true" /> Pokaż samouczek
+          </button>
+        </div>
         <div className="relative mt-3">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-muted" aria-hidden="true" />
           <input

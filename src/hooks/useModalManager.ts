@@ -13,7 +13,7 @@ export function useModalManager() {
   function openModal(type: "calendarReminder", payload?: import("../types").Payment | Partial<import("../types").Payment>): void;
   function openModal(type: "confirm", payload: import("../uiTypes").ConfirmPayload): void;
   function openModal(type: "exportReports", payload?: { initialTab?: "pdf" | "csv" | "backup" }): void;
-  function openModal(type: "bugReport"): void;
+  function openModal(type: "bugReport" | "tour"): void;
   function openModal(type: ModalType, payload?: any) {
     setModalState((type ? { type, payload } : { type: null }) as ModalState);
   }

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { enterOnboardingPin, navigateToView, readStoredState, setupApp } from "./helpers";
+import { enterOnboardingPin, navigateToView, readStoredState, setupApp, skipTour } from "./helpers";
 
 async function openPinStep(page: Page, profileName: string) {
   await page.goto("/");
@@ -82,6 +82,7 @@ test.describe("Security & Privacy E2E Flows", () => {
     await openPinStep(page, "PIN E2E");
     await enterOnboardingPin(page, "135792");
     await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
+    await skipTour(page);
     await page.locator("#nav-transactions").click();
     await page.locator("#btn-quick-add-tx").click();
     await page.locator("#input-tx-name").fill("E2E tajna transakcja");
