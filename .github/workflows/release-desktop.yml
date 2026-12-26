@@ -13,7 +13,7 @@ permissions:
 # tag in practice:
 #   1. Cross-job: macOS and Windows running as parallel matrix jobs each
 #      independently checked "does a release exist yet?" at nearly the same
-#      time. Fixed by making windows depend on macos (sequential `needs:`).
+#      time. Fixed first by making windows depend on macos; now a separate create-release job makes the draft once, before any build (see below).
 #   2. Intra-job: even within a single job, electron-builder uploads an
 #      artifact and its .blockmap in parallel; on the very first upload for
 #      a tag (no release exists yet), both parallel uploads raced the same
@@ -24,9 +24,32 @@ permissions:
 # entirely: electron-builder only builds (`--publish never`), and release
 # creation/upload is done ourselves via `gh release`, one deterministic
 # step at a time — no hidden concurrency left to race.
+#
+# Szkic wydania tworzy osobny, krótki job na Linuksie, zanim ruszą buildy. Dzięki temu macOS, Windows
+# i Android nie czekają na siebie: kolejka na maszyny macOS arm64 bywa na GitHubie bardzo długa
+# („job was not acquired by Runner”), a wcześniej Windows i Android stały za nią, choć tylko
+# macOS tworzył szkic. Teraz brak maszyny arm64 opóźnia wyłącznie pliki dla Maca.
 jobs:
+  create-release:
+    name: Utwórz szkic wydania
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create draft release (if missing)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Wydanie ${{ github.ref_name }} już istnieje"
+          else
+            gh release create "${{ github.ref_name }}" \
+              --draft --title "Saldo ${{ github.ref_name }}" \
+              --notes "Automatyczny build — opis wydania zostanie zaktualizowany ręcznie." \
+              --repo "${{ github.repository }}"
+          fi
+
   release-macos:
     name: Build & Publish (macos-latest)
+    needs: create-release
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -83,23 +106,18 @@ jobs:
             done
           done
 
-      - name: Create GitHub Release and upload macOS artifacts
+      - name: Upload macOS artifacts
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ github.ref_name }}" \
-            --draft --title "Saldo ${{ github.ref_name }}" \
-            --notes "Automatyczny build — opis wydania zostanie zaktualizowany ręcznie." \
-            --repo "${{ github.repository }}" \
-            || echo "Release for this tag already exists, continuing"
           gh release upload "${{ github.ref_name }}" \
             dist-electron/*.dmg dist-electron/*.zip dist-electron/*.blockmap dist-electron/latest-mac.yml \
             --repo "${{ github.repository }}" --clobber
 
   release-windows:
     name: Build & Publish (windows-latest)
-    needs: release-macos
+    needs: create-release
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -155,11 +173,11 @@ jobs:
             --repo "${{ github.repository }}" --clobber
 
   # APK budowany i podpisywany kluczem wydania z sekretów (docs/ANDROID_RELEASE.md).
-  # Po macOS, bo to ten job tworzy szkic wydania, do którego dołączany jest APK.
-  # Brak sekretów zatrzymuje tylko ten job; pliki desktopowe są już wtedy w wydaniu.
+  # Po utworzeniu szkicu wydania, do którego dołączany jest APK.
+  # Brak sekretów zatrzymuje tylko ten job; buildy na komputery idą niezależnie.
   release-android:
     name: Build & Publish (android)
-    needs: release-macos
+    needs: create-release
     permissions:
       contents: write
     uses: ./.github/workflows/android-build.yml

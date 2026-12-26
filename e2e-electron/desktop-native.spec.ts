@@ -1,5 +1,5 @@
 import { test, expect, chromium, type Browser, type Page } from "@playwright/test";
-import { execFileSync, spawn, spawnSync } from "child_process";
+import { execFileSync, spawn, spawnSync, type ChildProcess } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -22,10 +22,20 @@ let work: string;
 let userData: string;
 let recoveryKey = "";
 let running: Running | null = null;
+/** Ostatnio uruchomiony proces; afterAll zamyka go także wtedy, gdy start padł przed dołączeniem. */
+let lastChild: ChildProcess | null = null;
 
 interface Running { pid: number; browser: Browser; page: Page; errors: string[] }
 
 const portFile = () => path.join(userData, "DevToolsActivePort");
+
+/** Treść pliku portu albo null. Na Windows Chromium trzyma plik zablokowany w trakcie zapisu (EBUSY). */
+function readPortFile(): string | null {
+  try { return fs.readFileSync(portFile(), "utf8"); } catch (e) {
+    if (["ENOENT", "EBUSY", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? "")) return null;
+    throw e;
+  }
+}
 
 const appArgs = () => [
   ...(process.platform === "linux" ? ["--no-sandbox", "--disable-gpu", "--password-store=gnome-libsecret"] : []),
@@ -37,6 +47,7 @@ async function start(extraArgs: string[] = []): Promise<Running> {
   fs.rmSync(portFile(), { force: true });
   const startedAt = Date.now();
   const child = spawn(BIN!, [...appArgs(), ...extraArgs], { stdio: "ignore" });
+  lastChild = child;
   const exitedEarly = () => { if (child.exitCode !== null) throw new Error(`aplikacja zakończyła się kodem ${child.exitCode}`); };
   await connect(exitedEarly);
   console.log(`[czas] start do pierwszego ekranu: ${Date.now() - startedAt} ms`);
@@ -47,9 +58,9 @@ async function start(extraArgs: string[] = []): Promise<Running> {
 async function connect(assertAlive: () => void = () => {}) {
   await expect.poll(() => {
     assertAlive();
-    return fs.existsSync(portFile()) && fs.readFileSync(portFile(), "utf8").includes("\n");
+    return readPortFile()?.includes("\n") ?? false;
   }, { timeout: 60_000 }).toBe(true);
-  const [port, wsPath] = fs.readFileSync(portFile(), "utf8").trim().split("\n");
+  const [port, wsPath] = readPortFile()!.trim().split("\n");
   // Dołączenie w chwili, gdy okno dopiero powstaje, czasem zawiesza sam Playwright (aplikacja działa dalej).
   const attach = () => chromium.connectOverCDP(`ws://127.0.0.1:${port}${wsPath}`, { timeout: 10_000 });
   const browser = await attach().catch(attach);
@@ -132,11 +143,12 @@ test.afterEach(async ({}, info) => {
 });
 
 test.afterAll(async () => {
-  if (running) {
-    if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(running.pid), "/T", "/F"]);
-    else if (isAlive(running.pid)) process.kill(running.pid, "SIGKILL");
-    await new Promise((r) => setTimeout(r, 1000));
+  const pids = [running?.pid, lastChild?.pid].filter((p): p is number => p !== undefined && isAlive(p));
+  for (const pid of new Set(pids)) {
+    if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"]);
+    else process.kill(pid, "SIGKILL");
   }
+  if (pids.length) await new Promise((r) => setTimeout(r, 1000));
   if (work && path.basename(work).startsWith(PREFIX)) fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 });
 
