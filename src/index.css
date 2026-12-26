@@ -123,6 +123,24 @@
   }
 }
 
+/* Wejście widoku po zmianie zakładki w menu. */
+@keyframes viewIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.view-enter {
+  animation: viewIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes backdropIn {
+  from {
+    opacity: 0;
+  }
+}
+
 .animate-fade-in {
   animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -172,6 +190,7 @@
   align-items: flex-end;
   justify-content: center;
   background: rgba(0, 0, 0, 0.6);
+  animation: backdropIn 0.15s ease-out;
 }
 
 /* Okno rysuje własne, klikalne tło. */
@@ -188,6 +207,7 @@
   /* Pasek gestów: tło panelu sięga krawędzi, treść kończy się nad nim. */
   border-bottom: var(--safe-area-bottom) solid transparent;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
+  animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Pola w oknach: 16 px na telefonie, bo przy mniejszych Safari przybliża stronę. Duże pola (PIN) zachowują swój rozmiar. */
@@ -213,11 +233,6 @@
   .dialog-panel :is(input, select, textarea):not([type="checkbox"], [type="radio"], [class*="text-xl"], [class*="text-3xl"]) {
     font-size: 0.9375rem;
   }
-}
-
-/* Okna bez motion/react mają to samo wejście. */
-.dialog-enter {
-  animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Custom scrollbars for a cleaner panel view */

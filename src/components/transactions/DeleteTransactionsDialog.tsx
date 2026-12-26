@@ -28,7 +28,7 @@ export function DeleteTransactionsDialog({ transactions, onCancel, onConfirm }: 
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-tx-title"
-        className="dialog-panel dialog-enter relative z-10 max-w-md space-y-4 border border-border bg-surface p-6"
+        className="dialog-panel relative z-10 max-w-md space-y-4 border border-border bg-surface p-6"
       >
         <h3 id="delete-tx-title" className="text-xl font-semibold text-text-main">
           {isSingle ? "Usunąć ten wpis?" : `Usunąć ${countEntries(transactions.length)}?`}

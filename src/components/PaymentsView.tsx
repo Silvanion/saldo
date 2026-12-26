@@ -783,7 +783,7 @@ export function PaymentsView({
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-payment-title"
-            className="dialog-panel dialog-enter bg-surface max-w-sm p-6 border border-border/30"
+            className="dialog-panel bg-surface max-w-sm p-6 border border-border/30"
           >
             <h3 id="delete-payment-title" className="text-xl font-semibold text-text-main mb-2">Usunąć płatność?</h3>
             

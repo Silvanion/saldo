@@ -188,7 +188,7 @@ export function CalendarReminderModal({
             <div className="space-y-6">
               
               {(
-                <div className="space-y-4 p-5 bg-bg-base/95 backdrop-blur-2xl border border-border rounded-2xl shadow-sm animate-fade-in relative overflow-hidden">
+                <div className="space-y-4 p-5 bg-bg-base border border-border rounded-2xl shadow-sm animate-fade-in relative overflow-hidden">
                   <div className="absolute top-0 left-0 w-1 h-full bg-brand"></div>
                   <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
                     <div className="flex items-center gap-2">

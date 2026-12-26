@@ -64,7 +64,7 @@ export function OwnedAssetModal({ initialData, profileCurrency, debts, suggested
         role="dialog"
         aria-modal="true"
         aria-labelledby="owned-asset-title"
-        className="dialog-panel dialog-enter flex max-w-md flex-col overflow-hidden border border-border bg-bg-base"
+        className="dialog-panel flex max-w-md flex-col overflow-hidden border border-border bg-bg-base"
       >
         <div className="flex items-center justify-between gap-3 border-b border-border p-5">
           <h2 id="owned-asset-title" className="text-xl font-semibold text-text-main">

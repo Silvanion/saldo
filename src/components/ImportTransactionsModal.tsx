@@ -707,7 +707,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                       className={`p-3 rounded-xl border transition-all active:scale-[0.98] flex flex-col justify-between focus-visible:ring-2 focus-visible:ring-focus-ring ${
                         selectedPresetId === preset.id
                           ? "border-brand bg-brand-subtle shadow-sm ring-1 ring-brand"
-                          : "border-border bg-bg-base/95 backdrop-blur-2xl hover:border-border hover:bg-surface-2"
+                          : "border-border bg-bg-base hover:border-border hover:bg-surface-2"
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -1159,7 +1159,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border bg-bg-base/95 backdrop-blur-2xl">
+                  <tbody className="divide-y divide-border bg-bg-base">
                     {duplicateAnalysis.enriched.map(({ tx, warning }, idx) => {
                       const isSelected = selectedTxIds.has(tx.id);
                       const importHint = importHintsById[tx.id];

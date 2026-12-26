@@ -52,7 +52,7 @@ export function DataAuditorModal({ isOpen, onClose, profile, onApplyRepair, show
 
   return (
     <div className="dialog-backdrop z-50" role="dialog" aria-modal="true" aria-labelledby="data-auditor-modal-title">
-      <div ref={modalRef} className="dialog-panel dialog-enter flex max-w-2xl flex-col overflow-hidden border border-border bg-surface">
+      <div ref={modalRef} className="dialog-panel flex max-w-2xl flex-col overflow-hidden border border-border bg-surface">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border p-5">
           <div className="min-w-0">
             <h2 id="data-auditor-modal-title" className="text-xl font-semibold text-text-main">Doktor Saldo</h2>
