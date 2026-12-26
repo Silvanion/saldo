@@ -2,6 +2,8 @@ import { useCallback } from "react";
 import { Profile, Transaction, Payment } from "../../types";
 import { autoCategorizeTransaction, getLocalDateIso, iconByCategory, DEFAULT_PAYMENT_CATEGORY, TRANSFER_CATEGORY } from "../../utils";
 import { calculateDebtPaymentBreakdown, calculateDebtPaymentReversal } from "../../services/debtCalculations";
+import { getActiveWordRules } from "../../services/smartRules";
+import { FALLBACK_CATEGORY } from "../../utils/categories";
 import { generateEntityId } from "../../utils/id";
 import { advanceDueDate } from "../../services/debtInstallments";
 import type { ReplaceTransactions } from "../../utils/transactionUndo";
@@ -96,10 +98,13 @@ export function useTransactionActions({
     }) => {
       if (!activeProfile) return;
 
-      const rules = activeProfile.transactionRules || [];
+      const rules = getActiveWordRules(activeProfile);
       const categorized = data.type === "transfer"
         ? { category: TRANSFER_CATEGORY, categoryIcon: iconByCategory[TRANSFER_CATEGORY] }
-        : autoCategorizeTransaction(data.name, rules, data.category);
+        : data.category && data.category !== FALLBACK_CATEGORY
+          // Kategoria wybrana w formularzu wygrywa z regułą; podpowiedź z reguł widać tam przed zapisem.
+          ? { category: data.category, categoryIcon: data.categoryIcon || iconByCategory[data.category] || "✨" }
+          : autoCategorizeTransaction(data.name, rules, data.category, data.type);
 
       const newTx: Transaction = {
         id: generateEntityId('transaction'),

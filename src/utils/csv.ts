@@ -1,6 +1,7 @@
 import { Transaction, Profile, DebtItem } from "../types";
 import { expenseCategories } from "./categories";
 import { getMonthName } from "./date";
+import { convertAmountToCurrency } from "../services/currencyService";
 import { isNativeApp, saveBlobNative, type SaveFileResult } from "./nativeFileSave";
 
 export function generateCsvContent(transactions: Transaction[]): string {
@@ -71,7 +72,7 @@ export function generateBudgetCsvContent(
     const limit = profile.budgets?.[cat] || 0;
     const spent = targetTxs
       .filter((t) => t.category === cat)
-      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+      .reduce((sum, t) => sum + convertAmountToCurrency(Number(t.amount) || 0, t.currency, profile.currency), 0);
 
     const diff = limit > 0 ? limit - spent : -spent;
     const pct = limit > 0 ? Math.round((spent / limit) * 100) : (spent > 0 ? 100 : 0);

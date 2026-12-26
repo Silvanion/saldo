@@ -11,7 +11,7 @@ import type { SplitPart } from "../services/transactionSplit";
 import { categoriesForType, FALLBACK_CATEGORY } from "../utils/categories";
 import { SplitDraft, SplitEditor, toSplitParts } from "./transactions/SplitEditor";
 import { ChevronDown, Sparkles, X } from "lucide-react";
-import { generateSmartRuleSuggestion, SmartRuleSuggestion } from "../services/smartRules";
+import { generateSmartRuleSuggestion, getActiveWordRules, SmartRuleSuggestion } from "../services/smartRules";
 import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 export interface TransactionModalProps {
@@ -152,8 +152,9 @@ export function TransactionModal({
   useEffect(() => {
     if (!isOpen || isCategoryChosen || type === "transfer") return;
     const suggested = autoCategorizeDetailed(name, {
-      rules: activeProfile?.transactionRules || [],
-      history: activeProfile?.transactions || []
+      rules: getActiveWordRules(activeProfile),
+      history: activeProfile?.transactions || [],
+      type
     });
     const isUsable = suggested.category !== FALLBACK_CATEGORY && categoriesForType(type).includes(suggested.category);
     setIsCategorySuggested(isUsable);

@@ -1,7 +1,7 @@
 import { Profile, Transaction, Payment, Goal, BankAccount } from "../types";
 import { checkDuplicate } from "./duplicateDetector";
 import { autoCategorizeDetailed } from "./autoCategorizer";
-import { findMatchingRule } from "./smartRules";
+import { findMatchingRule, getCategoryRules } from "./smartRules";
 import { formatDate } from "../utils/date";
 import { formatMoney } from "../utils/format";
 import { generateEntityId } from "../utils/id";
@@ -54,6 +54,8 @@ export function runDataAudit(profile: Profile): DataAuditReport {
   const goals = profile.goals || [];
 
   const knownAccountNames = new Set<string>();
+  // Wpisy usuniętego konta zostały w historii celowo; przypisanie ich do innego zmieniłoby jego saldo.
+  (profile.removedAccounts || []).forEach((name) => knownAccountNames.add(name.trim().toLowerCase()));
   accounts.forEach((acc) => {
     if (acc.name) knownAccountNames.add(acc.name.trim().toLowerCase());
   });
@@ -313,11 +315,11 @@ export function repairAuditIssue(profile: Profile, issueId: string): Profile {
     // Smart categorize using rules or heuristics
     newTransactions = newTransactions.map((t) => {
       if (t.id === issue.targetEntityId) {
-        const smartRule = profile.smartRules?.length ? findMatchingRule(t, profile.smartRules) : null;
+        const smartRule = findMatchingRule(t, getCategoryRules(profile));
         const category = smartRule?.action?.categoryId || autoCategorizeDetailed(t.name || "", {
-          rules: profile.transactionRules,
           history: profile.transactions.filter((other) => other.id !== t.id && !hasNoCategory(other)),
-          fallback: "Inne"
+          fallback: "Inne",
+          type: t.type
         }).category;
         return { ...t, category };
       }

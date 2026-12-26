@@ -1,6 +1,7 @@
 import { zipSync, strToU8 } from "fflate";
-import { Transaction, Profile, DebtItem } from "../types";
+import { Transaction, Profile, DebtItem, SupportedCurrency } from "../types";
 import { getMonthName, roundCurrency } from "../utils";
+import { convertAmountToCurrency } from "./currencyService";
 
 function escapeXml(str: string): string {
   return str
@@ -241,7 +242,7 @@ export function generateBudgetExcelBlob(
       const d = new Date(`${t.isoDate}T12:00:00`);
       if (d.getFullYear() === year && d.getMonth() === month) {
         const cat = t.category || "Inne";
-        spentByCategory[cat] = (spentByCategory[cat] || 0) + (Number(t.amount) || 0);
+        spentByCategory[cat] = (spentByCategory[cat] || 0) + convertAmountToCurrency(Number(t.amount) || 0, t.currency, currency);
       }
     }
   });
@@ -299,7 +300,7 @@ export function generateBudgetExcelBlob(
  */
 export function generateDebtsExcelBlob(
   debts: DebtItem[],
-  currency: string = "PLN"
+  currency: SupportedCurrency = "PLN"
 ): Blob {
   const headers = [
     "Nazwa zobowiązania",
@@ -330,10 +331,10 @@ export function generateDebtsExcelBlob(
       debt.name || "",
       debt.institution || "",
       debtTypeMap[debt.type] || debt.type || "Inne",
-      roundCurrency(debt.originalAmount || 0),
-      roundCurrency(debt.balance || 0),
+      convertAmountToCurrency(Number(debt.originalAmount) || 0, debt.currency, currency),
+      convertAmountToCurrency(Number(debt.balance) || 0, debt.currency, currency),
       Number(debt.interestRate || 0),
-      roundCurrency(debt.monthlyPayment || 0),
+      convertAmountToCurrency(Number(debt.monthlyPayment) || 0, debt.currency, currency),
       Number(debt.remainingMonths || 0),
       debt.status === "closed" ? "Spłacone" : "Aktywne"
     ]);

@@ -12,7 +12,7 @@ import {
   TransactionFilterValues
 } from "../utils/transactionFilters";
 import { ReplaceTransactions, replaceWithUndo } from "../utils/transactionUndo";
-import { convertLegacyRulesToSmartRules } from "../services/smartRules";
+import { getCategoryRules } from "../services/smartRules";
 import { findOwnTransferPairs, groupUncategorized, mergeOwnTransfer, OwnTransferPair } from "../services/transactionReview";
 import type { ShowToast } from "../hooks/useToast";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -93,7 +93,7 @@ export const TransactionsView = memo(function TransactionsView({
   }, [pendingImportFile]);
 
   const smartRules = useMemo(
-    () => (profile.smartRules?.length ? profile.smartRules : convertLegacyRulesToSmartRules(profile.transactionRules || [])),
+    () => getCategoryRules(profile),
     [profile.smartRules, profile.transactionRules]
   );
 

@@ -1,4 +1,5 @@
 import { useApp } from "./providers/AppContext";
+import { getCategoryRules } from "../services/smartRules";
 import React, { Suspense, lazy } from "react";
 import { AnimatePresence } from "motion/react";
 import { Profile, Goal, Payment } from "../types";
@@ -216,7 +217,7 @@ export function ModalManager() {
             <SmartRulesManagerModal
               isOpen={true}
               onClose={closeModal}
-              rules={activeProfile.smartRules || []}
+              rules={getCategoryRules(activeProfile)}
               onToggleRule={handleToggleSmartRule}
               onDeleteRule={handleDeleteSmartRule}
               getCategoryName={(id) => {

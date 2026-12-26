@@ -1,4 +1,5 @@
 import { Settings, Lock, ArrowRight, Plus } from "lucide-react";
+import { listWordRules } from "../services/smartRules";
 import { SaldoMark } from "../components/ui/SaldoMark";
 import { useApp } from "./providers/AppContext";
 import React, { Suspense, useState, useEffect } from "react";
@@ -396,7 +397,7 @@ export function AppViewRouter({
             onDeleteProfile={handleDeleteProfile}
             onOpenProfileModal={onOpenProfileModal}
             onOpenPinModal={onOpenPinModal}
-            transactionRules={activeProfile?.transactionRules || []}
+            transactionRules={activeProfile ? listWordRules(activeProfile) : []}
             onSaveTransactionRules={handleSaveTransactionRules}
             recurringRules={activeProfile?.recurringRules || []}
             onSaveRecurringRules={handleSaveRecurringRules}

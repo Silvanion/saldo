@@ -136,7 +136,7 @@ export function parseQuickEntry(
     ? name.charAt(0).toUpperCase() + name.slice(1)
     : "Szybki wpis";
 
-  const { category, categoryIcon } = autoCategorizeTransaction(cleanName, rules, "Inne");
+  const { category, categoryIcon } = autoCategorizeTransaction(cleanName, rules, "Inne", "expense");
 
   return {
     kind,
@@ -259,7 +259,7 @@ export function parseStatementText(
     const finalName = nonAmountParts.find((p) => p.length > 2) || "Transakcja";
     const type: "income" | "expense" = isNegative ? "expense" : "income";
     const fallbackCategory = type === "income" ? "Wynagrodzenie" : "Inne";
-    const { category, categoryIcon } = autoCategorizeTransaction(finalName, rules, fallbackCategory);
+    const { category, categoryIcon } = autoCategorizeTransaction(finalName, rules, fallbackCategory, type);
 
     rows.push({
       name: finalName,

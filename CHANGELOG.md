@@ -12,6 +12,12 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ### Naprawiono
 - Ikony instalowanej aplikacji webowej (PWA) były uszkodzone i nie wyświetlały się; Android pokazywał domyślną ikonę i ekran startowy Capacitora.
+- **Usunięcie konta** zabiera z majątku i kwoty do wydania całe jego saldo. Wcześniej znikało tylko saldo początkowe, a wpisy z tego konta dalej się liczyły.
+- **Reguły kategorii są jedną listą.** Reguła zapamiętana przy wpisie działa przy imporcie i widać ją w Ustawieniach, a przycisk „Reguły” w Transakcjach stosuje także reguły z Ustawień. Kategoria wybrana ręcznie wygrywa z regułą.
+- **Raporty PDF oraz eksport budżetu i kredytów** przeliczają obce waluty na walutę profilu. Wcześniej 1000 € liczyło się jako 1000 zł.
+- **Konto w obcej walucie** bez wpisów w tej walucie jest liczone po kursie NBP, a nie po stałym kursie zapisanym w aplikacji.
+- **Import rozpoznaje wpisy cykliczne i opłacone rachunki**, które bank podaje pod inną nazwą, i domyślnie je odznacza.
+- **Podpowiedzi kategorii**: wypłata z bankomatu nie trafia już do wynagrodzenia, a PlayStation do rachunków.
 
 ## [v1.8.0] - Grudzień 2026
 Pierwsze wydanie po 1.6.7: bez AI, bez konta i chmury. Komputer szyfruje wszystkie dane kluczem z sejfu systemu, a przeglądarka hasłem. Nowy układ (Start, Transakcje, Plan, Majątek, Analizy), ustawienia w sześciu działach, płynniejsze okna i nowa pomoc, salda kont, przelewy własne i import MT940, CAMT.053 i OFX. Zawiera też wszystkie zmiany z sekcji [v1.7.0] poniżej; wersja 1.7.0 nie została wydana osobno.

@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
+import { convertAmountToCurrency } from "../../services/currencyService";
 import {
   X,
   FileText,
@@ -102,11 +103,11 @@ export function ExportReportsModal({
 
     const income = txs
       .filter((t) => t.type === "income")
-      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+      .reduce((sum, t) => sum + convertAmountToCurrency(Number(t.amount) || 0, t.currency, activeProfile.currency || "PLN"), 0);
 
     const expense = txs
       .filter((t) => t.type === "expense")
-      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+      .reduce((sum, t) => sum + convertAmountToCurrency(Number(t.amount) || 0, t.currency, activeProfile.currency || "PLN"), 0);
 
     const balance = income - expense;
     const savingsRate = income > 0 ? (balance / income) * 100 : 0;
@@ -118,7 +119,7 @@ export function ExportReportsModal({
       balance,
       savingsRate
     };
-  }, [activeProfile.transactions, selectedYear, selectedMonth, reportType]);
+  }, [activeProfile.transactions, activeProfile.currency, selectedYear, selectedMonth, reportType]);
 
   // Filtered transactions for CSV export preview
   const filteredCsvTransactions = useMemo(() => {

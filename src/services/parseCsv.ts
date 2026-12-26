@@ -1002,10 +1002,10 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
       category = row[catIdx];
       categoryIcon = iconByCategory[category] || "✨";
     } else {
-      const byName = autoCategorizeTransaction(rawName, rules, defaultCat);
+      const byName = autoCategorizeTransaction(rawName, rules, defaultCat, type);
       const autoCat =
         byName.category === defaultCat
-          ? autoCategorizeTransaction(pko ? pko.title : descriptions.join(" "), rules, defaultCat)
+          ? autoCategorizeTransaction(pko ? pko.title : descriptions.join(" "), rules, defaultCat, type)
           : byName;
       const bankCategory = autoCat.category === defaultCat && catIdx !== -1 ? mapBankCategory(row[catIdx] || "", type) : undefined;
       category = bankCategory || autoCat.category;

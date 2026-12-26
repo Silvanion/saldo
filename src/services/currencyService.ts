@@ -158,11 +158,17 @@ export function profileNeedsExchangeRates(profile: {
   goals?: { currency?: SupportedCurrency }[];
   investments?: { currency?: SupportedCurrency }[];
   debts?: { currency?: SupportedCurrency }[];
+  accounts?: { currency?: SupportedCurrency }[];
+  ownedAssets?: { currency?: SupportedCurrency }[];
+  recurringRules?: { currency?: SupportedCurrency }[];
 } | null | undefined): boolean {
   if (!profile) return false;
   const base = profile.currency || "PLN";
   if (base !== "PLN") return true;
-  const lists = [profile.transactions, profile.payments, profile.goals, profile.investments, profile.debts];
+  const lists = [
+    profile.transactions, profile.payments, profile.goals, profile.investments, profile.debts,
+    profile.accounts, profile.ownedAssets, profile.recurringRules
+  ];
   return lists.some((list) => (list || []).some((item) => item?.currency && item.currency !== base));
 }
 
