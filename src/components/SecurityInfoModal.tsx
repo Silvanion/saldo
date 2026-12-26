@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { ShieldCheck, CheckCircle2, X } from "lucide-react";
 import { useApp } from "../app/providers/AppContext";
 import { securityFeatures } from "../content/securityContent";
+import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 export function SecurityInfoModal() {
   const modalRef = useRef<HTMLDivElement>(null);
@@ -17,21 +18,16 @@ export function SecurityInfoModal() {
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       id="security-info-modal"
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="security-info-title"
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="relative w-full max-w-lg rounded-xl bg-bg-base/95 backdrop-blur-2xl border border-border/70 shadow-lg flex flex-col max-h-[90vh] overflow-hidden"
+        {...dialogMotion}
+        className="dialog-panel relative max-w-lg bg-bg-base border border-border/70 flex flex-col overflow-hidden"
        ref={modalRef}>
         <div className="shrink-0 p-6 md:p-8 pb-4 border-b border-border/70 relative">
           <button
@@ -48,7 +44,7 @@ export function SecurityInfoModal() {
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div className="min-w-0">
-              <h2 id="security-info-title" className="text-xl font-extrabold text-text-main truncate" title="Szczegóły Ochrony">Szczegóły Ochrony</h2>
+              <h2 id="security-info-title" className="text-xl font-semibold text-text-main">Szczegóły ochrony</h2>
               <p className="text-sm font-medium text-text-muted truncate" title="Lokalne Saldo Security">Lokalne Saldo Security</p>
             </div>
           </div>
@@ -67,7 +63,7 @@ export function SecurityInfoModal() {
             </div>
           ))}
         </div>
-        <div className="shrink-0 p-6 md:p-8 pt-4 border-t border-border/70 bg-bg-base/95 backdrop-blur-2xl rounded-b-xl flex items-center justify-between gap-4">
+        <div className="shrink-0 p-6 md:p-8 pt-4 border-t border-border/70 bg-bg-base flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-xs font-medium text-brand truncate" title="Ochrona aktywna">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span className="truncate">Ochrona aktywna</span>

@@ -5,6 +5,7 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { X, History, RefreshCw, CheckCircle2, AlertTriangle, Sparkles } from "lucide-react";
 import { changelogData } from "../content/changelogData";
 import { UpdateManager } from "../services/UpdateManager";
+import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 interface ChangelogModalProps {
   isOpen: boolean;
@@ -49,32 +50,26 @@ export function ChangelogModal({ isOpen, onClose }: ChangelogModalProps) {
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 8 }}
-        transition={{ duration: 0.15 }}
+        {...dialogMotion}
         role="dialog"
         aria-modal="true"
         aria-labelledby="changelog-modal-title"
-        className="relative bg-bg-base/95 backdrop-blur-2xl rounded-xl w-full max-w-2xl border border-border/70 shadow-lg flex flex-col max-h-[90vh] overflow-hidden"
+        className="dialog-panel relative bg-bg-base max-w-2xl border border-border/70 flex flex-col overflow-hidden"
         ref={modalRef}
       >
         
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 p-6 border-b border-border/70 shrink-0 bg-bg-base/95 backdrop-blur-2xl sticky top-0 z-20">
+        <div className="flex items-center justify-between gap-3 p-6 border-b border-border/70 shrink-0 bg-bg-base sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-brand-subtle border border-brand/20 flex items-center justify-center shrink-0">
               <History className="w-5 h-5 text-brand" />
             </div>
             <div className="min-w-0">
-              <h2 id="changelog-modal-title" className="text-xl font-bold text-text-main truncate" title="Historia Zmian">Historia Zmian</h2>
+              <h2 id="changelog-modal-title" className="text-xl font-semibold text-text-main">Historia zmian</h2>
               <p className="text-sm text-text-muted truncate" title="Co nowego w Saldo?">Co nowego w Saldo?</p>
             </div>
           </div>

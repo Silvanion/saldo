@@ -1,16 +1,5 @@
-import React, { useState } from "react";
-import { motion } from "motion/react";
-import {
-  Database,
-  Lock,
-  ShieldCheck,
-  Users,
-  Palette,
-  Landmark,
-  Cpu,
-  Settings2,
-  FileJson
-} from "lucide-react";
+import React, { useRef } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Profile, RecurringRule, TransactionRule, AppState, BankAccount, SupportedCurrency } from "../types";
 import {
   SettingsProfileSection,
@@ -22,22 +11,14 @@ import {
   SettingsBackupSection,
   SettingsSecuritySection
 } from "./settings";
-import { ModernAvatar } from "./avatar/ModernAvatar";
-import { isVaultMode } from "../services/masterKey";
+import { SETTINGS_TABS, type SettingsTab } from "./settings/settingsTabs";
 
 export { BankAccountsManager, TransactionRulesManager };
 
-export type SettingsTab =
-  | "profiles"
-  | "accounts"
-  | "automation"
-  | "backup"
-  | "security"
-  | "appearance"
-  | "all";
-
 export interface SettingsViewProps {
-  initialTab?: SettingsTab;
+  /** Na telefonie `null` oznacza spis ustawień; na komputerze spis jest zawsze widoczny. */
+  tab: SettingsTab | null;
+  onTabChange: (tab: SettingsTab | null) => void;
   showToast: (msg: string, type?: "success" | "error" | "info") => void;
   state: AppState;
   saveState: (s: AppState) => Promise<void>;
@@ -66,7 +47,6 @@ export interface SettingsViewProps {
   theme: "light" | "dark" | "auto";
   onThemeChange: (newTheme: "light" | "dark" | "auto") => void;
 
-  selectedDate?: Date;
   unlockedProfileId?: string | null;
 
   // Rules and Automation
@@ -80,7 +60,8 @@ export interface SettingsViewProps {
 }
 
 export function SettingsView({
-  initialTab,
+  tab,
+  onTabChange,
   showToast,
   state,
   saveState,
@@ -96,7 +77,6 @@ export function SettingsView({
   onImportLocalData,
   theme,
   onThemeChange,
-  selectedDate,
   recurringRules,
   onSaveRecurringRules,
   transactionRules,
@@ -107,286 +87,87 @@ export function SettingsView({
   onOpenDataAuditor
 }: SettingsViewProps) {
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>(initialTab || "profiles");
+  const activeTab = tab ?? "profiles";
+  const backButtonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLElement>(null);
+
+  const openTab = (next: SettingsTab) => {
+    onTabChange(next);
+    // Na telefonie spis znika, więc fokus i widok przechodzą na początek wybranego działu.
+    requestAnimationFrame(() => {
+      if (!backButtonRef.current?.offsetParent) return;
+      document.getElementById("main-content")?.scrollTo?.(0, 0);
+      backButtonRef.current.focus();
+    });
+  };
+
+  const backToList = () => {
+    onTabChange(null);
+    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`#btn-settings-tab-${activeTab}`)?.focus());
+  };
 
   return (
-    <div className="w-full max-w-7xl mx-auto pb-24 space-y-6" id="settings-view-container">
-      {/* HEADER CONTEXT STRIP */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface p-4 sm:p-5 rounded-2xl border border-border/70 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0 shadow-xs">
-              <Settings2 className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-text-main tracking-tight">Ustawienia Saldo</h2>
-              <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
-                Profile domowe, konta bankowe, kopie zapasowe i bezpieczeństwo
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Quick Context Badges */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {activeProfile && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-2 border border-border/70 text-xs shadow-xs">
-              <ModernAvatar iconId={activeProfile.avatar} colorId={activeProfile.color} size="sm" />
-              <span className="font-bold text-text-main">{activeProfile.name}</span>
-              <span className="text-text-muted text-[11px]">({activeProfile.currency || "PLN"})</span>
-            </div>
-          )}
-
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-2 border border-border/70 text-xs font-medium shadow-xs">
-            <Database className="w-3.5 h-3.5 text-brand" />
-            <span>Local-First</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-2 border border-border/70 text-xs font-medium shadow-xs">
-            {isVaultMode() ? (
-              <span className="text-brand flex items-center gap-1 font-bold">
-                <ShieldCheck className="w-3.5 h-3.5" /> Dane zaszyfrowane
-              </span>
-            ) : activeProfile?.pinHash ? (
-              <span className="text-brand flex items-center gap-1 font-bold">
-                <ShieldCheck className="w-3.5 h-3.5" /> PIN aktywny
-              </span>
-            ) : (
-              <span className="text-text-muted flex items-center gap-1">
-                <Lock className="w-3.5 h-3.5" /> Bez PIN
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        {/* SIDEBAR NAVIGATION */}
-        <div className="w-full lg:w-64 xl:w-72 shrink-0 lg:sticky lg:top-6 space-y-4">
-          <div className="bg-surface rounded-2xl border border-border/70 shadow-xs p-2.5">
-            <div className="flex lg:flex-col items-stretch gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0 custom-scrollbar min-w-0">
-              
-              {/* GROUP 1: CHMURA & PROFILE */}
-              <div className="hidden lg:block px-3 pt-1 pb-1 text-[10px] font-bold text-text-faint uppercase tracking-wider">
-                Profile
-              </div>
-
-              <button
-                onClick={() => setSettingsTab("profiles")}
-                className={`relative px-3 py-2.5 rounded-xl font-bold text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer whitespace-nowrap lg:whitespace-normal text-left min-h-[44px] focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                  settingsTab === "profiles"
-                    ? "text-brand"
-                    : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-                }`}
-                id="btn-settings-tab-profiles"
-              >
-                {settingsTab === "profiles" && (
-                  <motion.span
-                    layoutId="activeSettingsTabPill"
-                    className="absolute inset-0 rounded-xl bg-brand-subtle border border-brand/20 shadow-xs"
-                    transition={{ type: "spring", stiffness: 450, damping: 35 }}
-                  />
-                )}
-                <div className="relative z-10 flex items-center gap-2.5 truncate">
-                  <Users className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Profile & Blokada PIN</span>
-                </div>
-                <span className="relative z-10 text-[10px] font-bold px-1.5 py-0.5 rounded bg-surface-2 border border-border/70 text-text-muted">
-                  {profiles.length}
-                </span>
-              </button>
-
-              {/* GROUP 2: FINANSE & AUTOMATYZACJA */}
-              <div className="hidden lg:block px-3 pt-3 pb-1 text-[10px] font-bold text-text-faint uppercase tracking-wider border-t border-border/40 mt-1">
-                Finanse i Narzędzia
-              </div>
-
-              <button
-                onClick={() => setSettingsTab("accounts")}
-                className={`relative px-3 py-2.5 rounded-xl font-bold text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer whitespace-nowrap lg:whitespace-normal text-left min-h-[44px] focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                  settingsTab === "accounts"
-                    ? "text-brand"
-                    : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-                }`}
-                id="btn-settings-tab-accounts"
-              >
-                {settingsTab === "accounts" && (
-                  <motion.span
-                    layoutId="activeSettingsTabPill"
-                    className="absolute inset-0 rounded-xl bg-brand-subtle border border-brand/20 shadow-xs"
-                    transition={{ type: "spring", stiffness: 450, damping: 35 }}
-                  />
-                )}
-                <div className="relative z-10 flex items-center gap-2.5 truncate">
-                  <Landmark className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Konta bankowe</span>
-                </div>
-                {activeProfile?.accounts && activeProfile.accounts.length > 0 && (
-                  <span className="relative z-10 text-[10px] font-bold px-1.5 py-0.5 rounded bg-surface-2 border border-border/70 text-text-muted">
-                    {activeProfile.accounts.length}
+    <div className="flex w-full flex-col gap-6 pb-8 lg:flex-row lg:items-start" id="settings-view-container">
+      <nav ref={listRef} aria-label="Ustawienia" className={`${tab ? "hidden lg:block" : ""} w-full shrink-0 lg:sticky lg:top-0 lg:w-72`}>
+        <ul className="divide-y divide-border/60 rounded-2xl border border-border/70 bg-surface shadow-xs lg:divide-y-0 lg:p-2">
+          {SETTINGS_TABS.map(({ id, label, hint, icon: Icon }) => {
+            const isActive = activeTab === id;
+            return (
+              <li key={id}>
+                <button
+                  type="button"
+                  id={`btn-settings-tab-${id}`}
+                  aria-current={isActive ? "true" : undefined}
+                  onClick={() => openTab(id)}
+                  className={`flex min-h-16 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring lg:rounded-xl lg:px-3 ${
+                    isActive ? "lg:bg-brand-subtle" : "hover:bg-surface-2"
+                  }`}
+                >
+                  <Icon className={`h-5 w-5 shrink-0 text-text-muted ${isActive ? "lg:text-brand" : ""}`} strokeWidth={1.9} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-base font-medium text-text-main ${isActive ? "lg:text-brand" : ""}`}>{label}</span>
+                    <span className="block text-sm text-text-muted">{hint}</span>
                   </span>
-                )}
-              </button>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-text-faint lg:hidden" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
 
-              <button
-                onClick={() => setSettingsTab("automation")}
-                className={`relative px-3 py-2.5 rounded-xl font-bold text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer whitespace-nowrap lg:whitespace-normal text-left min-h-[44px] focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                  settingsTab === "automation"
-                    ? "text-brand"
-                    : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-                }`}
-                id="btn-settings-tab-automation"
-              >
-                {settingsTab === "automation" && (
-                  <motion.span
-                    layoutId="activeSettingsTabPill"
-                    className="absolute inset-0 rounded-xl bg-brand-subtle border border-brand/20 shadow-xs"
-                    transition={{ type: "spring", stiffness: 450, damping: 35 }}
-                  />
-                )}
-                <div className="relative z-10 flex items-center gap-2.5 truncate">
-                  <Cpu className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Automatyzacja & Reguły</span>
-                </div>
-              </button>
+      <div className={`${tab ? "" : "hidden lg:block"} w-full min-w-0 max-w-3xl flex-1`} id="settings-panel">
+        <button
+          ref={backButtonRef}
+          type="button"
+          id="btn-settings-back"
+          onClick={backToList}
+          className="mb-3 -ml-2 inline-flex min-h-12 cursor-pointer items-center gap-1 rounded-xl px-2 text-base font-medium text-brand hover:bg-brand-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring lg:hidden"
+        >
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          Ustawienia
+        </button>
 
-              <button
-                onClick={() => setSettingsTab("backup")}
-                className={`relative px-3 py-2.5 rounded-xl font-bold text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer whitespace-nowrap lg:whitespace-normal text-left min-h-[44px] focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                  settingsTab === "backup"
-                    ? "text-brand"
-                    : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-                }`}
-                id="btn-settings-tab-backup"
-              >
-                {settingsTab === "backup" && (
-                  <motion.span
-                    layoutId="activeSettingsTabPill"
-                    className="absolute inset-0 rounded-xl bg-brand-subtle border border-brand/20 shadow-xs"
-                    transition={{ type: "spring", stiffness: 450, damping: 35 }}
-                  />
-                )}
-                <div className="relative z-10 flex items-center gap-2.5 truncate">
-                  <FileJson className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Kopie & Raporty</span>
-                </div>
-              </button>
-
-              {/* GROUP 3: SYSTEM & BEZPIECZEŃSTWO */}
-              <div className="hidden lg:block px-3 pt-3 pb-1 text-[10px] font-bold text-text-faint uppercase tracking-wider border-t border-border/40 mt-1">
-                System i Preferencje
-              </div>
-
-              <button
-                onClick={() => setSettingsTab("appearance")}
-                className={`relative px-3 py-2.5 rounded-xl font-bold text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer whitespace-nowrap lg:whitespace-normal text-left min-h-[44px] focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                  settingsTab === "appearance"
-                    ? "text-brand"
-                    : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-                }`}
-                id="btn-settings-tab-appearance"
-              >
-                {settingsTab === "appearance" && (
-                  <motion.span
-                    layoutId="activeSettingsTabPill"
-                    className="absolute inset-0 rounded-xl bg-brand-subtle border border-brand/20 shadow-xs"
-                    transition={{ type: "spring", stiffness: 450, damping: 35 }}
-                  />
-                )}
-                <div className="relative z-10 flex items-center gap-2.5 truncate">
-                  <Palette className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Wygląd & Motyw</span>
-                </div>
-              </button>
-
-              <button
-                onClick={() => setSettingsTab("security")}
-                className={`relative px-3 py-2.5 rounded-xl font-bold text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer whitespace-nowrap lg:whitespace-normal text-left min-h-[44px] focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                  settingsTab === "security"
-                    ? "text-brand"
-                    : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-                }`}
-                id="btn-settings-tab-security"
-              >
-                {settingsTab === "security" && (
-                  <motion.span
-                    layoutId="activeSettingsTabPill"
-                    className="absolute inset-0 rounded-xl bg-brand-subtle border border-brand/20 shadow-xs"
-                    transition={{ type: "spring", stiffness: 450, damping: 35 }}
-                  />
-                )}
-                <div className="relative z-10 flex items-center gap-2.5 truncate">
-                  <ShieldCheck className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Konto & Hasło</span>
-                </div>
-              </button>
-
-              <button
-                onClick={() => setSettingsTab("all")}
-                className={`relative px-3 py-2.5 rounded-xl font-bold text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer whitespace-nowrap lg:whitespace-normal text-left min-h-[44px] focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                  settingsTab === "all"
-                    ? "text-brand"
-                    : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-                }`}
-                id="btn-settings-tab-all"
-              >
-                {settingsTab === "all" && (
-                  <motion.span
-                    layoutId="activeSettingsTabPill"
-                    className="absolute inset-0 rounded-xl bg-brand-subtle border border-brand/20 shadow-xs"
-                    transition={{ type: "spring", stiffness: 450, damping: 35 }}
-                  />
-                )}
-                <div className="relative z-10 flex items-center gap-2.5 truncate">
-                  <Settings2 className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Wszystkie sekcje</span>
-                </div>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* MAIN CONTENT AREA */}
-        <div className="flex-1 min-w-0 space-y-6 w-full">
-          {/* TAB 2: PROFILES */}
-          {(settingsTab === "all" || settingsTab === "profiles") && (
-            <>
-              <SettingsProfileSection
-                profiles={profiles}
-                activeProfileId={activeProfileId}
-                onSelectProfile={onSelectProfile}
-                onUpdateProfile={onUpdateProfile}
-                onDeleteProfile={onDeleteProfile}
-                onOpenProfileModal={onOpenProfileModal}
-                showToast={showToast}
-              />
-              <SettingsSecuritySection
-                state={state}
-                saveState={saveState}
-                activeProfile={activeProfile}
-                unlockedProfileId={unlockedProfileId}
-                onOpenPinModal={onOpenPinModal}
-                showToast={showToast}
-                showPinCard={true}
-                showAccountSecurity={false}
-              />
-            </>
-          )}
-
-          {/* TAB 3: ACCOUNTS */}
-          {activeProfile && (settingsTab === "all" || settingsTab === "accounts") && (
-            <SettingsAccountsSection
-              accounts={activeProfile.accounts || []}
-              onSaveAccounts={onSaveAccounts}
-              profile={activeProfile}
+        <div key={activeTab} className="animate-fade-in">
+          {activeTab === "profiles" && (
+            <SettingsProfileSection
+              profiles={profiles}
+              activeProfileId={activeProfileId}
+              onSelectProfile={onSelectProfile}
+              onUpdateProfile={onUpdateProfile}
+              onDeleteProfile={onDeleteProfile}
+              onOpenProfileModal={onOpenProfileModal}
+              showToast={showToast}
             />
           )}
-
-          {/* TAB 4: AUTOMATION & RULES */}
-          {(settingsTab === "all" || settingsTab === "automation") && (
+          {activeTab === "accounts" &&
+            (activeProfile ? (
+              <SettingsAccountsSection accounts={activeProfile.accounts || []} onSaveAccounts={onSaveAccounts} profile={activeProfile} />
+            ) : (
+              <p className="text-base text-text-muted">Najpierw otwórz profil. Konta należą do profilu.</p>
+            ))}
+          {activeTab === "automation" && (
             <SettingsAutomationSection
-              state={state}
-              saveState={saveState}
               transactionRules={transactionRules}
               onSaveTransactionRules={onSaveTransactionRules}
               recurringRules={recurringRules}
@@ -396,43 +177,32 @@ export function SettingsView({
               showToast={showToast}
             />
           )}
-
-          {/* TAB 5: BACKUP & REPORTS */}
-          {(settingsTab === "all" || settingsTab === "backup") && (
+          {activeTab === "backup" && (
             <SettingsBackupSection
               state={state}
               activeProfile={activeProfile}
               activeProfileId={activeProfileId}
               unlockedProfileId={unlockedProfileId}
-              selectedDate={selectedDate}
               onImportLocalData={onImportLocalData}
               onExportData={onExportData}
-              onResetData={onResetData}
               onOpenPinModal={onOpenPinModal}
               onOpenExportReports={onOpenExportReports}
               onOpenDataAuditor={onOpenDataAuditor}
               showToast={showToast}
             />
           )}
-
-          {/* TAB 6: APPEARANCE */}
-          {(settingsTab === "all" || settingsTab === "appearance") && (
-            <SettingsAppearanceSection theme={theme} onThemeChange={onThemeChange} />
-          )}
-
-          {/* TAB 7: SECURITY & ACCOUNT */}
-          {(settingsTab === "all" || settingsTab === "security") && (
+          {activeTab === "security" && (
             <SettingsSecuritySection
               state={state}
               saveState={saveState}
               activeProfile={activeProfile}
               unlockedProfileId={unlockedProfileId}
               onOpenPinModal={onOpenPinModal}
+              onResetData={onResetData}
               showToast={showToast}
-              showPinCard={false}
-              showAccountSecurity={true}
             />
           )}
+          {activeTab === "appearance" && <SettingsAppearanceSection theme={theme} onThemeChange={onThemeChange} />}
         </div>
       </div>
     </div>

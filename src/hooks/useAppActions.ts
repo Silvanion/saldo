@@ -619,11 +619,11 @@ export function useAppActions({
   );
 
   const handleApplyAuditRepair = useCallback(
-    async (repairedProfile: Profile) => {
-      makeUndoBackup();
-      updateActiveProfile(() => repairedProfile);
+    (repairedProfile: Profile) => {
+      // „Cofnij” z komunikatu mogłoby trafić w inny profil, jeśli w międzyczasie zmieniono aktywny.
+      updateActiveProfile((p) => (p.id === repairedProfile.id ? repairedProfile : {}));
     },
-    [makeUndoBackup, updateActiveProfile]
+    [updateActiveProfile]
   );
 
   const handleAddProfile = useCallback(

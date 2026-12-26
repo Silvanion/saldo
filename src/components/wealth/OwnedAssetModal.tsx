@@ -58,13 +58,13 @@ export function OwnedAssetModal({ initialData, profileCurrency, debts, suggested
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" id="owned-asset-modal">
+    <div className="dialog-backdrop z-[100]" id="owned-asset-modal">
       <div
         ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="owned-asset-title"
-        className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-bg-base"
+        className="dialog-panel flex max-w-md flex-col overflow-hidden border border-border bg-bg-base"
       >
         <div className="flex items-center justify-between gap-3 border-b border-border p-5">
           <h2 id="owned-asset-title" className="text-xl font-semibold text-text-main">

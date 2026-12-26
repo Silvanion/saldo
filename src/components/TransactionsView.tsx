@@ -198,7 +198,7 @@ export const TransactionsView = memo(function TransactionsView({
   const hasTransactions = profile.transactions.length > 0;
 
   return (
-    <div className="animate-fade-in space-y-5" id="transactions-page-layout">
+    <div className="space-y-5" id="transactions-page-layout">
       <div className="space-y-5 rounded-xl border border-border/70 bg-surface p-4 shadow-xs sm:p-6" id="transactions-view-container">
         <div className="flex flex-wrap items-center gap-2">
           {(reviewCount > 0 || tab === "review") && (
