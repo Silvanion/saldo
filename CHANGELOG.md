@@ -10,7 +10,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 ## [v1.8.0] - Grudzień 2026
 Pierwsze wydanie po 1.6.7: bez AI, bez konta i chmury. Komputer szyfruje wszystkie dane kluczem z sejfu systemu, a przeglądarka hasłem. Nowy układ (Start, Transakcje, Plan, Majątek, Analizy), ustawienia w sześciu działach, płynniejsze okna i nowa pomoc, salda kont, przelewy własne i import MT940, CAMT.053 i OFX. Zawiera też wszystkie zmiany z sekcji [v1.7.0] poniżej; wersja 1.7.0 nie została wydana osobno.
 
-**Przed aktualizacją:** na desktopie pierwsze uruchomienie szyfruje wszystkie dane i pokazuje klucz odzyskiwania, który trzeba zapisać. Na Androidzie APK ma nowy podpis i nie zainstaluje się na 1.6.7 (najpierw eksport danych, potem odinstalowanie; docs/ANDROID_RELEASE.md). Kto korzystał z synchronizacji Google, powinien przed aktualizacją upewnić się, że ma dane lokalnie lub w pliku eksportu.
+**Przed aktualizacją:** na desktopie pierwsze uruchomienie szyfruje wszystkie dane i pokazuje klucz odzyskiwania, który trzeba zapisać. APK na Androida nie jest częścią wydania 1.8.0 i pojawi się wkrótce; będzie miał nowy podpis i nie zainstaluje się na 1.6.7 (najpierw eksport danych, potem odinstalowanie; docs/ANDROID_RELEASE.md). Kto korzystał z synchronizacji Google, powinien przed aktualizacją upewnić się, że ma dane lokalnie lub w pliku eksportu.
 
 **Aktualizacja z 1.6.7 jest ręczna:** pobierz plik ze strony wydania i zainstaluj go na starą wersję, dane zostają. Na Windowsie 1.6.7 przyjmuje tylko aktualizacje podpisane przez SignPath Foundation, a 1.8.0 nie ma podpisu kodu, więc jej przycisk aktualizacji kończy się błędem. Kolejne wersje po 1.8.0 zainstalują się na Windowsie same.
 
