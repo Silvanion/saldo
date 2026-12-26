@@ -116,6 +116,7 @@ Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która n
 - 🏦 **Salda kont i przelewy własne:** każde konto ma saldo aktualizowane transakcjami, a przelew między własnymi kontami nie liczy się do przychodów ani wydatków.
 - 📥 **Import MT940, CAMT.053 i OFX** bez ustawiania kolumn, z kontrolą salda końcowego z banku. Wpis można podzielić na kilka kategorii.
 - 📊 **Analizy w trzech zakładkach** (ten miesiąc, trendy z 12 miesięcy, prognoza na 30/60/90 dni) i Kredyty z planem spłaty i refinansowaniem.
+- ⚙️ **Ustawienia w sześciu działach, okna w jednym stylu i nowa pomoc:** okna na telefonie wysuwają się od dołu, animacje nie zacinają się przy liczeniu danych, a Doktor Saldo nie usuwa wpisów bez pytania.
 - 🚫 **Bez konta i chmury:** usunięte logowanie Google i e-mail, synchronizacja Firestore i kopia na Dysku Google. Dane są tylko na urządzeniu, a na inne urządzenie przenosi się je eksportem pliku. Przypomnienia o płatnościach zapisują plik `.ics` zamiast Kalendarza Google.
 - 🤖 **Bez AI:** usunięte wszystkie moduły AI/LLM (doradca AI, kategoryzacja przez model, skan PDF przez AI, Ollama). Zastępują je reguły: słownik kontrahentów z uczeniem się z historii („Dopasuj kategorie” w imporcie), lokalny parser faktur i rachunków oraz „Doradca Finansowy” z planami opartymi na regułach.
 - 🔌 **Tryb w pełni lokalny sprawdzany testami:** zestaw e2e blokuje każde żądanie poza `localhost` i sprawdza onboarding, wszystkie widoki, zapis, szyfrowanie PIN-em i przywracanie kopii.

@@ -24,6 +24,7 @@ export const changelogData: ChangelogEntry[] = [
       "[Plan] Zwarty budżet z kategoriami najbliżej limitu na górze, płatności według terminu z opłacaniem, które można cofnąć, i cele z wpłatami, wypłatami i historią.",
       "[Majątek i Kredyty] Lista rzeczy i comiesięczna historia majątku netto. Kredyty z trzema najważniejszymi liczbami, planem spłaty i refinansowaniem.",
       "[Analizy] Trzy zakładki: „Ten miesiąc”, „Trendy” z 12 miesięcy i „Prognoza” salda na 30, 60 i 90 dni, która uwzględnia raty kredytów i nie liczy rachunków dwa razy.",
+      "[Ustawienia, Okna i Pomoc] Ustawienia w sześciu działach z wyszukiwarką. Okna mają jeden styl, na telefonie wysuwają się od dołu, a animacje nie zacinają się przy liczeniu danych (systemowe „ogranicz ruch” je wyłącza). Pomoc napisana od nowa, krótkimi odpowiedziami. Doktor Saldo nie usuwa już wpisów ani nie zmienia dat bez pytania.",
       "[Bez Konta i Chmury] Usunęliśmy logowanie Google, synchronizację i kopię na Dysku Google. Dane są tylko na Twoim urządzeniu, a na inne przeniesiesz je zaszyfrowanym eksportem z osobnym hasłem.",
       "[Bez AI] Kategorie dopasowuje słownik sklepów i Twoja historia, faktury czyta lokalny parser, a „Plany działania” opierają się na jawnych regułach.",
       "[Poprawki Obliczeń] Kwoty w obcych walutach są przeliczane w budżecie, analizach i kredytach, cele nie są liczone podwójnie, a kwota z przecinkiem przy angielskim systemie nie traci już przecinka.",
