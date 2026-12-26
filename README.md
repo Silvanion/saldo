@@ -112,6 +112,11 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 
 Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która nie została wydana osobno.
 
+- 🧭 **Nowy układ:** Start, Transakcje, Plan (budżet, płatności, cele), Majątek (majątek netto, kredyty) i Analizy. Start zaczyna się od kwoty do wydania liczonej do najbliższej wypłaty.
+- 🏦 **Salda kont i przelewy własne:** każde konto ma saldo aktualizowane transakcjami, a przelew między własnymi kontami nie liczy się do przychodów ani wydatków.
+- 📥 **Import MT940, CAMT.053 i OFX** bez ustawiania kolumn, z kontrolą salda końcowego z banku. Wpis można podzielić na kilka kategorii.
+- 📊 **Analizy w trzech zakładkach** (ten miesiąc, trendy z 12 miesięcy, prognoza na 30/60/90 dni) i Kredyty z planem spłaty i refinansowaniem.
+- ⚙️ **Ustawienia w sześciu działach, okna w jednym stylu i nowa pomoc:** okna na telefonie wysuwają się od dołu, animacje nie zacinają się przy liczeniu danych, a Doktor Saldo nie usuwa wpisów bez pytania.
 - 🚫 **Bez konta i chmury:** usunięte logowanie Google i e-mail, synchronizacja Firestore i kopia na Dysku Google. Dane są tylko na urządzeniu, a na inne urządzenie przenosi się je eksportem pliku. Przypomnienia o płatnościach zapisują plik `.ics` zamiast Kalendarza Google.
 - 🤖 **Bez AI:** usunięte wszystkie moduły AI/LLM (doradca AI, kategoryzacja przez model, skan PDF przez AI, Ollama). Zastępują je reguły: słownik kontrahentów z uczeniem się z historii („Dopasuj kategorie” w imporcie), lokalny parser faktur i rachunków oraz „Doradca Finansowy” z planami opartymi na regułach.
 - 🔌 **Tryb w pełni lokalny sprawdzany testami:** zestaw e2e blokuje każde żądanie poza `localhost` i sprawdza onboarding, wszystkie widoki, zapis, szyfrowanie PIN-em i przywracanie kopii.
@@ -185,6 +190,7 @@ Wyciągi są przetwarzane lokalnie, w aplikacji. Przed zapisaniem widzisz podgl�
 | **Alior Bank** | CSV, PDF | Dedykowany | Sprawdzony na prawdziwym eksporcie; CSV i PDF dają te same sumy; kodowanie Windows-1250 i UTF-8. |
 | **Zen** | CSV, PDF | Dedykowany | Sprawdzony na prawdziwym eksporcie; kontrola ciągłości salda, wykrywanie wymiany walut i przelewów własnych. |
 | **Pozostałe banki (np. mBank, PKO BP, ING)** | CSV | Uniwersalny | Kreator mapowania kolumn z podglądem. Formaty tych banków nie mają dedykowanych testów. |
+| **Formaty bankowe MT940, CAMT.053, OFX** | `.sta`/`.mt940`, XML, `.ofx` | Standardowy | Bez mapowania kolumn; kontrola salda końcowego z pliku. Sprawdzone na plikach testowych, nie na prawdziwych wyciągach. |
 | **Inne wyciągi PDF** | PDF z warstwą tekstową | Eksperymentalny | Parsowanie lokalne przez PDF.js. Skany bez tekstu nie są obsługiwane. |
 
 ---
