@@ -1,20 +1,10 @@
 /**
- * Jeden ruch dla wszystkich okien: krótkie podniesienie z dołu, bez skalowania.
- * Na telefonie okno jest arkuszem przy dolnej krawędzi (klasa `dialog-panel` w index.css).
- * Przy systemowym „ogranicz ruch” `MotionConfig` zostawia samo przenikanie.
+ * Wyjście okna i jego tła. Wejście jest w CSS (`dialog-panel` i `dialog-backdrop` w index.css), bo animacja CSS
+ * biegnie płynnie także wtedy, gdy okno dopiero się wypełnia. Animację `y` z motion/react liczy główny wątek.
  */
-const ease: [number, number, number, number] = [0.16, 1, 0.3, 1];
-
 export const dialogMotion = {
-  initial: { opacity: 0, y: 16 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: 8 },
-  transition: { duration: 0.2, ease }
+  exit: { opacity: 0 },
+  transition: { duration: 0.12 }
 };
 
-export const backdropMotion = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1 },
-  exit: { opacity: 0 },
-  transition: { duration: 0.15 }
-};
+export const backdropMotion = dialogMotion;

@@ -475,7 +475,7 @@ export function CommandPaletteModal({
 
   const content = (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[120] flex items-start justify-center p-4 sm:p-6 md:pt-20 bg-black/60 backdrop-blur-xs">
+      <div className="fixed inset-0 z-[120] flex items-start justify-center p-4 sm:p-6 md:pt-20 bg-black/60">
         <motion.div
           ref={modalRef}
           role="dialog"
@@ -485,7 +485,7 @@ export function CommandPaletteModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: -10 }}
           transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="bg-bg-base/95 backdrop-blur-2xl border border-border rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[80vh] ring-1 ring-white/5"
+          className="bg-bg-base border border-border rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[80vh] ring-1 ring-white/5"
           onKeyDown={handleKeyDown}
         >
           {/* SEARCH INPUT BAR */}

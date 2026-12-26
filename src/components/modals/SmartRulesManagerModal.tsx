@@ -190,7 +190,7 @@ export function SmartRulesManagerModal({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.15 }}
-              className="absolute inset-0 flex items-center justify-center z-50 p-4 bg-black/40 backdrop-blur-xs"
+              className="absolute inset-0 flex items-center justify-center z-50 p-4 bg-black/40"
             >
               <div
                 className="bg-surface p-6 rounded-xl max-w-sm w-full border border-border/70 shadow-lg"

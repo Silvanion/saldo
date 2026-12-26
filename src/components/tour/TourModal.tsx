@@ -99,16 +99,16 @@ export function TourModal({ currency, onClose, onNavigate }: TourModalProps) {
         <div className="px-5">
           {step ? (
             <div aria-hidden="true" className="flex h-[21rem] flex-col-reverse overflow-hidden rounded-2xl border border-border/70 bg-surface-2 sm:h-80 sm:flex-row">
-              <div className="flex shrink-0 justify-around gap-1 bg-sidebar p-2 text-sidebar-text sm:w-36 sm:flex-col sm:justify-start">
-                {NAV_SECTIONS.map(({ id, label, icon: Icon }) => (
-                  <span key={id} className={`relative flex items-center gap-2.5 rounded-lg p-2 text-sm ${id === step.section ? "font-semibold text-white" : ""}`}>
-                    {id === step.section && (
-                      <motion.span layoutId="tour-menu-marker" transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }} className="absolute inset-0 rounded-lg bg-white/15" />
-                    )}
-                    <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
-                    <span className="hidden sm:inline">{label}</span>
-                  </span>
-                ))}
+              <div className="shrink-0 bg-sidebar p-2 text-sidebar-text sm:w-36">
+                <div className="relative grid grid-cols-5 sm:grid-cols-1" style={{ "--step": index } as React.CSSProperties}>
+                  <span className="absolute h-10 w-1/5 translate-x-[calc(var(--step)*100%)] rounded-lg bg-white/15 transition-transform duration-300 ease-out sm:w-full sm:translate-x-0 sm:translate-y-[calc(var(--step)*100%)]" />
+                  {NAV_SECTIONS.map(({ id, label, icon: Icon }) => (
+                    <span key={id} className={`relative flex h-10 items-center justify-center gap-2.5 px-2 text-sm sm:justify-start ${id === step.section ? "font-semibold text-white" : ""}`}>
+                      <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                      <span className="hidden sm:inline">{label}</span>
+                    </span>
+                  ))}
+                </div>
               </div>
               <div className="min-h-0 flex-1 px-4 py-3">
                 <step.Scene key={step.section} currency={currency} />
@@ -117,7 +117,7 @@ export function TourModal({ currency, onClose, onNavigate }: TourModalProps) {
           ) : (
             <ul className="flex h-[21rem] flex-col justify-center gap-3 sm:h-80">
               {FIRST_STEPS.map(({ icon: Icon, label, hint, view, settingsTab }, i) => (
-                <motion.li key={label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: i * 0.1 }}>
+                <li key={label} className="tour-rise" style={{ animationDelay: `${i * 0.1}s` }}>
                   <button
                     type="button"
                     onClick={() => { onClose(); onNavigate(view, settingsTab); }}
@@ -130,7 +130,7 @@ export function TourModal({ currency, onClose, onNavigate }: TourModalProps) {
                     </span>
                     <ChevronRight className="h-5 w-5 shrink-0 text-text-muted" aria-hidden="true" />
                   </button>
-                </motion.li>
+                </li>
               ))}
             </ul>
           )}

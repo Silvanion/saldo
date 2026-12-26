@@ -2710,7 +2710,7 @@ export function DebtDetailsModal({
             aria-modal="true"
             aria-labelledby="link-tx-modal-title"
           >
-            <div className="dialog-panel dialog-enter bg-surface border border-border p-5 max-w-lg space-y-4">
+            <div className="dialog-panel bg-surface border border-border p-5 max-w-lg space-y-4">
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-xl bg-brand-subtle text-brand flex items-center justify-center border border-brand/20">
@@ -2885,7 +2885,7 @@ export function DebtDetailsModal({
             aria-modal="true"
             aria-labelledby="unlink-tx-modal-title"
           >
-            <div className="dialog-panel dialog-enter bg-surface border border-border p-5 max-w-md space-y-4">
+            <div className="dialog-panel bg-surface border border-border p-5 max-w-md space-y-4">
               <div className="flex items-center gap-2 text-text-main">
                 <div className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-500/20">
                   <Unlink className="w-4 h-4" />

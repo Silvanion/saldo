@@ -123,6 +123,24 @@
   }
 }
 
+/* Wejście widoku po zmianie zakładki w menu. */
+@keyframes viewIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.view-enter {
+  animation: viewIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes backdropIn {
+  from {
+    opacity: 0;
+  }
+}
+
 .animate-fade-in {
   animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -172,6 +190,7 @@
   align-items: flex-end;
   justify-content: center;
   background: rgba(0, 0, 0, 0.6);
+  animation: backdropIn 0.15s ease-out;
 }
 
 /* Okno rysuje własne, klikalne tło. */
@@ -188,6 +207,7 @@
   /* Pasek gestów: tło panelu sięga krawędzi, treść kończy się nad nim. */
   border-bottom: var(--safe-area-bottom) solid transparent;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
+  animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Pola w oknach: 16 px na telefonie, bo przy mniejszych Safari przybliża stronę. Duże pola (PIN) zachowują swój rozmiar. */
@@ -215,9 +235,54 @@
   }
 }
 
-/* Okna bez motion/react mają to samo wejście. */
-.dialog-enter {
-  animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+/* Sceny samouczka. Opóźnienia ustawia TourScenes; przy „ogranicz ruch” elementy są widoczne od razu. */
+.tour-grow {
+  transform-origin: left;
+}
+
+.tour-draw {
+  stroke-dasharray: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-rise {
+    animation: viewIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .tour-fade {
+    animation: backdropIn 0.35s ease-out backwards;
+  }
+
+  .tour-drop {
+    animation: tourDrop 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .tour-grow {
+    animation: tourGrow 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .tour-draw {
+    animation: tourDraw 1.2s ease-in-out 0.2s backwards;
+  }
+}
+
+@keyframes tourDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+
+@keyframes tourGrow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes tourDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
 }
 
 /* Custom scrollbars for a cleaner panel view */

@@ -36,6 +36,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Pomoc napisana od nowa**: krótkie odpowiedzi ułożone jak menu i wyszukiwarka, która zna też dawne nazwy funkcji. Stare zrzuty ekranu zniknęły, więc aplikacja jest mniejsza o 3,5 MB.
 - **Doktor Saldo** nie usuwa już zbiorczo domniemanych duplikatów i nie zmienia dat bez pytania. Pomija wpisy oznaczone „To nie błąd”, a każdą poprawkę można cofnąć. Wcześniej nadawał też kategorie, których nie ma w budżecie („Spożywcze”, „Różne”).
 - **Okna w jednym stylu**, na telefonie wysuwane od dołu, z polami w czytelnym rozmiarze. Animacje są krótkie i jednakowe, a systemowe „ogranicz ruch” je wyłącza.
+- **Płynniejsze przejścia**: animacje okien, widoków i zakładek nie zacinają się, gdy Saldo liczy dane. Start i Majątek z kilkoma tysiącami wpisów otwierają się około dwa razy szybciej. Zniknęło rozmycie tła, które obciążało kartę graficzną.
 - Motyw „automatyczny” idzie za ustawieniem systemu. Wcześniej włączał ciemny między 18 a 6.
 - Usunięcie konta, profilu i danych wymaga potwierdzenia, a eksport czytelnej kopii zawsze pokazuje ostrzeżenie.
 - **Trwający miesiąc jest porównywany z tymi samymi dniami poprzedniego.** Wcześniej kilka dni zestawione z całym miesiącem wyglądało na spadek wydatków.

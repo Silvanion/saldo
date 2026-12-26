@@ -194,7 +194,7 @@ export function SettlementWidget({ profile, onAddSettlement, onDeleteSettlement,
       {isModalOpen && (
         <div className="dialog-backdrop z-[100]">
           <div
-            className="dialog-panel dialog-enter relative max-w-md bg-bg-base flex flex-col overflow-hidden border border-border/70"
+            className="dialog-panel relative max-w-md bg-bg-base flex flex-col overflow-hidden border border-border/70"
             id="settlement-modal"
           >
             <div className="shrink-0 p-6 pb-4 border-b border-border/70 relative">
