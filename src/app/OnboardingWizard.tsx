@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { WalletCards, ShieldCheck, ArrowRight, ArrowLeft, Delete, Check, Fingerprint, UploadCloud } from "lucide-react";
+import { ShieldCheck, ArrowRight, ArrowLeft, Delete, Check, Fingerprint, UploadCloud } from "lucide-react";
+import { SaldoMark } from "../components/ui/SaldoMark";
 import { AvatarPicker } from "../components/avatar/AvatarPicker";
 import { DEFAULT_AVATAR_ICON, DEFAULT_AVATAR_COLOR, type AvatarIconId, type AvatarColorId } from "../constants/avatars";
 import { BiometricService, type BiometricPlatformInfo } from "../services/BiometricService";
@@ -192,8 +193,8 @@ export function OnboardingWizard({ onComplete, onEnterDemo, onImportBackup }: On
               className="text-center space-y-6"
             >
               <div className="flex justify-center">
-                <div className="bg-brand text-text-inverse p-3.5 rounded-2xl shadow-lg">
-                  <WalletCards className="w-8 h-8" />
+                <div className="bg-hero p-3 rounded-2xl shadow-lg">
+                  <SaldoMark className="w-10 h-10" />
                 </div>
               </div>
               <div className="space-y-2">

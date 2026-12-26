@@ -44,6 +44,7 @@ import { backupFileAccept } from "../utils/nativeFileSave";
 import { decodeBankFile } from "../utils/bankFileEncoding";
 import { detectStatementFormat, parseStatementFile, StatementFileResult, StatementFormat } from "../services/parseStatementFile";
 import { extractPdfText, parsePdfTransactions } from "../services/parsePdf";
+import { MBANK_GOALS_ACCOUNT } from "../services/bankLayouts";
 import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 // Android nie zna części tych rozszerzeń i wyszarza pliki, więc tam filtr obejmuje wszystko.
@@ -109,6 +110,8 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   // Wynik odczytu MT940, CAMT.053 lub OFX; przy CSV, tekście i PDF pusty.
   const [statement, setStatement] = useState<StatementFileResult | null>(null);
 
+  const [sourceAccounts, setSourceAccounts] = useState<string[]>([]);
+
   const [mappedTransactions, setMappedTransactions] = useState<Transaction[]>([]);
   const [selectedTxIds, setSelectedTxIds] = useState<Set<string>>(new Set());
   const [rejectedRows, setRejectedRows] = useState<RejectedCsvRow[]>([]);
@@ -151,6 +154,13 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     return { enriched, duplicateCount };
   }, [mappedTransactions, duplicateWarningsByTxId]);
 
+  // Przelew własny z eksportu Saldo ma już oba konta, a przelew na cele mBanku tylko konto celów.
+  // Pozostałe operacje trafiają na konto wybrane w oknie.
+  const withImportAccount = (tx: Transaction, account = importAccount): Transaction => {
+    if (tx.account === MBANK_GOALS_ACCOUNT) return { ...tx, toAccount: account };
+    return tx.type === "transfer" && tx.toAccount !== MBANK_GOALS_ACCOUNT ? tx : { ...tx, account };
+  };
+
   // Jedyne miejsce, w którym faktycznie biegnie checkDuplicate dla nowego zestawu
   // transakcji z importu. Zwraca zarówno mapę ostrzeżeń (do stanu/UI), jak i zbiór id
   // transakcji NIE będących duplikatami (do domyślnego zaznaczenia) — bez powtórnego skanu.
@@ -159,7 +169,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     const warningsMap: Record<string, DuplicateCheckResult> = {};
     const nonDuplicateIds = new Set<string>();
     for (const tx of transactions) {
-      const res = checkDuplicate(tx, existing);
+      const res = checkDuplicate(withImportAccount(tx, account), existing);
       const recordedTransfer = findRecordedTransfer(tx, account, existing);
       const recordedSplit = findRecordedSplit(tx, account, existing);
       if (res.isLikelyDuplicate) {
@@ -197,6 +207,18 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     });
     setDuplicateWarningsByTxId(warningsMap);
   };
+
+  // PKO BP ma kolumny bez nazw, a ING kilka o nazwie „Waluta”.
+  const columnOptions = [...new Set(headers.filter(Boolean))];
+
+  const hasManyAccounts = tab === "csv" && !statement && sourceAccounts.length > 1;
+  const balanceErrorCount = hasManyAccounts
+    ? 0
+    : mappedTransactions.filter((tx) => tx.balanceContinuity === "BALANCE_CONTINUITY_ERROR").length;
+
+  const goalTransferCount = mappedTransactions.filter(
+    (tx) => tx.account === MBANK_GOALS_ACCOUNT || tx.toAccount === MBANK_GOALS_ACCOUNT
+  ).length;
 
   const updateRow = (id: string, patch: Partial<Transaction>) =>
     setMappedTransactions((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
@@ -457,6 +479,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       }
 
       setMappedTransactions(result.transactions);
+      setSourceAccounts(result.sourceAccounts || []);
       setRejectedRows(result.rejectedRows || []);
 
       // Pre-select all non-duplicate transactions by default (jeden skan, patrz scanForDuplicates)
@@ -554,15 +577,11 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     });
   };
 
-  // Przelew własny z eksportu Saldo ma już oba konta; pozostałe operacje trafiają na konto wybrane w oknie.
-  const accountForRow = (tx: Transaction) => (tx.type === "transfer" ? tx.account : importAccount);
-
   const handleConfirmImport = () => {
     const toImport = mappedTransactions
       .filter((tx) => selectedTxIds.has(tx.id))
       .map((tx) => ({
-        ...tx,
-        account: accountForRow(tx),
+        ...withImportAccount(tx),
         ...(tx.type !== "transfer" && tx.category === FALLBACK_CATEGORY ? { needsReview: true } : {})
       }));
     if (!importAccount || toImport.length === 0) return;
@@ -824,7 +843,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna tytułu/nazwy</label>
                   <select value={mapName} onChange={(e) => setMapName(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Wybierz --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -835,7 +854,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna kwoty</label>
                   <select value={mapAmount} onChange={(e) => setMapAmount(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Wybierz --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -846,7 +865,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna daty</label>
                   <select value={mapDate} onChange={(e) => setMapDate(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Wybierz --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -857,7 +876,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna waluty (opcjonalnie)</label>
                   <select value={mapCurrency} onChange={(e) => setMapCurrency(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Domyślna ({activeProfile?.currency || "PLN"}) --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -868,7 +887,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna kierunku (opcjonalnie)</label>
                   <select value={mapDirection} onChange={(e) => setMapDirection(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Wykryj automatycznie --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -882,7 +901,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna salda po operacji (opcjonalnie)</label>
                   <select value={mapBalance} onChange={(e) => setMapBalance(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Brak / Nie mapuj --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -1091,6 +1110,24 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                 </p>
               )}
 
+              {hasManyAccounts && (
+                <p className="text-sm text-text-main bg-warning-subtle border border-warning/30 p-3 rounded-xl flex items-start gap-2 shrink-0">
+                  <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+                  <span>Ten plik zawiera operacje z {sourceAccounts.length} rachunków ({sourceAccounts.join(", ")}), a import zapisze wszystkie na jednym koncie. Aby salda się zgadzały, pobierz z banku osobny plik dla każdego rachunku.</span>
+                </p>
+              )}
+              {goalTransferCount > 0 && (
+                <p className="text-sm text-text-muted">
+                  Przelewy na cele i z celów mBanku: {goalTransferCount}. Zapiszą się jako przelewy własne z kontem „{MBANK_GOALS_ACCOUNT}”, więc nie zmienią przychodów ani wydatków.
+                </p>
+              )}
+              {balanceErrorCount > 0 && (
+                <p className="text-sm text-text-main bg-warning-subtle border border-warning/30 p-3 rounded-xl flex items-start gap-2 shrink-0">
+                  <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+                  <span>Miejsca, w których saldo w pliku nie zgadza się z kwotą operacji: {balanceErrorCount}. Porównaj oznaczone wiersze z wyciągiem przed zapisem.</span>
+                </p>
+              )}
+
               {/* 2. Selection Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5 shrink-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1256,7 +1293,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                               </select>
                             )}
                           </td>
-                          <td className="hidden md:table-cell py-2 px-3 text-text-muted">{accountForRow(tx) || "—"}</td>
+                          <td className="hidden md:table-cell py-2 px-3 text-text-muted">{withImportAccount(tx).account || "—"}</td>
                           {mappedTransactions.some((t) => t.balanceAfter !== undefined) && (
                             <td className="py-2 px-3 text-right font-mono text-xs text-text-muted">
                               {tx.balanceAfter !== undefined ? (

@@ -91,6 +91,15 @@ describe("cashflowForecast Service", () => {
     expect(result.summary30.projectedBalance).toBe(900);
   });
 
+  it("zaległy rachunek obciąża prognozę od dziś", () => {
+    const profile = createMockProfile({
+      payments: [{ id: "late", name: "Prąd", amount: 400, dueDate: "2026-08-01", status: "Do opłacenia", category: "Opłaty", currency: "PLN" }]
+    });
+    const result = calculateCashflowForecast(profile, [], { todayIsoStr: "2026-08-15", includeDailyRunRate: false });
+    expect(result.timeline[0].projectedBalance).toBe(3600);
+    expect(result.summary30.totalBills).toBe(400);
+  });
+
   it("converts foreign-currency transactions and payments to profile currency", () => {
     const profile = createMockProfile({
       transactions: [

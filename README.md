@@ -17,7 +17,7 @@
 
 <br>
 
-<img src="docs/screenshots/dashboard.png" alt="Pulpit Saldo: przychody, wydatki i bilans miesiąca, kondycja finansowa, portfel kredytów, prognoza i bezpieczna kwota do wydania" width="950">
+<img src="docs/screenshots/start.png" alt="Ekran Start Saldo: kwota do wydania do najbliższej wypłaty, wykres salda, najbliższe opłaty i ostatnie transakcje" width="950">
 
 <sub>Wszystkie zrzuty ekranu pokazują fikcyjne dane przykładowe.</sub>
 
@@ -34,7 +34,7 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 | 🛡️ **Lokalnie, bez konta** | Dane są zapisywane na urządzeniu (IndexedDB z kopią w localStorage). Nie ma konta, logowania ani synchronizacji w chmurze; do pełnego działania nie potrzeba internetu. |
 | 🧮 **Deterministyczne wyliczenia** | Budżet, prognozy, harmonogramy kredytów, podatki i kategoryzacja działają według jawnych reguł. Ten sam wynik za każdym razem, bez modeli AI i bez wysyłania danych. Moduły AI usunięto w wersji 1.8.0. |
 | 🧩 **Wspólny silnik `@saldo/core`** | Logika finansowa (podatki B2B 2026, strategie spłaty długów, 50/30/20, LTV, parsery wyciągów) jest wydzielona do pakietu bez zależności od interfejsu, wspólnego dla desktopu, Androida i PWA. |
-| 🇵🇱 **Polskie realia** | Dedykowane parsery wyciągów Alior Bank i Zen, uniwersalny import CSV, kursy walut NBP, kalkulator rezerw podatkowych JDG na 2026 (ryczałt, liniowy, skala, ZUS, składka zdrowotna). |
+| 🇵🇱 **Polskie realia** | Import wyciągów w formatach MT940, CAMT.053 i OFX, dedykowane parsery Alior Bank i Zen, uniwersalny import CSV, kursy walut NBP, kalkulator rezerw podatkowych JDG na 2026 (ryczałt, liniowy, skala, ZUS, składka zdrowotna). |
 | 🔏 **Otwarty kod** | Licencja AGPL-3.0, brak bibliotek telemetrycznych i reklamowych. Aktualizacje desktopu przez `electron-updater` sprawdzają sumy kontrolne SHA-512. |
 
 ---
@@ -44,62 +44,73 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 <table width="100%">
 <tr>
 <td width="50%" valign="top">
-  <h3>💳 Historia transakcji</h3>
-  <p>Szybkie dodawanie wpisów (także z palety poleceń <code>Cmd/Ctrl+K</code>), wyszukiwanie z normalizacją polskich znaków, automatyczna kategoryzacja według reguł, filtry po dacie i kwocie, tagi i eksport.</p>
-  <img src="docs/screenshots/transactions.png" alt="Księga transakcji z kategoriami, kontami i kwotami" width="100%">
+  <h3>💳 Transakcje</h3>
+  <p>Jedna lista wpisów z filtrami (rodzaj, miesiąc, konto, kategoria), wyszukiwaniem i działaniami na wielu wpisach naraz. Wpis można podzielić na kilka kategorii, a przelew między własnymi kontami nie liczy się do przychodów ani wydatków.</p>
+  <img src="docs/screenshots/transactions.png" alt="Lista transakcji z filtrami, kategoriami i kontami" width="100%">
 </td>
 <td width="50%" valign="top">
-  <h3>🗂️ Budżet i limity</h3>
-  <p>Miesięczne limity dla kategorii z paskiem wykorzystania, ostrzeżeniem przy zbliżaniu się do limitu i listą ostatnich wydatków. Na pulpicie podział wydatków według zasady 50/30/20 jako procent dochodu.</p>
-  <img src="docs/screenshots/budget.png" alt="Budżety miesięczne z wykorzystaniem limitów" width="100%">
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-  <h3>🎯 Cele i oszczędności</h3>
-  <p>Cele z datą docelową i wymaganą miesięczną wpłatą. Środki odłożone na cele są rezerwą w saldzie (wpłata nie tworzy wydatku), dlatego nie są liczone podwójnie w majątku netto ani w poduszce płynności.</p>
-  <img src="docs/screenshots/goals.png" alt="Cele oszczędnościowe i podsumowanie majątku" width="100%">
-</td>
-<td width="50%" valign="top">
-  <h3>📈 Analiza i kondycja finansowa</h3>
-  <p>Wynik kondycji finansowej (0–100) z rozbiciem na budżet, płatności, płynność i koszty stałe, alerty z uzasadnieniem, trendy wydatków, raport PDF i kalkulator B2B zasilany danymi z aplikacji.</p>
-  <img src="docs/screenshots/analysis.png" alt="Analiza i prognozy z oceną kondycji finansowej" width="100%">
+  <h3>📥 Import wyciągów</h3>
+  <p>MT940, CAMT.053 i OFX bez ustawiania kolumn, a także CSV i PDF. Przed zapisem widać podgląd, duplikaty i odrzucone wiersze, a „Dopasuj kategorie” podpowiada kategorie na podstawie historii. Na zrzucie zmyślony plik MT940.</p>
+  <img src="docs/screenshots/import.png" alt="Podgląd importu wyciągu MT940 z kategoriami i kontrolą duplikatów" width="100%">
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <h3>🏠 Kredyty i hipoteka</h3>
-  <p>Cały portfel zadłużenia w jednym miejscu: koszt odsetek, średnie oprocentowanie, postęp spłaty, porównanie strategii kuli śnieżnej i lawiny, symulator nadpłat, test wzrostu stóp procentowych i monitor LTV.</p>
-  <img src="docs/screenshots/debts.png" alt="Kredyty i hipoteka: podsumowanie portfela zadłużenia" width="100%">
+  <h3>🗂️ Plan: budżet</h3>
+  <p>Ile zostało w limitach w tym miesiącu i jak wykorzystane są limity poszczególnych kategorii.</p>
+  <img src="docs/screenshots/budget.png" alt="Budżet miesięczny z wykorzystaniem limitów kategorii" width="100%">
 </td>
 <td width="50%" valign="top">
-  <h3>📅 Rachunki i płatności cykliczne</h3>
-  <p>Terminy opłat, subskrypcje i koszty stałe, filtry zaległych i nadchodzących płatności, oznaczanie jako opłacone i powiązanie z historią transakcji.</p>
+  <h3>📅 Plan: płatności</h3>
+  <p>Rachunki, subskrypcje i koszty stałe ułożone według terminu, z przyciskiem „Opłać”, który zapisuje też transakcję. Przypomnienie można zapisać do kalendarza jako plik <code>.ics</code>.</p>
   <img src="docs/screenshots/payments.png" alt="Rachunki i subskrypcje z terminami płatności" width="100%">
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <h3>🏛️ Majątek netto</h3>
-  <p>Aktywa (środki płynne, cele, inwestycje, nieruchomości) minus zobowiązania, wskaźnik zadłużenia do aktywów, poduszka płynności w miesiącach i historia przepływów.</p>
-  <img src="docs/screenshots/net-worth.png" alt="Bilans majątku netto z wykresem" width="100%">
+  <h3>🎯 Plan: cele</h3>
+  <p>Cele z kwotą docelową, terminem i potrzebną miesięczną wpłatą. Pieniądze odłożone na cel zostają w saldzie jako rezerwa, więc nie są liczone podwójnie w majątku ani w kwocie do wydania.</p>
+  <img src="docs/screenshots/goals.png" alt="Cele oszczędnościowe z postępem i wymaganą wpłatą" width="100%">
 </td>
 <td width="50%" valign="top">
-  <h3>🧾 Podatki B2B / JDG 2026</h3>
-  <p>Porównanie ryczałtu, podatku liniowego i skali dla podanego przychodu i kosztów, ze składkami ZUS i zdrowotną, rezerwa podatkowa z transakcji i terminarz JDG. Wszystko liczone lokalnie.</p>
-  <img src="docs/screenshots/b2b-tax.png" alt="Kalkulator podatkowy B2B porównujący formy opodatkowania" width="100%">
+  <h3>🏛️ Majątek netto</h3>
+  <p>Co masz (konta, cele, inwestycje, nieruchomości) i co masz do spłaty, z historią zapisywaną od bieżącego miesiąca.</p>
+  <img src="docs/screenshots/net-worth.png" alt="Majątek netto z wykresem i listą aktywów oraz zobowiązań" width="100%">
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <h3>📱 Widok mobilny</h3>
-  <p>Ten sam interfejs na telefonie: w aplikacji na Androida i jako PWA. Zrzut pochodzi z przeglądarki w rozdzielczości telefonu.</p>
-  <img src="docs/screenshots/mobile-dashboard.png" alt="Pulpit Saldo na ekranie telefonu" width="60%">
+  <h3>🏠 Kredyty</h3>
+  <p>Wszystkie kredyty i karty z kwotą do spłaty, ratą i oprocentowaniem. Osobne zakładki: plan spłaty (kula śnieżna, lawina, nadpłaty), refinansowanie oraz stopy i wiedza. Dla kredytu hipotecznego jest test wzrostu stóp i monitor LTV.</p>
+  <img src="docs/screenshots/debts.png" alt="Lista kredytów z ratami, oprocentowaniem i wykorzystaniem limitu karty" width="100%">
 </td>
 <td width="50%" valign="top">
-  <h3>⚙️ Ustawienia, profile i kopie</h3>
-  <p>Profile domowe z opcjonalnym PIN-em, konta bankowe, reguły automatyzacji, eksport i import pełnej bazy, automatyczne kopie lokalne na desktopie.</p>
-  <img src="docs/screenshots/settings.png" alt="Ustawienia Saldo" width="100%">
+  <h3>📈 Analizy</h3>
+  <p>Trzy zakładki: ten miesiąc (na co poszły pieniądze w porównaniu z poprzednim), trendy z 12 miesięcy i prognoza. Stąd otworzysz też raport PDF i kalkulator podatków B2B 2026 (ryczałt, liniowy, skala, ZUS).</p>
+  <img src="docs/screenshots/analysis.png" alt="Analiza bieżącego miesiąca z podziałem wydatków na kategorie" width="100%">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <h3>🔮 Prognoza salda</h3>
+  <p>Saldo na 30, 60 lub 90 dni: wpływy, rachunki, raty i opłaty cykliczne oraz codzienne wydatki szacowane z limitów budżetu i poprzednich miesięcy.</p>
+  <img src="docs/screenshots/analysis-forecast.png" alt="Wykres prognozy salda na 30 dni z listą zaplanowanych operacji" width="100%">
+</td>
+<td width="50%" valign="top">
+  <h3>🔐 Dane i ustawienia</h3>
+  <p>Profile, konta z saldem początkowym, automatyzacja, kopie i raporty (JSON, CSV, Excel, PDF), bezpieczeństwo i wygląd. Na zrzucie wersja przeglądarkowa: dane chroni hasło, a w aplikacji na komputer klucz z sejfu systemu.</p>
+  <img src="docs/screenshots/settings.png" alt="Ustawienia bezpieczeństwa: szyfrowanie danych, automatyczna blokada i usuwanie danych" width="100%">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <h3>📱 Telefon</h3>
+  <p>Ten sam układ na telefonie, z dolnym menu i przyciskiem „Dodaj”. Zrzut pochodzi z przeglądarki w rozdzielczości telefonu, nie z aplikacji na Androida.</p>
+  <img src="docs/screenshots/mobile-start.png" alt="Ekran Start Saldo na telefonie z kwotą do wydania i najbliższymi opłatami" width="70%">
+</td>
+<td width="50%" valign="top">
+  <h3>🧭 Układ aplikacji</h3>
+  <p>Pięć działów: <b>Start</b> (ile możesz wydać do wypłaty, najbliższe opłaty, ostatnie wpisy), <b>Transakcje</b>, <b>Plan</b> (budżet, płatności, cele), <b>Majątek</b> (majątek netto, kredyty) i <b>Analizy</b>. Ustawienia i pomoc są w „Dane i ustawienia”. Paleta poleceń otwiera się skrótem <code>Cmd/Ctrl+K</code>.</p>
 </td>
 </tr>
 </table>
@@ -110,8 +121,13 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 
 ### Wersja 1.8.0 (grudzień 2026)
 
-Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która nie została wydana osobno.
+Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która nie została wydana osobno. Wydanie obejmuje macOS i Windows; APK na Androida pojawi się wkrótce.
 
+- 🧭 **Nowy układ:** Start, Transakcje, Plan (budżet, płatności, cele), Majątek (majątek netto, kredyty) i Analizy. Start zaczyna się od kwoty do wydania liczonej do najbliższej wypłaty.
+- 🏦 **Salda kont i przelewy własne:** każde konto ma saldo aktualizowane transakcjami, a przelew między własnymi kontami nie liczy się do przychodów ani wydatków.
+- 📥 **Import MT940, CAMT.053 i OFX** bez ustawiania kolumn, z kontrolą salda końcowego z banku. Wpis można podzielić na kilka kategorii.
+- 📊 **Analizy w trzech zakładkach** (ten miesiąc, trendy z 12 miesięcy, prognoza na 30/60/90 dni) i Kredyty z planem spłaty i refinansowaniem.
+- ⚙️ **Ustawienia w sześciu działach, okna w jednym stylu i nowa pomoc:** okna na telefonie wysuwają się od dołu, animacje nie zacinają się przy liczeniu danych, a Doktor Saldo nie usuwa wpisów bez pytania.
 - 🚫 **Bez konta i chmury:** usunięte logowanie Google i e-mail, synchronizacja Firestore i kopia na Dysku Google. Dane są tylko na urządzeniu, a na inne urządzenie przenosi się je eksportem pliku. Przypomnienia o płatnościach zapisują plik `.ics` zamiast Kalendarza Google.
 - 🤖 **Bez AI:** usunięte wszystkie moduły AI/LLM (doradca AI, kategoryzacja przez model, skan PDF przez AI, Ollama). Zastępują je reguły: słownik kontrahentów z uczeniem się z historii („Dopasuj kategorie” w imporcie), lokalny parser faktur i rachunków oraz „Doradca Finansowy” z planami opartymi na regułach.
 - 🔌 **Tryb w pełni lokalny sprawdzany testami:** zestaw e2e blokuje każde żądanie poza `localhost` i sprawdza onboarding, wszystkie widoki, zapis, szyfrowanie PIN-em i przywracanie kopii.
@@ -119,7 +135,7 @@ Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która n
 - 💾 **Trwały zapis:** zmiana nie ginie przy natychmiastowym zamknięciu karty lub aplikacji (przeglądarka pyta przed zamknięciem w trakcie zapisu, desktop czeka z zamknięciem okna), a błędy zapisu są widoczne.
 - 🧮 **Poprawione wyliczenia:** cele oszczędnościowe liczone raz w majątku netto i poduszce płynności, 50/30/20 jako procent dochodu, przeliczanie walut.
 - 🔑 **Zaszyfrowany eksport z osobnym hasłem:** „Eksport zaszyfrowanej kopii” szyfruje całą bazę, wszystkie profile, jednym hasłem eksportu (co najmniej 12 znaków, PBKDF2-SHA256 600 000 iteracji, AES-GCM). Wcześniej profile bez PIN-u trafiały do tego pliku jawnie. Plik otworzysz na dowolnym urządzeniu, znając hasło. Starsze kopie nadal da się wczytać.
-- 📱 **Android:** eksport kopii, CSV, Excela i PDF zapisuje plik w `Documents/Saldo` (w 1.6.7 plik nie powstawał), dane aplikacji są wyłączone z kopii Google, a APK jest podpisany stałym kluczem wydania i budowany w CI.
+- 📱 **Android (APK wkrótce, poza wydaniem 1.8.0):** eksport kopii, CSV, Excela i PDF zapisuje plik w `Documents/Saldo` (w 1.6.7 plik nie powstawał), dane aplikacji są wyłączone z kopii Google, a APK będzie podpisany stałym kluczem wydania i budowany w CI.
 - 📊 Eksport do Excela, obsługa CHF i przywracanie kopii na ekranie powitalnym.
 - 🔢 **Nowe kody PIN mają co najmniej 6 cyfr.** Dawne 4-cyfrowe PIN-y nadal otwierają profil.
 - 🔐 **Aplikacja desktopowa szyfruje wszystkie dane** kluczem z sejfu systemu (Keychain na macOS, DPAPI na Windows, libsecret na Linuksie) z obowiązkowym kluczem odzyskiwania; opcjonalny PIN odblokowania ma 6–12 cyfr. Wersja przeglądarkowa i Linux bez keyringa (backend `basic_text`) też szyfrują wszystkie dane, ale kluczem chronionym hasłem (co najmniej 12 znaków), które wpisujesz przy każdym otwarciu. Android: szyfrowane są profile z PIN-em (nowy PIN: 6–8 cyfr); pełne szyfrowanie jest w planie.
@@ -146,11 +162,11 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 | **macOS** | Intel | `Saldo-1.8.0.dmg` |
 | **Windows** | Instalator | `Saldo-Setup-1.8.0.exe` |
 | **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.8.0-portable.exe` |
-| **Android** | APK spoza Google Play | [`Saldo-1.8.0.apk`](https://github.com/Silvanion/saldo/releases/download/v1.8.0/Saldo-1.8.0.apk) |
+| **Android** | APK spoza Google Play | **Wkrótce.** APK 1.8.0 jeszcze nie jest wydany; do tego czasu najnowszy APK to [1.6.7](https://github.com/Silvanion/saldo/releases/tag/v1.6.7) |
 | **iPhone, iPad, przeglądarka** | PWA (brak natywnej aplikacji iOS) | Otwórz wersję webową i wybierz „Dodaj do ekranu głównego”; po pierwszym uruchomieniu działa offline |
 
 > [!IMPORTANT]
-> **Android, aktualizacja z 1.6.7:** APK 1.8.0 ma nowy podpis i nie zainstaluje się na wersji 1.6.7. Najpierw wyeksportuj dane w 1.6.7 i sprawdź, że plik powstał, dopiero potem odinstaluj starą wersję ([szczegóły](#-android)).
+> **Android:** APK 1.8.0 pojawi się wkrótce, w osobnym wydaniu. Będzie miał nowy podpis i nie zainstaluje się na wersji 1.6.7, więc przed przejściem trzeba będzie wyeksportować dane ([szczegóły](#-android)).
 >
 > **Aktualizacja z 1.6.7 na komputerze jest ręczna.** Pobierz plik z tabeli powyżej i zainstaluj go na starą wersję; dane zostają. Na Windowsie wersja 1.6.7 przyjmuje tylko aktualizacje podpisane przez SignPath Foundation, a 1.8.0 nie ma podpisu kodu, więc przycisk aktualizacji w 1.6.7 skończy się błędem. Na macOS aplikacja bez podpisu Apple otwiera stronę wydania zamiast instalować sama. Wersja przenośna Windows też otwiera stronę wydania.
 >
@@ -169,10 +185,11 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 Aplikacja na Androida to ta sama aplikacja webowa uruchomiona w natywnej powłoce [Capacitor](https://capacitorjs.com/) (WebView). Wszystkie moduły, dane i wyliczenia są identyczne jak na desktopie. Natywne dodatki to odblokowanie biometrią, haptyka, obsługa przycisku wstecz i paska stanu oraz pobieranie kursów NBP przez natywny HTTP.
 
 - **Wymagania:** Android 7.0 (API 24) lub nowszy.
+- **Stan:** wydanie 1.8.0 obejmuje na razie tylko komputery. APK 1.8.0 pojawi się wkrótce; do tego czasu w Releases jest APK 1.6.7.
 - **Instalacja:** pobierz APK z Releases i zezwól na instalację z nieznanego źródła. Aplikacji nie ma w Google Play ani F-Droid.
 - **Aktualizacje:** APK nie aktualizuje się sam. Możesz śledzić wydania w [Obtainium](https://github.com/ImranR98/Obtainium), dodając adres `https://github.com/Silvanion/saldo`.
 - **Kopia systemu Android:** od wersji 1.8.0 dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.
-- **Zmiana klucza podpisu w 1.8.0:** APK 1.6.7 był podpisany kluczem deweloperskim (debug). Od 1.8.0 APK jest podpisywany stałym kluczem wydania i budowany w CI. Tej wersji **nie da się zainstalować jako aktualizacji 1.6.7**: trzeba odinstalować 1.6.7, co usuwa dane aplikacji. Przed odinstalowaniem wyeksportuj dane i sprawdź, że plik kopii faktycznie powstał. Szczegóły i ograniczenia eksportu w 1.6.7: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md#przejście-z-wersji-167-klucz-debug).
+- **Zmiana klucza podpisu w kolejnym APK:** APK 1.6.7 był podpisany kluczem deweloperskim (debug). Następny APK będzie podpisywany stałym kluczem wydania i budowany w CI. Nowego APK **nie da się zainstalować jako aktualizacji 1.6.7**: trzeba odinstalować 1.6.7, co usuwa dane aplikacji. Przed odinstalowaniem wyeksportuj dane i sprawdź, że plik kopii faktycznie powstał. Szczegóły i ograniczenia eksportu w 1.6.7: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md#przejście-z-wersji-167-klucz-debug).
 
 ---
 
@@ -184,7 +201,10 @@ Wyciągi są przetwarzane lokalnie, w aplikacji. Przed zapisaniem widzisz podgl�
 | :--- | :--- | :---: | :--- |
 | **Alior Bank** | CSV, PDF | Dedykowany | Sprawdzony na prawdziwym eksporcie; CSV i PDF dają te same sumy; kodowanie Windows-1250 i UTF-8. |
 | **Zen** | CSV, PDF | Dedykowany | Sprawdzony na prawdziwym eksporcie; kontrola ciągłości salda, wykrywanie wymiany walut i przelewów własnych. |
-| **Pozostałe banki (np. mBank, PKO BP, ING)** | CSV | Uniwersalny | Kreator mapowania kolumn z podglądem. Formaty tych banków nie mają dedykowanych testów. |
+| **mBank** | CSV | Rozpoznawany układ | Sprawdzony na jednym prawdziwym eksporcie (sumy zgodne co do grosza). Przelewy na cele zapisują się jako przelewy własne. |
+| **PKO BP, ING, Millennium, Pekao, Revolut, Erste** | CSV | Rozpoznawany układ | Układ odtworzony z publicznych przykładów i sprawdzony na zmyślonych plikach, nie na prawdziwych wyciągach. |
+| **Inne banki** | CSV | Uniwersalny | Kreator mapowania kolumn z podglądem. |
+| **Formaty bankowe MT940, CAMT.053, OFX** | `.sta`/`.mt940`, XML, `.ofx` | Standardowy | Bez mapowania kolumn; kontrola salda końcowego z pliku. Sprawdzone na plikach testowych, nie na prawdziwych wyciągach. |
 | **Inne wyciągi PDF** | PDF z warstwą tekstową | Eksperymentalny | Parsowanie lokalne przez PDF.js. Skany bez tekstu nie są obsługiwane. |
 
 ---

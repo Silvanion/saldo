@@ -1,0 +1,79 @@
+name: Winget manifest
+
+# Sprawdza manifest z .github/winget tak, jak wymaga tego szablon PR w microsoft/winget-pkgs:
+# walidacja, instalacja pliku z opublikowanego wydania i odinstalowanie na czystym Windowsie.
+on:
+  pull_request:
+    paths:
+      - ".github/winget/**"
+      - ".github/workflows/winget-manifest.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate and install
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Obraz windows-latest ma winget 1.11, który nie zna schematu 1.28 wymaganego przez winget-pkgs.
+      - name: Update winget
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Install-Module Microsoft.WinGet.Client -Repository PSGallery -Force
+          Repair-WinGetPackageManager -Latest -Force
+
+      - name: Validate
+        timeout-minutes: 3
+        run: |
+          winget --version
+          $dir = Get-ChildItem .github/winget/manifests/s/Silvanion/Saldo -Directory |
+            Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          "MANIFEST=$($dir.FullName)" >> $env:GITHUB_ENV
+          "VERSION=$($dir.Name)" >> $env:GITHUB_ENV
+          winget validate --manifest $dir.FullName --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # Nie przez `winget install --manifest`: plik z lokalnego manifestu dostaje oznaczenie „z internetu”
+      # i na maszynie bez użytkownika instalację zatrzymuje okno SmartScreen. Ten sam plik i argument (/S).
+      - name: Download, verify hash, install
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $yaml = Get-Content "$env:MANIFEST/Silvanion.Saldo.installer.yaml" -Raw
+          $url = [regex]::Match($yaml, 'InstallerUrl: (\S+)').Groups[1].Value
+          $sha = [regex]::Match($yaml, 'InstallerSha256: (\S+)').Groups[1].Value
+          $setup = "$env:RUNNER_TEMP\saldo-setup.exe"
+          Invoke-WebRequest $url -OutFile $setup
+          $actual = (Get-FileHash $setup -Algorithm SHA256).Hash
+          if ($actual -ne $sha) { throw "SHA-256 pliku: $actual, w manifeście: $sha" }
+          Start-Process $setup -ArgumentList '/S' -Wait
+
+      - name: Check installed app
+        timeout-minutes: 2
+        run: |
+          $entry = Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall |
+            Get-ItemProperty | Where-Object DisplayName -like 'Saldo*'
+          $entry | Format-List PSChildName, DisplayName, DisplayVersion, Publisher, QuietUninstallString
+          if ($entry.DisplayVersion -ne $env:VERSION) { throw "Zainstalowana wersja: $($entry.DisplayVersion), manifest: $env:VERSION" }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Saldo.exe | Select-Object -First 1
+          if (-not $exe) { throw 'Brak Saldo.exe po instalacji' }
+          "EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Uninstall
+        timeout-minutes: 4
+        run: |
+          winget settings --enable LocalManifestFiles
+          winget source remove msstore
+          winget uninstall --manifest $env:MANIFEST --silent --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Start-Sleep -Seconds 10
+          if (Test-Path $env:EXE) { throw 'Saldo.exe zostało po odinstalowaniu' }
