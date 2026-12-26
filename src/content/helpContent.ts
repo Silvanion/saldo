@@ -53,6 +53,15 @@ export const helpArticles: HelpArticle[] = [
     keywords: "partner rozliczenia podział 50/50 domowy"
   },
   {
+    id: "tour",
+    section: "Pierwsze kroki",
+    question: "Jak obejrzeć samouczek jeszcze raz?",
+    answer: [
+      "Samouczek pokazuje się raz, po utworzeniu pierwszego profilu. Możesz go obejrzeć ponownie w każdej chwili: wybierz „Pokaż samouczek” u góry tej strony."
+    ],
+    keywords: "wprowadzenie przewodnik tour animacja"
+  },
+  {
     id: "to-spend",
     section: "Start",
     question: "Jak liczy się kwota do wydania?",
@@ -79,10 +88,10 @@ export const helpArticles: HelpArticle[] = [
     question: "Jak zaimportować wyciąg z banku?",
     answer: [
       "Pobierz wyciąg ze strony banku i wybierz „Importuj wyciąg”. Jeśli bank daje wybór, weź MT940, CAMT.053 albo OFX: nie trzeba w nich wskazywać kolumn, a Saldo sprawdza zgodność z saldem końcowym, o ile bank je podał.",
-      "Przy pliku CSV wybierz bank. Gotowe układy mają mBank, PKO BP, ING, Santander, Millennium, Pekao, Alior, BNP Paribas i Revolut. Działa też wklejony tekst i PDF, w którym da się zaznaczyć tekst.",
+      "Przy pliku CSV wybierz bank. Gotowe układy mają mBank, PKO BP, ING, Erste (dawny Santander), Millennium, Pekao, Alior, BNP Paribas i Revolut. Działa też wklejony tekst i PDF, w którym da się zaznaczyć tekst.",
       "Przed zapisem zobaczysz podgląd. Operacje podobne do zapisanych wcześniej są oznaczone, żeby się nie podwoiły. Dotyczy to też wpisów cyklicznych i opłaconych rachunków, które bank nazywa inaczej."
     ],
-    keywords: "csv sta xml excel duplikaty format"
+    keywords: "csv sta xml excel duplikaty format santander"
   },
   {
     id: "own-transfer",
@@ -232,10 +241,11 @@ export const helpArticles: HelpArticle[] = [
     section: "Dane i bezpieczeństwo",
     question: "Gdzie są moje dane?",
     answer: [
-      "Tylko na tym urządzeniu. Saldo nie ma konta, chmury ani statystyk użycia i nie korzysta ze sztucznej inteligencji.",
+      "Tylko na tym urządzeniu. Saldo nie ma konta, chmury ani statystyk użycia i nie korzysta ze sztucznej inteligencji. Logowanie Google i synchronizacja zostały usunięte w wersji 1.8.0.",
+      "Na komputerze wszystkie dane są zaszyfrowane kluczem z sejfu systemu (Pęk kluczy na macOS, DPAPI na Windows). W przeglądarce chroni je Twoje hasło.",
       "Z internetu pobiera kursy NBP, gdy używasz obcej waluty. Wersja na komputer sprawdza też aktualizacje, co wyłączysz w Ustawieniach → Wygląd i aplikacja."
     ],
-    keywords: "prywatność serwer ai local-first internet"
+    keywords: "prywatność serwer ai local-first internet szyfrowanie google synchronizacja chmura"
   },
   {
     id: "lost-password",
@@ -249,6 +259,16 @@ export const helpArticles: HelpArticle[] = [
     keywords: "szyfrowanie recovery blokada"
   },
   {
+    id: "auto-lock",
+    section: "Dane i bezpieczeństwo",
+    question: "Kiedy Saldo samo się blokuje?",
+    answer: [
+      "Po kilku minutach bez ruchu Saldo zasłania dane i prosi o PIN lub hasło, jeśli są ustawione. Domyślnie po 5 minutach. Czas zmienisz w Ustawieniach → Bezpieczeństwo → „Automatyczna blokada”: 1, 5, 15 lub 30 minut albo nigdy.",
+      "Na komputerze Saldo blokuje się też od razu, gdy komputer przechodzi w uśpienie lub blokujesz ekran."
+    ],
+    keywords: "bezczynność uśpienie zasłona pin hasło timeout"
+  },
+  {
     id: "backup",
     section: "Dane i bezpieczeństwo",
     question: "Jak zrobić kopię lub przenieść dane?",
@@ -257,7 +277,7 @@ export const helpArticles: HelpArticle[] = [
       "Na komputerze Saldo samo trzyma kopie z ostatnich 7 dni, ale na tym samym dysku. W tym samym dziale wybierz folder na drugą kopię, na przykład na dysku zewnętrznym albo w folderze synchronizowanym z chmurą.",
       "Do wybranego folderu trafiają tylko zaszyfrowane kopie. Na nowym komputerze otworzy je klucz odzyskiwania, więc trzymaj go osobno."
     ],
-    keywords: "backup eksport json google drive nowy komputer przywracanie"
+    keywords: "backup eksport json nowy komputer przywracanie"
   },
   {
     id: "doctor",
