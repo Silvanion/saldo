@@ -2,6 +2,9 @@ import { BankAccount, Profile, SupportedCurrency, Transaction } from "../types";
 import { roundCurrency } from "../utils";
 import { convertAmountToCurrency } from "./currencyService";
 
+/** Konto, na które import z mBanku zapisuje przelewy na cele. */
+export const MBANK_GOALS_ACCOUNT = "Cele mBank";
+
 type BalanceProfile = Pick<Profile, "accounts" | "transactions" | "currency" | "removedAccounts">;
 
 const sameAccount = (a?: string, b?: string) =>
@@ -59,6 +62,51 @@ export function updateRemovedAccounts(profile: Pick<Profile, "accounts" | "remov
     (name, index) =>
       !accounts.some((acc) => sameAccount(acc.name, name)) && names.findIndex((other) => sameAccount(other, name)) === index
   );
+}
+
+/**
+ * Zmiana listy kont. Wpisy, rachunki i reguły wskazują konto po nazwie, więc konto o tym samym id i nowej nazwie
+ * zmienia ją też u nich.
+ */
+export function applyAccountsChange(profile: Profile, accounts: BankAccount[]): Partial<Profile> {
+  const previous = profile.accounts || [];
+  const renamed = previous.flatMap((acc) => {
+    const next = accounts.find((other) => other.id === acc.id);
+    return next && next.name !== acc.name ? [{ from: acc.name, to: next.name }] : [];
+  });
+  const nameOf = (name: string) => renamed.find(({ from }) => sameAccount(from, name))?.to ?? name;
+  const removedAccounts = updateRemovedAccounts(
+    { removedAccounts: profile.removedAccounts, accounts: previous.map((acc) => ({ ...acc, name: nameOf(acc.name) })) },
+    accounts
+  );
+  if (renamed.length === 0) return { accounts, removedAccounts };
+
+  const withNewName = <T extends { account?: string }>(item: T): T => (item.account ? { ...item, account: nameOf(item.account) } : item);
+  return {
+    accounts,
+    removedAccounts,
+    transactions: profile.transactions.map((tx) => ({ ...withNewName(tx), ...(tx.toAccount ? { toAccount: nameOf(tx.toAccount) } : {}) })),
+    payments: profile.payments.map(withNewName),
+    recurringRules: (profile.recurringRules || []).map(withNewName),
+    smartRules: (profile.smartRules || []).map((rule) =>
+      rule.condition?.field === "account" ? { ...rule, condition: { ...rule.condition, value: nameOf(rule.condition.value) } } : rule
+    )
+  };
+}
+
+/** Powód, dla którego konto nie może dostać tej nazwy, albo null. */
+export function accountNameError(profile: Profile, account: BankAccount, name: string): string | null {
+  if (!name.trim()) return "Podaj nazwę konta.";
+  if (sameAccount(account.name, name)) return null;
+  if (sameAccount(account.name, MBANK_GOALS_ACCOUNT)) {
+    return "Import z mBanku rozpoznaje to konto po nazwie, więc nie można jej zmienić.";
+  }
+  if ((profile.accounts || []).some((acc) => sameAccount(acc.name, name))) return "Konto o tej nazwie już istnieje.";
+  // Wpisy dwóch kont pod jedną nazwą nie dałyby się już rozdzielić.
+  const isTaken =
+    (profile.removedAccounts || []).some((other) => sameAccount(other, name)) ||
+    profile.transactions.some((tx) => sameAccount(tx.account, name) || sameAccount(tx.toAccount, name));
+  return isTaken ? "Tę nazwę mają już wpisy z innego konta. Wybierz inną." : null;
 }
 
 /** Bieżące saldo konta w walucie konta. */

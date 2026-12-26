@@ -89,7 +89,7 @@ describe('Full App Diagnostic Loop - Forms', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Zapisz konto' }));
     });
-    expect(screen.getByLabelText('Popraw saldo konta Nowe Konto')).toBeTruthy();
+    expect(screen.getByLabelText('Edytuj konto Nowe Konto')).toBeTruthy();
 
     await openTab(/^Automatyzacja/);
     await act(async () => {

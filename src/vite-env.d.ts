@@ -4,6 +4,12 @@
 // Injected by vite.config.ts (package.json version).
 declare const __APP_VERSION__: string | undefined;
 
+interface ExtraBackupStatus {
+  folder: string;
+  lastDate: string | null;
+  error: string | null;
+}
+
 interface Window {
   electronAPI?: {
     exportData: (defaultPath: string, data: string) => Promise<string | null>;
@@ -24,6 +30,10 @@ interface Window {
     writeAutoBackup?: (json: string) => Promise<{ ok: boolean; skipped?: string | null; error?: string }>;
     listAutoBackups?: () => Promise<Array<{ name: string; date: string; size: number; modifiedAt: string }>>;
     readAutoBackup?: (name: string) => Promise<{ ok: boolean; json?: string; error?: string }>;
+    /** Folder na drugą kopię wybrany przez użytkownika; null = nie wybrano. */
+    getBackupFolder?: () => Promise<ExtraBackupStatus | null>;
+    chooseBackupFolder?: () => Promise<ExtraBackupStatus | null>;
+    clearBackupFolder?: () => Promise<null>;
     openBackupsFolder?: () => Promise<void>;
     checkBiometricsStatus?: (profileId?: string) => Promise<{ available: boolean; isEnrolledForProfile: boolean; platform?: string }>;
     saveBiometricsPin?: (profileId: string, pin: string) => Promise<{ success: boolean; error?: string }>;

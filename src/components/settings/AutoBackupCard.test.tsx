@@ -45,4 +45,18 @@ describe("AutoBackupCard", () => {
     render(<AutoBackupCard onRestore={vi.fn()} />);
     expect(await screen.findByText(/bez PIN-u nie są zaszyfrowane/)).toBeTruthy();
   });
+
+  it("pozwala wybrać folder na drugą kopię i pokazuje, że zapis się nie udał", async () => {
+    const chosen = { folder: "/dysk/Saldo kopie Mac", lastDate: "2026-12-26", error: null };
+    const chooseBackupFolder = vi.fn().mockResolvedValueOnce(chosen).mockResolvedValueOnce({ ...chosen, error: "Folder jest niedostępny." });
+    (window as any).electronAPI = api({ getBackupFolder: vi.fn().mockResolvedValue(null), chooseBackupFolder, clearBackupFolder: vi.fn().mockResolvedValue(null) });
+    render(<AutoBackupCard onRestore={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Wybierz folder" }));
+    expect(await screen.findByText("/dysk/Saldo kopie Mac")).toBeTruthy();
+    expect(screen.getByText("Ostatnia kopia: 2026-12-26.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Zmień folder" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Folder jest niedostępny. Ostatnia udana: 2026-12-26.");
+    fireEvent.click(screen.getByRole("button", { name: "Wyłącz" }));
+    expect(await screen.findByRole("button", { name: "Wybierz folder" })).toBeTruthy();
+  });
 });

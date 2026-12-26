@@ -45,7 +45,7 @@ export function findRevolutFeeColumn(headers: string[]): number {
 }
 
 /** Konto, na którym mBank trzyma pieniądze odłożone na cele. Nie ma go w wyciągu, więc nadajemy mu nazwę. */
-export const MBANK_GOALS_ACCOUNT = "Cele mBank";
+export { MBANK_GOALS_ACCOUNT } from "./accountBalances";
 
 const MBANK_GOAL_TRANSFER = /przelew (na twoje cele|z twoich celów)/i;
 /** Rodzaj operacji stoi w opisie na końcu, za nim bywa jeszcze numer rachunku. */

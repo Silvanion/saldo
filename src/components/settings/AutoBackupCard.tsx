@@ -15,10 +15,12 @@ export function AutoBackupCard({ onRestore }: { onRestore: (json: string) => voi
   const api = typeof window !== "undefined" ? window.electronAPI : undefined;
   const [backups, setBackups] = useState<AutoBackupEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [extra, setExtra] = useState<ExtraBackupStatus | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     api?.listAutoBackups?.().then((list) => { if (!cancelled) setBackups(list); }).catch(() => { if (!cancelled) setBackups([]); });
+    api?.getBackupFolder?.().then((status) => { if (!cancelled) setExtra(status); }).catch(() => {});
     return () => { cancelled = true; };
   }, [api]);
 
@@ -35,13 +37,22 @@ export function AutoBackupCard({ onRestore }: { onRestore: (json: string) => voi
     }
   };
 
+  const changeFolder = async (request?: () => Promise<ExtraBackupStatus | null>) => {
+    setError(null);
+    try {
+      setExtra((await request?.()) ?? null);
+    } catch {
+      setError("Nie udało się zmienić folderu na drugą kopię.");
+    }
+  };
+
   return (
     <SettingsCard
       id="auto-backup-card"
       title="Kopie automatyczne"
       description={`Saldo zapisuje na tym komputerze jedną kopię dziennie i trzyma ostatnie 7 dni. ${
         isVaultMode()
-          ? "Kopie są zaszyfrowane. Na innym komputerze otworzy je klucz odzyskiwania, więc trzymaj go osobno. Kopie leżą na tym samym dysku co dane: na wypadek awarii dysku skopiuj je w inne miejsce."
+          ? "Kopie są zaszyfrowane. Na innym komputerze otworzy je klucz odzyskiwania, więc trzymaj go osobno. Leżą na tym samym dysku co dane, więc na wypadek jego awarii wybierz niżej folder na drugą kopię."
           : "Kopie mają taką samą ochronę jak dane w aplikacji: profile z PIN-em są zaszyfrowane, a profile bez PIN-u nie są zaszyfrowane."
       }`}
       action={
@@ -66,6 +77,39 @@ export function AutoBackupCard({ onRestore }: { onRestore: (json: string) => voi
             </li>
           ))}
         </ul>
+      )}
+      {api.chooseBackupFolder && (
+        <div className="mt-4 border-t border-border/60 pt-4" id="extra-backup-folder">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-56">
+              <p className="text-base font-medium text-text-main">Druga kopia w innym miejscu</p>
+              <p className="mt-0.5 break-words text-sm text-text-muted">
+                {extra ? extra.folder : "Wybierz dysk zewnętrzny albo folder synchronizowany z chmurą. Trafiają tam tylko zaszyfrowane kopie."}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => changeFolder(api.chooseBackupFolder)} className={secondaryButtonClass}>
+                {extra ? "Zmień folder" : "Wybierz folder"}
+              </button>
+              {extra && (
+                <button type="button" onClick={() => changeFolder(api.clearBackupFolder)} className={secondaryButtonClass}>
+                  Wyłącz
+                </button>
+              )}
+            </div>
+          </div>
+          {extra && !extra.error && (
+            <p className="mt-2 text-sm text-text-muted">
+              {extra.lastDate ? `Ostatnia kopia: ${extra.lastDate}.` : "Pierwsza kopia powstanie po najbliższej zmianie danych."}
+            </p>
+          )}
+          {extra?.error && (
+            <p className="mt-2 text-sm text-danger" role="alert">
+              Druga kopia się nie zapisała. {extra.error}
+              {extra.lastDate && ` Ostatnia udana: ${extra.lastDate}.`}
+            </p>
+          )}
+        </div>
       )}
       {error && <p className="mt-2 text-sm text-danger" role="alert">{error}</p>}
     </SettingsCard>

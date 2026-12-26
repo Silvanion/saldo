@@ -1,8 +1,15 @@
-import { Transaction, TransactionRule } from "../types";
+import { CustomCategory, Transaction, TransactionRule } from "../types";
 import { autoCategorizeDetailed } from "../services/autoCategorizer";
 
-export const expenseCategories = ['Żywność', 'Dom i rachunki', 'Transport', 'Zdrowie', 'Rozrywka', 'Kredyt konsumencki', 'Raty', 'Kredyt hipoteczny', 'Spłata karty kredytowej', 'Inne'];
-export const incomeCategories = ['Wynagrodzenie', 'Premia', 'Działalność', 'Zwrot', 'Inne'];
+const BUILT_IN_EXPENSE = ['Żywność', 'Dom i rachunki', 'Transport', 'Zdrowie', 'Rozrywka', 'Kredyt konsumencki', 'Raty', 'Kredyt hipoteczny', 'Spłata karty kredytowej', 'Inne'];
+const BUILT_IN_INCOME = ['Wynagrodzenie', 'Premia', 'Działalność', 'Zwrot', 'Inne'];
+
+/**
+ * Kategorie wbudowane i własne aktywnego profilu. Listy podmienia `setCustomCategories`, a importujący widzą
+ * zawsze bieżącą wartość, więc trzeba je czytać przy użyciu, a nie zapamiętywać w stałej modułu.
+ */
+export let expenseCategories = BUILT_IN_EXPENSE;
+export let incomeCategories = BUILT_IN_INCOME;
 
 /** Kategoria wpisu, którego nie udało się rozpoznać. */
 export const FALLBACK_CATEGORY = 'Inne';
@@ -14,9 +21,9 @@ export const categoriesForType = (type: "expense" | "income") => (type === "inco
 export const isIncomeOnlyCategory = (category: string) => incomeCategories.includes(category) && !expenseCategories.includes(category);
 
 /** Limit można ustawić dla każdej kategorii wydatków. */
-export const budgetCategories = [...expenseCategories];
+export let budgetCategories = expenseCategories;
 
-export const iconByCategory: Record<string, string> = {
+const BUILT_IN_ICONS: Record<string, string> = {
   'Żywność': '🛒',
   'Dom i rachunki': '🏠',
   'Transport': '🚗',
@@ -33,6 +40,30 @@ export const iconByCategory: Record<string, string> = {
   'Zwrot': '↩️',
   'Przelew własny': '🔁'
 };
+
+export let iconByCategory = BUILT_IN_ICONS;
+
+let activeCustom: CustomCategory[] = [];
+
+/** Ustawia własne kategorie profilu na wszystkich listach. „Inne” zostaje na końcu. */
+export function setCustomCategories(custom: CustomCategory[] = []) {
+  if (custom === activeCustom || (custom.length === 0 && activeCustom.length === 0)) return;
+  activeCustom = custom;
+  const withCustom = (builtIn: string[], type: CustomCategory["type"]) => [
+    ...builtIn.slice(0, -1),
+    ...custom.filter((category) => category.type === type).map((category) => category.name),
+    FALLBACK_CATEGORY
+  ];
+  expenseCategories = withCustom(BUILT_IN_EXPENSE, "expense");
+  incomeCategories = withCustom(BUILT_IN_INCOME, "income");
+  budgetCategories = expenseCategories;
+  iconByCategory = { ...BUILT_IN_ICONS, ...Object.fromEntries(custom.map((category) => [category.name, category.icon])) };
+}
+
+export const findCustomCategory = (name: string) => activeCustom.find((category) => category.name === name);
+
+export const isBuiltInCategory = (name: string) =>
+  Object.keys(BUILT_IN_ICONS).some((builtIn) => builtIn.toLowerCase() === name.trim().toLowerCase());
 
 /** Kategoria rachunku, dla którego nie wybrano innej. Musi być na liście budżetu. */
 export const DEFAULT_PAYMENT_CATEGORY = 'Dom i rachunki';

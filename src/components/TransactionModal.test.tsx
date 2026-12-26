@@ -78,7 +78,7 @@ describe("TransactionModal — Smart Rule Suggestion Flow (Sprint 2)", () => {
 
     fireEvent.change(amountInput, { target: { value: "145.50" } });
     fireEvent.change(nameInput, { target: { value: "Zakupy Biedronka #124" } });
-    fireEvent.change(categorySelect, { target: { value: "Żywność" } });
+    fireEvent.change(categorySelect, { target: { value: "Dom i rachunki" } });
 
     // Submit
     fireEvent.click(screen.getByRole("button", { name: /Dodaj transakcję|Zapisz zmiany/i }));
@@ -88,7 +88,7 @@ describe("TransactionModal — Smart Rule Suggestion Flow (Sprint 2)", () => {
       expect.objectContaining({
         name: "Zakupy Biedronka #124",
         amount: 145.5,
-        category: "Żywność",
+        category: "Dom i rachunki",
       })
     );
 
@@ -103,7 +103,7 @@ describe("TransactionModal — Smart Rule Suggestion Flow (Sprint 2)", () => {
 
     expect(onAddSmartRule).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: "Auto: Biedronka → Żywność",
+        name: "Auto: Biedronka → Dom i rachunki",
         condition: {
           field: "name",
           operator: "contains",
@@ -111,7 +111,7 @@ describe("TransactionModal — Smart Rule Suggestion Flow (Sprint 2)", () => {
         },
         action: {
           type: "setCategory",
-          categoryId: "Żywność",
+          categoryId: "Dom i rachunki",
         },
       })
     );
@@ -136,7 +136,7 @@ describe("TransactionModal — Smart Rule Suggestion Flow (Sprint 2)", () => {
 
     fireEvent.change(screen.getByLabelText("Kwota"), { target: { value: "50" } });
     fireEvent.change(screen.getByLabelText("Opis transakcji"), { target: { value: "Uber *Trip" } });
-    fireEvent.change(screen.getByLabelText("Kategoria"), { target: { value: "Transport" } });
+    fireEvent.change(screen.getByLabelText("Kategoria"), { target: { value: "Zdrowie" } });
 
     fireEvent.click(screen.getByRole("button", { name: /Dodaj transakcję|Zapisz zmiany/i }));
 
@@ -270,14 +270,25 @@ describe("TransactionModal — Smart Rule Suggestion Flow (Sprint 2)", () => {
       />
     );
 
-    // Change category to Transport
-    fireEvent.change(screen.getByLabelText("Kategoria"), { target: { value: "Transport" } });
+    // Zmiana na inną kategorię, niż podpowiedziałby słownik
+    fireEvent.change(screen.getByLabelText("Kategoria"), { target: { value: "Żywność" } });
 
     fireEvent.click(screen.getByRole("button", { name: /Dodaj transakcję|Zapisz zmiany/i }));
 
     expect(onSave).toHaveBeenCalled();
     expect(screen.getByText("Utworzyć regułę dla podobnych wpisów?")).toBeTruthy();
     expect(screen.getByText(/"Orlen"/i)).toBeTruthy();
+  });
+
+  it("nie pyta o regułę, gdy Saldo samo podpowiada wybraną kategorię", () => {
+    const onClose = vi.fn();
+    render(<TransactionModal isOpen={true} onClose={onClose} activeProfile={mockProfile} onSave={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Kwota"), { target: { value: "70" } });
+    fireEvent.change(screen.getByLabelText("Opis transakcji"), { target: { value: "Biedronka" } });
+    fireEvent.change(screen.getByLabelText("Kategoria"), { target: { value: "Żywność" } });
+    fireEvent.click(screen.getByRole("button", { name: /Dodaj transakcję/i }));
+    expect(screen.queryByText("Utworzyć regułę dla podobnych wpisów?")).toBeNull();
+    expect(onClose).toHaveBeenCalled();
   });
 
   describe("TransactionModal — Debt Selector (Sprint 21)", () => {

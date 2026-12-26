@@ -9,6 +9,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ### Dodano
 - **Samouczek po utworzeniu pierwszego profilu**: pięć krótkich animowanych scen, po jednej na dział menu, i trzy pierwsze kroki do wyboru. Można go pominąć i otworzyć ponownie z Pomocy.
+- **Własne kategorie** wydatków i przychodów (Ustawienia → Kategorie), z ikoną i oznaczeniem wydatku koniecznego dla podziału 50/30/20. Zmiana nazwy obejmuje też zapisane wpisy, reguły i limity.
+- **Zmiana nazwy konta**: nową nazwę dostają też jego wpisy, rachunki i reguły, a saldo się nie zmienia.
+- **Druga kopia automatyczna w wybranym folderze** (desktop), na przykład na dysku zewnętrznym. Trafiają tam tylko zaszyfrowane kopie, a Ustawienia pokazują, gdy zapis się nie uda.
 
 ### Zmieniono
 - **Nowe logo Saldo**, jedno we wszystkich miejscach: ikona na Macu, Windowsie i Androidzie, w przeglądarce, na pasku menu i w aplikacji.
@@ -17,6 +20,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Ikony instalowanej aplikacji webowej (PWA) były uszkodzone i nie wyświetlały się; Android pokazywał domyślną ikonę i ekran startowy Capacitora.
 - **Usunięcie konta** zabiera z majątku i kwoty do wydania całe jego saldo. Wcześniej znikało tylko saldo początkowe, a wpisy z tego konta dalej się liczyły.
 - **Reguły kategorii są jedną listą.** Reguła zapamiętana przy wpisie działa przy imporcie i widać ją w Ustawieniach, a przycisk „Reguły” w Transakcjach stosuje także reguły z Ustawień. Kategoria wybrana ręcznie wygrywa z regułą.
+- **Pytanie o regułę po zapisaniu wpisu** znikało po ułamku sekundy, więc nie dało się na nie odpowiedzieć. Teraz czeka na wybór.
 - **Raporty PDF oraz eksport budżetu i kredytów** przeliczają obce waluty na walutę profilu. Wcześniej 1000 € liczyło się jako 1000 zł.
 - **Konto w obcej walucie** bez wpisów w tej walucie jest liczone po kursie NBP, a nie po stałym kursie zapisanym w aplikacji.
 - **Import rozpoznaje wpisy cykliczne i opłacone rachunki**, które bank podaje pod inną nazwą, i domyślnie je odznacza.
