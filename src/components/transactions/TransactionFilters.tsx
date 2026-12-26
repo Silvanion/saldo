@@ -28,8 +28,11 @@ const CONTROL_CLASS =
   "min-h-[48px] w-full rounded-xl border border-border bg-surface px-3 text-base text-text-main focus-visible:ring-2 focus-visible:ring-focus-ring md:min-h-[40px] md:text-sm";
 const LABEL_CLASS = "block text-sm font-medium text-text-muted";
 
+const monthAndYear = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" });
+
 function monthLabel(month: string): string {
-  const label = new Date(`${month}-15T12:00:00`).toLocaleDateString("pl-PL", { month: "long", year: "numeric" });
+  const date = new Date(`${month}-15T12:00:00`);
+  const label = Number.isNaN(date.getTime()) ? month : monthAndYear.format(date);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 

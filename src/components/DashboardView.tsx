@@ -39,6 +39,7 @@ import { convertAmountToCurrency } from "../services/currencyService";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { runDataAudit } from "../services/dataAuditor";
+import { dialogMotion } from "./ui/dialogMotion";
 
 interface Widget {
   id: string;
@@ -107,28 +108,6 @@ function getWidgetIcon(id: string) {
       return <LayoutDashboard className="w-4 h-4 text-brand" strokeWidth={1.75} />;
   }
 }
-
-const dashboardGridVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.05,
-    },
-  },
-};
-
-const dashboardWidgetVariants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.28,
-      ease: [0.16, 1, 0.3, 1],
-    },
-  },
-};
 
 interface DashboardViewProps {
   showToast: (msg: string, type?: "success" | "error" | "info") => void;
@@ -290,37 +269,13 @@ export function DashboardView({
 
       {/* Doktor Saldo Alert Banner (when anomalies detected) */}
       {auditReport.issuesCount > 0 && onOpenDataAuditor && (
-        <div
-          id="dashboard-doctor-saldo-alert"
-          className="bg-surface border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 relative z-10"
-        >
-          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center shrink-0 shadow-xs">
-              <Database className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-text-main">
-                  Doktor Saldo • Wykryto niespójności w danych
-                </span>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                  Spójność: {auditReport.healthScore}%
-                </span>
-              </div>
-              <p className="text-xs text-text-muted mt-0.5">
-                Znaleziono {auditReport.issuesCount}{" "}
-                {auditReport.issuesCount === 1 ? "problem" : "problemów"} (np. duplikaty, brakujące kategorie). Użyj samonaprawy, aby zachować czystość bazy.
-              </p>
-            </div>
+        <div id="dashboard-doctor-saldo-alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/30 bg-surface p-4 shadow-xs">
+          <div className="min-w-0 flex-1 basis-60">
+            <p className="text-base font-semibold text-text-main">Wpisy do sprawdzenia: {auditReport.issuesCount}</p>
+            <p className="mt-0.5 text-sm text-text-muted">Doktor Saldo znalazł możliwe pomyłki, na przykład powtórzony wpis albo brak kategorii.</p>
           </div>
-          <button
-            type="button"
-            onClick={onOpenDataAuditor}
-            id="btn-dash-open-doctor-saldo"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-text-inverse hover:bg-brand-hover active:scale-[0.98] transition-all text-xs font-bold shadow-xs cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>Napraw w Doktor Saldo</span>
+          <button type="button" onClick={onOpenDataAuditor} id="btn-dash-open-doctor-saldo" className="min-h-11 cursor-pointer rounded-xl border border-border px-4 text-sm font-semibold text-text-main hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
+            Sprawdź
           </button>
         </div>
       )}
@@ -329,7 +284,7 @@ export function DashboardView({
       {activePlan && nextIncompleteItem && (
         <div
           id="dashboard-active-plan-strip"
-          className="bg-surface border border-border/70 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 relative z-10"
+          className="bg-surface border border-border/70 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10"
         >
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0 shadow-xs">
@@ -380,7 +335,7 @@ export function DashboardView({
 
 
       {isEditMode && (
-        <div className="bg-warning-subtle border border-warning/20 text-warning px-4 py-3 rounded-xl flex items-center justify-between shadow-sm animate-in fade-in slide-in-from-top-4 relative z-10 ">
+        <div className="bg-warning-subtle border border-warning/20 text-warning px-4 py-3 rounded-xl flex items-center justify-between shadow-sm relative z-10 ">
           <div className="flex items-center gap-3 min-w-0">
             <Move className="w-5 h-5 text-warning shrink-0" />
             <span className="text-sm font-bold truncate" title="Tryb edycji włączony. Możesz przeciągać kafelki, aby zmienić ich kolejność.">Tryb edycji włączony. Możesz przeciągać kafelki, aby zmienić ich kolejność.</span>
@@ -401,10 +356,7 @@ export function DashboardView({
       </MonthNav>
 
       {/* Flexible Masonry/Grid Layout for Widgets */}
-      <motion.div
-        variants={dashboardGridVariants}
-        initial="hidden"
-        animate="visible"
+      <div
         className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-stretch relative z-0"
       >
         {widgets.filter(w => w.visible || isEditMode).map((widget, index) => {
@@ -554,8 +506,7 @@ export function DashboardView({
           return (
             <motion.div
               key={widget.id}
-              layout
-              variants={dashboardWidgetVariants}
+              layout={isEditMode}
               draggable={isEditMode}
               onDragStart={(e: any) => handleDragStart(e, widget.id)}
               onDragOver={(e: any) => handleDragOver(e, widget.id)}
@@ -607,30 +558,27 @@ export function DashboardView({
             </motion.div>
           );
         })}
-      </motion.div>
+      </div>
 
       {/* Customizer Overlay Modal */}
       <AnimatePresence>
         {isCustomizerOpen && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+          <div className="dialog-backdrop z-[100] dialog-backdrop-clear">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setIsCustomizerOpen(false)}
-              className="absolute inset-0 bg-black/60 backdrop-blur-xs"
+              className="absolute inset-0 bg-black/60"
             />
             <motion.div
               ref={customizerModalRef}
               role="dialog"
               aria-modal="true"
               aria-labelledby="dashboard-customizer-title"
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="bg-bg-base rounded-2xl max-w-lg w-full p-6 shadow-sm relative z-10 border border-border text-text-main"
+              {...dialogMotion}
+              className="dialog-panel bg-bg-base max-w-lg p-6 relative z-10 border border-border text-text-main"
             >
               <button
                 onClick={() => setIsCustomizerOpen(false)}
@@ -645,8 +593,8 @@ export function DashboardView({
                   <Settings className="w-5 h-5" strokeWidth={1.75} />
                 </div>
                 <div>
-                  <h3 id="dashboard-customizer-title" className="text-base font-bold text-text-main">Dostosuj Ekran Główny</h3>
-                  <p className="text-xs text-text-muted">Zarządzaj widocznością kafelków i ich kolejnością.</p>
+                  <h3 id="dashboard-customizer-title" className="text-xl font-semibold text-text-main">Dostosuj Ekran Główny</h3>
+                  <p className="text-sm text-text-muted">Zarządzaj widocznością kafelków i ich kolejnością.</p>
                 </div>
               </div>
 

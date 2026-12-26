@@ -229,7 +229,7 @@ test.describe("Tryb w pełni lokalny — regresje błędów z przeglądu 2026-12
     const apiCalls: string[] = [];
     await page.route("**/api/**", (route) => { apiCalls.push(route.request().url()); return route.fulfill({ status: 404, body: "Not Found" }); });
     await navigateToView(page, "settings");
-    await page.locator("#btn-settings-tab-backup").click();
+    await page.locator("#btn-settings-tab-security").click();
     await page.locator("#btn-reset-db-data").click();
     await page.locator("#confirm-modal").getByRole("button", { name: "Zresetuj dane" }).click();
     await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 5_000 });
@@ -325,7 +325,7 @@ test.describe("Tryb w pełni lokalny — trwałość zapisu", () => {
     await onboardLocal(page, "Reset natychmiast E2E");
     await addTransaction(page, "E2E reset natychmiast", "5");
     await navigateToView(page, "settings");
-    await page.locator("#btn-settings-tab-backup").click();
+    await page.locator("#btn-settings-tab-security").click();
     await page.locator("#btn-reset-db-data").click();
     await page.locator("#confirm-modal").getByRole("button", { name: "Zresetuj dane" }).click();
     await expect(page.locator("#btn-onboarding-start")).toBeVisible({ timeout: 5_000 });

@@ -1,6 +1,7 @@
 
+import { lazyView } from "./lazyView";
 import { useApp } from "./providers/AppContext";
-import React, { useState, useEffect, Suspense, lazy, useSyncExternalStore } from "react";
+import React, { useState, useEffect, Suspense, useSyncExternalStore } from "react";
 import { Profile } from "../types";
 import { AppView } from "../uiTypes";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -14,7 +15,7 @@ import { useMobileHardwareBack } from "../hooks/useMobileHardwareBack";
 import { useMobileStatusBar } from "../hooks/useMobileStatusBar";
 import { hasPendingSaves, subscribePendingSaves } from "../services/pendingSaves";
 
-const CommandPaletteModal = lazy(() => import("../components/CommandPaletteModal").then(m => ({ default: m.CommandPaletteModal })));
+const CommandPaletteModal = lazyView(() => import("../components/CommandPaletteModal").then(m => m.CommandPaletteModal));
 import { AlertTriangle, Compass, Database, Plus, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
 
 
@@ -29,11 +30,10 @@ export function AppShell({
 }) {
   const {
     state,
-    activeView, setActiveView,
+    activeView, setActiveView, setSettingsTab,
     activeProfile,
     handleSwitchProfile,
     handleSelectProfile,
-    handleExportData,
     theme,
     handleThemeChange,
     setPendingImportFile,
@@ -209,7 +209,7 @@ export function AppShell({
         )}
 
         {/* HIGH-DENSITY CONSOLIDATED TOP BAR HEADER */}
-        <header className={`flex items-center justify-between bg-surface/90 backdrop-blur-md border-b border-border/60 px-4 sm:px-6 py-2.5 sm:py-3 shrink-0 shadow-2xs z-20 gap-3 ${isElectron ? "[-webkit-app-region:drag]" : ""}`} id="top-bar-header">
+        <header className={`flex items-center justify-between bg-surface border-b border-border/60 px-4 sm:px-6 py-2.5 sm:py-3 shrink-0 shadow-2xs z-20 gap-3 ${isElectron ? "[-webkit-app-region:drag]" : ""}`} id="top-bar-header">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -407,7 +407,10 @@ export function AppShell({
               onOpenFinancialSkills={() => openModal("financialSkills")}
               onOpenSmartRulesManager={() => openModal("smartRulesManager")}
               onOpenExportReports={(tab) => openModal("exportReports", { initialTab: tab })}
-              onExportData={handleExportData}
+              onOpenSettings={(tab) => {
+                setSettingsTab(tab);
+                setActiveView("settings");
+              }}
               theme={theme === "dark" ? "dark" : "light"}
               onToggleTheme={() => handleThemeChange(theme === "dark" ? "light" : "dark")}
             />

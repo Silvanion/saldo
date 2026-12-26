@@ -8,6 +8,7 @@ import { AvatarPicker } from "./avatar/AvatarPicker";
 import { DEFAULT_AVATAR_ICON, DEFAULT_AVATAR_COLOR, type AvatarIconId, type AvatarColorId } from "../constants/avatars";
 import { isValidNewProfilePin, PROFILE_PIN_HINT, PROFILE_PIN_MIN, PROFILE_PIN_MAX } from "../services/pinPolicy";
 import { isVaultMode } from "../services/masterKey";
+import { backdropMotion, dialogMotion } from "./ui/dialogMotion";
 
 export interface ProfileModalProps {
   isOpen: boolean;
@@ -61,28 +62,23 @@ export function ProfileModal({ isOpen, onClose, onSave, showToast }: ProfileModa
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs"
+      {...backdropMotion}
+      className="dialog-backdrop z-[100]"
       id="profile-modal"
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-modal-title"
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="relative w-full max-w-md rounded-xl bg-bg-base/95 backdrop-blur-2xl border border-border/70 shadow-lg flex flex-col max-h-[90vh] overflow-hidden"
+        {...dialogMotion}
+        className="dialog-panel relative max-w-md bg-bg-base border border-border/70 flex flex-col overflow-hidden"
        ref={modalRef}>
-        <div className="shrink-0 p-6 pb-4 border-b border-border/70 relative bg-bg-base/95 backdrop-blur-2xl sticky top-0 z-20">
+        <div className="shrink-0 p-6 pb-4 border-b border-border/70 relative bg-bg-base sticky top-0 z-20">
           <button onClick={onClose} aria-label="Zamknij" className="absolute top-5 right-5 text-text-muted hover:text-text-main hover:bg-surface-offset w-8 h-8 flex items-center justify-center rounded-xl transition-colors active:scale-95 shrink-0 focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer" id="close-profile-modal">
             <X className="w-5 h-5" />
           </button>
           <p className="text-xs font-medium text-text-muted truncate" title="Zarządzanie profilami">Zarządzanie profilami</p>
-          <h2 id="profile-modal-title" className="text-2xl font-bold text-text-main min-w-0 truncate" title="Utwórz profil">Utwórz profil</h2>
+          <h2 id="profile-modal-title" className="text-xl font-semibold text-text-main min-w-0">Utwórz profil</h2>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 min-w-0">
@@ -162,7 +158,7 @@ export function ProfileModal({ isOpen, onClose, onSave, showToast }: ProfileModa
 
           </div>
 
-          <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base/95 backdrop-blur-2xl rounded-b-3xl">
+          <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base">
             <button
               type="submit"
               disabled={isSubmitting}

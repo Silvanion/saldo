@@ -154,7 +154,11 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 | **iPhone, iPad, przeglądarka** | PWA (brak natywnej aplikacji iOS) | Otwórz wersję webową i wybierz „Dodaj do ekranu głównego”; po pierwszym uruchomieniu działa offline |
 
 > [!IMPORTANT]
-> **Android, aktualizacja z 1.6.7:** APK 1.8.0 ma nowy podpis i nie zainstaluje się na wersji 1.6.7. Najpierw wyeksportuj dane w 1.6.7 i sprawdź, że plik powstał, dopiero potem odinstaluj starą wersję ([szczegóły](#-android)). Desktop aktualizuje się normalnie, ale przy pierwszym uruchomieniu 1.8.0 szyfruje wszystkie dane i pokazuje klucz odzyskiwania: zapisz go, bez niego po utracie sejfu systemu danych nie odzyskasz.
+> **Android, aktualizacja z 1.6.7:** APK 1.8.0 ma nowy podpis i nie zainstaluje się na wersji 1.6.7. Najpierw wyeksportuj dane w 1.6.7 i sprawdź, że plik powstał, dopiero potem odinstaluj starą wersję ([szczegóły](#-android)).
+>
+> **Aktualizacja z 1.6.7 na komputerze jest ręczna.** Pobierz plik z tabeli powyżej i zainstaluj go na starą wersję; dane zostają. Na Windowsie wersja 1.6.7 przyjmuje tylko aktualizacje podpisane przez SignPath Foundation, a 1.8.0 nie ma podpisu kodu, więc przycisk aktualizacji w 1.6.7 skończy się błędem. Na macOS aplikacja bez podpisu Apple otwiera stronę wydania zamiast instalować sama. Wersja przenośna Windows też otwiera stronę wydania.
+>
+> Przy pierwszym uruchomieniu 1.8.0 aplikacja na komputerze szyfruje wszystkie dane i pokazuje klucz odzyskiwania: zapisz go, bez niego po utracie sejfu systemu danych nie odzyskasz.
 
 > [!NOTE]
 > **Winget:** zgłoszenie pakietu `Silvanion.Saldo` do repozytorium winget czeka na akceptację. Do tego czasu instaluj z pliku `.exe`.
