@@ -299,7 +299,7 @@ export function CommandPaletteModal({
         id: "action-import-csv",
         category: "actions",
         title: "Importuj wyciąg bankowy (CSV)",
-        subtitle: "mBank, PKO, Revolut, Santander, Millennium, Pekao, Alior, BNP",
+        subtitle: "mBank, PKO, Revolut, Erste (Santander), Millennium, Pekao, Alior, BNP",
         icon: <FileSpreadsheet className="w-4 h-4 text-brand" />,
         keywords: ["import", "csv", "wyciąg", "bank", "pobierz", "revolut", "mbank", "pko"],
         onSelect: () => onOpenImportCsvModal()
