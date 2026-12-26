@@ -29,6 +29,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Analizy w trzech zakładkach**: „Ten miesiąc” (bilans, kategorie ze zmianą i wpisami, 50/30/20), „Trendy” (12 miesięcy, także jednej kategorii, i zmiany średnich) oraz „Prognoza” (saldo na 30, 60 i 90 dni, poduszka, kondycja). Teksty są w formie neutralnej.
 - **Import MT940, CAMT.053 i OFX** bez wskazywania kolumn. Saldo sprawdza, czy operacje z pliku dają saldo końcowe podane przez bank, i pokazuje końcówkę numeru rachunku. Odczytuje też kodowania CP852 i ISO 8859-2.
 - **Podział wpisu na kilka kategorii** (np. paragon z marketu) i podpowiedź kategorii podczas wpisywania opisu, na podstawie reguł i historii.
+- **Samouczek po utworzeniu pierwszego profilu**: pięć krótkich animowanych scen, po jednej na dział menu, i trzy pierwsze kroki do wyboru. Można go pominąć i otworzyć ponownie z Pomocy.
 - **Ustawienia w sześciu działach**: Profile, Konta, Automatyzacja, Kopie i raporty, Bezpieczeństwo oraz Wygląd i aplikacja. Na telefonie jest spis, z którego wchodzi się do działu. Każdy dział można otworzyć z wyszukiwarki.
 
 ### Zmienione

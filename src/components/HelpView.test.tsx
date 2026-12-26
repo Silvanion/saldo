@@ -14,14 +14,14 @@ describe("HelpView", () => {
   afterEach(cleanup);
 
   it("pokazuje wszystkie artykuły w działach", () => {
-    render(<HelpView />);
+    render(<HelpView onOpenTour={() => {}} />);
     expect(questions()).toHaveLength(helpArticles.length);
     expect(new Set(helpArticles.map((article) => article.section))).toEqual(new Set(HELP_SECTIONS));
     expect(new Set(helpArticles.map((article) => article.id)).size).toBe(helpArticles.length);
   });
 
   it("znajduje odpowiedź bez polskich znaków i po dawnej nazwie", () => {
-    render(<HelpView />);
+    render(<HelpView onOpenTour={() => {}} />);
     search("klucz sniegu");
     expect(questions()).toEqual([]);
     expect(screen.getByRole("status").textContent).toContain("klucz sniegu");

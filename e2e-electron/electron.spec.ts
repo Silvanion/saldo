@@ -3,7 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
-import { createVaultPassword, unlockVault } from "../e2e/helpers";
+import { createVaultPassword, skipTour, unlockVault } from "../e2e/helpers";
 
 // Prawdziwy proces główny + preload + okno (SEC-07/11/12, UX-01, ARCH-01). Każdy test dostaje własny userData.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -135,6 +135,7 @@ async function onboard(page: Page, name: string) {
   await page.locator("#input-onboarding-name").fill(name);
   await page.locator("#btn-onboarding-profile-next").click();
   await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
+  await skipTour(page);
 }
 
 /** Czy tekst występuje w którymkolwiek pliku profilu aplikacji (LevelDB zapisuje go w UTF-8 albo UTF-16). */

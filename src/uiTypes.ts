@@ -40,6 +40,7 @@ export type ModalType =
   | "dataAuditor"
   | "b2bTax"
   | "bugReport"
+  | "tour"
   | null;
 
 export type ModalState =
@@ -62,4 +63,5 @@ export type ModalState =
   | { type: "dataAuditor" }
   | { type: "b2bTax"; payload?: { initialRevenue?: number; initialCosts?: number } }
   | { type: "bugReport" }
+  | { type: "tour" }
   | { type: null };
