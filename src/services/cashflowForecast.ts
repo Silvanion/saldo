@@ -221,13 +221,14 @@ export function calculateCashflowForecast(
     const amount = convertAmountToCurrency(Number(p.amount) || 0, p.currency, profile.currency);
     if (amount <= 0 || !dueDate) continue;
 
-    if (dueDate >= todayStr && dueDate <= endDateStr) {
+    // Zaległy rachunek dalej czeka na zapłatę, więc obciąża prognozę od dziś (tak samo liczy kwota do wydania).
+    if (dueDate <= endDateStr) {
       addEvent({
         id: `payment_${p.id}`,
         name: p.name || "Rachunek",
         amount: roundCurrency(amount),
         type: "expense",
-        date: dueDate,
+        date: dueDate < todayStr ? todayStr : dueDate,
         category: p.category,
         source: "payment"
       });

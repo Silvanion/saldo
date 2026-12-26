@@ -755,6 +755,18 @@ describe("R6c - roundCurrency w budgetCalculations (precyzja float)", () => {
       expect(trends.incomeDiffPercent).toBe(8.33); // +8.33% income
     });
 
+    it("trwający miesiąc nie zaniża średniej ani nie jest porównywany z całym poprzednim", () => {
+      const tx = (isoDate: string, amount: number, type: "income" | "expense" = "expense"): Transaction => ({
+        id: isoDate, name: "Wpis", amount, type, category: "Inne", account: "Konto", isoDate, currency: "PLN"
+      });
+      const transactions = [tx("2026-10-01", 9100, "income"), tx("2026-11-02", 200), tx("2026-11-20", 2800), tx("2026-12-02", 100)];
+      const profile: Profile = {
+        id: "p", name: "Test", kind: "personal", currency: "PLN", budgets: {}, transactions, payments: [], goals: [], investments: []
+      };
+      expect(calculateRunway(profile, 3, "2026-12-03")).toMatchObject({ avgMonthlyExpenses: 3000, runwayMonths: 2 });
+      expect(calculateMoMTrends(transactions, new Date(2026, 11, 3), "PLN", "2026-12-03").expensesDiffPercent).toBe(-50);
+    });
+
     it("calculate503020 — dzieli wydatki na Needs (50), Wants (30) i Savings (20)", () => {
       const transactions: Transaction[] = [
         { id: "income", name: "Wynagrodzenie", amount: 10000, type: "income", category: "Praca", account: "Konto", isoDate: "2026-08-01", currency: "PLN" },
