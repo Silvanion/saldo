@@ -32,6 +32,8 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Ustawienia w sześciu działach**: Profile, Konta, Automatyzacja, Kopie i raporty, Bezpieczeństwo oraz Wygląd i aplikacja. Na telefonie jest spis, z którego wchodzi się do działu. Każdy dział można otworzyć z wyszukiwarki.
 
 ### Zmienione
+- **Odczyt wyciągów CSV** dopasowany do układów PKO BP, ING, mBanku, Millennium, Pekao, Aliora, Revoluta i Erste (dawnego Santandera, którego plik nie ma nagłówków). Nazwą wpisu jest sklep albo druga strona przelewu, a kategoria banku jest zamieniana na odpowiednik w Saldo, gdy nie pasuje żadna reguła ani znany sklep. Przelewy na cele w mBanku zapisują się jako przelewy własne, więc nie zawyżają wydatków. Import ostrzega, gdy plik ma operacje z kilku rachunków albo saldo nie zgadza się z kwotami.
+- **Odczyt PDF** sprawdza kwoty i kierunek ze zmianą salda po każdej operacji.
 - **Pomoc napisana od nowa**: krótkie odpowiedzi ułożone jak menu i wyszukiwarka, która zna też dawne nazwy funkcji. Stare zrzuty ekranu zniknęły, więc aplikacja jest mniejsza o 3,5 MB.
 - **Doktor Saldo** nie usuwa już zbiorczo domniemanych duplikatów i nie zmienia dat bez pytania. Pomija wpisy oznaczone „To nie błąd”, a każdą poprawkę można cofnąć. Wcześniej nadawał też kategorie, których nie ma w budżecie („Spożywcze”, „Różne”).
 - **Okna w jednym stylu**, na telefonie wysuwane od dołu, z polami w czytelnym rozmiarze. Animacje są krótkie i jednakowe, a systemowe „ogranicz ruch” je wyłącza.
@@ -65,6 +67,11 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Akcje GitHub są przypięte do konkretnych commitów.
 
 ### Naprawione
+- **Import CSV**: zwrot za kartę w PKO BP, Millennium i Pekao zapisywał się jako wydatek, kwoty z eurokonta w mBanku jako złote, a zakup w obcej walucie w Aliorze w walucie sklepu zamiast kwoty pobranej z rachunku. W Revolucie opłaty były pomijane, a wchodziły operacje cofnięte i oczekujące.
+- **Import PDF**: numer przed kwotą („BIEDRONKA 1234 45,00”) dawał 123 445 zł, a stopka z saldem końcowym doklejała się do ostatniej operacji.
+- **Prognoza na 30, 60 i 90 dni** pomijała zaległe rachunki. Kwota do wydania i prognoza na koniec miesiąca już je uwzględniały.
+- **Liczba miesięcy, na które starczy pieniędzy**, liczy średnią z pełnych miesięcy. Na początku miesiąca wychodziła zawyżona. Procent zmiany na Starcie porównuje te same dni obu miesięcy.
+- **Podatki B2B**: próg składki zdrowotnej na ryczałcie liczy się od przychodu po odjęciu składek społecznych, a „szpital” w nazwie wydatku nie jest już brany za PIT.
 - Procenty i liczby miesięcy w Kredytach, raportach i na Starcie mają przecinek zamiast kropki.
 - Filtry w Transakcjach nie są ucięte na węższym oknie, a nagłówek na Macu nie ma zbędnego odstępu przy widocznym menu bocznym.
 - Podgląd importu z PDF pokazuje walutę operacji. Wcześniej pole było puste albo pokazywało walutę z poprzedniego pliku.

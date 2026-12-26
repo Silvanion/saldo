@@ -12,6 +12,7 @@ export type DirectionSource =
   | "debit-credit-columns"
   | "direction-column"
   | "amount-sign"
+  | "balance-change"
   | "description";
 
 export interface DirectionSignals {
@@ -96,6 +97,10 @@ const DESCRIPTION_RULES: ReadonlyArray<readonly [RegExp, TransactionDirection]> 
   ]
 ];
 
+/** Sama nazwa strony zapisu. Rodzaj operacji („Zwrot płatności kartą”) mówi mniej niż znak kwoty. */
+const PLAIN_DIRECTION =
+  /^(expense|income|wydatek|wydatki|przychod|wplyw|wplywy|obciazenie|obciazenia|uznanie|uznania|debit|credit|winien|wn|ma)$/;
+
 function matchRules(
   rawValue: string,
   rules: ReadonlyArray<readonly [RegExp, TransactionDirection]>
@@ -144,8 +149,10 @@ export function looksLikeCreditColumn(header: string): boolean {
 /**
  * Rozstrzyga kierunek transakcji w jawnej hierarchii reguł.
  *
- * Kolejność jest istotna: jawna kolumna kierunku bije znak kwoty, bo wiele
- * banków eksportuje same wartości dodatnie i trzyma kierunek w osobnej kolumnie.
+ * Kolejność jest istotna: jawna kolumna kierunku („Obciążenie”, „Uznanie”) bije znak kwoty,
+ * bo wiele banków eksportuje same wartości dodatnie i trzyma kierunek w osobnej kolumnie.
+ * Rodzaj operacji („Płatność kartą”) rozstrzyga dopiero, gdy w pliku nie ma żadnych znaków:
+ * „Zwrot płatności kartą” zawiera słowo „płatność”, a jest wpływem.
  * Gdy żaden sygnał nie rozstrzyga, zwracamy confident:false, żeby UI mogło
  * pokazać wiersz do potwierdzenia — sam kierunek zostaje przy dotychczasowym
  * zachowaniu, ale przestaje być cichym domysłem.
@@ -157,7 +164,7 @@ export function detectDirection(
   const explicit = typeof signals.explicitDirection === "string" ? signals.explicitDirection : "";
   if (explicit.trim()) {
     const fromColumn = matchDirectionValue(explicit);
-    if (fromColumn) {
+    if (fromColumn && PLAIN_DIRECTION.test(normalize(explicit))) {
       return { type: fromColumn, source: "direction-column", confident: true };
     }
   }
@@ -175,6 +182,11 @@ export function detectDirection(
 
   if (context.hasNegativeAmounts) {
     return { type: "income", source: "amount-sign", confident: true };
+  }
+
+  const fromOperationName = matchDirectionValue(explicit);
+  if (fromOperationName) {
+    return { type: fromOperationName, source: "direction-column", confident: true };
   }
 
   const description = typeof signals.description === "string" ? signals.description : "";
