@@ -108,6 +108,8 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   // Wynik odczytu MT940, CAMT.053 lub OFX; przy CSV, tekście i PDF pusty.
   const [statement, setStatement] = useState<StatementFileResult | null>(null);
 
+  const [sourceAccounts, setSourceAccounts] = useState<string[]>([]);
+
   const [mappedTransactions, setMappedTransactions] = useState<Transaction[]>([]);
   const [selectedTxIds, setSelectedTxIds] = useState<Set<string>>(new Set());
   const [rejectedRows, setRejectedRows] = useState<RejectedCsvRow[]>([]);
@@ -196,6 +198,14 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     });
     setDuplicateWarningsByTxId(warningsMap);
   };
+
+  // PKO BP ma kolumny bez nazw, a ING kilka o nazwie „Waluta”.
+  const columnOptions = [...new Set(headers.filter(Boolean))];
+
+  const hasManyAccounts = tab === "csv" && !statement && sourceAccounts.length > 1;
+  const balanceErrorCount = hasManyAccounts
+    ? 0
+    : mappedTransactions.filter((tx) => tx.balanceContinuity === "BALANCE_CONTINUITY_ERROR").length;
 
   const updateRow = (id: string, patch: Partial<Transaction>) =>
     setMappedTransactions((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
@@ -456,6 +466,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       }
 
       setMappedTransactions(result.transactions);
+      setSourceAccounts(result.sourceAccounts || []);
       setRejectedRows(result.rejectedRows || []);
 
       // Pre-select all non-duplicate transactions by default (jeden skan, patrz scanForDuplicates)
@@ -828,7 +839,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna tytułu/nazwy</label>
                   <select value={mapName} onChange={(e) => setMapName(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Wybierz --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -839,7 +850,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna kwoty</label>
                   <select value={mapAmount} onChange={(e) => setMapAmount(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Wybierz --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -850,7 +861,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna daty</label>
                   <select value={mapDate} onChange={(e) => setMapDate(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Wybierz --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -861,7 +872,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna waluty (opcjonalnie)</label>
                   <select value={mapCurrency} onChange={(e) => setMapCurrency(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Domyślna ({activeProfile?.currency || "PLN"}) --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -872,7 +883,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna kierunku (opcjonalnie)</label>
                   <select value={mapDirection} onChange={(e) => setMapDirection(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Wykryj automatycznie --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -886,7 +897,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                   <label className="text-xs font-semibold text-text-muted">Kolumna salda po operacji (opcjonalnie)</label>
                   <select value={mapBalance} onChange={(e) => setMapBalance(e.target.value)} className="w-full text-xs rounded-xl border border-border p-2 focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors">
                     <option value="">-- Brak / Nie mapuj --</option>
-                    {headers.map((h) => (
+                    {columnOptions.map((h) => (
                       <option key={h} value={h}>
                         {h}
                       </option>
@@ -1092,6 +1103,19 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                 <p className="text-sm text-text-main bg-warning-subtle border border-warning/30 p-3 rounded-xl flex items-start gap-2 shrink-0">
                   <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                   <span>Operacje z pliku nie sumują się do salda końcowego podanego przez bank. Plik może być niepełny, więc porównaj go z historią w banku.</span>
+                </p>
+              )}
+
+              {hasManyAccounts && (
+                <p className="text-sm text-text-main bg-warning-subtle border border-warning/30 p-3 rounded-xl flex items-start gap-2 shrink-0">
+                  <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+                  <span>Ten plik zawiera operacje z {sourceAccounts.length} rachunków ({sourceAccounts.join(", ")}), a import zapisze wszystkie na jednym koncie. Aby salda się zgadzały, pobierz z banku osobny plik dla każdego rachunku.</span>
+                </p>
+              )}
+              {balanceErrorCount > 0 && (
+                <p className="text-sm text-text-main bg-warning-subtle border border-warning/30 p-3 rounded-xl flex items-start gap-2 shrink-0">
+                  <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+                  <span>Miejsca, w których saldo w pliku nie zgadza się z kwotą operacji: {balanceErrorCount}. Porównaj oznaczone wiersze z wyciągiem przed zapisem.</span>
                 </p>
               )}
 

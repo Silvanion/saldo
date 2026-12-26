@@ -37,9 +37,80 @@ const DANGLING_DATE_HYPHEN_REGEX = /\b\d{1,2}[./]\d{1,2}\s*[-–—]|[-–—]\s
  * Wymaga granicy liczbowej/datowej przed i po kwocie:
  * - Nie dopasowuje fragmentu 4-cyfrowego roku (np. 2025 nie staje się 20,25)
  * - Wymaga (?!\d) po groszach, aby nie dopasować daty jako kwoty z uciętą końcówką
+ * - Grupuje tysiące po trzy cyfry, żeby numer przed kwotą („BIEDRONKA 1234 45,00”) nie dał 123445,00
  */
-const AMOUNT_IN_ROW = /(?<![\d./-])(?:[-−]?\(?\d[\d\s]*(?:[.,]\d{3})*(?:[.,]\d{2})\)?)(?:\s?(?:PLN|EUR|USD|GBP|zł))?(?:\s?[-−](?!\d))?(?![./\d])/gi;
+const AMOUNT_IN_ROW = /(?<![\d./-])(?:[-−+]?\(?(?:\d{1,3}(?:[\s.,]\d{3})+|\d+)[.,]\d{2}\)?)(?:\s?(?:PLN|EUR|USD|GBP|CHF|zł))?(?:\s?[-−](?!\d))?(?![./\d])/gi;
 
+/** Wiersze podsumowań i stopki: kończą opis operacji, a ich kwoty nie są operacjami. */
+const SUMMARY_LINE = /^(saldo (początkowe|końcowe|poprzednie|otwarcia|zamknięcia|na dzień)|sum[ay] |razem\b|obroty\b|stron[ay] \d|(niniejszy )?dokument (ma |nie |sporządzon|wygenerowan|elektroniczn))/i;
+const OPENING_BALANCE_LINE = /^saldo (początkowe|poprzednie|otwarcia)/i;
+
+const PDF_CURRENCIES: SupportedCurrency[] = ["PLN", "EUR", "USD", "GBP", "CHF"];
+
+const signedCents = ({ amount, isNegative }: { amount: number; isNegative: boolean }) =>
+  Math.round(amount * 100) * (isNegative ? -1 : 1);
+
+interface PdfCandidate {
+  numbers: string[];
+  amountText?: string;
+  parsedAmount: { amount: number; isNegative: boolean } | null;
+  balanceAfter?: number;
+  balanceDirection?: "income" | "expense";
+}
+
+/** „12 345,00” może być numerem sklepu i kwotą 345,00. */
+const amountReadings = (text: string) => {
+  const readings = [text];
+  for (let rest = text; /^\d{1,3}\s\d{3}/.test(rest); ) {
+    rest = rest.replace(/^\d{1,3}\s/, "");
+    readings.push(rest);
+  }
+  return readings;
+};
+
+/**
+ * Kwota operacji to różnica kolejnych sald, więc saldo rozstrzyga, która liczba w wierszu jest kwotą
+ * i w którą stronę poszły pieniądze. Wiersze, które się z saldem nie zgadzają, zostają bez zmian.
+ */
+function applyBalanceChanges(rows: PdfCandidate[], opening?: number): void {
+  const hasMinus = rows.some((row) => row.parsedAmount?.isNegative);
+
+  const solve = (ordered: PdfCandidate[]) => {
+    let previous = opening === undefined ? undefined : Math.round(opening * 100);
+    return ordered.flatMap((row) => {
+      const before = previous;
+      const fallback = row.balanceAfter === undefined ? undefined : Math.round(row.balanceAfter * 100);
+      previous = fallback;
+      if (before === undefined) return [];
+      for (let i = 0; i < row.numbers.length - 1; i++) {
+        for (const amountText of amountReadings(row.numbers[i])) {
+          const amount = parseCsvAmount(amountText);
+          if (!amount || amount.amount === 0) continue;
+          for (let j = row.numbers.length - 1; j > i; j--) {
+            const balance = parseCsvAmount(row.numbers[j]);
+            if (!balance) continue;
+            const change = signedCents(balance) - before;
+            const matches = hasMinus ? change === signedCents(amount) : Math.abs(change) === signedCents(amount);
+            if (!matches) continue;
+            previous = signedCents(balance);
+            return [{ row, amountText, amount, balanceAfter: signedCents(balance) / 100, change }];
+          }
+        }
+      }
+      return [];
+    });
+  };
+
+  // Banki układają operacje od najstarszej albo od najnowszej; właściwa kolejność to ta z większą liczbą zgodnych sald.
+  const oldestFirst = solve(rows);
+  const newestFirst = solve([...rows].reverse());
+  for (const { row, amountText, amount, balanceAfter, change } of newestFirst.length > oldestFirst.length ? newestFirst : oldestFirst) {
+    row.amountText = amountText;
+    row.parsedAmount = amount;
+    row.balanceAfter = balanceAfter;
+    row.balanceDirection = change > 0 ? "income" : "expense";
+  }
+}
 
 export interface PdfImportResult {
   transactions: Transaction[];
@@ -274,7 +345,7 @@ export function parsePdfTransactions(
         Math.abs(row.amount),
         row.amount < 0 ? "expense" : "income",
         isoDate,
-        options.currency,
+        PDF_CURRENCIES.find((currency) => currency === row.currency) || options.currency,
         options.account,
         options.rules,
         undefined,
@@ -293,7 +364,7 @@ export function parsePdfTransactions(
   if (zenRows) {
     const importHints: Record<string, ImportHint> = {};
     const owner = zenOwnerFromText(text);
-    const supported: SupportedCurrency[] = ["PLN", "EUR", "USD", "GBP"];
+    const supported = PDF_CURRENCIES;
     zenRows.forEach((row, index) => {
       const isoDate = parseCsvDate(row.date);
       const name = zenName(row.description, row.type);
@@ -336,12 +407,25 @@ export function parsePdfTransactions(
   const dateAtLineStart = /^\s*(?:\d{1,2}[./-]\d{1,2}[./-]\d{4}\b|\d{4}[./-]\d{1,2}[./-]\d{1,2}\b)/;
   const lines: string[] = [];
   let currentLine = "";
-  statementText.split(/\r?\n/).forEach((line) => {
+  let isAfterSummary = false;
+  let openingBalance: number | undefined;
+  statementText.split(/\r?\n/).forEach((rawLine) => {
+    const line = rawLine.trim();
+    if (SUMMARY_LINE.test(line) || line === detectedLayout.headerLine) {
+      const opening = OPENING_BALANCE_LINE.test(line) ? parseCsvAmount(line.match(AMOUNT_IN_ROW)?.at(-1) || "") : null;
+      if (opening) openingBalance = signedCents(opening) / 100;
+      // Nad tabelą są dane wyciągu (np. „Okres 01.12.2026 - 31.12.2026”), a nie operacja.
+      if (line === detectedLayout.headerLine && !dateAtLineStart.test(currentLine)) currentLine = "";
+      isAfterSummary = true;
+      return;
+    }
+    if (dateAtLineStart.test(line)) isAfterSummary = false;
+    if (isAfterSummary) return;
     if (dateAtLineStart.test(line) && currentLine.trim()) {
       lines.push(currentLine);
       currentLine = "";
     }
-    currentLine += `${currentLine ? " " : ""}${line.trim()}`;
+    currentLine += `${currentLine ? " " : ""}${line}`;
   });
   if (currentLine.trim()) lines.push(currentLine);
 
@@ -420,24 +504,28 @@ export function parsePdfTransactions(
       const parsedBalance = balanceMatch ? parseCsvAmount(balanceMatch) : null;
       const balanceAfter = parsedBalance ? (parsedBalance.isNegative ? -parsedBalance.amount : parsedBalance.amount) : undefined;
 
-      // Usuwamy datę oraz WSZYSTKIE dopasowane kwoty/salda z nazwy transakcji
-      let name = row.replace(dateMatch[0], "");
-      for (const m of amountMatches) {
-        name = name.replace(m, " ");
-      }
-      name = name
-        .replace(/\s+/g, " ")
-        .replace(/^[\s|;:-]+|[\s|;:-]+$/g, "");
-
-      return { index, row, date, parsedAmount, balanceAfter, name, rowStatus };
+      const candidate: PdfCandidate = { numbers: amountMatches, amountText: amountMatch, parsedAmount, balanceAfter };
+      return { ...candidate, index, row, date, dateText: dateMatch[0], rowStatus };
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+  if (detectedLayout.layout !== "KWOTA_ONLY") applyBalanceChanges(candidates, openingBalance);
 
   const hasNegativeAmounts = candidates.some(
     (candidate) => candidate.parsedAmount !== null && candidate.parsedAmount.isNegative
   );
 
-  candidates.forEach(({ index, row, date, parsedAmount, balanceAfter, name, rowStatus }) => {
+  candidates.forEach(({ index, row, date, dateText, numbers, amountText, parsedAmount, balanceAfter, balanceDirection, rowStatus: status }) => {
+    const rowStatus = balanceDirection ? "VALID" : status;
+    // Usuwamy datę (także drugą, księgowania, tuż obok) oraz WSZYSTKIE dopasowane kwoty/salda z nazwy transakcji
+    let name = row.replace(dateText, "").trim().replace(new RegExp(`^(?:${DATE_IN_ROW.source})`), "");
+    for (const m of numbers) {
+      // Z „12 345,00” kwotą może być samo 345,00; numer należy wtedy do opisu.
+      name = name.replace(amountText && m.endsWith(amountText) ? amountText : m, " ");
+    }
+    name = name.replace(/\s+/g, " ").replace(/^[\s|;:-]+|[\s|;:-]+$/g, "");
+    if (SUMMARY_LINE.test(name)) return;
+
     if (!date || !parsedAmount || name.length < 2) {
       rejectedRows.push({
         row: index + 1,
@@ -447,16 +535,16 @@ export function parsePdfTransactions(
       return;
     }
 
-    const decision = detectDirection(
-      { amountNegative: parsedAmount.isNegative, description: name },
-      { hasNegativeAmounts }
-    );
+    const decision = balanceDirection
+      ? { type: balanceDirection, source: "balance-change" as const, confident: true }
+      : detectDirection({ amountNegative: parsedAmount.isNegative, description: name }, { hasNegativeAmounts });
+    const currencyCode = amountText?.match(/(?:PLN|EUR|USD|GBP|CHF)/i)?.[0].toUpperCase();
     const transaction = buildTransaction(
       name,
       parsedAmount.amount,
       decision.type,
       date,
-      options.currency,
+      PDF_CURRENCIES.find((currency) => currency === currencyCode) || options.currency,
       options.account,
       options.rules,
       balanceAfter,

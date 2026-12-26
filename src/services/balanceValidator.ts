@@ -67,11 +67,11 @@ export function checkBalanceTransition(
 
   // Kierunek 1: od najnowszego do najstarszego (descending)
   // current.balanceAfter - currentDelta ≈ next.balanceAfter
-  const matchDesc = Math.abs((current.balanceAfter - currentDelta) - next.balanceAfter) < 0.05;
+  const matchDesc = Math.abs((current.balanceAfter - currentDelta) - next.balanceAfter) < 0.005;
 
   // Kierunek 2: od najstarszego do najnowszego (ascending)
   // current.balanceAfter + nextDelta ≈ next.balanceAfter
-  const matchAsc = Math.abs((current.balanceAfter + nextDelta) - next.balanceAfter) < 0.05;
+  const matchAsc = Math.abs((current.balanceAfter + nextDelta) - next.balanceAfter) < 0.005;
 
   if (matchDesc || matchAsc) {
     return {

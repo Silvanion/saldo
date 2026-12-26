@@ -13,6 +13,7 @@ import { validateTransactionsBalanceContinuity } from "./balanceValidator";
 import { detectAliorLayout, aliorName, aliorImportHint } from "./aliorImport";
 import { detectZenLayout, zenOwnerFromPreamble, zenName, zenImportHint } from "./zenImport";
 import type { ImportHint } from "./importHints";
+import { detectSantanderLayout, findRevolutFeeColumn, isUnsettledState, pkoDetails } from "./bankLayouts";
 
 export type BankPresetId =
   | "generic"
@@ -30,7 +31,6 @@ export interface BankPreset {
   id: BankPresetId;
   name: string;
   description: string;
-  defaultSeparator?: string;
 }
 
 export const BANK_PRESETS: BankPreset[] = [
@@ -42,56 +42,47 @@ export const BANK_PRESETS: BankPreset[] = [
   {
     id: "revolut",
     name: "Revolut",
-    description: "Format wyciągu konta Revolut (obsługa wielu walut)",
-    defaultSeparator: ","
+    description: "Format wyciągu konta Revolut (obsługa wielu walut)"
   },
   {
     id: "mbank",
     name: "mBank",
-    description: "Format wyciągu mBank (separator ;)",
-    defaultSeparator: ";"
+    description: "Format wyciągu mBank (separator ;)"
   },
   {
     id: "pko",
     name: "PKO BP (iPKO)",
-    description: "Format wyciągu PKO Bank Polski (.csv)",
-    defaultSeparator: ","
+    description: "Format wyciągu PKO Bank Polski (.csv)"
   },
   {
     id: "ing",
     name: "ING Bank Śląski",
-    description: "Format wyciągu Moje ING (separator ;)",
-    defaultSeparator: ";"
+    description: "Format wyciągu Moje ING (separator ;)"
   },
   {
     id: "santander",
-    name: "Santander Bank Polska",
-    description: "Format wyciągu Santander (separator ,)",
-    defaultSeparator: ","
+    name: "Erste Bank Polska (dawny Santander)",
+    description: "Format wyciągu Erste i Santander (separator ,)"
   },
   {
     id: "millennium",
     name: "Bank Millennium",
-    description: "Format wyciągu Banku Millennium (separator ,)",
-    defaultSeparator: ","
+    description: "Format wyciągu Banku Millennium (separator ,)"
   },
   {
     id: "pekao",
     name: "Bank Pekao (Pekao24 / PeoPay)",
-    description: "Format wyciągu Banku Pekao S.A. (separator ;)",
-    defaultSeparator: ";"
+    description: "Format wyciągu Banku Pekao S.A. (separator ;)"
   },
   {
     id: "alior",
     name: "Alior Bank",
-    description: "Format wyciągu Alior Bank (separator ;)",
-    defaultSeparator: ";"
+    description: "Format wyciągu Alior Bank (separator ;)"
   },
   {
     id: "bnp",
     name: "BNP Paribas (GOonline)",
-    description: "Format wyciągu BNP Paribas (separator ;)",
-    defaultSeparator: ";"
+    description: "Format wyciągu BNP Paribas (separator ;)"
   }
 ];
 
@@ -337,6 +328,9 @@ export function parseCsvAmount(rawAmount: string): { amount: number; isNegative:
   }
 
   // 12. Rozstrzygnięcie separatora dziesiętnego i tysięcy
+  // Jeden separator i dokładnie trzy cyfry po nim („1.500”) to tysiące: kwoty nie mają trzech miejsc po przecinku.
+  if (/^[1-9]\d{0,2}[.,]\d{3}$/.test(work)) work = work.replace(/[.,]/, "");
+
   const lastComma = work.lastIndexOf(",");
   const lastDot = work.lastIndexOf(".");
 
@@ -382,12 +376,16 @@ export function parseCsvAmount(rawAmount: string): { amount: number; isNegative:
 export function looksLikeBalanceColumn(header: string): boolean {
   const h = header.toLowerCase().replace(/^#\s*/, "").trim();
   return (
-    /^(saldo( (po operacji|ko[ńn]cowe|pocz[ąa]tkowe|dost[ęe]pne|ksi[ęe]gowe))?|stan konta|balance( (after|end|start|available))?)$/i.test(h) ||
+    /^#?(saldo( (po operacji|po transakcji|ko[ńn]cowe|pocz[ąa]tkowe|dost[ęe]pne|ksi[ęe]gowe))?|stan konta|balance( (after|end|start|available))?)$/i.test(h) ||
     /saldo po operacji|saldo końcowe|saldo księgowe|stan konta po transakcji|balance after/i.test(h) ||
     /^saldo$/i.test(h) ||
     /^balance$/i.test(h)
   );
 }
+
+const COUNTERPARTY_HEADER = /^(dane kontrahenta|kontrahent|nadawca ?\/ ?odbiorca|odbiorca ?\/ ?(nadawca|zleceniodawca))$/i;
+const DESCRIPTION_HEADER = /tytuł|opis|nazwa|odbiorca|nadawca|kontrahent|treść|details|title|description|name|counterparty/i;
+const NOT_DESCRIPTION_HEADER = /data|date|czas|saldo|kwota|adres|rachun|numer|konto|bank/i;
 
 export function autoDetectBankColumns(
   headers: string[],
@@ -545,6 +543,17 @@ export function autoDetectBankColumns(
     mapBalance = foundBalance || "";
   }
 
+  mapName = headers.find((h) => COUNTERPARTY_HEADER.test(h.trim())) || mapName;
+  // Data operacji mówi, kiedy wydano pieniądze; data księgowania bywa o kilka dni późniejsza.
+  mapDate = headers.find((h) => /^#?data (operacji|transakcji)$/i.test(h.trim())) || mapDate;
+
+  // Przy zakupie w obcej walucie saldo zmienia kwota pobrana z rachunku, a nie kwota w walucie sklepu.
+  const accountAmount = headers.find((h) => /^kwota w walucie (rachunku|konta)$/i.test(h.trim()));
+  if (accountAmount) {
+    mapAmount = accountAmount;
+    mapCurrency = headers.find((h) => /^waluta (rachunku|konta)$/i.test(h.trim())) || mapCurrency;
+  }
+
   // Kolumna kierunku oraz kolumny obciążenia/uznania i salda muszą zostać rozpoznane
   // PRZED kolumną "kwota": inaczej "Kwota obciążenia" lub "Kwota salda" zostaje wybrana jako
   // jedyna kolumna kwoty.
@@ -561,7 +570,7 @@ export function autoDetectBankColumns(
     if (h === mapDebit || h === mapCredit || h === mapBalance) continue;
 
     // Tytuł / opis nie może być kolumną daty ani salda
-    if (!mapName && !looksLikeBalanceColumn(h) && !/#?data|date|czas/.test(lower) && /#?tytuł|opis|nazwa|odbiorca|nadawca|treść|details|title|description|name|counterparty/.test(lower)) {
+    if (!mapName && !looksLikeBalanceColumn(h) && !/#?data|date|czas/.test(lower) && DESCRIPTION_HEADER.test(lower)) {
       mapName = h;
     }
 
@@ -624,6 +633,8 @@ export interface ProcessCsvResult {
   directions: ImportDirectionInfo[];
   /** Ostrzeżenia dla wierszy, które wyglądają na operacje pomocnicze lub przelewy własne (klucz: id transakcji). */
   importHints: Record<string, ImportHint>;
+  /** Rachunki, z których pochodzą operacje, gdy plik je podaje. Więcej niż jeden zepsułby salda. */
+  sourceAccounts?: string[];
   /** Ustawione, gdy struktury pliku nie da się rozpoznać — zamiast lawiny odrzuceń. */
   structureError?: string;
   stats: {
@@ -652,9 +663,7 @@ const createEmptyDetectedCurrencies = (): Record<SupportedCurrency, number> => (
 
 export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
   const cleanedText = cleanCsvBomAndEncoding(params.rawCsvText);
-  const detectedSeparator = params.presetId && params.presetId !== "generic"
-    ? (BANK_PRESETS.find((p) => p.id === params.presetId)?.defaultSeparator || detectCsvSeparator(cleanedText))
-    : detectCsvSeparator(cleanedText);
+  const detectedSeparator = detectCsvSeparator(cleanedText);
 
   const parseRes = Papa.parse(cleanedText, {
     delimiter: detectedSeparator,
@@ -691,6 +700,9 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
     }
   }
 
+  const santander = detectSantanderLayout(rawData);
+  if (santander) headerIndex = 0;
+
   // Fallback do pojedynczego dopasowania jeśli nie znaleziono złożonego nagłówka
   if (headerIndex === -1) {
     headerIndex = 0;
@@ -703,7 +715,7 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
     }
   }
 
-  const headers = rawData[headerIndex] || [];
+  const headers = santander?.headers || rawData[headerIndex] || [];
   const allDataRows = rawData.slice(headerIndex + 1).filter((r) => r.length >= 2);
   const rows = allDataRows.slice(0, MAX_IMPORT_ROWS);
   const truncatedCount = allDataRows.length - rows.length;
@@ -816,6 +828,13 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
   const importHints: Record<string, ImportHint> = {};
   const aliorLayout = detectAliorLayout(headers);
   const zenLayout = detectZenLayout(headers);
+  const stateIdx = headers.findIndex((h) => /^(state|status|stan)$/i.test(h));
+  const feeIdx = findRevolutFeeColumn(headers);
+  const blockedIdx = headers.findIndex((h) => /^kwota blokady/i.test(h));
+  const sourceAccountIdx = headers.findIndex((h) => /^(konto|#rachunek|numer rachunku\/karty)$/i.test(h));
+  const sourceAccounts = new Set<string>();
+  const isPkoDescription = nameIdx !== -1 && headers[nameIdx] === "Opis transakcji" && headers[nameIdx + 1] === "";
+  const descriptionIdxs = headers.flatMap((h, i) => (DESCRIPTION_HEADER.test(h) && !NOT_DESCRIPTION_HEADER.test(h) ? [i] : []));
   const zenOwner = zenLayout ? zenOwnerFromPreamble(rawData.slice(0, headerIndex)) : "";
   const detectedCurrencies: Record<SupportedCurrency, number> = createEmptyDetectedCurrencies();
 
@@ -825,6 +844,14 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
 
   // Kolumna kwoty bywa pusta, gdy bank rozdziela obciążenia i uznania na dwie
   // osobne kolumny — wtedy kwota wiersza siedzi w tej, która jest wypełniona.
+  const parseRowAmount = (row: string[], raw: string) => {
+    const parsed = parseCsvAmount(raw);
+    const fee = feeIdx !== -1 ? parseCsvAmount(row[feeIdx])?.amount || 0 : 0;
+    if (!parsed || fee === 0) return parsed;
+    const net = Math.round(((parsed.isNegative ? -parsed.amount : parsed.amount) - fee) * 100) / 100;
+    return { amount: Math.abs(net), isNegative: net < 0 };
+  };
+
   const extractRowAmount = (row: string[]) => {
     const debitParsed = debitIdx !== -1 ? parseCsvAmount(row[debitIdx]) : null;
     const creditParsed = creditIdx !== -1 ? parseCsvAmount(row[creditIdx]) : null;
@@ -849,7 +876,7 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
   // Czy w pliku w ogóle występują minusy. Bez tego znak kwoty nie niesie
   // informacji o kierunku i nie wolno na jego podstawie cicho zakładać przychodu.
   const hasNegativeAmounts = rows.some((row) => {
-    const parsed = parseCsvAmount(extractRowAmount(row).raw);
+    const parsed = parseRowAmount(row, extractRowAmount(row).raw);
     return parsed !== null && parsed.isNegative;
   });
 
@@ -866,7 +893,23 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
 
     const amountCell = extractRowAmount(row);
     const rawAmountStr = amountCell.raw;
-    const parsedAmount = parseCsvAmount(rawAmountStr);
+    const parsedAmount = parseRowAmount(row, rawAmountStr);
+    // Stopka pod tabelą (np. „Dokument ma charakter informacyjny” w ING) to jedna wypełniona komórka.
+    if (!parsedAmount && row.filter(Boolean).length <= 1) {
+      skippedEmptyCount++;
+      continue;
+    }
+    const isBlocked = !rawAmountStr && blockedIdx !== -1 && Boolean(row[blockedIdx]);
+    if (isBlocked || (stateIdx !== -1 && isUnsettledState(row[stateIdx] || ""))) {
+      rejectedRows.push({
+        rowIndex: rowLineNum,
+        rawText: rawLineSnippet,
+        reason: isBlocked
+          ? "Blokada na karcie, jeszcze niezaksięgowana. Pojawi się w wyciągu po zaksięgowaniu."
+          : `Operacja nie zmieniła salda (stan: ${row[stateIdx]}).`
+      });
+      continue;
+    }
     if (!parsedAmount) {
       invalidAmountCount++;
       rejectedRows.push({
@@ -889,7 +932,12 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
       continue;
     }
 
-    let rawName = nameIdx !== -1 && row[nameIdx] ? row[nameIdx] : "Transakcja bankowa";
+    if (sourceAccountIdx !== -1 && toAccountIdx === -1 && row[sourceAccountIdx]) sourceAccounts.add(row[sourceAccountIdx]);
+
+    // Przy płatności kartą kolumna kontrahenta bywa pusta, a sklep jest tylko w opisie.
+    const descriptions = descriptionIdxs.map((idx) => row[idx]).filter(Boolean);
+    const pko = isPkoDescription ? pkoDetails(row.slice(nameIdx)) : null;
+    let rawName = (pko?.name || (nameIdx !== -1 && row[nameIdx]) || descriptions[0] || "Transakcja bankowa").replace(/\s+/g, " ");
     // Eksport Aliora ma osobno nadawcę, odbiorcę i szczegóły — nazwą jest druga strona operacji.
     // Modal zawsze przekazuje wybraną kolumnę nazwy (domyślnie jedną z tych trzech), więc pierwszeństwo
     // ma dopiero wskazanie kolumny spoza nich.
@@ -931,23 +979,27 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
     let category = defaultCat;
     let categoryIcon = "✨";
 
-    if (catIdx !== -1 && row[catIdx]) {
+    // Kategorie banku („Żywność i chemia domowa”) nie mają odpowiednika w budżecie, więc bierzemy tylko znane Saldo.
+    if (catIdx !== -1 && row[catIdx] && (row[catIdx] in iconByCategory || toAccountIdx !== -1)) {
       category = row[catIdx];
       categoryIcon = iconByCategory[category] || "✨";
     } else {
-      const autoCat = autoCategorizeTransaction(rawName, rules, defaultCat);
+      const byName = autoCategorizeTransaction(rawName, rules, defaultCat);
+      const autoCat =
+        byName.category === defaultCat
+          ? autoCategorizeTransaction(pko ? pko.title : descriptions.join(" "), rules, defaultCat)
+          : byName;
       category = autoCat.category;
       categoryIcon = autoCat.categoryIcon;
     }
 
     // Row-level currency detection with fallback
+    // Bez kolumny waluty bywa ona przy kwocie („-65,99 EUR” w mBanku) albo w danych rachunku (Santander).
     let rowCurrency: SupportedCurrency = params.currency || "PLN";
-    if (currIdx !== -1 && row[currIdx]) {
-      const candidateCurr = row[currIdx].trim().toUpperCase();
-      if (candidateCurr === "PLN" || candidateCurr === "EUR" || candidateCurr === "USD" || candidateCurr === "GBP" || candidateCurr === "CHF") {
-        rowCurrency = candidateCurr;
-      }
-    }
+    const candidateCurr = (
+      (currIdx !== -1 && row[currIdx]) || rawAmountStr.match(/[A-Z]{3}$/)?.[0] || santander?.currency || ""
+    ).trim().toUpperCase();
+    if (candidateCurr in detectedCurrencies) rowCurrency = candidateCurr as SupportedCurrency;
 
     detectedCurrencies[rowCurrency] = (detectedCurrencies[rowCurrency] || 0) + 1;
 
@@ -1007,6 +1059,7 @@ export function parseAndMapCsv(params: ProcessCsvParams): ProcessCsvResult {
     rejectedRows,
     directions,
     importHints,
+    sourceAccounts: [...sourceAccounts],
     stats: {
       totalRows: rows.length,
       validCount: transactions.length,
