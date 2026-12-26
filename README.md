@@ -121,7 +121,7 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 
 ### Wersja 1.8.0 (grudzień 2026)
 
-Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która nie została wydana osobno.
+Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która nie została wydana osobno. Wydanie obejmuje macOS i Windows; APK na Androida pojawi się wkrótce.
 
 - 🧭 **Nowy układ:** Start, Transakcje, Plan (budżet, płatności, cele), Majątek (majątek netto, kredyty) i Analizy. Start zaczyna się od kwoty do wydania liczonej do najbliższej wypłaty.
 - 🏦 **Salda kont i przelewy własne:** każde konto ma saldo aktualizowane transakcjami, a przelew między własnymi kontami nie liczy się do przychodów ani wydatków.
@@ -135,7 +135,7 @@ Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która n
 - 💾 **Trwały zapis:** zmiana nie ginie przy natychmiastowym zamknięciu karty lub aplikacji (przeglądarka pyta przed zamknięciem w trakcie zapisu, desktop czeka z zamknięciem okna), a błędy zapisu są widoczne.
 - 🧮 **Poprawione wyliczenia:** cele oszczędnościowe liczone raz w majątku netto i poduszce płynności, 50/30/20 jako procent dochodu, przeliczanie walut.
 - 🔑 **Zaszyfrowany eksport z osobnym hasłem:** „Eksport zaszyfrowanej kopii” szyfruje całą bazę, wszystkie profile, jednym hasłem eksportu (co najmniej 12 znaków, PBKDF2-SHA256 600 000 iteracji, AES-GCM). Wcześniej profile bez PIN-u trafiały do tego pliku jawnie. Plik otworzysz na dowolnym urządzeniu, znając hasło. Starsze kopie nadal da się wczytać.
-- 📱 **Android:** eksport kopii, CSV, Excela i PDF zapisuje plik w `Documents/Saldo` (w 1.6.7 plik nie powstawał), dane aplikacji są wyłączone z kopii Google, a APK jest podpisany stałym kluczem wydania i budowany w CI.
+- 📱 **Android (APK wkrótce, poza wydaniem 1.8.0):** eksport kopii, CSV, Excela i PDF zapisuje plik w `Documents/Saldo` (w 1.6.7 plik nie powstawał), dane aplikacji są wyłączone z kopii Google, a APK będzie podpisany stałym kluczem wydania i budowany w CI.
 - 📊 Eksport do Excela, obsługa CHF i przywracanie kopii na ekranie powitalnym.
 - 🔢 **Nowe kody PIN mają co najmniej 6 cyfr.** Dawne 4-cyfrowe PIN-y nadal otwierają profil.
 - 🔐 **Aplikacja desktopowa szyfruje wszystkie dane** kluczem z sejfu systemu (Keychain na macOS, DPAPI na Windows, libsecret na Linuksie) z obowiązkowym kluczem odzyskiwania; opcjonalny PIN odblokowania ma 6–12 cyfr. Wersja przeglądarkowa i Linux bez keyringa (backend `basic_text`) też szyfrują wszystkie dane, ale kluczem chronionym hasłem (co najmniej 12 znaków), które wpisujesz przy każdym otwarciu. Android: szyfrowane są profile z PIN-em (nowy PIN: 6–8 cyfr); pełne szyfrowanie jest w planie.
@@ -162,11 +162,11 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 | **macOS** | Intel | `Saldo-1.8.0.dmg` |
 | **Windows** | Instalator | `Saldo-Setup-1.8.0.exe` |
 | **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.8.0-portable.exe` |
-| **Android** | APK spoza Google Play | [`Saldo-1.8.0.apk`](https://github.com/Silvanion/saldo/releases/download/v1.8.0/Saldo-1.8.0.apk) |
+| **Android** | APK spoza Google Play | **Wkrótce.** APK 1.8.0 jeszcze nie jest wydany; do tego czasu najnowszy APK to [1.6.7](https://github.com/Silvanion/saldo/releases/tag/v1.6.7) |
 | **iPhone, iPad, przeglądarka** | PWA (brak natywnej aplikacji iOS) | Otwórz wersję webową i wybierz „Dodaj do ekranu głównego”; po pierwszym uruchomieniu działa offline |
 
 > [!IMPORTANT]
-> **Android, aktualizacja z 1.6.7:** APK 1.8.0 ma nowy podpis i nie zainstaluje się na wersji 1.6.7. Najpierw wyeksportuj dane w 1.6.7 i sprawdź, że plik powstał, dopiero potem odinstaluj starą wersję ([szczegóły](#-android)).
+> **Android:** APK 1.8.0 pojawi się wkrótce, w osobnym wydaniu. Będzie miał nowy podpis i nie zainstaluje się na wersji 1.6.7, więc przed przejściem trzeba będzie wyeksportować dane ([szczegóły](#-android)).
 >
 > **Aktualizacja z 1.6.7 na komputerze jest ręczna.** Pobierz plik z tabeli powyżej i zainstaluj go na starą wersję; dane zostają. Na Windowsie wersja 1.6.7 przyjmuje tylko aktualizacje podpisane przez SignPath Foundation, a 1.8.0 nie ma podpisu kodu, więc przycisk aktualizacji w 1.6.7 skończy się błędem. Na macOS aplikacja bez podpisu Apple otwiera stronę wydania zamiast instalować sama. Wersja przenośna Windows też otwiera stronę wydania.
 >
@@ -185,10 +185,11 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 Aplikacja na Androida to ta sama aplikacja webowa uruchomiona w natywnej powłoce [Capacitor](https://capacitorjs.com/) (WebView). Wszystkie moduły, dane i wyliczenia są identyczne jak na desktopie. Natywne dodatki to odblokowanie biometrią, haptyka, obsługa przycisku wstecz i paska stanu oraz pobieranie kursów NBP przez natywny HTTP.
 
 - **Wymagania:** Android 7.0 (API 24) lub nowszy.
+- **Stan:** wydanie 1.8.0 obejmuje na razie tylko komputery. APK 1.8.0 pojawi się wkrótce; do tego czasu w Releases jest APK 1.6.7.
 - **Instalacja:** pobierz APK z Releases i zezwól na instalację z nieznanego źródła. Aplikacji nie ma w Google Play ani F-Droid.
 - **Aktualizacje:** APK nie aktualizuje się sam. Możesz śledzić wydania w [Obtainium](https://github.com/ImranR98/Obtainium), dodając adres `https://github.com/Silvanion/saldo`.
 - **Kopia systemu Android:** od wersji 1.8.0 dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.
-- **Zmiana klucza podpisu w 1.8.0:** APK 1.6.7 był podpisany kluczem deweloperskim (debug). Od 1.8.0 APK jest podpisywany stałym kluczem wydania i budowany w CI. Tej wersji **nie da się zainstalować jako aktualizacji 1.6.7**: trzeba odinstalować 1.6.7, co usuwa dane aplikacji. Przed odinstalowaniem wyeksportuj dane i sprawdź, że plik kopii faktycznie powstał. Szczegóły i ograniczenia eksportu w 1.6.7: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md#przejście-z-wersji-167-klucz-debug).
+- **Zmiana klucza podpisu w kolejnym APK:** APK 1.6.7 był podpisany kluczem deweloperskim (debug). Następny APK będzie podpisywany stałym kluczem wydania i budowany w CI. Nowego APK **nie da się zainstalować jako aktualizacji 1.6.7**: trzeba odinstalować 1.6.7, co usuwa dane aplikacji. Przed odinstalowaniem wyeksportuj dane i sprawdź, że plik kopii faktycznie powstał. Szczegóły i ograniczenia eksportu w 1.6.7: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md#przejście-z-wersji-167-klucz-debug).
 
 ---
 
@@ -212,7 +213,7 @@ Wyciągi są przetwarzane lokalnie, w aplikacji. Przed zapisaniem widzisz podgl�
 
 Szczegóły: **[SECURITY_AUTH_PRIVACY.md](SECURITY_AUTH_PRIVACY.md)** · **[SECURITY.md](SECURITY.md)** (zgłaszanie podatności) · **[SIGNPATH_SETUP.md](SIGNPATH_SETUP.md)**
 
-- **Szyfrowanie na urządzeniu:** Saldo szyfruje wszystkie dane (AES-GCM). Na komputerze i na Androidzie klucz leży w sejfie systemu (na telefonie działa po odcisku palca albo blokadzie ekranu), a w przeglądarce i na Linuksie bez keyringa chroni go Twoje hasło. Android szyfruje wszystko dopiero od wersji następnej po 1.8.0; **w 1.8.0 profile bez PIN-u są tam zapisywane jawnym tekstem**. Zwykły eksport `.json` jest zawsze jawny.
+- **Szyfrowanie na urządzeniu:** Saldo szyfruje wszystkie dane (AES-GCM). Na komputerze i na Androidzie klucz leży w sejfie systemu (na telefonie działa po odcisku palca albo blokadzie ekranu), a w przeglądarce i na Linuksie bez keyringa chroni go Twoje hasło. Dotyczy to dopiero następnego APK: **w wydanym APK 1.6.7 profile bez PIN-u są zapisywane jawnym tekstem**. Zwykły eksport `.json` jest zawsze jawny.
 - **Szyfrowanie eksportu:** zaszyfrowany eksport (od 1.8.0) chroni całą bazę osobnym hasłem eksportu, niezależnie od PIN-ów.
 - **Połączenia z internetem:** tylko tabela kursów NBP (tylko przy obcych walutach) i, na desktopie, sprawdzanie aktualizacji na GitHubie. Brak konta, chmury, analityki i skryptów śledzących. Od 1.8.0 logowanie Google, synchronizacja Firestore, kopia na Dysku Google i Kalendarz Google są usunięte.
 - **Odporność na awarie:** zapis do IndexedDB czeka na zatwierdzenie transakcji, kopia w localStorage powstaje synchronicznie, a zamknięcie w trakcie zapisu jest wstrzymywane (przeglądarka pyta, desktop czeka do 5 s). Nagłego zabicia procesu przez system nie da się wykluczyć.
