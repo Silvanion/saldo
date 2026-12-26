@@ -1,0 +1,46 @@
+name: Winget manifest
+
+# Sprawdza manifest z .github/winget tak, jak wymaga tego szablon PR w microsoft/winget-pkgs:
+# walidacja, instalacja z opublikowanego wydania i odinstalowanie na czystym Windowsie.
+on:
+  pull_request:
+    paths:
+      - ".github/winget/**"
+      - ".github/workflows/winget-manifest.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate and install
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Validate, install, uninstall
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
+          winget --version
+          $dir = Get-ChildItem .github/winget/manifests/s/Silvanion/Saldo -Directory |
+            Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          winget validate --manifest $dir.FullName --disable-interactivity
+          winget settings --enable LocalManifestFiles
+          winget install --manifest $dir.FullName --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+
+          $entry = Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall |
+            Get-ItemProperty | Where-Object DisplayName -like 'Saldo*'
+          $entry | Format-List PSChildName, DisplayName, DisplayVersion, Publisher, InstallLocation, QuietUninstallString
+          if ($entry.DisplayVersion -ne $dir.Name) { throw "Zainstalowana wersja: $($entry.DisplayVersion), manifest: $($dir.Name)" }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Saldo.exe | Select-Object -First 1
+          if (-not $exe) { throw 'Brak Saldo.exe po instalacji' }
+
+          winget uninstall --manifest $dir.FullName --silent --disable-interactivity
+          Start-Sleep -Seconds 10
+          if (Test-Path $exe.FullName) { throw 'Saldo.exe zostało po odinstalowaniu' }
