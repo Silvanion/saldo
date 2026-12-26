@@ -1,4 +1,5 @@
-import { Settings, WalletCards, Lock, ArrowRight, Plus } from "lucide-react";
+import { Settings, Lock, ArrowRight, Plus } from "lucide-react";
+import { SaldoMark } from "../components/ui/SaldoMark";
 import { useApp } from "./providers/AppContext";
 import React, { Suspense, useState, useEffect } from "react";
 import { Profile, Payment, Goal } from "../types";
@@ -190,8 +191,8 @@ export function AppViewRouter({
     return (
       <div className="flex flex-col items-center justify-center p-6 sm:p-12 text-center h-full min-h-[60vh] max-w-4xl mx-auto">
         <div className="text-center space-y-2 mb-8">
-          <div className="inline-flex p-3 bg-brand-subtle text-brand rounded-2xl mb-2">
-            <WalletCards className="w-8 h-8" />
+          <div className="inline-flex p-3 bg-hero rounded-2xl mb-2">
+            <SaldoMark className="w-10 h-10" />
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-text-main tracking-tight">Wybierz profil do pracy</h2>
           <p className="text-text-muted max-w-md mx-auto text-sm">

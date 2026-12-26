@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { PanelLeftClose, PanelLeftOpen, WalletCards } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { SaldoMark } from "../components/ui/SaldoMark";
 import { TabMarker } from "../components/ui/TabMarker";
 import { useApp } from "./providers/AppContext";
 import { getUnpaidAndUrgentPayments } from "../services/budgetCalculations";
@@ -95,9 +96,7 @@ export function Sidebar({ isElectron }: { isElectron: boolean }) {
         }`}
       >
         <div className={`flex items-center text-2xl font-bold text-white tracking-tight ${collapsed ? "" : "gap-2.5"}`}>
-          <span className="flex items-center justify-center bg-hero-accent text-[#113a2f] rounded-lg w-8 h-8 shrink-0">
-            <WalletCards className="w-5 h-5" aria-hidden="true" />
-          </span>
+          <SaldoMark className="w-8 h-8 shrink-0" />
           <span className={labelClass(collapsed)}>saldo</span>
         </div>
         <button
