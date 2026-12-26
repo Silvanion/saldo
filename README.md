@@ -201,7 +201,7 @@ Wyciągi są przetwarzane lokalnie, w aplikacji. Przed zapisaniem widzisz podgl�
 | **Alior Bank** | CSV, PDF | Dedykowany | Sprawdzony na prawdziwym eksporcie; CSV i PDF dają te same sumy; kodowanie Windows-1250 i UTF-8. |
 | **Zen** | CSV, PDF | Dedykowany | Sprawdzony na prawdziwym eksporcie; kontrola ciągłości salda, wykrywanie wymiany walut i przelewów własnych. |
 | **mBank** | CSV | Rozpoznawany układ | Sprawdzony na jednym prawdziwym eksporcie (sumy zgodne co do grosza). Przelewy na cele zapisują się jako przelewy własne. |
-| **PKO BP, ING, Millennium, Pekao, Revolut, Erste** | CSV | Rozpoznawany układ | Układ odtworzony z publicznych przykładów i sprawdzony na zmyślonych plikach, nie na prawdziwych wyciągach. Inny układ otwiera kreator mapowania kolumn. |
+| **PKO BP, ING, Millennium, Pekao, Revolut, Erste** | CSV | Rozpoznawany układ | Układ odtworzony z publicznych przykładów i sprawdzony na zmyślonych plikach, nie na prawdziwych wyciągach. |
 | **Inne banki** | CSV | Uniwersalny | Kreator mapowania kolumn z podglądem. |
 | **Formaty bankowe MT940, CAMT.053, OFX** | `.sta`/`.mt940`, XML, `.ofx` | Standardowy | Bez mapowania kolumn; kontrola salda końcowego z pliku. Sprawdzone na plikach testowych, nie na prawdziwych wyciągach. |
 | **Inne wyciągi PDF** | PDF z warstwą tekstową | Eksperymentalny | Parsowanie lokalne przez PDF.js. Skany bez tekstu nie są obsługiwane. |
