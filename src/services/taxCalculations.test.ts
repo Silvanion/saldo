@@ -151,6 +151,22 @@ describe("taxCalculations - Polski Silnik Podatkowy B2B / JDG", () => {
     });
   });
 
+  it("próg zdrowotnej na ryczałcie liczy się od przychodu po odjęciu składek społecznych", () => {
+    // 25 500 zł × 12 = 306 000 zł, a po składkach 282 879 zł, czyli poniżej 300 000 zł.
+    const result = calculateSingleTaxForm("ryczalt", {
+      monthlyRevenue: 25500, monthlyCosts: 0, zusTier: "full", asOfDate: "2026-12-01"
+    });
+    expect(result.healthInsurance).toBe(830.58);
+  });
+
+  it("„szpital” i „private” to koszty, a „ZUS” i „PIT-28” to daniny", () => {
+    const tx = (name: string): Transaction => ({
+      id: name, name, amount: 100, type: "expense", category: "Inne", account: "Konto", isoDate: "2026-12-01", currency: "PLN"
+    });
+    const names = ["Szpital", "Private Clinic", "ZUS", "PIT-28"];
+    expect(calculateCurrentMonthTaxBuffer(names.map(tx), 2026, 11, { zusTier: "full" }).costs).toBe(200);
+  });
+
   describe("compareAllTaxForms", () => {
     it("rekomenduje Ryczałt dla typowego programisty B2B o wysokim przychodzie i niskich kosztach", () => {
       const comparison = compareAllTaxForms({

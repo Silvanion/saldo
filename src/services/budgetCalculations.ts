@@ -509,7 +509,11 @@ function sumCushionInvestments(profile: Profile): number {
   }, 0);
 }
 
-export function calculateRunway(profile: Profile | null, monthsToAverage: number = 3): RunwayCalculation {
+export function calculateRunway(
+  profile: Profile | null,
+  monthsToAverage: number = 3,
+  todayIso: string = getLocalDateIso()
+): RunwayCalculation {
   if (!profile) {
     return { liquidAssets: 0, avgMonthlyExpenses: 0, runwayMonths: 0, status: "critical" };
   }
@@ -531,7 +535,10 @@ export function calculateRunway(profile: Profile | null, monthsToAverage: number
     }
   }
 
-  const sortedMonths = Object.keys(monthExpenseMap).sort().reverse().slice(0, Math.max(1, monthsToAverage));
+  // Trwający miesiąc zaniżałby średnią, a tym samym zawyżał liczbę miesięcy. Bierzemy go tylko, gdy nie ma żadnego pełnego.
+  const months = Object.keys(monthExpenseMap).sort().reverse();
+  const fullMonths = months.filter((month) => month < todayIso.slice(0, 7));
+  const sortedMonths = (fullMonths.length > 0 ? fullMonths : months).slice(0, Math.max(1, monthsToAverage));
   let avgMonthlyExpenses = 0;
   if (sortedMonths.length > 0) {
     const sumExpenses = sortedMonths.reduce((sum, m) => sum + (monthExpenseMap[m] || 0), 0);
@@ -574,10 +581,12 @@ export interface MoMTrend {
   incomeDiffPercent: number;
 }
 
+/** Trwający miesiąc porównujemy z tymi samymi dniami poprzedniego, tak jak w Analizach. */
 export function calculateMoMTrends(
   transactions: Transaction[] = [],
   referenceDate: Date = new Date(),
-  targetCurrency: SupportedCurrency = transactions[0]?.currency || "PLN"
+  targetCurrency: SupportedCurrency = transactions[0]?.currency || "PLN",
+  todayIso: string = getLocalDateIso()
 ): MoMTrend {
   const curYear = referenceDate.getFullYear();
   const curMonth = referenceDate.getMonth();
@@ -589,13 +598,15 @@ export function calculateMoMTrends(
   const curPrefix = `${curYear}-${String(curMonth + 1).padStart(2, "0")}`;
   const prevPrefix = `${prevYear}-${String(prevMonth + 1).padStart(2, "0")}`;
 
+  const throughDay = todayIso.startsWith(curPrefix) ? todayIso.slice(8, 10) : "31";
+
   let curExpenses = 0;
   let curIncome = 0;
   let prevExpenses = 0;
   let prevIncome = 0;
 
   for (const tx of transactions) {
-    if (!tx.isoDate) continue;
+    if (!tx.isoDate || tx.isoDate.slice(8, 10) > throughDay) continue;
     const isCur = tx.isoDate.startsWith(curPrefix);
     const isPrev = !isCur && tx.isoDate.startsWith(prevPrefix);
     if (!isCur && !isPrev) continue;

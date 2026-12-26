@@ -41,6 +41,18 @@ export function checkDuplicate(
 ): DuplicateCheckResult {
   const newNameNorm = normalizeText(newTx.name);
 
+  // Ten sam wiersz CSV rozpoznajemy po całej treści: wpis z wcześniejszego importu może mieć inną nazwę lub kierunek,
+  // bo odczyt nazw został poprawiony. Kreska oddziela komórki, więc tytuły z MT940 tu nie trafiają.
+  const sameRow = newTx.rawSource?.includes(" | ") && existingTransactions.find((tx) => tx.rawSource === newTx.rawSource);
+  if (sameRow) {
+    return {
+      isLikelyDuplicate: true,
+      confidence: "high",
+      matchedTransactionId: sameRow.id,
+      reason: `Ten sam wiersz wyciągu jest już zapisany jako „${sameRow.name}”.`
+    };
+  }
+
   // Pre-filter to reduce comparisons
   const candidates = filterCandidates(newTx, existingTransactions);
 

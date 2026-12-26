@@ -31,6 +31,8 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Podział wpisu na kilka kategorii** (np. paragon z marketu) i podpowiedź kategorii podczas wpisywania opisu, na podstawie reguł i historii.
 
 ### Zmienione
+- **Odczyt wyciągów CSV** dopasowany do układów PKO BP, ING, mBanku, Millennium, Pekao, Aliora, Revoluta i Erste (dawnego Santandera, którego plik nie ma nagłówków). Nazwą wpisu jest sklep albo druga strona przelewu, a kategorie banku nie trafiają do budżetu. Import ostrzega, gdy plik ma operacje z kilku rachunków albo saldo nie zgadza się z kwotami.
+- **Odczyt PDF** sprawdza kwoty i kierunek ze zmianą salda po każdej operacji.
 - **Trwający miesiąc jest porównywany z tymi samymi dniami poprzedniego.** Wcześniej kilka dni zestawione z całym miesiącem wyglądało na spadek wydatków.
 - **Prognoza salda** nie liczy już dwa razy rachunku, który mieści się w limicie swojej kategorii. Kategorie bez limitu mają teraz przewidywane codzienne wydatki z ostatnich pełnych miesięcy, zamiast zera. Zmienia to także ocenę płynności w kondycji finansowej.
 - **Poduszka finansowa** w Analizach i raporcie PDF liczy wpisane salda kont i średnią nadwyżkę z pełnych miesięcy. Bez wydatków nie zakłada już 3000 zł miesięcznie.
@@ -58,6 +60,11 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - Akcje GitHub są przypięte do konkretnych commitów.
 
 ### Naprawione
+- **Import CSV**: zwrot za kartę w PKO BP, Millennium i Pekao zapisywał się jako wydatek, kwoty z eurokonta w mBanku jako złote, a zakup w obcej walucie w Aliorze w walucie sklepu zamiast kwoty pobranej z rachunku. W Revolucie opłaty były pomijane, a wchodziły operacje cofnięte i oczekujące.
+- **Import PDF**: numer przed kwotą („BIEDRONKA 1234 45,00”) dawał 123 445 zł, a stopka z saldem końcowym doklejała się do ostatniej operacji.
+- **Prognoza na 30, 60 i 90 dni** pomijała zaległe rachunki. Kwota do wydania i prognoza na koniec miesiąca już je uwzględniały.
+- **Liczba miesięcy, na które starczy pieniędzy**, liczy średnią z pełnych miesięcy. Na początku miesiąca wychodziła zawyżona. Procent zmiany na Starcie porównuje te same dni obu miesięcy.
+- **Podatki B2B**: próg składki zdrowotnej na ryczałcie liczy się od przychodu po odjęciu składek społecznych, a „szpital” w nazwie wydatku nie jest już brany za PIT.
 - Procenty i liczby miesięcy w Kredytach, raportach i na Starcie mają przecinek zamiast kropki.
 - Filtry w Transakcjach nie są ucięte na węższym oknie, a nagłówek na Macu nie ma zbędnego odstępu przy widocznym menu bocznym.
 - Podgląd importu z PDF pokazuje walutę operacji. Wcześniej pole było puste albo pokazywało walutę z poprzedniego pliku.

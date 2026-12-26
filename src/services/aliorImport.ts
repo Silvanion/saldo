@@ -55,8 +55,9 @@ export function aliorImportHint(row: string[], layout: AliorLayout): ImportHint 
 export interface AliorPdfRow {
   /** Data w formacie DD-MM-RRRR (jak w wyciągu). */
   date: string;
-  /** Kwota ze znakiem; kwota w walucie rachunku jest w wyciągu identyczna, bierzemy pierwszą. */
+  /** Kwota w walucie rachunku, ze znakiem. */
   amount: number;
+  currency: string;
   name: string;
   raw: string;
   hint: ImportHint | null;
@@ -67,7 +68,7 @@ const PDF_BLOCK_START = /^(\d{2}-\d{2}-\d{4})\s+\d{2}-\d{2}-\d{4}\s+(?=(?:Nadawc
 const PDF_NOISE = /^(DANE TRANSAKCJI|Data Data Szczegóły transakcji|transakcji księgowania|Niniejszy dokument|Dokument sporządzony|Strona \d+ z \d+)/;
 // (?<!\d): bez tego w "…4000 1274 258,11 PLN" spacja zostałaby wzięta za separator tysięcy i
 // wyszłoby 274 258,11 zamiast 258,11.
-const PDF_AMOUNT = /(-\s*)?(?<!\d)(\d{1,3}(?:\s\d{3})+|\d+),(\d{2})\s*(?:PLN|EUR|USD|GBP)/;
+const PDF_AMOUNT = /(-\s*)?(?<!\d)(\d{1,3}(?:\s\d{3})+|\d+),(\d{2})\s*([A-Z]{3})/;
 const PDF_FIELD = /(Numer rachunku nadawcy|Numer rachunku odbiorcy|Nadawca|Odbiorca|Opis transakcji):/g;
 
 /** Rozpoznaje blokowy układ PDF "Historia transakcji" Aliora. Zwraca null, gdy tekst do niego nie pasuje. */
@@ -89,8 +90,11 @@ export function parseAliorPdfText(text: string): AliorPdfRow[] | null {
     const dateMatch = block[0].match(PDF_BLOCK_START)!;
     const joined = block.join(" ").replace(/\s+/g, " ");
     const body = joined.slice(dateMatch[0].length);
-    const amountMatch = body.match(PDF_AMOUNT);
-    if (!amountMatch) continue;
+    // Obok siebie stoją „Kwota” (w walucie zakupu) i „Kwota w walucie rachunku”; saldo zmienia druga.
+    const [first, second] = [...body.matchAll(new RegExp(PDF_AMOUNT.source, "g"))];
+    if (!first) continue;
+    const isPair = second && !body.slice(first.index + first[0].length, second.index).trim();
+    const amountMatch = isPair ? second : first;
     const value = Number(`${amountMatch[2].replace(/\s/g, "")}.${amountMatch[3]}`);
     const amount = amountMatch[1] ? -value : value;
     // Bez pierwszej pary kwot (w wyciągu: "Kwota" i "Kwota w walucie rachunku").
@@ -107,6 +111,7 @@ export function parseAliorPdfText(text: string): AliorPdfRow[] | null {
     rows.push({
       date: dateMatch[1],
       amount,
+      currency: amountMatch[4],
       name,
       raw: joined.slice(0, 300),
       hint: aliorHintFromFields(sender, recipient, details)
