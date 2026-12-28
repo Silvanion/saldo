@@ -1,4 +1,4 @@
-import { useBackupAction } from "../../hooks/useBackupAction";
+import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { usePhoneBackupStatus } from "../../hooks/usePhoneBackupStatus";
 import { choosePhoneBackupFolder, getBackupReminder, sendBackupOutsidePhone, snoozeBackupReminder, type BackupReminder } from "../../services/phoneBackup";
 import { primaryButtonClass, textButtonClass } from "../settings/settingsUi";
@@ -27,7 +27,7 @@ const CONTENT: Record<BackupReminder, { title: string; text: string; button: str
 /** Na telefonie dane i kopia łatwo giną razem, więc Start pilnuje, żeby kopia była i leżała też gdzie indziej. */
 export function PhoneBackupReminder() {
   const status = usePhoneBackupStatus();
-  const { busy, error, run } = useBackupAction();
+  const { busy, error, run } = useAsyncAction();
   const reminder = status && getBackupReminder(status);
   if (!reminder) return null;
 

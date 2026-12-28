@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Znak Saldo na pasku powiadomień. Android bierze tylko kształt i sam nadaje kolor. Ścieżki jak w SaldoMark.tsx. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="68"
+    android:viewportHeight="68">
+    <group
+        android:translateX="-16"
+        android:translateY="-16">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M16.84,57.5A34,34 0,0 1,80.75 35.5H60A13.5,13.5 0,0 0,46.5 49V51A6.5,6.5 0,0 1,40 57.5Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M83.16,42.5A34,34 0,0 1,19.25 64.5H40A13.5,13.5 0,0 0,53.5 51V49A6.5,6.5 0,0 1,60 42.5Z" />
+    </group>
+</vector>

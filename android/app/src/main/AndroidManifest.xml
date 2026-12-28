@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- SEC-02: dane finansowe nie trafiają do kopii Google (Auto Backup) ani do transferu między urządzeniami.
          Profile bez PIN-u leżą w WebView jawnie, a klucze z Keystore i tak nie przechodzą do kopii.
@@ -28,7 +29,39 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Wyciąg z aplikacji banku, poczty albo plików przez „Udostępnij” (LaunchRequestPlugin). Banki podają
+                 różne typy, więc rozszerzenie i treść sprawdza dopiero okno importu. -->
+            <intent-filter android:label="@string/app_name">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="application/csv" />
+                <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="application/x-ofx" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+
         </activity>
+
+        <service
+            android:name=".QuickExpenseTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_add"
+            android:label="@string/add_expense"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -46,4 +79,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Odblokowanie skarbca odciskiem palca albo blokadą ekranu (DeviceVaultPlugin). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Przypomnienia nie muszą przyjść co do minuty, więc Saldo nie prosi o dokładne alarmy, które dodaje wtyczka. -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        tools:node="remove" />
 </manifest>

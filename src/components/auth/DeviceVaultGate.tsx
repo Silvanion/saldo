@@ -25,6 +25,7 @@ import { VaultLockContext } from "./VaultLockContext";
 import { PasswordVaultGate } from "./PasswordVaultGate";
 import { SCRUB_LABEL, VaultScreen, input, primary, secondary } from "./vaultScreen";
 import { restoreScrubbedStorage, scrubOldStorage } from "../../services/storageScrub";
+import { watchPresence } from "../../services/appPresence";
 import { isValidNewVaultPin, VAULT_PIN_HINT } from "../../services/pinPolicy";
 
 type Phase =
@@ -145,6 +146,48 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     if (err.lockoutUntil) setPhase({ kind: "unlock", lockoutUntil: err.lockoutUntil });
   }, []);
 
+  const unlockingRef = useRef(false);
+  const unlock = useCallback(async (opts: { pin?: string }) => {
+    if (unlockingRef.current) return;
+    unlockingRef.current = true;
+    setError(null);
+    try {
+      await unlockVaultWithDevice(storeRef.current!, opts);
+      setPin("");
+      await openApp({ existingVault: true, canLock: true });
+    } catch (err) {
+      setPin("");
+      showUnlockError(err);
+    } finally {
+      unlockingRef.current = false;
+    }
+  }, [openApp, showUnlockError]);
+
+  // Telefon: po powrocie do zablokowanego Saldo okno systemu otwiera się samo. Blokada z chwili powrotu kończy się
+  // dopiero po zdarzeniu, dlatego prośba czeka na ekran odblokowania. Przycisk „Zablokuj teraz” okna nie otwiera.
+  const promptOnUnlockScreenRef = useRef(false);
+  const promptIfAsked = useCallback(() => {
+    if (!promptOnUnlockScreenRef.current) return;
+    promptOnUnlockScreenRef.current = false;
+    void unlock({});
+  }, [unlock]);
+  const phaseKindRef = useRef(phase.kind);
+  useEffect(() => {
+    phaseKindRef.current = phase.kind;
+    if (phase.kind === "unlock") promptIfAsked();
+  }, [phase.kind, promptIfAsked]);
+  useEffect(() => {
+    if (!isPhone) return;
+    return watchPresence({
+      left: () => { promptOnUnlockScreenRef.current = false; },
+      resumed: ({ ownScreen }) => {
+        if (ownScreen) return;
+        promptOnUnlockScreenRef.current = lockingRef.current || phaseKindRef.current === "unlock";
+        if (phaseKindRef.current === "unlock") promptIfAsked();
+      }
+    });
+  }, [isPhone, promptIfAsked]);
+
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!vaultApplies) return;
@@ -166,6 +209,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       // Na telefonie pod oknem systemu widać już ekran odblokowania, więc anulowanie ma dokąd wrócić.
       if (status.pinSet || isPhone) setPhase({ kind: "unlock", lockoutUntil: status.lockoutUntil });
       if (status.pinSet) return;
+      unlockingRef.current = true;
       try {
         await unlockVaultWithDevice(store);
         if (!cancelled) await openApp({ existingVault: true, canLock: isPhone });
@@ -173,6 +217,8 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
         if (cancelled) return;
         if (isPhone) showUnlockError(err);
         else setPhase({ kind: "recover", deviceAvailable: true });
+      } finally {
+        unlockingRef.current = false;
       }
     })().catch((err) => { if (!cancelled) setPhase({ kind: "error", message: String(err?.message || err) }); });
     return () => { cancelled = true; };
@@ -298,17 +344,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
 
   if (phase.kind === "unlock") {
     const locked = phase.lockoutUntil !== null && phase.lockoutUntil > Date.now();
-    const submit = async () => {
-      setError(null);
-      try {
-        await unlockVaultWithDevice(storeRef.current!, isPhone ? {} : { pin });
-        setPin("");
-        await openApp({ existingVault: true, canLock: true });
-      } catch (err) {
-        setPin("");
-        showUnlockError(err);
-      }
-    };
+    const submit = () => unlock(isPhone ? {} : { pin });
     return wrap(<>
       <h1 id="vault-title" className="text-lg font-bold">Odblokuj Saldo</h1>
       {isPhone ? <p className="text-sm text-text-muted">Potwierdź odciskiem palca albo blokadą ekranu.</p> : <label className="block text-xs font-medium text-text-muted">PIN

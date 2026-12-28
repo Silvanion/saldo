@@ -89,7 +89,8 @@ export const helpArticles: HelpArticle[] = [
     answer: [
       "Pobierz wyciąg ze strony banku i wybierz „Importuj wyciąg”. Jeśli bank daje wybór, weź MT940, CAMT.053 albo OFX: nie trzeba w nich wskazywać kolumn, a Saldo sprawdza zgodność z saldem końcowym, o ile bank je podał.",
       "Przy pliku CSV wybierz bank. Gotowe układy mają mBank, PKO BP, ING, Erste (dawny Santander), Millennium, Pekao, Alior, BNP Paribas i Revolut. Działa też wklejony tekst i PDF, w którym da się zaznaczyć tekst.",
-      "Przed zapisem zobaczysz podgląd. Operacje podobne do zapisanych wcześniej są oznaczone, żeby się nie podwoiły. Dotyczy to też wpisów cyklicznych i opłaconych rachunków, które bank nazywa inaczej."
+      "Przed zapisem zobaczysz podgląd. Operacje podobne do zapisanych wcześniej są oznaczone, żeby się nie podwoiły. Dotyczy to też wpisów cyklicznych i opłaconych rachunków, które bank nazywa inaczej.",
+      "Na telefonie z Androidem nie trzeba szukać pliku: w aplikacji banku lub poczty użyj „Udostępnij” i wybierz Saldo."
     ],
     keywords: "csv sta xml excel duplikaty format santander"
   },
@@ -162,7 +163,8 @@ export const helpArticles: HelpArticle[] = [
     question: "Co się dzieje po opłaceniu rachunku?",
     answer: [
       "„Opłać” pyta o datę, kwotę, konto i kategorię, a potem dodaje wydatek do Transakcji. Rachunek, który się powtarza, dostaje następny termin. Pomyłkę cofniesz.",
-      "Saldo nie wykonuje przelewów. Rachunek trzeba opłacić w banku."
+      "Saldo nie wykonuje przelewów. Rachunek trzeba opłacić w banku.",
+      "Na telefonie z Androidem włącz w Płatnościach przypomnienia: przyjdą dzień przed terminem i w dniu terminu, także przy zamkniętym Saldo."
     ],
     keywords: "subskrypcje czynsz termin zaległe przypomnienie kalendarz ics"
   },
@@ -264,9 +266,10 @@ export const helpArticles: HelpArticle[] = [
     question: "Kiedy Saldo samo się blokuje?",
     answer: [
       "Po kilku minutach bez ruchu Saldo zasłania dane i prosi o PIN lub hasło, jeśli są ustawione. Domyślnie po 5 minutach. Czas zmienisz w Ustawieniach → Bezpieczeństwo → „Automatyczna blokada”: 1, 5, 15 lub 30 minut albo nigdy.",
-      "Na komputerze Saldo blokuje się też od razu, gdy komputer przechodzi w uśpienie lub blokujesz ekran."
+      "Na komputerze Saldo blokuje się też od razu, gdy komputer przechodzi w uśpienie lub blokujesz ekran.",
+      "Na telefonie Saldo blokuje się też po zminimalizowaniu i po zgaszeniu ekranu, domyślnie po minucie. W tym samym miejscu wybierzesz „Od razu” albo „Po 5 minutach”. Blokada zamyka niedokończony wpis, więc zapisz go przed wyjściem."
     ],
-    keywords: "bezczynność uśpienie zasłona pin hasło timeout"
+    keywords: "bezczynność uśpienie zminimalizowanie odcisk telefon zasłona pin hasło timeout"
   },
   {
     id: "backup",

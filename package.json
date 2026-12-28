@@ -4,7 +4,7 @@
   "workspaces": [
     "packages/core"
   ],
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Aplikacja do zarządzania finansami osobistymi i domowymi.",
   "author": "Silvanion",
   "license": "AGPL-3.0-only",
@@ -111,6 +111,7 @@
     "@capacitor/filesystem": "8.1.6",
     "@capacitor/haptics": "8.0.2",
     "@capacitor/keyboard": "8.0.6",
+    "@capacitor/local-notifications": "8.3.2",
     "@capacitor/share": "8.0.3",
     "@capacitor/status-bar": "8.0.4",
     "@capgo/capacitor-native-biometric": "8.9.3",

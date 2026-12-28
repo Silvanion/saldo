@@ -8,7 +8,9 @@ import { ConfirmModal } from "../ConfirmModal";
 import { BiometricService, BiometricHardwareStatus } from "../../services/BiometricService";
 import { getDeviceKeyStore } from "../../services/deviceKey";
 import { forgetPhoneBackups } from "../../services/phoneBackup";
+import { disablePaymentReminders } from "../../services/paymentReminders";
 import { deletePreVaultBackups } from "../../services/preVaultBackup";
+import { DEFAULT_LOCK_AFTER_LEAVE_MINUTES } from "../../services/appPresence";
 import { useVaultLock } from "../auth/VaultLockContext";
 import { VaultPinForm } from "./VaultPinForm";
 import { VaultPasswordForm } from "./VaultPasswordForm";
@@ -121,6 +123,7 @@ export function SettingsSecuritySection({
       if (vaultLock.systemPrompt) {
         await deletePreVaultBackups();
         await forgetPhoneBackups();
+        await disablePaymentReminders();
       }
       await getDeviceKeyStore()?.remove();
       Object.keys(activeKeys).forEach((k) => delete activeKeys[k]);
@@ -238,7 +241,11 @@ export function SettingsSecuritySection({
       <SettingsCard
         id="settings-sync-security-card"
         title="Automatyczna blokada"
-        description="Po tym czasie bez ruchu Saldo zasłoni dane i poprosi o PIN lub hasło, jeśli są ustawione."
+        description={
+          vaultLock.systemPrompt
+            ? "Po tym czasie bez dotykania ekranu Saldo zasłoni dane i poprosi o odcisk palca albo blokadę ekranu."
+            : "Po tym czasie bez ruchu Saldo zasłoni dane i poprosi o PIN lub hasło, jeśli są ustawione."
+        }
         action={
           <select
             value={state.autoLockMinutes !== undefined ? state.autoLockMinutes : 5}
@@ -254,7 +261,26 @@ export function SettingsSecuritySection({
             <option value={0}>Nigdy</option>
           </select>
         }
-      />
+      >
+        {vaultLock.systemPrompt && (
+          <SettingRow
+            title="Po zminimalizowaniu"
+            description="Gdy przejdziesz do innej aplikacji albo zgasisz ekran. Blokada zamyka niedokończone wpisy. Wybór pliku i wysyłanie kopii jej nie wywołują, chyba że trwają ponad 5 minut."
+          >
+            <select
+              value={state.lockAfterLeaveMinutes ?? DEFAULT_LOCK_AFTER_LEAVE_MINUTES}
+              onChange={(e) => void saveState({ ...state, lockAfterLeaveMinutes: Number(e.target.value) })}
+              className={`${fieldClass} sm:w-44`}
+              aria-label="Blokada po zminimalizowaniu"
+              id="select-lock-after-leave"
+            >
+              <option value={0}>Od razu</option>
+              <option value={1}>Po 1 minucie</option>
+              <option value={5}>Po 5 minutach</option>
+            </select>
+          </SettingRow>
+        )}
+      </SettingsCard>
 
       <SettingsCard
         id="settings-privacy-card"
