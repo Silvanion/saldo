@@ -1,5 +1,6 @@
 package com.saldo.app;
 
+import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
@@ -23,8 +24,16 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(StorageScrubPlugin.class);
         registerPlugin(BackupFolderPlugin.class);
         registerPlugin(LaunchRequestPlugin.class);
+        registerPlugin(AppPresencePlugin.class);
         super.onCreate(savedInstanceState);
         if (CAN_HIDE_RECENTS) setRecentsScreenshotEnabled(false);
+    }
+
+    @Override
+    public void startActivityForResult(Intent intent, int requestCode, Bundle options) {
+        // Ujemny kod to zwykłe wyjście do innej aplikacji, np. otwarcie strony w przeglądarce.
+        if (requestCode >= 0) AppPresencePlugin.onOwnScreenOpened();
+        super.startActivityForResult(intent, requestCode, options);
     }
 
     @Override

@@ -12,6 +12,8 @@ import { NewerVersionNotice } from "../components/NewerVersionNotice";
 import { PWABadge } from "../components/PWABadge";
 import { ToastContainer } from "../components/ToastContainer";
 import { useIdleLock } from "../hooks/useIdleLock";
+import { useLockOnLeave } from "../hooks/useLockOnLeave";
+import { DEFAULT_LOCK_AFTER_LEAVE_MINUTES } from "../services/appPresence";
 import { useAutoBackup } from "../hooks/useAutoBackup";
 import { usePaymentReminders } from "../hooks/usePaymentReminders";
 import { useVaultLock } from "../components/auth/VaultLockContext";
@@ -90,6 +92,15 @@ export function AppContent() {
   useIdleLock({
     isEnabled: (canLock || (Boolean(activeProfile?.pinHash) && !isProfileLocked)) && autoLockMs > 0,
     timeoutMs: autoLockMs,
+    onLock: () => {
+      void lockSession();
+    },
+  });
+
+  // Telefon: osobny, krótszy limit po zejściu z ekranu; działa także przy „Nigdy” dla bezczynności.
+  useLockOnLeave({
+    isEnabled: canLock,
+    limitMs: (state.lockAfterLeaveMinutes ?? DEFAULT_LOCK_AFTER_LEAVE_MINUTES) * 60_000,
     onLock: () => {
       void lockSession();
     },

@@ -266,9 +266,10 @@ export const helpArticles: HelpArticle[] = [
     question: "Kiedy Saldo samo się blokuje?",
     answer: [
       "Po kilku minutach bez ruchu Saldo zasłania dane i prosi o PIN lub hasło, jeśli są ustawione. Domyślnie po 5 minutach. Czas zmienisz w Ustawieniach → Bezpieczeństwo → „Automatyczna blokada”: 1, 5, 15 lub 30 minut albo nigdy.",
-      "Na komputerze Saldo blokuje się też od razu, gdy komputer przechodzi w uśpienie lub blokujesz ekran."
+      "Na komputerze Saldo blokuje się też od razu, gdy komputer przechodzi w uśpienie lub blokujesz ekran.",
+      "Na telefonie Saldo blokuje się też po zminimalizowaniu i po zgaszeniu ekranu, domyślnie po minucie. W tym samym miejscu wybierzesz „Od razu” albo „Po 5 minutach”. Blokada zamyka niedokończony wpis, więc zapisz go przed wyjściem."
     ],
-    keywords: "bezczynność uśpienie zasłona pin hasło timeout"
+    keywords: "bezczynność uśpienie zminimalizowanie odcisk telefon zasłona pin hasło timeout"
   },
   {
     id: "backup",

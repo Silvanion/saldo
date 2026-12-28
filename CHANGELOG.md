@@ -7,11 +7,15 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+## [v1.9.1] - Grudzień 2026, tylko Android, wydanie próbne
+Pierwszy APK po 1.6.7. Na macOS i Windows najnowsza pozostaje wersja 1.9.0. APK ma nowy podpis, więc 1.6.7 trzeba odinstalować; to usuwa jej dane. Sprawdzone na jednym telefonie z Androidem 13.
+
 ### Dodano
 - **Android: automatyczna kopia w wybranym folderze** (Ustawienia → Kopie i raporty). Zaszyfrowany plik powstaje po zmianach, zostaje po odinstalowaniu aplikacji, a Saldo trzyma ostatnie 7 dni. Na nowym telefonie otwiera go klucz odzyskiwania.
 - **Android: „Wyślij kopię”** przekazuje zaszyfrowany plik wybranej aplikacji. Start przypomina, gdy nie ma folderu na kopie, zapis się nie udał albo przez 30 dni nic nie trafiło poza telefon.
 - **Android: wyciąg przez „Udostępnij”.** Plik z aplikacji banku, poczty albo menedżera plików otwiera okno importu; nic nie zapisuje się bez potwierdzenia.
 - **Android: szybki wydatek** ze skrótu (przytrzymaj ikonę Saldo) i z kafelka w szybkich ustawieniach.
+- **Android: blokada po zminimalizowaniu** (Ustawienia → Bezpieczeństwo): od razu, po 1 minucie (domyślnie) albo po 5 minutach. Obejmuje też zgaszenie ekranu, a po powrocie okno odcisku palca otwiera się samo.
 - **Android: przypomnienia o rachunkach przy zamkniętej aplikacji** (Plan → Płatności), dzień przed terminem i w dniu terminu. Nie pokazują nazw ani kwot.
 
 ### Bezpieczeństwo
