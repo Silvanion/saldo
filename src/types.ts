@@ -333,6 +333,8 @@ export interface AppState {
   localAiEndpoint?: string;
   localAiModel?: string;
   autoLockMinutes?: number; // 1 | 5 | 15 | 30 | 0 (nigdy); domyślnie undefined → 5
+  /** Android: blokada po zminimalizowaniu, 0 = od razu | 1 | 5; domyślnie undefined → 1. */
+  lockAfterLeaveMinutes?: number;
 }
 
 export type AppLanguage = "pl" | "en";

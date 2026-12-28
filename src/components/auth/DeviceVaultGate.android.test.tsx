@@ -10,6 +10,7 @@ import React from "react";
 import { DeviceVaultGate } from "./DeviceVaultGate";
 import { useVaultLock } from "./VaultLockContext";
 import { createAndroidDeviceKeyStore, type AndroidVaultApi } from "../../services/deviceKey";
+import type { PresenceHandlers } from "../../services/appPresence";
 import * as localDb from "../../services/localDb";
 import { createDeviceVault, lockVault } from "../../services/vaultV2";
 import { hasMasterKey, isVaultMode, setVaultMode } from "../../services/masterKey";
@@ -24,6 +25,11 @@ const { backup } = vi.hoisted(() => ({
   }
 }));
 vi.mock("../../services/preVaultBackup", () => backup);
+
+const presence = vi.hoisted(() => ({ handlers: {} as PresenceHandlers }));
+vi.mock("../../services/appPresence", () => ({
+  watchPresence: (handlers: PresenceHandlers) => { presence.handlers = handlers; return () => {}; }
+}));
 
 function phone() {
   let secret: string | null = null;
@@ -151,6 +157,41 @@ describe("DeviceVaultGate na Androidzie", () => {
     expect(hasMasterKey()).toBe(false);
     const prompts = state.prompts;
     fireEvent.click(screen.getByText("Odblokuj"));
+    await screen.findByText("APLIKACJA");
+    expect(state.prompts).toBe(prompts + 1);
+  });
+
+  it("po powrocie do zablokowanego Saldo okno systemu otwiera się samo, a anulowane nie wraca", async () => {
+    const { store, state } = phone();
+    await createDeviceVault(store);
+    lockVault();
+    mount(store);
+    fireEvent.click(await screen.findByText("zablokuj"));
+    await screen.findByText("Odblokuj Saldo");
+    state.failWith = "CANCELLED";
+    const prompts = state.prompts;
+    act(() => { presence.handlers.left!({ ownScreen: false }); presence.handlers.resumed!({ ownScreen: false }); });
+    await screen.findByText(/Nie potwierdzono tożsamości/);
+    // Starsze telefony potwierdzają blokadę ekranu na osobnym ekranie; powrót z niego nie może pytać w kółko.
+    act(() => { presence.handlers.resumed!({ ownScreen: true }); });
+    await act(async () => {});
+    expect(state.prompts).toBe(prompts + 1);
+    state.failWith = null;
+    act(() => { presence.handlers.resumed!({ ownScreen: false }); });
+    await screen.findByText("APLIKACJA");
+  });
+
+  it("blokada w chwili powrotu od razu pyta o odcisk; powrót do otwartego Saldo o nic nie pyta", async () => {
+    const { store, state } = phone();
+    await createDeviceVault(store);
+    lockVault();
+    mount(store);
+    const lockButton = await screen.findByText("zablokuj");
+    const prompts = state.prompts;
+    act(() => { presence.handlers.resumed!({ ownScreen: false }); });
+    await act(async () => {});
+    expect(state.prompts).toBe(prompts);
+    act(() => { fireEvent.click(lockButton); presence.handlers.resumed!({ ownScreen: false }); });
     await screen.findByText("APLIKACJA");
     expect(state.prompts).toBe(prompts + 1);
   });

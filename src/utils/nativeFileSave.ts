@@ -91,6 +91,20 @@ export async function saveBlobNative(blob: Blob, filename: string, title: string
   }
 }
 
+/** Przekazuje plik JSON aplikacji wybranej w oknie „Udostępnij”. `false`, gdy użytkownik nic nie wybrał. */
+export async function shareJsonNative(json: string, filename: string, title: string): Promise<boolean> {
+  const { Filesystem, Directory, Encoding } = await import("@capacitor/filesystem");
+  const { Share } = await import("@capacitor/share");
+  const { uri } = await Filesystem.writeFile({ path: sanitizeFileName(filename), data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
+  try {
+    const { activityType } = await Share.share({ title, dialogTitle: title, files: [uri] });
+    return Boolean(activityType);
+  } catch (err) {
+    if (isShareCancel(err)) return false;
+    throw err;
+  }
+}
+
 /**
  * Filtr `accept` dla wyboru pliku kopii. Na Androidzie Capacitor zamienia „.json” na typ MIME,
  * a pliki zapisane przez Dysk, e-mail lub inne aplikacje często mają typ application/octet-stream

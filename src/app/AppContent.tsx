@@ -12,7 +12,10 @@ import { NewerVersionNotice } from "../components/NewerVersionNotice";
 import { PWABadge } from "../components/PWABadge";
 import { ToastContainer } from "../components/ToastContainer";
 import { useIdleLock } from "../hooks/useIdleLock";
+import { useLockOnLeave } from "../hooks/useLockOnLeave";
+import { DEFAULT_LOCK_AFTER_LEAVE_MINUTES } from "../services/appPresence";
 import { useAutoBackup } from "../hooks/useAutoBackup";
+import { usePaymentReminders } from "../hooks/usePaymentReminders";
 import { useVaultLock } from "../components/auth/VaultLockContext";
 import { openBackupWithRecoveryKey, prepareBackupRestore, UNRECOVERABLE_BACKUP_MESSAGE, type BackupState } from "../services/vaultBackup";
 import { validateAndMigrateState } from "../utils/stateMigration";
@@ -79,6 +82,8 @@ export function AppContent() {
     }
   }, [activeProfile?.payments]);
 
+  usePaymentReminders(state.profiles);
+
   // Blokada po bezczynności: skarbiec z PIN-em albo profil z PIN-em (v1)
   const autoLockMs = state.autoLockMinutes !== undefined
     ? state.autoLockMinutes * 60_000
@@ -92,7 +97,16 @@ export function AppContent() {
     },
   });
 
-  // Automatyczna kopia lokalna (tylko desktop) — hook musi być przed wczesnymi return poniżej.
+  // Telefon: osobny, krótszy limit po zejściu z ekranu; działa także przy „Nigdy” dla bezczynności.
+  useLockOnLeave({
+    isEnabled: canLock,
+    limitMs: (state.lockAfterLeaveMinutes ?? DEFAULT_LOCK_AFTER_LEAVE_MINUTES) * 60_000,
+    onLock: () => {
+      void lockSession();
+    },
+  });
+
+  // Automatyczna kopia lokalna — hook musi być przed wczesnymi return poniżej.
   useAutoBackup(state.updatedAt, state.profiles.length);
 
   // Kursy NBP tylko dla profili z walutami obcymi. Przeliczenia są memoizowane w widokach, więc po
