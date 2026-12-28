@@ -1,10 +1,12 @@
 import { activeKeys, generateRandomSalt, deriveKeyFromPin } from "../services/crypto";
 import { useCallback } from "react";
-import { AppState, Profile, Transaction, Payment, Goal, Investment, RecurringRule, TransactionRule, SmartRule, BankAccount, SettlementEntry, SupportedCurrency, OwnedAsset, DebtItem, DebtPayoffScenario, FinancialActionPlan } from "../types";
+import { AppState, Profile, Transaction, Payment, Goal, Investment, CustomCategory, RecurringRule, TransactionRule, SmartRule, BankAccount, SettlementEntry, SupportedCurrency, OwnedAsset, DebtItem, DebtPayoffScenario, FinancialActionPlan } from "../types";
 import { autoCategorizeTransaction, hashPin, getLocalDateIso } from "../utils";
 import { applyGoalTransferToProfile } from "../services/goalTransfers";
 import { changeProfileCurrency } from "../services/profileCurrency";
-import { applySmartRulesToTransactions } from "../services/smartRules";
+import { applySmartRulesToTransactions, getCategoryRules, saveListedRules } from "../services/smartRules";
+import { applyCategoriesChange } from "../services/customCategories";
+import { applyAccountsChange } from "../services/accountBalances";
 import { recordNetWorth } from "../services/netWorthHistory";
 import { applyRecurringRules } from "../services/recurringEngine";
 import { useTransactionActions } from "./actions/useTransactionActions";
@@ -244,7 +246,14 @@ export function useAppActions({
 
   const handleSaveAccounts = useCallback(
     (accounts: BankAccount[]) => {
-      updateActiveProfile(() => ({ accounts }));
+      updateActiveProfile((p) => applyAccountsChange(p, accounts));
+    },
+    [updateActiveProfile]
+  );
+
+  const handleSaveCategories = useCallback(
+    (categories: CustomCategory[]) => {
+      updateActiveProfile((p) => applyCategoriesChange(p, categories));
     },
     [updateActiveProfile]
   );
@@ -279,7 +288,7 @@ export function useAppActions({
 
   const handleSaveSmartRules = useCallback(
     (newRules: SmartRule[]) => {
-      updateActiveProfile(() => ({ smartRules: newRules }));
+      updateActiveProfile(() => ({ smartRules: newRules, transactionRules: [] }));
     },
     [updateActiveProfile]
   );
@@ -292,7 +301,8 @@ export function useAppActions({
         createdAt: new Date().toISOString()
       };
       updateActiveProfile((p) => ({
-        smartRules: [...(p.smartRules || []), newRule]
+        smartRules: [...getCategoryRules(p), newRule],
+        transactionRules: []
       }));
     },
     [updateActiveProfile]
@@ -301,7 +311,8 @@ export function useAppActions({
   const handleDeleteSmartRule = useCallback(
     (ruleId: string) => {
       updateActiveProfile((p) => ({
-        smartRules: (p.smartRules || []).filter((r) => r.id !== ruleId)
+        smartRules: getCategoryRules(p).filter((r) => r.id !== ruleId),
+        transactionRules: []
       }));
     },
     [updateActiveProfile]
@@ -310,9 +321,10 @@ export function useAppActions({
   const handleToggleSmartRule = useCallback(
     (ruleId: string) => {
       updateActiveProfile((p) => ({
-        smartRules: (p.smartRules || []).map((r) =>
-          r.id === ruleId ? { ...r, enabled: !r.enabled } : r
-        )
+        smartRules: getCategoryRules(p).map((r) =>
+          r.id === ruleId ? { ...r, enabled: r.enabled === false } : r
+        ),
+        transactionRules: []
       }));
     },
     [updateActiveProfile]
@@ -322,7 +334,7 @@ export function useAppActions({
     (selectedTxIds?: string[]): { appliedCount: number } => {
       let appliedCount = 0;
       updateActiveProfile((p) => {
-        const rules = p.smartRules || [];
+        const rules = getCategoryRules(p);
         const result = applySmartRulesToTransactions(p.transactions || [], rules, selectedTxIds);
         appliedCount = result.appliedCount;
         return {
@@ -336,7 +348,7 @@ export function useAppActions({
 
   const handleSaveTransactionRules = useCallback(
     (newRules: TransactionRule[]) => {
-      updateActiveProfile(() => ({ transactionRules: newRules }));
+      updateActiveProfile((p) => ({ smartRules: saveListedRules(p, newRules), transactionRules: [] }));
     },
     [updateActiveProfile]
   );
@@ -712,6 +724,7 @@ export function useAppActions({
     handleRecordNetWorth,
     handleSaveBudgets,
     handleSaveAccounts,
+    handleSaveCategories,
     handleSaveRecurringRules,
     handleApplyDueRecurringRules,
     handleSaveTransactionRules,

@@ -28,7 +28,8 @@ import {
 import { DelayedTooltip } from "./dashboard/DelayedTooltip";
 import { autoCategorizeDetailed } from "../services/autoCategorizer";
 import { checkDuplicate, DuplicateCheckResult } from "../services/duplicateDetector";
-import { findRecordedSplit, findRecordedTransfer } from "../services/transactionReview";
+import { findAutoRecorded, findRecordedSplit, findRecordedTransfer } from "../services/transactionReview";
+import { getActiveWordRules } from "../services/smartRules";
 import { categoriesForType, FALLBACK_CATEGORY } from "../utils/categories";
 import type { ImportHint } from "../services/aliorImport";
 import {
@@ -67,6 +68,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   useScrollLock(isOpen);
   useFocusTrap(modalRef, isOpen, onClose);
   const { activeProfile, showToast } = useApp();
+  const rules = React.useMemo(() => getActiveWordRules(activeProfile), [activeProfile]);
   const [tab, setTab] = useState<"csv" | "text" | "pdf">("csv");
   const [step, setStep] = useState<1 | 2 | 3>(1); // 1: Input, 2: Mapping, 3: Preview
 
@@ -168,8 +170,10 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     const existing = activeProfile?.transactions || [];
     const warningsMap: Record<string, DuplicateCheckResult> = {};
     const nonDuplicateIds = new Set<string>();
-    for (const tx of transactions) {
-      const res = checkDuplicate(withImportAccount(tx, account), existing);
+    const checked = transactions.map((tx) => ({ tx, res: checkDuplicate(withImportAccount(tx, account), existing) }));
+    // Jeden zapisany wpis odpowiada jednej operacji, więc drugi abonament o tej samej kwocie nie jest duplikatem.
+    const matchedIds = new Set(checked.flatMap(({ res }) => (res.matchedTransactionId ? [res.matchedTransactionId] : [])));
+    for (const { tx, res } of checked) {
       const recordedTransfer = findRecordedTransfer(tx, account, existing);
       const recordedSplit = findRecordedSplit(tx, account, existing);
       if (res.isLikelyDuplicate) {
@@ -187,7 +191,17 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
           reason: `Ta operacja jest już zapisana i podzielona na kategorie: „${recordedSplit.name}”.`
         };
       } else {
-        nonDuplicateIds.add(tx.id);
+        const autoRecorded = findAutoRecorded(tx, account, existing, matchedIds);
+        if (autoRecorded) {
+          matchedIds.add(autoRecorded.id);
+          warningsMap[tx.id] = {
+            isLikelyDuplicate: true,
+            matchedTransactionId: autoRecorded.id,
+            reason: `Ta kwota jest już zapisana jako ${autoRecorded.sourcePaymentId ? "opłacony rachunek" : "wpis cykliczny"} „${autoRecorded.name}” z ${autoRecorded.isoDate}.`
+          };
+        } else {
+          nonDuplicateIds.add(tx.id);
+        }
       }
     }
     return { warningsMap, nonDuplicateIds };
@@ -243,7 +257,6 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
 
   const handleAutoCategorizeRows = () => {
     let matchedCount = 0;
-    const rules = activeProfile?.transactionRules || [];
     const history = activeProfile?.transactions || [];
 
     const updated = mappedTransactions.map((tx) => {
@@ -251,7 +264,8 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         const catRes = autoCategorizeDetailed(tx.name, {
           rules,
           history,
-          fallback: "Inne"
+          fallback: "Inne",
+          type: tx.type
         });
         if (catRes.category !== "Inne") {
           matchedCount++;
@@ -278,7 +292,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       const result = parseStatementFile(text, format, {
         currency: activeProfile?.currency || "PLN",
         account: importAccount,
-        rules: activeProfile?.transactionRules || [],
+        rules,
         fileName: name
       });
       if (result.transactions.length === 0 && result.rejectedRows.length === 0) {
@@ -325,7 +339,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         rawCsvText: cleaned,
         presetId: selectedPresetId,
         currency: activeProfile?.currency || "PLN",
-        rules: activeProfile?.transactionRules || []
+        rules
       });
 
       setHeaders(result.headers);
@@ -413,7 +427,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       const result = parsePdfTransactions(text, {
         currency: activeProfile?.currency || "PLN",
         account: importAccount,
-        rules: activeProfile?.transactionRules || []
+        rules
       });
       if (!result.transactions.length) {
         throw new Error("Nie udało się rozpoznać transakcji w PDF. Sprawdź, czy to tekstowy wyciąg bankowy.");
@@ -463,7 +477,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         defaultAccount: importAccount,
         typeStrategy,
         currency: activeProfile?.currency || "PLN",
-        rules: activeProfile?.transactionRules || []
+        rules
       });
 
       // Struktury pliku nie da się rozpoznać — zostajemy w mapowaniu kolumn, żeby
@@ -515,7 +529,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       const parsed = parseStatementText(
         pastedText,
         getLocalDateIso(),
-        activeProfile?.transactionRules || [],
+        rules,
         importAccount
       );
 
@@ -924,9 +938,9 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
               </div>
 
               {/* Categorization Rules Notice */}
-              {activeProfile?.transactionRules && activeProfile.transactionRules.length > 0 && (
+              {rules.length > 0 && (
                 <p className="text-xs text-text-main bg-surface-2 border border-border p-2.5 rounded-xl">
-                  ✨ Szybka automatyzacja przypisze kategorie w tle (wykryto <strong>{activeProfile.transactionRules.length} zapisanych reguł</strong>).
+                  ✨ Szybka automatyzacja przypisze kategorie w tle (wykryto <strong>{rules.length} zapisanych reguł</strong>).
                 </p>
               )}
 

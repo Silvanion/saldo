@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { getActiveWordRules } from "../services/smartRules";
 import { includesText } from "../utils/text";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
@@ -298,7 +299,7 @@ export function CommandPaletteModal({
         id: "action-import-csv",
         category: "actions",
         title: "Importuj wyciąg bankowy (CSV)",
-        subtitle: "mBank, PKO, Revolut, Santander, Millennium, Pekao, Alior, BNP",
+        subtitle: "mBank, PKO, Revolut, Erste (Santander), Millennium, Pekao, Alior, BNP",
         icon: <FileSpreadsheet className="w-4 h-4 text-brand" />,
         keywords: ["import", "csv", "wyciąg", "bank", "pobierz", "revolut", "mbank", "pko"],
         onSelect: () => onOpenImportCsvModal()
@@ -380,7 +381,7 @@ export function CommandPaletteModal({
 
   // Szybkie dodawanie: zdanie w rodzaju "prąd 340 zł za 3 dni" zamienione na gotowy wpis.
   const quickEntryItem: PaletteItem | null = useMemo(() => {
-    const entry = parseQuickEntry(query, getLocalDateIso(), activeProfile?.transactionRules || []);
+    const entry = parseQuickEntry(query, getLocalDateIso(), getActiveWordRules(activeProfile));
     if (!entry) return null;
 
     const currency = activeProfile?.currency || "PLN";

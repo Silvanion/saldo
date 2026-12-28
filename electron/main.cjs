@@ -8,6 +8,7 @@ const storageScrub = require("./storageScrub.cjs");
 const windowStateKeeper = require("electron-window-state");
 const log = require("electron-log");
 const fs = require("fs");
+const os = require("os");
 // Route electron-updater's internal logging to a file (~/Library/Logs/Saldo
 // on macOS, %USERPROFILE%\AppData\Roaming\Saldo\logs on Windows) so update
 // failures in the field are actually diagnosable, e.g. via the bug-report form.
@@ -376,6 +377,40 @@ app.setAboutPanelOptions({
 // --- Automatyczna kopia lokalna (UX-01) ---
 const autoBackup = require("./autoBackup.cjs");
 const autoBackupDir = () => path.join(app.getPath('userData'), 'backups');
+
+// Druga kopia w folderze wybranym przez użytkownika. Jej błąd nie psuje kopii głównej, tylko trafia do Ustawień.
+const extraBackupConfigPath = () => path.join(app.getPath('userData'), 'backup-folder.json');
+let extraBackupError = null;
+
+function readExtraBackupConfig() {
+  try {
+    const { folder, dir } = JSON.parse(fs.readFileSync(extraBackupConfigPath(), 'utf8'));
+    return typeof folder === 'string' && folder && typeof dir === 'string' && dir ? { folder, dir } : null;
+  } catch {
+    return null;
+  }
+}
+
+function copyToExtraFolder(json) {
+  const config = readExtraBackupConfig();
+  if (!config) return;
+  try {
+    autoBackup.writeExtraBackup(config, json);
+    extraBackupError = null;
+  } catch (err) {
+    extraBackupError = err.message;
+    log.warn('[AutoBackup] Kopia w wybranym folderze nie powiodła się:', err.message);
+  }
+}
+
+function extraBackupStatus() {
+  const config = readExtraBackupConfig();
+  if (!config) return null;
+  const latest = autoBackup.listBackups(config.dir)[0];
+  const error = extraBackupError || (fs.existsSync(config.folder) ? null : 'Folder jest niedostępny. Podłącz dysk albo wybierz inny folder.');
+  return { folder: config.dir, lastDate: latest ? latest.date : null, error };
+}
+
 // Tylko okno główne aplikacji może zapisywać i czytać kopie (okno potomne auth dziedziczy preload).
 const isMainWindowSender = (event) => Boolean(mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents);
 
@@ -383,6 +418,7 @@ ipcMain.handle('auto-backup-write', (event, json) => {
   if (!isMainWindowSender(event)) return { ok: false, error: 'Niedozwolony nadawca.' };
   try {
     const result = autoBackup.writeDailyBackup(autoBackupDir(), json);
+    copyToExtraFolder(json);
     return { ok: true, skipped: result.skipped };
   } catch (err) {
     log.warn('[AutoBackup] Zapis kopii nie powiódł się:', err.message);
@@ -559,6 +595,31 @@ handleFromMain('choose-import-watch-folder', null, async () => {
 
 handleFromMain('clear-import-watch-folder', null, () => {
   saveImportWatchFolder(null);
+  return null;
+});
+
+handleFromMain('get-backup-folder', null, () => extraBackupStatus());
+
+handleFromMain('choose-backup-folder', null, async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    title: 'Wybierz folder na drugą kopię',
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (canceled || !filePaths[0]) return extraBackupStatus();
+  const folder = filePaths[0];
+  // Nazwa podfolderu zostaje w ustawieniach, bo macOS potrafi zmienić nazwę komputera po zmianie sieci.
+  const config = { folder, dir: autoBackup.extraBackupDir(folder, os.hostname()) };
+  fs.writeFileSync(extraBackupConfigPath(), JSON.stringify(config));
+  extraBackupError = null;
+  // Od razu kopiujemy najnowszą kopię, żeby było widać, że folder działa.
+  const latest = autoBackup.listBackups(autoBackupDir())[0];
+  if (latest) copyToExtraFolder(autoBackup.readBackup(autoBackupDir(), latest.name));
+  return extraBackupStatus();
+});
+
+handleFromMain('clear-backup-folder', null, () => {
+  fs.rmSync(extraBackupConfigPath(), { force: true });
+  extraBackupError = null;
   return null;
 });
 

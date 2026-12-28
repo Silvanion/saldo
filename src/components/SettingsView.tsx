@@ -1,12 +1,13 @@
 import React, { useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Profile, RecurringRule, TransactionRule, AppState, BankAccount, SupportedCurrency } from "../types";
+import { Profile, RecurringRule, TransactionRule, AppState, BankAccount, CustomCategory, SupportedCurrency } from "../types";
 import {
   SettingsProfileSection,
   SettingsAppearanceSection,
   SettingsAccountsSection,
   BankAccountsManager,
   SettingsAutomationSection,
+  SettingsCategoriesSection,
   TransactionRulesManager,
   SettingsBackupSection,
   SettingsSecuritySection
@@ -55,6 +56,7 @@ export interface SettingsViewProps {
   transactionRules: TransactionRule[];
   onSaveTransactionRules: (rules: TransactionRule[]) => void;
   onSaveAccounts: (accounts: BankAccount[]) => void;
+  onSaveCategories?: (categories: CustomCategory[]) => void;
   onOpenExportReports?: (tab?: "pdf" | "csv" | "backup") => void;
   onOpenDataAuditor?: () => void;
 }
@@ -82,6 +84,7 @@ export function SettingsView({
   transactionRules,
   onSaveTransactionRules,
   onSaveAccounts,
+  onSaveCategories,
   unlockedProfileId,
   onOpenExportReports,
   onOpenDataAuditor
@@ -165,6 +168,12 @@ export function SettingsView({
               <SettingsAccountsSection accounts={activeProfile.accounts || []} onSaveAccounts={onSaveAccounts} profile={activeProfile} />
             ) : (
               <p className="text-base text-text-muted">Najpierw otwórz profil. Konta należą do profilu.</p>
+            ))}
+          {activeTab === "categories" &&
+            (activeProfile && onSaveCategories ? (
+              <SettingsCategoriesSection profile={activeProfile} onSaveCategories={onSaveCategories} />
+            ) : (
+              <p className="text-base text-text-muted">Najpierw otwórz profil. Własne kategorie należą do profilu.</p>
             ))}
           {activeTab === "automation" && (
             <SettingsAutomationSection

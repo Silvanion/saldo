@@ -11,12 +11,32 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Android szyfruje wszystkie dane**, tak jak komputer. Klucz leży w sejfie telefonu i działa dopiero po odcisku palca albo blokadzie ekranu; przy pierwszym uruchomieniu Saldo pokazuje klucz odzyskiwania. Telefon bez blokady ekranu musi ją najpierw włączyć.
 - **Android usuwa jawne resztki po zaszyfrowaniu danych**, tak jak desktop: uruchamia się raz ponownie i zapisuje bazę od nowa. Czego to nie obejmuje: `SECURITY_AUTH_PRIVACY.md`.
 
+### Naprawiono
+- Blokada po bezczynności działa też po powrocie do aplikacji z tła: system zatrzymuje wtedy odliczanie, więc Saldo sprawdza czas przy powrocie.
+
+## [v1.9.0] - Grudzień 2026
+Wydanie na macOS i Windows. Samouczek dla nowych użytkowników, własne kategorie, zmiana nazwy konta, druga kopia automatyczna w wybranym folderze, nowe logo i poprawki obliczeń przy kilku walutach i usuniętych kontach. APK na Androida nadal pojawi się wkrótce.
+
+**Aktualizacja z 1.8.0:** na Windowsie instalator pobierze i zainstaluje się sam. Na macOS aplikacja bez podpisu Apple otwiera stronę wydania; pobierz dmg i zastąp starą wersję, dane zostają. Kto aktualizuje z 1.6.7, niech przeczyta uwagi przy [v1.8.0].
+
+### Dodano
+- **Samouczek po utworzeniu pierwszego profilu**: pięć krótkich animowanych scen, po jednej na dział menu, i trzy pierwsze kroki do wyboru. Można go pominąć i otworzyć ponownie z Pomocy.
+- **Własne kategorie** wydatków i przychodów (Ustawienia → Kategorie), z ikoną i oznaczeniem wydatku koniecznego dla podziału 50/30/20. Zmiana nazwy obejmuje też zapisane wpisy, reguły i limity.
+- **Zmiana nazwy konta**: nową nazwę dostają też jego wpisy, rachunki i reguły, a saldo się nie zmienia.
+- **Druga kopia automatyczna w wybranym folderze** (desktop), na przykład na dysku zewnętrznym. Trafiają tam tylko zaszyfrowane kopie, a Ustawienia pokazują, gdy zapis się nie uda.
+
 ### Zmieniono
 - **Nowe logo Saldo**, jedno we wszystkich miejscach: ikona na Macu, Windowsie i Androidzie, w przeglądarce, na pasku menu i w aplikacji.
 
 ### Naprawiono
 - Ikony instalowanej aplikacji webowej (PWA) były uszkodzone i nie wyświetlały się; Android pokazywał domyślną ikonę i ekran startowy Capacitora.
-- Blokada po bezczynności działa też po powrocie do aplikacji z tła: system zatrzymuje wtedy odliczanie, więc Saldo sprawdza czas przy powrocie.
+- **Usunięcie konta** zabiera z majątku i kwoty do wydania całe jego saldo. Wcześniej znikało tylko saldo początkowe, a wpisy z tego konta dalej się liczyły.
+- **Reguły kategorii są jedną listą.** Reguła zapamiętana przy wpisie działa przy imporcie i widać ją w Ustawieniach, a przycisk „Reguły” w Transakcjach stosuje także reguły z Ustawień. Kategoria wybrana ręcznie wygrywa z regułą.
+- **Pytanie o regułę po zapisaniu wpisu** znikało po ułamku sekundy, więc nie dało się na nie odpowiedzieć. Teraz czeka na wybór.
+- **Raporty PDF oraz eksport budżetu i kredytów** przeliczają obce waluty na walutę profilu. Wcześniej 1000 € liczyło się jako 1000 zł.
+- **Konto w obcej walucie** bez wpisów w tej walucie jest liczone po kursie NBP, a nie po stałym kursie zapisanym w aplikacji.
+- **Import rozpoznaje wpisy cykliczne i opłacone rachunki**, które bank podaje pod inną nazwą, i domyślnie je odznacza.
+- **Podpowiedzi kategorii**: wypłata z bankomatu nie trafia już do wynagrodzenia, a PlayStation do rachunków.
 
 ## [v1.8.0] - Grudzień 2026
 Pierwsze wydanie po 1.6.7: bez AI, bez konta i chmury. Komputer szyfruje wszystkie dane kluczem z sejfu systemu, a przeglądarka hasłem. Nowy układ (Start, Transakcje, Plan, Majątek, Analizy), ustawienia w sześciu działach, płynniejsze okna i nowa pomoc, salda kont, przelewy własne i import MT940, CAMT.053 i OFX. Zawiera też wszystkie zmiany z sekcji [v1.7.0] poniżej; wersja 1.7.0 nie została wydana osobno.

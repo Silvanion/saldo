@@ -43,6 +43,12 @@ export async function enterOnboardingPin(page: Page, pin: string) {
   }
 }
 
+/** Samouczek otwiera się sam po utworzeniu pierwszego profilu. */
+export async function skipTour(page: Page) {
+  await page.locator("#btn-tour-skip").click({ timeout: 15_000 });
+  await expect(page.locator("#tour-modal")).toHaveCount(0);
+}
+
 export async function readStoredState(page: Page): Promise<{ idb: string; ls: string }> {
   return page.evaluate(
     () =>

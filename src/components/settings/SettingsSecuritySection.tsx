@@ -280,7 +280,7 @@ export function SettingsSecuritySection({
                 />
                 <span>
                   Przy czyszczeniu urządzenia usuń też automatyczne kopie. Bez zaznaczenia zostaną w folderze kopii;
-                  zaszyfrowane otworzy tylko klucz odzyskiwania.
+                  zaszyfrowane otworzy tylko klucz odzyskiwania. Kopii w folderze wybranym na drugą kopię, Saldo nie usuwa.
                 </span>
               </label>
             )}

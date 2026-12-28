@@ -53,6 +53,15 @@ export const helpArticles: HelpArticle[] = [
     keywords: "partner rozliczenia podział 50/50 domowy"
   },
   {
+    id: "tour",
+    section: "Pierwsze kroki",
+    question: "Jak obejrzeć samouczek jeszcze raz?",
+    answer: [
+      "Samouczek pokazuje się raz, po utworzeniu pierwszego profilu. Możesz go obejrzeć ponownie w każdej chwili: wybierz „Pokaż samouczek” u góry tej strony."
+    ],
+    keywords: "wprowadzenie przewodnik tour animacja"
+  },
+  {
     id: "to-spend",
     section: "Start",
     question: "Jak liczy się kwota do wydania?",
@@ -79,10 +88,10 @@ export const helpArticles: HelpArticle[] = [
     question: "Jak zaimportować wyciąg z banku?",
     answer: [
       "Pobierz wyciąg ze strony banku i wybierz „Importuj wyciąg”. Jeśli bank daje wybór, weź MT940, CAMT.053 albo OFX: nie trzeba w nich wskazywać kolumn, a Saldo sprawdza zgodność z saldem końcowym, o ile bank je podał.",
-      "Przy pliku CSV wybierz bank. Gotowe układy mają mBank, PKO BP, ING, Santander, Millennium, Pekao, Alior, BNP Paribas i Revolut. Działa też wklejony tekst i PDF, w którym da się zaznaczyć tekst.",
-      "Przed zapisem zobaczysz podgląd. Operacje podobne do zapisanych wcześniej są oznaczone, żeby się nie podwoiły."
+      "Przy pliku CSV wybierz bank. Gotowe układy mają mBank, PKO BP, ING, Erste (dawny Santander), Millennium, Pekao, Alior, BNP Paribas i Revolut. Działa też wklejony tekst i PDF, w którym da się zaznaczyć tekst.",
+      "Przed zapisem zobaczysz podgląd. Operacje podobne do zapisanych wcześniej są oznaczone, żeby się nie podwoiły. Dotyczy to też wpisów cyklicznych i opłaconych rachunków, które bank nazywa inaczej."
     ],
-    keywords: "csv sta xml excel duplikaty format"
+    keywords: "csv sta xml excel duplikaty format santander"
   },
   {
     id: "own-transfer",
@@ -100,9 +109,31 @@ export const helpArticles: HelpArticle[] = [
     question: "Jak kategorie mogą nadawać się same?",
     answer: [
       "W Ustawieniach → Automatyzacja dodaj regułę, na przykład „Biedronka” → Żywność. Działa przy imporcie i podpowiada kategorię przy ręcznym wpisie.",
+      "Gdy przy nowym wpisie wybierzesz inną kategorię, niż podpowiada Saldo, zapyta ono, czy zapamiętać ją jako regułę. Kategoria wybrana ręcznie zawsze wygrywa z regułą.",
       "Paragon z różnymi zakupami podziel w formularzu przyciskiem „Podziel na kilka kategorii”."
     ],
     keywords: "reguły smart rules automatyczna kategoryzacja podział"
+  },
+  {
+    id: "own-categories",
+    section: "Transakcje",
+    question: "Jak dodać własną kategorię?",
+    answer: [
+      "W Ustawieniach → Kategorie wybierz „Dodaj kategorię”, na przykład Restauracje. Pojawi się przy wpisach, imporcie, limitach, regułach i w raportach.",
+      "Zmiana nazwy obejmie też zapisane wpisy, limity i reguły. Po usunięciu kategorii wpisy ją zachowają, a znikną jej limit i reguły. Wbudowanych kategorii nie da się zmienić ani usunąć."
+    ],
+    keywords: "nowa kategoria restauracje ikona zmiana nazwy usunięcie"
+  },
+  {
+    id: "edit-account",
+    section: "Transakcje",
+    question: "Co się stanie, gdy zmienię nazwę konta albo je usunę?",
+    answer: [
+      "Nazwę zmienisz ołówkiem w Ustawieniach → Konta. Dostaną ją też wpisy, rachunki i reguły tego konta, a saldo się nie zmieni.",
+      "Po usunięciu konta jego wpisy zostają w historii, ale całe saldo przestaje się liczyć do majątku i kwoty do wydania.",
+      "Jeśli konto zostało usunięte w wersji 1.8.0 lub starszej, a majątek dalej się nie zgadza, dodaj je ponownie pod tą samą nazwą i usuń jeszcze raz."
+    ],
+    keywords: "zmiana nazwy usunięcie konto majątek saldo bank"
   },
   {
     id: "currencies",
@@ -110,7 +141,8 @@ export const helpArticles: HelpArticle[] = [
     question: "Jak przeliczane są waluty?",
     answer: [
       "Po średnim kursie NBP z najnowszej pobranej tabeli, a nie po kursie z dnia operacji. Nowa tabela zmienia więc także przeliczenie starszych wpisów.",
-      "Saldo pobiera tabelę najwyżej raz na dobę i tylko wtedy, gdy używasz obcej waluty. Bez internetu korzysta z ostatniej tabeli, a gdy jej nie ma, z kursów przybliżonych i mówi o tym."
+      "Saldo pobiera tabelę najwyżej raz na dobę i tylko wtedy, gdy używasz obcej waluty. Bez internetu korzysta z ostatniej tabeli, a gdy jej nie ma, z kursów przybliżonych i mówi o tym.",
+      "Raporty PDF i eksport budżetu też podają sumy w walucie profilu."
     ],
     keywords: "nbp eur usd gbp chf euro dolar kurs"
   },
@@ -200,7 +232,7 @@ export const helpArticles: HelpArticle[] = [
     section: "Analizy",
     question: "Co oznacza podział 50/30/20?",
     answer: [
-      "To popularna wskazówka: 50% dochodu na potrzeby, 30% na zachcianki, 20% na oszczędności. Saldo zalicza raty kredytów do potrzeb."
+      "To popularna wskazówka: 50% dochodu na potrzeby, 30% na zachcianki, 20% na oszczędności. Saldo zalicza raty kredytów do potrzeb. Przy własnej kategorii zaznaczasz to samodzielnie."
     ],
     keywords: "potrzeby zachcianki oszczędności"
   },
@@ -209,10 +241,11 @@ export const helpArticles: HelpArticle[] = [
     section: "Dane i bezpieczeństwo",
     question: "Gdzie są moje dane?",
     answer: [
-      "Tylko na tym urządzeniu. Saldo nie ma konta, chmury ani statystyk użycia i nie korzysta ze sztucznej inteligencji.",
+      "Tylko na tym urządzeniu. Saldo nie ma konta, chmury ani statystyk użycia i nie korzysta ze sztucznej inteligencji. Logowanie Google i synchronizacja zostały usunięte w wersji 1.8.0.",
+      "Na komputerze wszystkie dane są zaszyfrowane kluczem z sejfu systemu (Pęk kluczy na macOS, DPAPI na Windows). W przeglądarce chroni je Twoje hasło.",
       "Z internetu pobiera kursy NBP, gdy używasz obcej waluty. Wersja na komputer sprawdza też aktualizacje, co wyłączysz w Ustawieniach → Wygląd i aplikacja."
     ],
-    keywords: "prywatność serwer ai local-first internet"
+    keywords: "prywatność serwer ai local-first internet szyfrowanie google synchronizacja chmura"
   },
   {
     id: "lost-password",
@@ -226,14 +259,25 @@ export const helpArticles: HelpArticle[] = [
     keywords: "szyfrowanie recovery blokada"
   },
   {
+    id: "auto-lock",
+    section: "Dane i bezpieczeństwo",
+    question: "Kiedy Saldo samo się blokuje?",
+    answer: [
+      "Po kilku minutach bez ruchu Saldo zasłania dane i prosi o PIN lub hasło, jeśli są ustawione. Domyślnie po 5 minutach. Czas zmienisz w Ustawieniach → Bezpieczeństwo → „Automatyczna blokada”: 1, 5, 15 lub 30 minut albo nigdy.",
+      "Na komputerze Saldo blokuje się też od razu, gdy komputer przechodzi w uśpienie lub blokujesz ekran."
+    ],
+    keywords: "bezczynność uśpienie zasłona pin hasło timeout"
+  },
+  {
     id: "backup",
     section: "Dane i bezpieczeństwo",
     question: "Jak zrobić kopię lub przenieść dane?",
     answer: [
       "W Ustawieniach → Kopie i raporty zapisz kopię zaszyfrowaną hasłem i wczytaj ją na drugim urządzeniu.",
-      "Na komputerze Saldo samo trzyma kopie z ostatnich 7 dni, ale na tym samym dysku. Co jakiś czas zapisz kopię w innym miejscu."
+      "Na komputerze Saldo samo trzyma kopie z ostatnich 7 dni, ale na tym samym dysku. W tym samym dziale wybierz folder na drugą kopię, na przykład na dysku zewnętrznym albo w folderze synchronizowanym z chmurą.",
+      "Do wybranego folderu trafiają tylko zaszyfrowane kopie. Na nowym komputerze otworzy je klucz odzyskiwania, więc trzymaj go osobno."
     ],
-    keywords: "backup eksport json google drive nowy komputer przywracanie"
+    keywords: "backup eksport json nowy komputer przywracanie"
   },
   {
     id: "doctor",

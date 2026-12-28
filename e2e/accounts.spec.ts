@@ -11,7 +11,7 @@ test("saldo kont i przelew własny: konta się zmieniają, przychody i wydatki n
     await page.locator("#input-account-balance").fill(balance);
     if (excluded) await page.locator("#checkbox-account-excluded").check();
     await card.getByRole("button", { name: "Zapisz konto" }).click();
-    await expect(card.getByLabel(`Popraw saldo konta ${name}`)).toBeVisible();
+    await expect(card.getByLabel(`Edytuj konto ${name}`)).toBeVisible();
   };
   await addAccount("E2E Osobiste", "2000");
   // Przy pustej liście formularz jest od razu otwarty, przy kolejnych kontach otwiera go przycisk.

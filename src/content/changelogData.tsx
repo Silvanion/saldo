@@ -11,6 +11,22 @@ export interface ChangelogEntry {
 
 export const changelogData: ChangelogEntry[] = [
   {
+    version: "v1.9.0",
+    date: "Grudzień 2026",
+    title: "Samouczek, własne kategorie i nowe logo",
+    icon: <Sparkles className="w-5 h-5 text-brand" />,
+    features: [
+      "[Samouczek] Po utworzeniu pierwszego profilu pięć krótkich scen pokazuje działy menu. Można go pominąć i obejrzeć ponownie z Pomocy.",
+      "[Własne Kategorie] Dodasz własne kategorie wydatków i przychodów z ikoną (Ustawienia → Kategorie). Zmiana nazwy obejmuje też zapisane wpisy, reguły i limity.",
+      "[Zmiana Nazwy Konta] Nowa nazwa trafia do wpisów, rachunków i reguł tego konta, a saldo się nie zmienia.",
+      "[Druga Kopia] Na komputerze możesz wskazać folder, np. na dysku zewnętrznym, do którego trafia druga, zaszyfrowana kopia automatyczna.",
+      "[Nowe Logo] Jeden znak we wszystkich miejscach: w Docku, na pasku zadań, w przeglądarce i w aplikacji.",
+      "[Poprawki Obliczeń] Usunięte konto znika z majątku w całości, raporty PDF i eksporty przeliczają obce waluty, a konto w obcej walucie liczy się po kursie NBP.",
+      "[Reguły Kategorii] Jedna lista reguł dla wpisów i importu. Pytanie o zapamiętanie reguły nie znika już po ułamku sekundy.",
+      "[Import] Wpisy cykliczne i opłacone rachunki pod inną nazwą w banku są rozpoznane i domyślnie odznaczone."
+    ]
+  },
+  {
     version: "v1.8.0",
     date: "Grudzień 2026",
     title: "Nowy układ, szyfrowanie wszystkich danych, bez konta i bez AI",

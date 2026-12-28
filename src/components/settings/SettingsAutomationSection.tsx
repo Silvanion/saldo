@@ -107,7 +107,10 @@ export function TransactionRulesManager({
         <ul className="mt-4 divide-y divide-border/60">
           {transactionRules.map((r) => (
             <li key={r.id} className="flex items-center gap-3 py-1">
-              <span className="min-w-0 flex-1 break-words text-base font-medium text-text-main">{r.pattern}</span>
+              <span className="min-w-0 flex-1 break-words text-base font-medium text-text-main">
+                {r.pattern}
+                {r.enabled === false && <span className="ml-2 text-sm font-normal text-text-muted">wyłączona</span>}
+              </span>
               <span className="min-w-0 text-right text-sm text-text-muted">
                 <span aria-hidden="true" className="mr-1.5">{r.categoryIcon || "✨"}</span>
                 {r.category}

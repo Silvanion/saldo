@@ -1,5 +1,6 @@
 import { Transaction, TransactionRule } from "../types";
-import { iconByCategory } from "../utils/categories";
+import { iconByCategory, isIncomeOnlyCategory } from "../utils/categories";
+import { normalizeSmartRuleText } from "../utils/text";
 
 export interface CategorizationResult {
   category: string;
@@ -59,6 +60,7 @@ export const POLISH_MERCHANT_DICTIONARY: Record<string, string> = {
   "costa coffee": "Rozrywka",
   "uber eats": "Rozrywka",
   "ubereats": "Rozrywka",
+  "uber *eats": "Rozrywka",
   "wolt": "Rozrywka",
   "pyszne": "Rozrywka",
   "glovo": "Rozrywka",
@@ -75,7 +77,8 @@ export const POLISH_MERCHANT_DICTIONARY: Record<string, string> = {
   "amic": "Transport",
   "moya": "Transport",
   "lotos": "Transport",
-  "paliw": "Transport",
+  "paliwo": "Transport",
+  "paliwa": "Transport",
   "stacja paliw": "Transport",
   "autostrada": "Transport",
   "autonumer": "Transport",
@@ -242,6 +245,25 @@ export const POLISH_MERCHANT_DICTIONARY: Record<string, string> = {
   "przychód b2b": "Działalność"
 };
 
+/** Krótszym słowom trzeba całego wyrazu („play” to nie „PlayStation”), dłuższe mogą mieć końcówkę („restauracja” + „mi”). */
+const MIN_PREFIX_LENGTH = 6;
+const LETTER = "[a-z]";
+
+let merchantMatchers: { keyword: string; category: string; pattern: RegExp }[] | null = null;
+
+/** Najdłuższe słowa pierwsze, żeby „uber eats” wygrało z krótszym dopasowaniem. */
+function getMerchantMatchers() {
+  merchantMatchers ??= Object.entries(POLISH_MERCHANT_DICTIONARY)
+    .map(([raw, category]) => {
+      const keyword = normalizeSmartRuleText(raw);
+      const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const end = keyword.length < MIN_PREFIX_LENGTH ? `(?!${LETTER})` : "";
+      return { keyword, category, pattern: new RegExp(`(?<![a-z0-9])${escaped}${end}`) };
+    })
+    .sort((a, b) => b.keyword.length - a.keyword.length);
+  return merchantMatchers;
+}
+
 /**
  * Szuka dopasowania kategorii w historii dotychczasowych transakcji użytkownika.
  * Zapewnia deterministyczne samouczenie się aplikacji na bazie nawyków użytkownika.
@@ -301,15 +323,19 @@ export function autoCategorizeDetailed(
     history?: Transaction[];
     originalCategory?: string;
     fallback?: string;
+    /** Rodzaj wpisu; wydatek nie dostanie kategorii wpływu. */
+    type?: Transaction["type"];
   }
 ): CategorizationResult {
-  const { rules = [], history = [], originalCategory = "", fallback = "Inne" } = options || {};
+  const { rules = [], history = [], originalCategory = "", fallback = "Inne", type } = options || {};
   const cleanName = (txName || "").trim();
-  const lowerName = cleanName.toLowerCase();
+  const normalizedName = normalizeSmartRuleText(cleanName);
+  const isAllowed = (category: string) => type !== "expense" || !isIncomeOnlyCategory(category);
 
   // 1. Sprawdź jawne reguły użytkownika
   for (const rule of rules) {
-    if (rule.pattern && lowerName.includes(rule.pattern.toLowerCase())) {
+    const pattern = normalizeSmartRuleText(rule.pattern);
+    if (pattern && normalizedName.includes(pattern) && isAllowed(rule.category)) {
       return {
         category: rule.category,
         categoryIcon: rule.categoryIcon || iconByCategory[rule.category] || "✨",
@@ -331,7 +357,7 @@ export function autoCategorizeDetailed(
   }
 
   // 3. Sprawdź historię użytkownika
-  const historyMatch = matchCategoryFromHistory(cleanName, history);
+  const historyMatch = matchCategoryFromHistory(cleanName, history.filter((h) => isAllowed(h.category)));
   if (historyMatch) {
     return {
       category: historyMatch.category,
@@ -343,8 +369,8 @@ export function autoCategorizeDetailed(
   }
 
   // 4. Sprawdź rozbudowany słownik kontrahentów
-  for (const [keyword, category] of Object.entries(POLISH_MERCHANT_DICTIONARY)) {
-    if (lowerName.includes(keyword)) {
+  for (const { keyword, category, pattern } of getMerchantMatchers()) {
+    if (isAllowed(category) && pattern.test(normalizedName)) {
       return {
         category,
         categoryIcon: iconByCategory[category] || "✨",

@@ -240,7 +240,7 @@ function buildTransaction(
   rawSource?: string,
   validationStatus: "VALID" | "NEEDS_REVIEW" | "VALIDATION_ERROR" = "VALID"
 ): Transaction {
-  const categorized = autoCategorizeTransaction(name, rules, "Inne");
+  const categorized = autoCategorizeTransaction(name, rules, "Inne", type);
   return {
     id: generateEntityId('pdf'),
     name: name.trim(),

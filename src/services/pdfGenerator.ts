@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
-import { Profile, DebtItem } from "../types";
+import { Profile, DebtItem, SupportedCurrency } from "../types";
+import { convertAmountToCurrency } from "./currencyService";
 import { getMonthName, expenseCategories, iconByCategory, cleanPolishChars } from "../utils";
 import { formatMoney, transactionSign } from "../utils/format";
 import { calculateAccountBalance } from "./accountBalances";
@@ -17,7 +18,7 @@ export function generateReportPdf(
   profile: Profile,
   year: number,
   monthIndex: number,
-  currency: string = "PLN",
+  currency: SupportedCurrency = "PLN",
   options?: { returnBlob?: boolean }
 ): Blob | void {
   const doc = new jsPDF({
@@ -27,6 +28,7 @@ export function generateReportPdf(
   });
 
   const monthName = getMonthName(monthIndex);
+  const inCurrency = (amount: number, from?: SupportedCurrency) => convertAmountToCurrency(Number(amount) || 0, from, currency);
   const cleanStr = (text: string) => cleanPolishChars(text || "");
 
   // Paleta kolorów Saldo (spójna z UI aplikacji)
@@ -91,11 +93,11 @@ export function generateReportPdf(
 
   const incomeTotal = targetTransactions
     .filter((t) => t.type === "income")
-    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    .reduce((sum, t) => sum + inCurrency(t.amount, t.currency), 0);
 
   const expenseTotal = targetTransactions
     .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    .reduce((sum, t) => sum + inCurrency(t.amount, t.currency), 0);
 
   const balance = incomeTotal - expenseTotal;
 
@@ -166,10 +168,11 @@ export function generateReportPdf(
   doc.text(cleanStr("WYDATKI WEDŁUG KATEGORII"), 14, y);
   y += 5;
 
-  const categoryExpenses = expenseCategories.map((cat) => {
+  const usedCategories = targetTransactions.filter((t) => t.type === "expense" && t.category).map((t) => t.category);
+  const categoryExpenses = [...new Set([...expenseCategories, ...usedCategories])].map((cat) => {
     const spent = targetTransactions
       .filter((t) => t.type === "expense" && t.category === cat)
-      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+      .reduce((sum, t) => sum + inCurrency(t.amount, t.currency), 0);
     return { name: cat, spent, icon: iconByCategory[cat] || "•" };
   }).sort((a, b) => b.spent - a.spent);
 
@@ -223,7 +226,7 @@ export function generateReportPdf(
             tagMap[cleanTag] = { count: 0, sum: 0 };
           }
           tagMap[cleanTag].count += 1;
-          tagMap[cleanTag].sum += Number(t.amount) || 0;
+          tagMap[cleanTag].sum += inCurrency(t.amount, t.currency);
         }
       });
     }
@@ -602,7 +605,7 @@ export function generateReportPdf(
       doc.setTextColor(...colors.bodyText);
       doc.text(cleanStr(p.name.length > 35 ? p.name.slice(0, 32) + "..." : p.name), 18, y + 4.2);
       doc.text(cleanStr(p.dueDate || "-"), 85, y + 4.2);
-      doc.text(cleanStr(formatMoney(p.amount, currency)), 135, y + 4.2);
+      doc.text(cleanStr(formatMoney(inCurrency(p.amount, p.currency), currency)), 135, y + 4.2);
 
       const isPaid = p.status === "Opłacono";
       if (isPaid) {
@@ -665,7 +668,7 @@ export function generateReportPdf(
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
       doc.setTextColor(...colors.mutedText);
-      const goalProgressText = cleanStr(`${formatMoney(g.saved, currency)} / ${formatMoney(g.target, currency)} (${percentText})`);
+      const goalProgressText = cleanStr(`${formatMoney(inCurrency(g.saved, g.currency), currency)} / ${formatMoney(inCurrency(g.target, g.currency), currency)} (${percentText})`);
       doc.text(goalProgressText, 196 - doc.getTextWidth(goalProgressText), y + 4);
 
       y += 5.5;
@@ -754,6 +757,7 @@ export function generateReportPdf(
       const sign = transactionSign(t.type);
       let txName = t.name || "";
       if (isTransfer) txName += ` (na: ${t.toAccount || "-"})`;
+      if (t.currency && t.currency !== currency) txName = `${formatMoney(t.amount, t.currency)}: ${txName}`;
       if (t.tags && t.tags.length > 0) {
         txName += ` [#${t.tags.join(", #")}]`;
       }
@@ -780,7 +784,7 @@ export function generateReportPdf(
       } else {
         doc.setTextColor(...colors.expenseCoral);
       }
-      doc.text(cleanStr(`${sign}${formatMoney(t.amount, currency)}`), 178, y + 4.2);
+      doc.text(cleanStr(`${sign}${formatMoney(inCurrency(t.amount, t.currency), currency)}`), 178, y + 4.2);
 
       y += 6;
     });
@@ -819,7 +823,7 @@ export function generateReportPdf(
 export function generateAnnualReportPdf(
   profile: Profile,
   year: number,
-  currency: string = "PLN",
+  currency: SupportedCurrency = "PLN",
   options?: { returnBlob?: boolean }
 ): Blob | void {
   const doc = new jsPDF({
@@ -828,6 +832,7 @@ export function generateAnnualReportPdf(
     format: "a4"
   });
 
+  const inCurrency = (amount: number, from?: SupportedCurrency) => convertAmountToCurrency(Number(amount) || 0, from, currency);
   const cleanStr = (text: string) => cleanPolishChars(text || "");
 
   const colors = {
@@ -895,8 +900,8 @@ export function generateAnnualReportPdf(
       const tDate = new Date(`${t.isoDate}T12:00:00`);
       return tDate.getMonth() === m;
     });
-    const inc = monthTxs.filter((t) => t.type === "income").reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const exp = monthTxs.filter((t) => t.type === "expense").reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const inc = monthTxs.filter((t) => t.type === "income").reduce((s, t) => s + inCurrency(t.amount, t.currency), 0);
+    const exp = monthTxs.filter((t) => t.type === "expense").reduce((s, t) => s + inCurrency(t.amount, t.currency), 0);
     const bal = inc - exp;
     const rate = inc > 0 ? ((inc - exp) / inc) * 100 : 0;
     return {
@@ -1079,7 +1084,7 @@ export function generateAnnualReportPdf(
   const categoryMap = new Map<string, number>();
   expenseTxs.forEach((t) => {
     const cat = t.category || "Inne";
-    categoryMap.set(cat, (categoryMap.get(cat) || 0) + (Number(t.amount) || 0));
+    categoryMap.set(cat, (categoryMap.get(cat) || 0) + inCurrency(t.amount, t.currency));
   });
 
   const sortedCategories = Array.from(categoryMap.entries())
@@ -1264,9 +1269,9 @@ export function generateAnnualReportPdf(
       doc.setTextColor(...colors.darkInk);
       doc.text(cleanStr(g.name), 17, y + 4.2);
       doc.setTextColor(...colors.incomeGreen);
-      doc.text(cleanStr(formatMoney(g.saved, currency)), 85, y + 4.2);
+      doc.text(cleanStr(formatMoney(inCurrency(g.saved, g.currency), currency)), 85, y + 4.2);
       doc.setTextColor(...colors.mutedText);
-      doc.text(cleanStr(formatMoney(g.target, currency)), 125, y + 4.2);
+      doc.text(cleanStr(formatMoney(inCurrency(g.target, g.currency), currency)), 125, y + 4.2);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(...colors.darkInk);
       doc.text(`${progress.toFixed(1)}%`, 165, y + 4.2);
@@ -1353,7 +1358,7 @@ export function generateAnnualReportPdf(
  */
 export function generateMortgageReportPdf(
   debt: DebtItem,
-  currency: string = "PLN",
+  currency: SupportedCurrency = "PLN",
   options?: { returnBlob?: boolean }
 ): Blob | void {
   const doc = new jsPDF({

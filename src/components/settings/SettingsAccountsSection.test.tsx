@@ -25,9 +25,9 @@ describe("SettingsAccountsSection: saldo konta", () => {
 
   it("przelicza podany stan konta na saldo początkowe", () => {
     const onSave = setup();
-    fireEvent.click(screen.getByLabelText("Popraw saldo konta Osobiste"));
+    fireEvent.click(screen.getByLabelText("Edytuj konto Osobiste"));
     fireEvent.change(document.getElementById("edit-account-balance")!, { target: { value: "1 000,50" } });
-    fireEvent.click(screen.getByRole("button", { name: "Zapisz saldo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(onSave.mock.calls[0][0][0]).toMatchObject({ id: "a1", openingBalance: 1200.5, currency: "PLN" });
   });
 

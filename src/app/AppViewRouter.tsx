@@ -1,4 +1,5 @@
 import { Settings, Lock, ArrowRight, Plus } from "lucide-react";
+import { listWordRules } from "../services/smartRules";
 import { SaldoMark } from "../components/ui/SaldoMark";
 import { useApp } from "./providers/AppContext";
 import React, { Suspense, useState, useEffect } from "react";
@@ -80,6 +81,7 @@ export function AppViewRouter({
     handleAddSettlement,
     handleDeleteSettlement,
     handleSaveAccounts,
+    handleSaveCategories,
     handleAddDebt,
     handleUpdateDebt,
     handleDeleteDebt,
@@ -396,11 +398,12 @@ export function AppViewRouter({
             onDeleteProfile={handleDeleteProfile}
             onOpenProfileModal={onOpenProfileModal}
             onOpenPinModal={onOpenPinModal}
-            transactionRules={activeProfile?.transactionRules || []}
+            transactionRules={activeProfile ? listWordRules(activeProfile) : []}
             onSaveTransactionRules={handleSaveTransactionRules}
             recurringRules={activeProfile?.recurringRules || []}
             onSaveRecurringRules={handleSaveRecurringRules}
             onSaveAccounts={handleSaveAccounts}
+            onSaveCategories={handleSaveCategories}
             onOpenExportReports={(tab) => openModal("exportReports", { initialTab: tab })}
             onOpenDataAuditor={() => openModal("dataAuditor")}
             onExportData={onExportData}
@@ -412,7 +415,7 @@ export function AppViewRouter({
           />
         );
       case "help":
-        return <HelpView />;
+        return <HelpView onOpenTour={() => openModal("tour")} />;
       default:
         return null;
     }

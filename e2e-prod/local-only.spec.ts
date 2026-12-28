@@ -2,7 +2,7 @@ import { test, expect, Page, BrowserContext } from "@playwright/test";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { createVaultPassword, navigateToView, readStoredState, unlockVault } from "../e2e/helpers";
+import { createVaultPassword, navigateToView, readStoredState, skipTour, unlockVault } from "../e2e/helpers";
 
 // Tryb w pełni lokalny: bez AI, bez chmury, bez żadnej sieci poza własnym serwerem aplikacji.
 // Testy przechodzą prawdziwą ścieżkę „Rozpocznij” (nie tryb demo, którego używają pozostałe e2e)
@@ -33,6 +33,7 @@ async function onboardLocal(page: Page, name: string) {
   await page.locator("#input-onboarding-name").fill(name);
   await page.locator("#btn-onboarding-profile-next").click();
   await expect(page.locator("#app-root-shell")).toBeVisible({ timeout: 15_000 });
+  await skipTour(page);
 }
 
 async function reloadAndUnlock(page: Page) {

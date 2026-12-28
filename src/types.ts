@@ -116,6 +116,8 @@ export interface TransactionRule {
   category: string;
   categoryIcon?: string;
   profileId?: string;
+  /** Brak = włączona. */
+  enabled?: boolean;
 }
 
 export type SmartRuleField = "name" | "description" | "account" | "amount";
@@ -140,6 +142,16 @@ export interface SmartRule {
   condition: SmartRuleCondition;
   action: SmartRuleAction;
   createdAt: string;
+}
+
+/** Kategoria dodana przez użytkownika. Wpisy wskazują ją po nazwie, tak samo jak wbudowane. */
+export interface CustomCategory {
+  id: string;
+  name: string;
+  icon: string;
+  type: "expense" | "income";
+  /** Wydatek konieczny w podziale 50/30/20. */
+  isNeed?: boolean;
 }
 
 export interface BudgetAlert {
@@ -280,6 +292,9 @@ export interface Profile {
   /** 2 = dane zaszyfrowane kluczem z hasła głównego (format v2, patrz services/vaultV2.ts). Brak = PIN (v1) lub bez szyfrowania. */
   cryptoVersion?: 2;
   accounts?: BankAccount[];
+  /** Nazwy usuniętych kont. Ich wpisy zostają w historii, ale nie liczą się do salda. */
+  removedAccounts?: string[];
+  customCategories?: CustomCategory[];
   transactions: Transaction[];
   payments: Payment[];
   goals: Goal[];

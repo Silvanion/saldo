@@ -125,3 +125,29 @@ export function findRecordedSplit(row: Transaction, account: string, existing: T
       Math.abs(dayNumber(tx.isoDate) - dayNumber(row.isoDate)) <= 1
   );
 }
+
+/**
+ * Wpis, który Saldo zapisało samo (reguła cykliczna albo opłacony rachunek), odpowiadający temu wierszowi wyciągu.
+ * Bank podaje inną nazwę, więc zostają kwota, konto i data, a ta przesuwa się o weekend albo święto.
+ */
+export function findAutoRecorded(
+  row: Transaction,
+  account: string,
+  existing: Transaction[],
+  alreadyMatched: ReadonlySet<string>
+): Transaction | undefined {
+  const daysApart = (tx: Transaction) => Math.abs(dayNumber(tx.isoDate) - dayNumber(row.isoDate));
+  return existing
+    .filter(
+      (tx) =>
+        Boolean(tx.recurringRuleId || tx.sourcePaymentId) &&
+        !alreadyMatched.has(tx.id) &&
+        tx.type === row.type &&
+        tx.type !== "transfer" &&
+        tx.currency === row.currency &&
+        accountKey(tx.account) === accountKey(account) &&
+        cents(tx.amount) === cents(row.amount) &&
+        daysApart(tx) <= MAX_DAYS_AFTER
+    )
+    .sort((a, b) => daysApart(a) - daysApart(b))[0];
+}

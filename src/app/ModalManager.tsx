@@ -1,4 +1,5 @@
 import { useApp } from "./providers/AppContext";
+import { getCategoryRules } from "../services/smartRules";
 import React, { Suspense, lazy } from "react";
 import { AnimatePresence } from "motion/react";
 import { Profile, Goal, Payment } from "../types";
@@ -33,11 +34,12 @@ const FinancialSkillsModal = lazy(() => import("../components/modals/FinancialSk
 const FinancialStoryModal = lazy(() => import("../components/modals/FinancialStoryModal").then(m => ({ default: m.FinancialStoryModal })));
 const DataAuditorModal = lazy(() => import("../components/modals/DataAuditorModal").then(m => ({ default: m.DataAuditorModal })));
 const B2bTaxModal = lazy(() => import("../components/tax/B2bTaxModal").then(m => ({ default: m.B2bTaxModal })));
+const TourModal = lazy(() => import("../components/tour/TourModal").then(m => ({ default: m.TourModal })));
 const BugReportModal = lazy(() => import("../components/BugReportModal").then(m => ({ default: m.BugReportModal })));
 
 export function ModalManager() {
   const {
-    modalState, closeModal, activeProfile, setActiveView,
+    modalState, closeModal, activeProfile, isProfileLocked, setActiveView, setSettingsTab,
     handleAddTransaction, handleUpdateTransaction, handleReplaceTransactions, handleAddPayment, handleUpdatePayment, handlePayPayment, handleAddGoal, handleUpdateGoal, handleAddGoalDeposit,
     handleAddProfile, handleSetProfilePin, handleSaveBudgets,
     handleExportData,
@@ -72,7 +74,7 @@ export function ModalManager() {
     } else {
       handleAddTransaction(data);
     }
-    closeModal();
+    // Okno zamyka się samo, bo po zapisie może jeszcze zapytać o regułę dla tej nazwy.
   };
 
   const onDeleteTransaction = () => {
@@ -216,7 +218,7 @@ export function ModalManager() {
             <SmartRulesManagerModal
               isOpen={true}
               onClose={closeModal}
-              rules={activeProfile.smartRules || []}
+              rules={getCategoryRules(activeProfile)}
               onToggleRule={handleToggleSmartRule}
               onDeleteRule={handleDeleteSmartRule}
               getCategoryName={(id) => {
@@ -312,6 +314,20 @@ export function ModalManager() {
               initialRevenue={modalState.payload?.initialRevenue}
               initialCosts={modalState.payload?.initialCosts}
               showToast={showToast}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+      {modalState.type === "tour" && activeProfile && !isProfileLocked && (
+        <ErrorBoundary onReset={closeModal} title="Nie udało się załadować samouczka">
+          <Suspense fallback={<ModalFallback />}>
+            <TourModal
+              currency={activeProfile.currency || "PLN"}
+              onClose={closeModal}
+              onNavigate={(view, settingsTab) => {
+                if (settingsTab) setSettingsTab(settingsTab);
+                setActiveView(view);
+              }}
             />
           </Suspense>
         </ErrorBoundary>

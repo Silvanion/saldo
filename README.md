@@ -6,7 +6,7 @@
 
 **Prywatne finanse osobiste i domowe. Dane zostają na Twoim urządzeniu, aplikacja działa offline i bez konta, a wszystkie wyliczenia są deterministyczne. Wolne oprogramowanie (AGPL-3.0) na macOS, Windows, Androida i jako PWA.**
 
-[![Wydanie](https://img.shields.io/badge/wydanie-v1.8.0-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
+[![Wydanie](https://img.shields.io/badge/wydanie-v1.9.0-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
 [![Licencja](https://img.shields.io/badge/licencja-GNU%20AGPL%20v3.0-blue?style=for-the-badge)](LICENSE)
 [![Platformy](https://img.shields.io/badge/platformy-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20PWA-7c3aed?style=for-the-badge)](https://github.com/Silvanion/saldo/releases/latest)
 [![Prywatność](https://img.shields.io/badge/architektura-local--first%20%7C%20bez%20chmury-green?style=for-the-badge)](SECURITY_AUTH_PRIVACY.md)
@@ -119,6 +119,16 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 
 ## 🆕 Co nowego
 
+### Wersja 1.9.0 (grudzień 2026)
+
+Wydanie na macOS i Windows. APK na Androida pojawi się wkrótce.
+
+- 🎬 **Samouczek** po utworzeniu pierwszego profilu: pięć krótkich scen, do pominięcia i ponownego obejrzenia z Pomocy.
+- 🏷️ **Własne kategorie** wydatków i przychodów oraz **zmiana nazwy konta**, która obejmuje też zapisane wpisy, rachunki i reguły.
+- 💽 **Druga kopia automatyczna** w wybranym folderze, np. na dysku zewnętrznym (tylko zaszyfrowane kopie).
+- 🎨 **Nowe logo**, jedno na Macu, Windowsie, w przeglądarce i w aplikacji.
+- 🧮 **Poprawki:** usunięte konto znika z majątku w całości, raporty PDF i eksporty przeliczają waluty, reguły kategorii są jedną listą, a import rozpoznaje wpisy cykliczne i opłacone rachunki.
+
 ### Wersja 1.8.0 (grudzień 2026)
 
 Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która nie została wydana osobno. Wydanie obejmuje macOS i Windows; APK na Androida pojawi się wkrótce.
@@ -135,7 +145,7 @@ Pierwsze wydanie po 1.6.7. Zawiera też zmiany przygotowane jako 1.7.0, która n
 - 💾 **Trwały zapis:** zmiana nie ginie przy natychmiastowym zamknięciu karty lub aplikacji (przeglądarka pyta przed zamknięciem w trakcie zapisu, desktop czeka z zamknięciem okna), a błędy zapisu są widoczne.
 - 🧮 **Poprawione wyliczenia:** cele oszczędnościowe liczone raz w majątku netto i poduszce płynności, 50/30/20 jako procent dochodu, przeliczanie walut.
 - 🔑 **Zaszyfrowany eksport z osobnym hasłem:** „Eksport zaszyfrowanej kopii” szyfruje całą bazę, wszystkie profile, jednym hasłem eksportu (co najmniej 12 znaków, PBKDF2-SHA256 600 000 iteracji, AES-GCM). Wcześniej profile bez PIN-u trafiały do tego pliku jawnie. Plik otworzysz na dowolnym urządzeniu, znając hasło. Starsze kopie nadal da się wczytać.
-- 📱 **Android (APK wkrótce, poza wydaniem 1.8.0):** eksport kopii, CSV, Excela i PDF zapisuje plik w `Documents/Saldo` (w 1.6.7 plik nie powstawał), dane aplikacji są wyłączone z kopii Google, a APK będzie podpisany stałym kluczem wydania i budowany w CI.
+- 📱 **Android (APK wkrótce, poza wydaniami 1.8.0 i 1.9.0):** eksport kopii, CSV, Excela i PDF zapisuje plik w `Documents/Saldo` (w 1.6.7 plik nie powstawał), dane aplikacji są wyłączone z kopii Google, a APK będzie podpisany stałym kluczem wydania i budowany w CI.
 - 📊 Eksport do Excela, obsługa CHF i przywracanie kopii na ekranie powitalnym.
 - 🔢 **Nowe kody PIN mają co najmniej 6 cyfr.** Dawne 4-cyfrowe PIN-y nadal otwierają profil.
 - 🔐 **Aplikacja desktopowa szyfruje wszystkie dane** kluczem z sejfu systemu (Keychain na macOS, DPAPI na Windows, libsecret na Linuksie) z obowiązkowym kluczem odzyskiwania; opcjonalny PIN odblokowania ma 6–12 cyfr. Wersja przeglądarkowa i Linux bez keyringa (backend `basic_text`) też szyfrują wszystkie dane, ale kluczem chronionym hasłem (co najmniej 12 znaków), które wpisujesz przy każdym otwarciu. Android: szyfrowane są profile z PIN-em (nowy PIN: 6–8 cyfr); pełne szyfrowanie jest w planie.
@@ -158,19 +168,19 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 
 | Platforma | Wariant | Plik |
 | :--- | :--- | :--- |
-| **macOS** | Apple Silicon | `Saldo-1.8.0-arm64.dmg` |
-| **macOS** | Intel | `Saldo-1.8.0.dmg` |
-| **Windows** | Instalator | `Saldo-Setup-1.8.0.exe` |
-| **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.8.0-portable.exe` |
-| **Android** | APK spoza Google Play | **Wkrótce.** APK 1.8.0 jeszcze nie jest wydany; do tego czasu najnowszy APK to [1.6.7](https://github.com/Silvanion/saldo/releases/tag/v1.6.7) |
+| **macOS** | Apple Silicon | `Saldo-1.9.0-arm64.dmg` |
+| **macOS** | Intel | `Saldo-1.9.0.dmg` |
+| **Windows** | Instalator | `Saldo-Setup-1.9.0.exe` |
+| **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.9.0-portable.exe` |
+| **Android** | APK spoza Google Play | **Wkrótce.** Nowy APK jeszcze nie jest wydany; do tego czasu najnowszy APK to [1.6.7](https://github.com/Silvanion/saldo/releases/tag/v1.6.7) |
 | **iPhone, iPad, przeglądarka** | PWA (brak natywnej aplikacji iOS) | Otwórz wersję webową i wybierz „Dodaj do ekranu głównego”; po pierwszym uruchomieniu działa offline |
 
 > [!IMPORTANT]
-> **Android:** APK 1.8.0 pojawi się wkrótce, w osobnym wydaniu. Będzie miał nowy podpis i nie zainstaluje się na wersji 1.6.7, więc przed przejściem trzeba będzie wyeksportować dane ([szczegóły](#-android)).
+> **Android:** nowy APK pojawi się wkrótce, w osobnym wydaniu. Będzie miał nowy podpis i nie zainstaluje się na wersji 1.6.7, więc przed przejściem trzeba będzie wyeksportować dane ([szczegóły](#-android)).
 >
-> **Aktualizacja z 1.6.7 na komputerze jest ręczna.** Pobierz plik z tabeli powyżej i zainstaluj go na starą wersję; dane zostają. Na Windowsie wersja 1.6.7 przyjmuje tylko aktualizacje podpisane przez SignPath Foundation, a 1.8.0 nie ma podpisu kodu, więc przycisk aktualizacji w 1.6.7 skończy się błędem. Na macOS aplikacja bez podpisu Apple otwiera stronę wydania zamiast instalować sama. Wersja przenośna Windows też otwiera stronę wydania.
+> **Aktualizacja z 1.6.7 na komputerze jest ręczna.** Pobierz plik z tabeli powyżej i zainstaluj go na starą wersję; dane zostają. Na Windowsie wersja 1.6.7 przyjmuje tylko aktualizacje podpisane przez SignPath Foundation, a nowe wersje nie mają podpisu kodu, więc przycisk aktualizacji w 1.6.7 skończy się błędem. Od 1.8.0 aktualizacje na Windowsie instalują się same. Na macOS aplikacja bez podpisu Apple otwiera stronę wydania zamiast instalować sama. Wersja przenośna Windows też otwiera stronę wydania.
 >
-> Przy pierwszym uruchomieniu 1.8.0 aplikacja na komputerze szyfruje wszystkie dane i pokazuje klucz odzyskiwania: zapisz go, bez niego po utracie sejfu systemu danych nie odzyskasz.
+> Przy pierwszym uruchomieniu wersji 1.8.0 lub nowszej aplikacja na komputerze szyfruje wszystkie dane i pokazuje klucz odzyskiwania: zapisz go, bez niego po utracie sejfu systemu danych nie odzyskasz.
 
 > [!NOTE]
 > **Winget:** zgłoszenie pakietu `Silvanion.Saldo` do repozytorium winget czeka na akceptację. Do tego czasu instaluj z pliku `.exe`.
@@ -185,7 +195,7 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 Aplikacja na Androida to ta sama aplikacja webowa uruchomiona w natywnej powłoce [Capacitor](https://capacitorjs.com/) (WebView). Wszystkie moduły, dane i wyliczenia są identyczne jak na desktopie. Natywne dodatki to odblokowanie biometrią, haptyka, obsługa przycisku wstecz i paska stanu oraz pobieranie kursów NBP przez natywny HTTP.
 
 - **Wymagania:** Android 7.0 (API 24) lub nowszy.
-- **Stan:** wydanie 1.8.0 obejmuje na razie tylko komputery. APK 1.8.0 pojawi się wkrótce; do tego czasu w Releases jest APK 1.6.7.
+- **Stan:** wydania 1.8.0 i 1.9.0 obejmują na razie tylko komputery. Nowy APK pojawi się wkrótce; do tego czasu w Releases jest APK 1.6.7.
 - **Instalacja:** pobierz APK z Releases i zezwól na instalację z nieznanego źródła. Aplikacji nie ma w Google Play ani F-Droid.
 - **Aktualizacje:** APK nie aktualizuje się sam. Możesz śledzić wydania w [Obtainium](https://github.com/ImranR98/Obtainium), dodając adres `https://github.com/Silvanion/saldo`.
 - **Kopia systemu Android:** od wersji 1.8.0 dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.

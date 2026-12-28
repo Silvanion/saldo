@@ -301,14 +301,15 @@ export function parseStatementFile(
     }
     if (cents(row.amount) === 0) continue;
     // Nazwa kontrahenta bywa nic niemówiąca, a sklep widać dopiero w tytule płatności kartą.
-    const byName = autoCategorizeTransaction(name, options.rules, FALLBACK_CATEGORY);
+    const type = row.amount < 0 ? "expense" : "income";
+    const byName = autoCategorizeTransaction(name, options.rules, FALLBACK_CATEGORY, type);
     const { category, categoryIcon } =
-      byName.category === FALLBACK_CATEGORY ? autoCategorizeTransaction(row.title, options.rules, FALLBACK_CATEGORY) : byName;
+      byName.category === FALLBACK_CATEGORY ? autoCategorizeTransaction(row.title, options.rules, FALLBACK_CATEGORY, type) : byName;
     transactions.push({
       id: generateEntityId("transaction"),
       name,
       amount: Math.abs(row.amount),
-      type: row.amount < 0 ? "expense" : "income",
+      type,
       isoDate: row.isoDate,
       category,
       categoryIcon,

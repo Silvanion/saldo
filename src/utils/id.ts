@@ -23,6 +23,7 @@ export const ID_PREFIXES = {
   financialPlan: 'plan',
   planItem: 'item',
   asset: 'asset',
+  category: 'cat',
 } as const;
 
 /**
