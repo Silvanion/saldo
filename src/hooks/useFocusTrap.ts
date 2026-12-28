@@ -1,4 +1,4 @@
-import { useEffect, RefObject } from "react";
+import { useEffect, useRef, RefObject } from "react";
 
 const focusableSelectors = [
   "a[href]",
@@ -10,6 +10,13 @@ const focusableSelectors = [
 ].join(",");
 
 export function useFocusTrap(ref: RefObject<HTMLElement | null>, isOpen: boolean, onClose?: () => void) {
+  // Rodzic często podaje nową funkcję przy każdym renderze. Gdyby pułapka zakładała się wtedy od nowa, oddawałaby
+  // fokus na chwilę poza okno, a na telefonie klawiatura chowałaby się i wysuwała ponownie.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -32,9 +39,9 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, isOpen: boolean
       };
 
       const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === "Escape" && onClose) {
+        if (e.key === "Escape" && onCloseRef.current) {
           e.preventDefault();
-          onClose();
+          onCloseRef.current();
           return;
         }
 
@@ -114,5 +121,5 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, isOpen: boolean
     return () => {
       cleanupListeners?.();
     };
-  }, [isOpen, ref, onClose]);
+  }, [isOpen, ref]);
 }
