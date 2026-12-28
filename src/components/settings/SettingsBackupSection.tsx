@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Upload } from "lucide-react";
 import { AppState, Profile } from "../../types";
 import { shareOrDownloadBlob, backupFileAccept } from "../../utils";
@@ -37,6 +37,11 @@ export function SettingsBackupSection({
 }: SettingsBackupSectionProps) {
   const [dragActive, setDragActive] = useState<boolean>(false);
   const [filePreview, setFilePreview] = useState<AppState | null>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  // Podgląd bywa poza ekranem, gdy kopię wybrano z listy, a bez niego „Przywróć” wygląda na martwe.
+  useEffect(() => {
+    if (filePreview) previewRef.current?.scrollIntoView?.({ block: "center" });
+  }, [filePreview]);
   const [showExportConfirm, setShowExportConfirm] = useState(false);
   const [passwordModal, setPasswordModal] = useState<{ mode: "export" } | { mode: "import"; file: EncryptedExport } | { mode: "recovery"; backup: BackupState } | null>(null);
 
@@ -198,7 +203,7 @@ export function SettingsBackupSection({
             />
           </>
         ) : (
-          <div className="space-y-4 rounded-xl border border-warning/30 bg-warning-subtle p-4">
+          <div ref={previewRef} className="space-y-4 rounded-xl border border-warning/30 bg-warning-subtle p-4">
             <p className="flex items-start gap-2 text-base font-medium text-text-main">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
               Ten plik zastąpi wszystkie obecne profile i ich wpisy.
