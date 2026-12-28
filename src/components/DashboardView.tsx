@@ -32,7 +32,7 @@ import {
   ArrowRight
 } from "lucide-react";
 import { useDashboardMetrics } from "../hooks/useDashboardMetrics";
-import { SafeToSpendHero, ForecastWidget, StatsWidget, CashflowChartWidget, BillsWidget, BudgetWarningsWidget, ActivityWidget, SettlementWidget, PaymentsTimelineWidget, FinancialHealthBridgeCard, NetWorthWidget } from "./dashboard";
+import { SafeToSpendHero, ForecastWidget, StatsWidget, CashflowChartWidget, BillsWidget, BudgetWarningsWidget, ActivityWidget, SettlementWidget, PaymentsTimelineWidget, FinancialHealthBridgeCard, NetWorthWidget, PhoneBackupReminder } from "./dashboard";
 import { MonthNav, monthNavButtonClass } from "./ui/MonthNav";
 import { formatMoney } from "../utils/format";
 import { convertAmountToCurrency } from "../services/currencyService";
@@ -259,6 +259,8 @@ export function DashboardView({
         breakdown={metrics.safeBreakdown}
         onChangeView={onChangeView}
       />
+
+      {profile.transactions.length > 0 && <PhoneBackupReminder />}
 
       <SettlementWidget
         profile={profile}

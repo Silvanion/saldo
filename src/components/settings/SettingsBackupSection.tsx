@@ -7,6 +7,7 @@ import { openBackupWithRecoveryKey, prepareBackupRestore, UNRECOVERABLE_BACKUP_M
 import { ExportPasswordModal } from "./ExportPasswordModal";
 import { ConfirmModal } from "../ConfirmModal";
 import { AutoBackupCard } from "./AutoBackupCard";
+import { PhoneBackupCard } from "./PhoneBackupCard";
 import { SettingRow, SettingsCard, primaryButtonClass, secondaryButtonClass } from "./settingsUi";
 
 interface SettingsBackupSectionProps {
@@ -167,6 +168,7 @@ export function SettingsBackupSection({
       </SettingsCard>
 
       <AutoBackupCard onRestore={processJsonString} />
+      <PhoneBackupCard onRestore={processJsonString} />
 
       <SettingsCard title="Przywróć z kopii" description="Najpierw zobaczysz, co jest w pliku. Dane zmienią się dopiero po potwierdzeniu.">
         {!filePreview ? (

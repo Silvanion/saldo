@@ -7,6 +7,7 @@ import { isVaultMode } from "../../services/masterKey";
 import { ConfirmModal } from "../ConfirmModal";
 import { BiometricService, BiometricHardwareStatus } from "../../services/BiometricService";
 import { getDeviceKeyStore } from "../../services/deviceKey";
+import { forgetPhoneBackups } from "../../services/phoneBackup";
 import { deletePreVaultBackups } from "../../services/preVaultBackup";
 import { useVaultLock } from "../auth/VaultLockContext";
 import { VaultPinForm } from "./VaultPinForm";
@@ -117,7 +118,10 @@ export function SettingsSecuritySection({
       }
       await clearState();
       await Promise.all(state.profiles.map((p) => BiometricService.removeBiometrics(p.id)));
-      if (vaultLock.systemPrompt) await deletePreVaultBackups();
+      if (vaultLock.systemPrompt) {
+        await deletePreVaultBackups();
+        await forgetPhoneBackups();
+      }
       await getDeviceKeyStore()?.remove();
       Object.keys(activeKeys).forEach((k) => delete activeKeys[k]);
       window.location.reload();
@@ -264,7 +268,7 @@ export function SettingsSecuritySection({
             </button>
           </SettingRow>
           <div className="py-3">
-            <SettingRow title="Wyczyść Saldo z tego urządzenia" description="Usuwa całą bazę i klucze, także z sejfu systemu. Na przykład przed oddaniem komputera.">
+            <SettingRow title="Wyczyść Saldo z tego urządzenia" description="Usuwa całą bazę i klucze, także z sejfu systemu. Na przykład przed oddaniem komputera albo telefonu.">
               <button type="button" onClick={() => setShowDeviceResetConfirm(true)} className={dangerButtonClass} id="btn-device-reset">
                 Wyczyść urządzenie
               </button>

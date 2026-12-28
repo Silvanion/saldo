@@ -275,7 +275,8 @@ export const helpArticles: HelpArticle[] = [
     answer: [
       "W Ustawieniach → Kopie i raporty zapisz kopię zaszyfrowaną hasłem i wczytaj ją na drugim urządzeniu.",
       "Na komputerze Saldo samo trzyma kopie z ostatnich 7 dni, ale na tym samym dysku. W tym samym dziale wybierz folder na drugą kopię, na przykład na dysku zewnętrznym albo w folderze synchronizowanym z chmurą.",
-      "Do wybranego folderu trafiają tylko zaszyfrowane kopie. Na nowym komputerze otworzy je klucz odzyskiwania, więc trzymaj go osobno."
+      "Na telefonie wybierz w tym samym dziale folder na automatyczne kopie. Kopia w pamięci telefonu zginie razem z nim, więc co jakiś czas użyj „Wyślij kopię”.",
+      "Do wybranego folderu trafiają tylko zaszyfrowane kopie. Na nowym urządzeniu otworzy je klucz odzyskiwania, więc trzymaj go osobno."
     ],
     keywords: "backup eksport json nowy komputer przywracanie"
   },

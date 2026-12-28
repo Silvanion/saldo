@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
         webViewStarted = true;
         registerPlugin(DeviceVaultPlugin.class);
         registerPlugin(StorageScrubPlugin.class);
+        registerPlugin(BackupFolderPlugin.class);
         super.onCreate(savedInstanceState);
         if (CAN_HIDE_RECENTS) setRecentsScreenshotEnabled(false);
     }
