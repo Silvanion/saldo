@@ -5,8 +5,10 @@ import { createContext, useContext } from "react";
  * bramka może odmontować aplikację (razem z odszyfrowanym stanem) i wrócić do ekranu PIN-u.
  */
 export interface VaultLock {
-  /** Skarbiec jest otwarty i ma PIN. Bez PIN-u blokada nie miałaby czego sprawdzić przy odblokowaniu. */
+  /** Skarbiec jest otwarty i ma bramkę: PIN na komputerze, blokadę ekranu na telefonie. Bez niej nie ma czego sprawdzić przy odblokowaniu. */
   canLock: boolean;
+  /** Skarbiec otwiera okno systemu (odcisk palca albo blokada ekranu), a nie PIN Saldo. */
+  systemPrompt: boolean;
   lock: () => Promise<void>;
   /** Ustawia, zmienia lub (newPin = null) zdejmuje PIN skarbca. Brak = skarbiec niedostępny. Rzuca DeviceVaultError. */
   changePin?: (currentPin: string | undefined, newPin: string | null) => Promise<void>;
@@ -14,7 +16,7 @@ export interface VaultLock {
   changePassword?: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
-const NO_VAULT: VaultLock = { canLock: false, lock: async () => undefined };
+const NO_VAULT: VaultLock = { canLock: false, systemPrompt: false, lock: async () => undefined };
 
 export const VaultLockContext = createContext<VaultLock>(NO_VAULT);
 

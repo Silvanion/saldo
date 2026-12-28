@@ -9,3 +9,4 @@ export { FinancialHealthBridgeCard } from "./FinancialHealthBridgeCard";
 export { NetWorthWidget } from "./NetWorthWidget";
 export { ForecastWidget } from "./ForecastWidget";
 export { SafeToSpendHero } from "./SafeToSpendHero";
+export { PhoneBackupReminder } from "./PhoneBackupReminder";

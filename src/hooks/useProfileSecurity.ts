@@ -9,6 +9,11 @@ import { useVaultLock } from "../components/auth/VaultLockContext";
 const MAX_ATTEMPTS_BEFORE_LOCKOUT = 5;
 const BASE_LOCKOUT_MS = 30_000; // 30 seconds
 
+/** Skarbiec zdjął PIN profilu, więc jego kopia zapisana dla biometrii nie jest już do niczego potrzebna. */
+async function forgetConvertedPin(before: Profile, after: Profile): Promise<void> {
+  if (before.pinHash && !after.pinHash) await BiometricService.removeBiometrics(before.id).catch(() => {});
+}
+
 export function useProfileSecurity({
   state,
   activeProfile,
@@ -127,6 +132,7 @@ export function useProfileSecurity({
           // odblokowaniu mógł trafić na IndexedDB, które wciąż miało wersję zaszyfrowaną
           // (pusty transactions) — profil znów wyglądałby na zablokowany mimo poprawnego PIN-u.
           await saveState({ ...state, profiles: updatedProfiles });
+          await forgetConvertedPin(activeProfile, decrypted);
           unlockProfile(activeProfile.id);
           // Reset brute-force counters on success
           setFailedAttempts(0);
@@ -224,6 +230,7 @@ export function useProfileSecurity({
         decrypted = convertUnlockedPinProfile(decrypted); // tryb skarbca urządzenia (SEC-02)
         const updatedProfiles = state.profiles.map(p => p.id === profile.id ? decrypted : p);
         await saveState({ ...state, profiles: updatedProfiles, activeProfileId: profile.id });
+        await forgetConvertedPin(profile, decrypted);
         unlockProfile(profile.id);
         return true;
       } catch (err) {

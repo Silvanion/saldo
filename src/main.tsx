@@ -1,6 +1,7 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {MotionConfig} from 'motion/react';
+import {Capacitor} from '@capacitor/core';
 import App from './App.tsx';
 // Czcionka serwowana lokalnie (PRIV-03): bez żądań do Google Fonts, działa offline. latin-ext zawiera polskie znaki.
 import '@fontsource/ibm-plex-sans/latin-300.css';
@@ -31,6 +32,9 @@ installDecimalComma();
 
 // Usunięta integracja z Google: sesja Firebase i znaczniki synchronizacji ze starszych wersji nie zostają na dysku.
 cleanupLegacyCloudData();
+
+// Style tylko dla WebView w aplikacji na Androida (index.css).
+if (Capacitor.getPlatform() === 'android') document.documentElement.classList.add('android');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

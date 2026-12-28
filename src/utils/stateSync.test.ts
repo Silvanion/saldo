@@ -8,6 +8,11 @@ describe("ustawienia AppState przezywaja migracje", () => {
     expect(migrated.autoLockMinutes).toBe(15);
   });
 
+  it("blokada „od razu” po zminimalizowaniu przezywa przeladowanie", () => {
+    expect(validateAndMigrateState({ profiles: [], lockAfterLeaveMinutes: 0 }).lockAfterLeaveMinutes).toBe(0);
+    expect(validateAndMigrateState({ profiles: [] }).lockAfterLeaveMinutes).toBeUndefined();
+  });
+
   it("aiMode / localAiEndpoint / localAiModel sa zachowane", () => {
     const migrated = validateAndMigrateState({
       profiles: [],

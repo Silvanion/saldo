@@ -135,6 +135,30 @@
   animation: viewIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/*
+ * Android WebView (Redmi Note 8): gdy krótki widok nie wymagał przewijania, po animacji wejścia nagłówek, treść
+ * i dolne menu zlewały się w jedną warstwę, a jej górny kafel zostawał niepomalowany (szare pole w Transakcjach).
+ * Stałe warstwy: bez animacji widoku, a treść zawsze o 1 px dłuższa od ekranu, więc zachowuje własną warstwę.
+ */
+html.android .view-enter {
+  animation: none;
+}
+
+html.android #top-bar-header,
+html.android #bottom-nav {
+  will-change: opacity;
+}
+
+html.android #main-content::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: calc(100% + 1px);
+  pointer-events: none;
+}
+
 @keyframes backdropIn {
   from {
     opacity: 0;

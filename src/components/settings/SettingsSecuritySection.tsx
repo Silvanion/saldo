@@ -7,6 +7,10 @@ import { isVaultMode } from "../../services/masterKey";
 import { ConfirmModal } from "../ConfirmModal";
 import { BiometricService, BiometricHardwareStatus } from "../../services/BiometricService";
 import { getDeviceKeyStore } from "../../services/deviceKey";
+import { forgetPhoneBackups } from "../../services/phoneBackup";
+import { disablePaymentReminders } from "../../services/paymentReminders";
+import { deletePreVaultBackups } from "../../services/preVaultBackup";
+import { DEFAULT_LOCK_AFTER_LEAVE_MINUTES } from "../../services/appPresence";
 import { useVaultLock } from "../auth/VaultLockContext";
 import { VaultPinForm } from "./VaultPinForm";
 import { VaultPasswordForm } from "./VaultPasswordForm";
@@ -116,6 +120,11 @@ export function SettingsSecuritySection({
       }
       await clearState();
       await Promise.all(state.profiles.map((p) => BiometricService.removeBiometrics(p.id)));
+      if (vaultLock.systemPrompt) {
+        await deletePreVaultBackups();
+        await forgetPhoneBackups();
+        await disablePaymentReminders();
+      }
       await getDeviceKeyStore()?.remove();
       Object.keys(activeKeys).forEach((k) => delete activeKeys[k]);
       window.location.reload();
@@ -136,7 +145,9 @@ export function SettingsSecuritySection({
           description={
             vaultLock.changePassword
               ? "Wszystkie profile chroni Twoje hasło. Gdy je zapomnisz, dane otworzy klucz odzyskiwania."
-              : "Klucz do wszystkich profili leży w sejfie systemu. Saldo odblokowuje PIN skarbca, jeśli jest ustawiony, a na nowym komputerze klucz odzyskiwania."
+              : vaultLock.systemPrompt
+                ? "Klucz do wszystkich profili leży w sejfie telefonu. Saldo odblokowuje odcisk palca albo blokada ekranu, a gdy sejf straci klucz (np. po wyłączeniu blokady ekranu), klucz odzyskiwania. Na nowy telefon dane przeniesiesz eksportem kopii."
+                : "Klucz do wszystkich profili leży w sejfie systemu. Saldo odblokowuje PIN skarbca, jeśli jest ustawiony, a na nowym komputerze klucz odzyskiwania."
           }
           action={
             vaultLock.canLock && (
@@ -146,7 +157,7 @@ export function SettingsSecuritySection({
             )
           }
         >
-          {!vaultLock.canLock && (
+          {!vaultLock.canLock && !vaultLock.systemPrompt && (
             <p className="text-sm text-text-muted" id="vault-no-pin-note">
               Skarbiec nie ma PIN-u, więc Saldo nie blokuje się po bezczynności ani po zablokowaniu ekranu.
               Danych na dysku chroni szyfrowanie, a otwartej aplikacji tylko blokada systemu.
@@ -230,7 +241,11 @@ export function SettingsSecuritySection({
       <SettingsCard
         id="settings-sync-security-card"
         title="Automatyczna blokada"
-        description="Po tym czasie bez ruchu Saldo zasłoni dane i poprosi o PIN lub hasło, jeśli są ustawione."
+        description={
+          vaultLock.systemPrompt
+            ? "Po tym czasie bez dotykania ekranu Saldo zasłoni dane i poprosi o odcisk palca albo blokadę ekranu."
+            : "Po tym czasie bez ruchu Saldo zasłoni dane i poprosi o PIN lub hasło, jeśli są ustawione."
+        }
         action={
           <select
             value={state.autoLockMinutes !== undefined ? state.autoLockMinutes : 5}
@@ -246,7 +261,26 @@ export function SettingsSecuritySection({
             <option value={0}>Nigdy</option>
           </select>
         }
-      />
+      >
+        {vaultLock.systemPrompt && (
+          <SettingRow
+            title="Po zminimalizowaniu"
+            description="Gdy przejdziesz do innej aplikacji albo zgasisz ekran. Blokada zamyka niedokończone wpisy. Wybór pliku i wysyłanie kopii jej nie wywołują, chyba że trwają ponad 5 minut."
+          >
+            <select
+              value={state.lockAfterLeaveMinutes ?? DEFAULT_LOCK_AFTER_LEAVE_MINUTES}
+              onChange={(e) => void saveState({ ...state, lockAfterLeaveMinutes: Number(e.target.value) })}
+              className={`${fieldClass} sm:w-44`}
+              aria-label="Blokada po zminimalizowaniu"
+              id="select-lock-after-leave"
+            >
+              <option value={0}>Od razu</option>
+              <option value={1}>Po 1 minucie</option>
+              <option value={5}>Po 5 minutach</option>
+            </select>
+          </SettingRow>
+        )}
+      </SettingsCard>
 
       <SettingsCard
         id="settings-privacy-card"
@@ -260,7 +294,7 @@ export function SettingsSecuritySection({
             </button>
           </SettingRow>
           <div className="py-3">
-            <SettingRow title="Wyczyść Saldo z tego urządzenia" description="Usuwa całą bazę i klucze, także z sejfu systemu. Na przykład przed oddaniem komputera.">
+            <SettingRow title="Wyczyść Saldo z tego urządzenia" description="Usuwa całą bazę i klucze, także z sejfu systemu. Na przykład przed oddaniem komputera albo telefonu.">
               <button type="button" onClick={() => setShowDeviceResetConfirm(true)} className={dangerButtonClass} id="btn-device-reset">
                 Wyczyść urządzenie
               </button>

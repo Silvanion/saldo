@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Tło pod paskami systemu i pod WebView w kolorze nagłówka Saldo zamiast domyślnej szarości. -->
+        <item name="android:windowBackground">@color/window_background</item>
     </style>
 
 

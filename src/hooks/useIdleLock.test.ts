@@ -32,6 +32,17 @@ describe("useIdleLock", () => {
     expect(onLock).toHaveBeenCalledOnce();
   });
 
+  it("po powrocie z tła blokuje, jeśli limit minął, choć system zatrzymał timery", () => {
+    renderHook(() => useIdleLock({ isEnabled: true, timeoutMs: 5000, onLock }));
+    setVisibility("hidden");
+    vi.setSystemTime(Date.now() + 60_000); // zegar poszedł dalej, timery stały
+    expect(onLock).not.toHaveBeenCalled();
+    setVisibility("visible");
+    expect(onLock).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(10_000);
+    expect(onLock).toHaveBeenCalledOnce();
+  });
+
   it("nie blokuje, gdy wyłączony lub limit <= 0", () => {
     renderHook(() => useIdleLock({ isEnabled: false, timeoutMs: 1000, onLock }));
     renderHook(() => useIdleLock({ isEnabled: true, timeoutMs: 0, onLock }));

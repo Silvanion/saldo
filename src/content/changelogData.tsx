@@ -11,6 +11,20 @@ export interface ChangelogEntry {
 
 export const changelogData: ChangelogEntry[] = [
   {
+    version: "v1.9.1",
+    date: "Grudzień 2026",
+    title: "Android: wydanie próbne",
+    icon: <Smartphone className="w-5 h-5 text-brand" />,
+    features: [
+      "[Szyfrowanie na Telefonie] Wszystkie dane szyfruje klucz z sejfu telefonu. Otwiera go odcisk palca albo blokada ekranu, a w razie utraty klucz odzyskiwania.",
+      "[Blokada] Saldo blokuje się po bezczynności i po zminimalizowaniu. Czas wybierzesz w Ustawieniach → Bezpieczeństwo.",
+      "[Kopie na Telefonie] Zaszyfrowana kopia zapisuje się sama w wybranym folderze, a „Wyślij kopię” przekazuje ją poza telefon.",
+      "[Wyciąg z Aplikacji Banku] Plik wysłany przez „Udostępnij” otwiera okno importu. Nic nie zapisuje się bez potwierdzenia.",
+      "[Szybki Wydatek] Skrót po przytrzymaniu ikony Saldo i kafelek w szybkich ustawieniach.",
+      "[Przypomnienia] Telefon przypomni o rachunku dzień przed terminem i w dniu terminu, bez nazw i kwot."
+    ]
+  },
+  {
     version: "v1.9.0",
     date: "Grudzień 2026",
     title: "Samouczek, własne kategorie i nowe logo",

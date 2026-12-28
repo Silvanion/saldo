@@ -16,7 +16,10 @@ export function useIdleLock({ isEnabled, timeoutMs, onLock }: UseIdleLockOptions
   useEffect(() => {
     if (!isEnabled || timeoutMs <= 0) return;
 
+    let lastActivity = Date.now();
+
     const resetTimer = () => {
+      lastActivity = Date.now();
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
         onLockRef.current();
@@ -33,6 +36,10 @@ export function useIdleLock({ isEnabled, timeoutMs, onLock }: UseIdleLockOptions
       if (document.visibilityState === "hidden") {
         // Tab went to background — start shorter timer (keep existing timeout)
         // Don't reset, let the existing timer run
+      } else if (Date.now() - lastActivity >= timeoutMs) {
+        // Android i uśpiony komputer zatrzymują timery w tle, więc limit sprawdza zegar.
+        if (timerRef.current) clearTimeout(timerRef.current);
+        onLockRef.current();
       } else {
         // Tab came back — reset timer since user is active
         resetTimer();

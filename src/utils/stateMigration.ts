@@ -145,6 +145,9 @@ export function validateAndMigrateState(raw: unknown, defaultEmail = "użytkowni
   if (typeof data.autoLockMinutes === "number" && Number.isFinite(data.autoLockMinutes)) {
     migrated.autoLockMinutes = data.autoLockMinutes;
   }
+  if (typeof data.lockAfterLeaveMinutes === "number" && Number.isFinite(data.lockAfterLeaveMinutes)) {
+    migrated.lockAfterLeaveMinutes = Math.max(0, data.lockAfterLeaveMinutes);
+  }
 
   // Ensure each profile is fully typed with all arrays initialized
   migrated.profiles = migrated.profiles.map((p: unknown) => {

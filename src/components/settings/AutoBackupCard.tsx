@@ -5,7 +5,7 @@ import { SettingsCard, secondaryButtonClass, textButtonClass } from "./settingsU
 
 interface AutoBackupEntry { name: string; date: string; size: number; modifiedAt: string }
 
-const formatSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} kB` : `${formatNumber(bytes / 1024 / 1024, 1)} MB`);
+export const formatSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} kB` : `${formatNumber(bytes / 1024 / 1024, 1)} MB`);
 
 /**
  * Lista automatycznych kopii lokalnych (UX-01, tylko aplikacja desktopowa). „Przywróć” przekazuje treść

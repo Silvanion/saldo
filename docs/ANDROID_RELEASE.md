@@ -96,10 +96,16 @@ saldoAndroidKeyPassword=...
 Ścieżka musi być bezwzględna. Ustaw `chmod 600 ~/.gradle/gradle.properties`. Wydania zalecam
 budować w CI, żeby APK w Releases zawsze powstawał z kodu tagu.
 
+## Wydanie samego Androida
+
+Tag nie może zaczynać się od `v`, bo uruchomiłby `Release Desktop`. Używamy `android-v<wersja>` (np. `android-v1.9.1`).
+APK pochodzi z ręcznego uruchomienia **Android APK** na commicie, na który wskazuje tag. Wydanie musi być oznaczone jako
+*pre-release* i nie może być „Latest”: komputerowe Saldo szuka aktualizacji w `releases/latest`.
+
 ## Przejście z wersji 1.6.7 (klucz debug)
 
-APK 1.6.7 był podpisany kluczem debug z komputera, na którym go zbudowano. Wydanie 1.8.0
-jest podpisane nowym kluczem, więc **nie zainstaluje się na 1.6.7 jako aktualizacja**
+APK 1.6.7 był podpisany kluczem debug z komputera, na którym go zbudowano. Wydania od 1.9.1
+są podpisane nowym kluczem, więc **nie zainstaluje się na 1.6.7 jako aktualizacja**
 (Android pokaże błąd instalacji lub konflikt pakietu, Obtainium błąd podpisu). Trzeba
 odinstalować 1.6.7, a to usuwa dane aplikacji. Kopia Google ich nie odtworzy: nowa wersja ma
 wyłączoną kopię systemu (#40), a przywracanie i tak wymaga tego samego podpisu.
