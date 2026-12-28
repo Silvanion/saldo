@@ -10,6 +10,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 ### Dodano
 - **Android: automatyczna kopia w wybranym folderze** (Ustawienia → Kopie i raporty). Zaszyfrowany plik powstaje po zmianach, zostaje po odinstalowaniu aplikacji, a Saldo trzyma ostatnie 7 dni. Na nowym telefonie otwiera go klucz odzyskiwania.
 - **Android: „Wyślij kopię”** przekazuje zaszyfrowany plik wybranej aplikacji. Start przypomina, gdy nie ma folderu na kopie, zapis się nie udał albo przez 30 dni nic nie trafiło poza telefon.
+- **Android: wyciąg przez „Udostępnij”.** Plik z aplikacji banku, poczty albo menedżera plików otwiera okno importu; nic nie zapisuje się bez potwierdzenia.
+- **Android: szybki wydatek** ze skrótu (przytrzymaj ikonę Saldo) i z kafelka w szybkich ustawieniach.
+- **Android: przypomnienia o rachunkach przy zamkniętej aplikacji** (Plan → Płatności), dzień przed terminem i w dniu terminu. Nie pokazują nazw ani kwot.
 
 ### Bezpieczeństwo
 - **Android szyfruje wszystkie dane**, tak jak komputer. Klucz leży w sejfie telefonu i działa dopiero po odcisku palca albo blokadzie ekranu; przy pierwszym uruchomieniu Saldo pokazuje klucz odzyskiwania. Telefon bez blokady ekranu musi ją najpierw włączyć.

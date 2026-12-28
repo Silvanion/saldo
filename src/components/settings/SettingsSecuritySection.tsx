@@ -8,6 +8,7 @@ import { ConfirmModal } from "../ConfirmModal";
 import { BiometricService, BiometricHardwareStatus } from "../../services/BiometricService";
 import { getDeviceKeyStore } from "../../services/deviceKey";
 import { forgetPhoneBackups } from "../../services/phoneBackup";
+import { disablePaymentReminders } from "../../services/paymentReminders";
 import { deletePreVaultBackups } from "../../services/preVaultBackup";
 import { useVaultLock } from "../auth/VaultLockContext";
 import { VaultPinForm } from "./VaultPinForm";
@@ -121,6 +122,7 @@ export function SettingsSecuritySection({
       if (vaultLock.systemPrompt) {
         await deletePreVaultBackups();
         await forgetPhoneBackups();
+        await disablePaymentReminders();
       }
       await getDeviceKeyStore()?.remove();
       Object.keys(activeKeys).forEach((k) => delete activeKeys[k]);

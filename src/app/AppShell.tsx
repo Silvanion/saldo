@@ -1,7 +1,7 @@
 
 import { lazyView } from "./lazyView";
 import { useApp } from "./providers/AppContext";
-import React, { useState, useEffect, Suspense, useSyncExternalStore } from "react";
+import React, { useState, useEffect, useRef, Suspense, useSyncExternalStore } from "react";
 import { Profile } from "../types";
 import { AppView } from "../uiTypes";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -13,6 +13,9 @@ import { SETTINGS_SECTION, getSectionForView } from "./navigation";
 import { useWindowScale } from "../services/WindowScaleManager";
 import { useMobileHardwareBack } from "../hooks/useMobileHardwareBack";
 import { useMobileStatusBar } from "../hooks/useMobileStatusBar";
+import { watchLaunchRequests, type LaunchRequest } from "../services/launchRequest";
+import { onReminderOpened } from "../services/paymentReminders";
+import { isStatementFileName } from "../utils/statementFile";
 import { hasPendingSaves, subscribePendingSaves } from "../services/pendingSaves";
 
 const CommandPaletteModal = lazyView(() => import("../components/CommandPaletteModal").then(m => m.CommandPaletteModal));
@@ -130,12 +133,32 @@ export function AppShell({
     };
   }, [openModal, setActiveView, setPendingImportFile]);
 
+  // Android: „Udostępnij”, skrót, kafelek i dotknięcie przypomnienia. Ref, bo nasłuch zakłada się raz,
+  // a funkcje z kontekstu są nowe przy każdym renderowaniu.
+  const onLaunchRequest = useRef<(request: LaunchRequest) => void>(() => {});
+  onLaunchRequest.current = (request) => {
+    if (request.kind === "expense") {
+      openModal("transaction");
+      return;
+    }
+    // Okno importu otwiera widok transakcji; otwarty wcześniej formularz by je zasłonił.
+    closeModal();
+    setActiveView("transactions");
+    setPendingImportFile(request.file);
+  };
+  useEffect(() => {
+    const stopRequests = watchLaunchRequests((request) => onLaunchRequest.current(request), (message) => showToast(message, "error"));
+    const stopReminders = onReminderOpened(() => setActiveView("payments"));
+    return () => {
+      stopRequests();
+      stopReminders();
+    };
+  }, []);
+
   // Statement file dragged from the OS straight onto the app
   // window while it's running — distinct from the modal's own dropzone,
   // which only reacts once the import modal is already open.
   useEffect(() => {
-    const isImportableFile = (file: File) => /\.(csv|pdf|sta|mt940|940|xml|ofx|qfx)$/i.test(file.name);
-
     const handleWindowDragOver = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes("Files")) {
         e.preventDefault();
@@ -144,7 +167,7 @@ export function AppShell({
 
     const handleWindowDrop = (e: DragEvent) => {
       const file = e.dataTransfer?.files?.[0];
-      if (file && isImportableFile(file)) {
+      if (file && isStatementFileName(file.name)) {
         e.preventDefault();
         setActiveView("transactions");
         setPendingImportFile(file);

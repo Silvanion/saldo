@@ -1,4 +1,4 @@
-import { useBackupAction } from "../../hooks/useBackupAction";
+import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { usePhoneBackupStatus } from "../../hooks/usePhoneBackupStatus";
 import { choosePhoneBackupFolder, clearPhoneBackupFolder, getLastSentAt, readPhoneBackup, sendBackupOutsidePhone } from "../../services/phoneBackup";
 import { formatSize } from "./AutoBackupCard";
@@ -9,7 +9,7 @@ const formatDay = (date: Date) => new Intl.DateTimeFormat("pl-PL", { day: "numer
 /** Kopie na telefonie. „Przywróć” przekazuje treść do podglądu importu, więc nic nie zmienia się bez potwierdzenia. */
 export function PhoneBackupCard({ onRestore }: { onRestore: (json: string) => void }) {
   const status = usePhoneBackupStatus();
-  const { busy, error, run } = useBackupAction();
+  const { busy, error, run } = useAsyncAction();
   if (!status) return null;
 
   const sentAt = getLastSentAt();

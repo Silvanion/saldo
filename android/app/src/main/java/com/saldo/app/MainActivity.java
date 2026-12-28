@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DeviceVaultPlugin.class);
         registerPlugin(StorageScrubPlugin.class);
         registerPlugin(BackupFolderPlugin.class);
+        registerPlugin(LaunchRequestPlugin.class);
         super.onCreate(savedInstanceState);
         if (CAN_HIDE_RECENTS) setRecentsScreenshotEnabled(false);
     }

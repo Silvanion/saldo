@@ -89,7 +89,8 @@ export const helpArticles: HelpArticle[] = [
     answer: [
       "Pobierz wyciąg ze strony banku i wybierz „Importuj wyciąg”. Jeśli bank daje wybór, weź MT940, CAMT.053 albo OFX: nie trzeba w nich wskazywać kolumn, a Saldo sprawdza zgodność z saldem końcowym, o ile bank je podał.",
       "Przy pliku CSV wybierz bank. Gotowe układy mają mBank, PKO BP, ING, Erste (dawny Santander), Millennium, Pekao, Alior, BNP Paribas i Revolut. Działa też wklejony tekst i PDF, w którym da się zaznaczyć tekst.",
-      "Przed zapisem zobaczysz podgląd. Operacje podobne do zapisanych wcześniej są oznaczone, żeby się nie podwoiły. Dotyczy to też wpisów cyklicznych i opłaconych rachunków, które bank nazywa inaczej."
+      "Przed zapisem zobaczysz podgląd. Operacje podobne do zapisanych wcześniej są oznaczone, żeby się nie podwoiły. Dotyczy to też wpisów cyklicznych i opłaconych rachunków, które bank nazywa inaczej.",
+      "Na telefonie z Androidem nie trzeba szukać pliku: w aplikacji banku lub poczty użyj „Udostępnij” i wybierz Saldo."
     ],
     keywords: "csv sta xml excel duplikaty format santander"
   },
@@ -162,7 +163,8 @@ export const helpArticles: HelpArticle[] = [
     question: "Co się dzieje po opłaceniu rachunku?",
     answer: [
       "„Opłać” pyta o datę, kwotę, konto i kategorię, a potem dodaje wydatek do Transakcji. Rachunek, który się powtarza, dostaje następny termin. Pomyłkę cofniesz.",
-      "Saldo nie wykonuje przelewów. Rachunek trzeba opłacić w banku."
+      "Saldo nie wykonuje przelewów. Rachunek trzeba opłacić w banku.",
+      "Na telefonie z Androidem włącz w Płatnościach przypomnienia: przyjdą dzień przed terminem i w dniu terminu, także przy zamkniętym Saldo."
     ],
     keywords: "subskrypcje czynsz termin zaległe przypomnienie kalendarz ics"
   },

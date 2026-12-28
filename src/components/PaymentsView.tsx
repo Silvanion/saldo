@@ -1,5 +1,7 @@
 import React, { useState, useRef } from "react";
 import { Profile, Payment, RecurringRule } from "../types";
+import { canRemindInBackground } from "../services/paymentReminders";
+import { PhoneRemindersCard } from "./PhoneRemindersCard";
 import { formatDate, requestNotificationPermission, getLocalDateIso } from "../utils";
 import { SuggestedPaymentsPanel } from "./SuggestedPaymentsPanel";
 import {
@@ -313,6 +315,7 @@ export function PaymentsView({
       </div>
 
       {/* Browser Notifications Setup Card */}
+      {canRemindInBackground() ? <PhoneRemindersCard /> : (
       <div className="bg-surface rounded-xl border border-border/70 shadow-xs p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 min-w-0">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
           <div className={`p-2 rounded-lg shrink-0 ${
@@ -365,6 +368,7 @@ export function PaymentsView({
           </button>
         )}
       </div>
+      )}
 
       <SuggestedPaymentsPanel currency={profile.currency} payments={profile.payments}
         selectedDate={selectedDate}

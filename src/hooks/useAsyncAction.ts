@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-/** Uruchamia działanie na kopii i trzyma komunikat błędu do pokazania obok przycisku. */
-export function useBackupAction() {
+/** Uruchamia działanie i trzyma komunikat błędu do pokazania obok przycisku. */
+export function useAsyncAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
