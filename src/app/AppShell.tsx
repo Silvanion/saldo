@@ -374,7 +374,7 @@ export function AppShell({
 
         {/* ACTIVE MODULE VIEW CANVAS */}
         <div className="relative flex-1 min-h-0">
-        <div className="h-full overflow-y-auto px-4 pt-4 pb-24 md:px-6 lg:p-6 focus:outline-none" id="main-content" tabIndex={-1}>
+        <div className="relative h-full overflow-y-auto px-4 pt-4 pb-24 md:px-6 lg:p-6 focus:outline-none" id="main-content" tabIndex={-1}>
           {!isProfileLocked && <SectionTabs />}
           {children}
         </div>

@@ -19,6 +19,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Android usuwa jawne resztki po zaszyfrowaniu danych**, tak jak desktop: uruchamia się raz ponownie i zapisuje bazę od nowa. Czego to nie obejmuje: `SECURITY_AUTH_PRIVACY.md`.
 
 ### Naprawiono
+- Android i wąskie okno: przełączenie opcji w Płatnościach mogło zsunąć cały ekran razem z dolnym menu.
 - Blokada po bezczynności działa też po powrocie do aplikacji z tła: system zatrzymuje wtedy odliczanie, więc Saldo sprawdza czas przy powrocie.
 
 ## [v1.9.0] - Grudzień 2026
