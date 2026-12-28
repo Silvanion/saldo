@@ -24,6 +24,7 @@ Pierwszy APK po 1.6.7. Na macOS i Windows najnowsza pozostaje wersja 1.9.0. APK 
 
 ### Naprawiono
 - Android: klawiatura nie chowa się i nie wysuwa ponownie po otwarciu wyszukiwania. Ta sama poprawka obejmuje pola w pozostałych oknach.
+- Android: szare pole zasłaniające górę ekranu Transakcji przy kilku wpisach.
 - Android i wąskie okno: przełączenie opcji w Płatnościach mogło zsunąć cały ekran razem z dolnym menu.
 - Blokada po bezczynności działa też po powrocie do aplikacji z tła: system zatrzymuje wtedy odliczanie, więc Saldo sprawdza czas przy powrocie.
 
