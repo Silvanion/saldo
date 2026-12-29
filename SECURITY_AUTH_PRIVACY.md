@@ -22,7 +22,7 @@ Dokument opisuje, jak Saldo chroni dane na urządzeniu, i czego ta ochrona nie g
 - **Blokada skarbca urządzenia** (Android oraz desktop ze skarbcem z PIN-em; te same wyzwalacze oraz przycisk „Zablokuj teraz”): `DeviceVaultGate` odmontowuje aplikację z odszyfrowanym stanem, czeka na trwające zapisy, kasuje klucz danych z pamięci i wraca do ekranu odblokowania. Niezapisany formularz i historia „Cofnij” przepadają. PIN skarbca można ustawić, zmienić i zdjąć w Ustawieniach (obecny PIN podlega limitowi prób). **Skarbiec na komputerze bez PIN-u się nie blokuje**: klucz i tak wydałby sejf systemu, więc otwartą aplikację chroni tylko blokada systemu.
 - **Reset urządzenia** (Ustawienia → Bezpieczeństwo): czyści IndexedDB i `localStorage` (`clearState()`), klucze z pamięci, zapisane PIN-y biometrii i sekret urządzenia w sejfie systemu. Automatyczne kopie usuwa tylko po zaznaczeniu tej opcji. Bez wcześniejszego eksportu dane przepadają.
 - **Aplikacja desktopowa:** okno nie otwiera żadnych okien pop-up (`setWindowOpenHandler` odrzuca wszystko, a linki zewnętrzne przekazuje przeglądarce systemowej), nawigacja poza aplikację jest blokowana. Kanały IPC przyjmują wywołania tylko z okna głównego. Narzędzia deweloperskie są tylko w wersji deweloperskiej.
-- **Android:** podgląd na ekranie ostatnich aplikacji jest ukryty; zrzuty ekranu robione przez użytkownika są dozwolone.
+- **Android:** podgląd na ekranie ostatnich aplikacji jest ukryty; zrzuty ekranu robione przez użytkownika są dozwolone. Na Androidzie 12L i starszych `FLAG_SECURE` w `onPause()` na części nakładek systemowych może zadziałać dopiero po zapisaniu miniatury Recents (Android 13+ używa `setRecentsScreenshotEnabled(false)`).
 
 ---
 

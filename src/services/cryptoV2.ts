@@ -229,7 +229,8 @@ export async function createKeyring(
   const recoveryKey = formatRecoveryKey(recoveryBytes);
   const recSalt = toB64(rand(16));
 
-  const wrapPw = await wrapDek(extractableDek, await passwordKek(password, kdfSalt, iterations));
+  const pwKek = await passwordKek(password, kdfSalt, iterations);
+  const wrapPw = await wrapDek(extractableDek, pwKek);
   const wrapRecData = await wrapDek(extractableDek, await recoveryKek(recoveryBytes, recSalt));
 
   const keyring: Keyring = {
@@ -239,7 +240,7 @@ export async function createKeyring(
     wrapRec: { ...wrapRecData, salt: recSalt }
   };
   // Zwracamy nieeksportowalną wersję DEK (przez odpakowanie), a eksportowalną porzucamy.
-  const dek = await unwrapDek(wrapPw, await passwordKek(password, kdfSalt, iterations));
+  const dek = await unwrapDek(wrapPw, pwKek);
   recoveryBytes.fill(0);
   return { keyring, dek, recoveryKey };
 }

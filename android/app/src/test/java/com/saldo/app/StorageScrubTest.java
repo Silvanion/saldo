@@ -74,4 +74,15 @@ public class StorageScrubTest {
         scrub.removeOldStorage();
         assertTrue(db.exists());
     }
+
+    @Test
+    public void rejectsNullOrNonJsonTransfer() throws IOException {
+        File db = touch("app_webview/Default/IndexedDB/x/000003.log");
+        assertThrows(IOException.class, () -> scrub.prepare(null));
+        assertThrows(IOException.class, () -> scrub.prepare(""));
+        assertThrows(IOException.class, () -> scrub.prepare("plain"));
+        assertNull(scrub.readRestoring());
+        scrub.removeOldStorage();
+        assertTrue(db.exists());
+    }
 }

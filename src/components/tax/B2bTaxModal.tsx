@@ -697,8 +697,8 @@ export function B2bTaxModal({
 
           {/* Footer */}
           <div className="p-4 sm:p-5 border-t border-border/60 bg-surface-2/30 flex items-center justify-between shrink-0 gap-3">
-            <span className="text-xs text-text-faint truncate">
-              Wszystkie wyliczenia podatkowe oparte są na aktualnych przepisach RP i wykonywane lokalnie.
+            <span className="text-xs text-text-faint leading-relaxed">
+              Wyliczenia mają charakter wyłącznie orientacyjny i nie stanowią porady podatkowej ani księgowej. Obliczenia wykonywane lokalnie.
             </span>
             <button
               onClick={onClose}

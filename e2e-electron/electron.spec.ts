@@ -56,19 +56,24 @@ test("sprawdzanie pisowni jest wyłączone w sesji (inaczej Chromium pobiera sł
   } finally { await app.close(); }
 });
 
-test("lokalne API health check zwraca status OK", async () => {
+test("lokalne API health check zwraca status OK, a nieznane /api/* zwraca 404 JSON", async () => {
   const { app, page } = await launch();
   try {
     await page.waitForSelector("#root *", { timeout: 30_000 });
-    const health = await page.evaluate(async () => {
-      const response = await fetch("/api/health");
-      return { status: response.status, body: await response.json() };
+    const out = await page.evaluate(async () => {
+      const health = await fetch("/api/health");
+      const missing = await fetch("/api/nieistnieje");
+      return {
+        health: { status: health.status, body: await health.json() },
+        missing: { status: missing.status, body: await missing.json() },
+      };
     });
-    expect(health).toEqual({ status: 200, body: { status: "ok" } });
+    expect(out.health).toEqual({ status: 200, body: { status: "ok" } });
+    expect(out.missing).toEqual({ status: 404, body: { error: "Not found" } });
   } finally { await app.close(); }
 });
 
-test("biometria na Linuksie jest niedostępna, zapis PIN-u profilu odrzucony, klucze API (vault) działają (SEC-07)", async () => {
+test("biometria na Linuksie jest niedostępna, zapis i odczyt PIN-u oraz dawnych kluczy vault odrzucone (SEC-07)", async () => {
   test.skip(process.platform !== "linux", "Test dotyczy polityki biometrii na Linuksie.");
   const { app, page } = await launch();
   try {
@@ -78,11 +83,15 @@ test("biometria na Linuksie jest niedostępna, zapis PIN-u profilu odrzucony, kl
         status: await api.checkBiometricsStatus("p1"),
         profilePin: await api.saveBiometricsPin("profile-1", "1234"),
         profileUnlock: await api.promptBiometricsUnlock("profile-1", "test"),
+        vaultSave: await api.saveBiometricsPin("saldo_vault_sec_test", "secret"),
+        vaultUnlock: await api.promptBiometricsUnlock("saldo_vault_sec_test", "test"),
       };
     });
     expect(out.status.available).toBe(false);
     expect(out.profilePin.success).toBe(false);
     expect(out.profileUnlock.success).toBe(false);
+    expect(out.vaultSave.success).toBe(false);
+    expect(out.vaultUnlock.success).toBe(false);
   } finally { await app.close(); }
 });
 

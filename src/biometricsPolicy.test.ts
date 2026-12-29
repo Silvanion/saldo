@@ -3,10 +3,10 @@ import { describe, it, expect } from "vitest";
 import { createRequire } from "module";
 
 const require = createRequire(import.meta.url);
-const { isVaultKey, canStoreProfilePin, isBiometricsAvailable, purgeUnsupportedProfilePins } = require("../electron/biometricsPolicy.cjs");
+const { canStoreProfilePin, isBiometricsAvailable, purgeUnsupportedProfilePins } = require("../electron/biometricsPolicy.cjs");
 
-// SEC-07: na Windows nie ma realnego monitu Windows Hello, więc PIN profilu nie może być
-// przechowywany ani zwracany bez pytania. Klucze API AI (prefiks saldo_vault_sec_) muszą dalej działać.
+// SEC-07: na Windows i Linuksie nie ma realnego monitu biometrycznego, więc w biometrics.json
+// nie wolno przechowywać żadnych PIN-ów ani dawnych wpisów saldo_vault_sec_*.
 describe("polityka biometrii (SEC-07)", () => {
   it("PIN profilu tylko na macOS (Touch ID)", () => {
     expect(canStoreProfilePin("darwin")).toBe(true);
@@ -20,14 +20,10 @@ describe("polityka biometrii (SEC-07)", () => {
     expect(isBiometricsAvailable({ platform: "win32", canPromptTouchID: false, encryptionAvailable: true })).toBe(false);
   });
 
-  it("klucze API (vault) są rozpoznawane i nie podlegają blokadzie", () => {
-    expect(isVaultKey("saldo_vault_sec_ai_cloud_key_anthropic")).toBe(true);
-    expect(isVaultKey("profile-123")).toBe(false);
-  });
-
-  it("czyszczenie na Windows usuwa zapisane PIN-y profili, ale zostawia klucze API", () => {
+  it("czyszczenie na Windows i Linuksie usuwa wszystkie zapisane wpisy, w tym stare klucze vault", () => {
     const data = { "profile-1": "enc1", "profile-2": "enc2", saldo_vault_sec_ai_cloud_key_gemini: "key" };
-    expect(purgeUnsupportedProfilePins("win32", data)).toEqual({ saldo_vault_sec_ai_cloud_key_gemini: "key" });
+    expect(purgeUnsupportedProfilePins("win32", data)).toEqual({});
+    expect(purgeUnsupportedProfilePins("linux", data)).toEqual({});
     expect(purgeUnsupportedProfilePins("darwin", data)).toEqual(data);
   });
 });

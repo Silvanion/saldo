@@ -3,7 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- SEC-02: dane finansowe nie trafiają do kopii Google (Auto Backup) ani do transferu między urządzeniami.
-         Profile bez PIN-u leżą w WebView jawnie, a klucze z Keystore i tak nie przechodzą do kopii.
+         Dane w WebView są zaszyfrowane, a klucze z Android Keystore i tak nie przechodzą do kopii.
          Przeniesienie danych na nowy telefon: eksport zaszyfrowany hasłem (Ustawienia → Kopia). -->
     <application
         android:allowBackup="false"

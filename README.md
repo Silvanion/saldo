@@ -33,8 +33,8 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 | :--- | :--- |
 | 🛡️ **Lokalnie, bez konta** | Dane są zapisywane na urządzeniu (IndexedDB z kopią w localStorage). Nie ma konta, logowania ani synchronizacji w chmurze; do pełnego działania nie potrzeba internetu. |
 | 🧮 **Deterministyczne wyliczenia** | Budżet, prognozy, harmonogramy kredytów, podatki i kategoryzacja działają według jawnych reguł. Ten sam wynik za każdym razem, bez modeli AI i bez wysyłania danych. Moduły AI usunięto w wersji 1.8.0. |
-| 🧩 **Wspólny silnik `@saldo/core`** | Logika finansowa (podatki B2B 2026, strategie spłaty długów, 50/30/20, LTV, parsery wyciągów) jest wydzielona do pakietu bez zależności od interfejsu, wspólnego dla desktopu, Androida i PWA. |
-| 🇵🇱 **Polskie realia** | Import wyciągów w formatach MT940, CAMT.053 i OFX, dedykowane parsery Alior Bank i Zen, uniwersalny import CSV, kursy walut NBP, kalkulator rezerw podatkowych JDG na 2026 (ryczałt, liniowy, skala, ZUS, składka zdrowotna). |
+| 🧩 **Deterministyczna logika domenowa** | Logika finansowa (podatki B2B 2026/2027, strategie spłaty długów, 50/30/20, LTV, parsery wyciągów) jest oddzielona od warstwy interfejsu i pokryta testami jednostkowymi. |
+| 🇵🇱 **Polskie realia** | Import wyciągów w formatach MT940, CAMT.053 i OFX, dedykowane parsery Alior Bank i Zen, uniwersalny import CSV, kursy walut NBP, kalkulator rezerw podatkowych JDG na 2026/2027 (ryczałt, liniowy, skala, ZUS, składka zdrowotna). |
 | 🔏 **Otwarty kod** | Licencja AGPL-3.0, brak bibliotek telemetrycznych i reklamowych. Aktualizacje desktopu przez `electron-updater` sprawdzają sumy kontrolne SHA-512. |
 
 ---
@@ -86,7 +86,7 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 </td>
 <td width="50%" valign="top">
   <h3>📈 Analizy</h3>
-  <p>Trzy zakładki: ten miesiąc (na co poszły pieniądze w porównaniu z poprzednim), trendy z 12 miesięcy i prognoza. Stąd otworzysz też raport PDF i kalkulator podatków B2B 2026 (ryczałt, liniowy, skala, ZUS).</p>
+  <p>Trzy zakładki: ten miesiąc (na co poszły pieniądze w porównaniu z poprzednim), trendy z 12 miesięcy i prognoza. Stąd otworzysz też raport PDF i kalkulator podatków B2B 2026/2027 (ryczałt, liniowy, skala, ZUS).</p>
   <img src="docs/screenshots/analysis.png" alt="Analiza bieżącego miesiąca z podziałem wydatków na kategorie" width="100%">
 </td>
 </tr>

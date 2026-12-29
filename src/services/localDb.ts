@@ -206,9 +206,19 @@ function isQuotaError(err: any): boolean {
 async function idbRequest<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await openDb();
   return new Promise<T>((resolve, reject) => {
-    const req = run(db.transaction(STORE_NAME, mode).objectStore(STORE_NAME));
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    const tx = db.transaction(STORE_NAME, mode);
+    const req = run(tx.objectStore(STORE_NAME));
+    if (mode === "readwrite") {
+      let result: T;
+      req.onsuccess = () => { result = req.result; };
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => reject(tx.error || req.error || new Error("IndexedDB transaction aborted"));
+      tx.onerror = () => reject(tx.error || req.error || new Error("IndexedDB transaction failed"));
+    } else {
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    }
   });
 }
 

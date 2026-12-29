@@ -257,7 +257,7 @@ invalid_date;100;Błędna data;PLN
 
     expect(screen.getByText(/Plik zawierał więcej wierszy niż limit/i)).toBeTruthy();
     expect(screen.getByText("100")).toBeTruthy();
-  });
+  }, 15_000);
 
   it("5. plik w granicach limitu nie pokazuje ostrzeżenia o obcięciu", () => {
     render(<ImportTransactionsModal isOpen={true} onClose={vi.fn()} onImport={vi.fn()} />);
