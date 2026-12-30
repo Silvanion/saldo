@@ -158,7 +158,11 @@ await step("1.9.1: profil, konto i wydatek", async () => {
 
 async function addExpense(page, name, amount) {
   if (!(await page.locator("#tx-modal").isVisible().catch(() => false))) await page.locator("#btn-quick-add-fab").click();
-  await page.locator("#input-tx-amount").fill(amount);
+  // Jak palcem: pole ma type=number, więc przecinek przechodzi przez klawiaturę, a nie przez fill().
+  await page.locator("#input-tx-amount").click();
+  await page.keyboard.type(amount);
+  const typed = await page.locator("#input-tx-amount").inputValue();
+  if (typed !== amount.replace(",", ".")) { console.log(`  KWOTA: wpisano ${amount}, pole ma "${typed}"`); await page.locator("#input-tx-amount").fill(amount.replace(",", ".")); }
   await page.locator("#input-tx-name").fill(name);
   await page.locator("#btn-tx-submit").click();
   await page.locator("#input-tx-amount").waitFor({ state: "detached" });
