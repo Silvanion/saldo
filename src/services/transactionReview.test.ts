@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../types";
 import { TRANSFER_CATEGORY } from "../utils/categories";
-import { findOwnTransferPairs, findRecordedTransfer, groupUncategorized, mergeOwnTransfer } from "./transactionReview";
+import { findManualMatches, findOwnTransferPairs, findRecordedTransfer, groupUncategorized, mergeManualEntry, mergeOwnTransfer } from "./transactionReview";
 
 const accounts = [{ id: "a", name: "Osobiste" }, { id: "b", name: "Oszczędności" }] as any;
 
@@ -105,5 +105,59 @@ describe("groupUncategorized", () => {
       tx("5", { name: "Sklep Żabka" })
     ]);
     expect(groups.map((group) => group.transactions.map((t) => t.id))).toEqual([["1", "2"], ["3"]]);
+  });
+});
+
+describe("findManualMatches", () => {
+  const row = (id: string, patch: Partial<Transaction> = {}) => tx(id, { name: "BIEDRONKA 1234", amount: 54.2, rawSource: "a | b", ...patch });
+  const entry = (id: string, patch: Partial<Transaction> = {}) => tx(id, { name: "Zakupy", amount: 54.2, category: "Żywność", ...patch });
+  const ids = (rows: Transaction[], existing: Transaction[], taken: string[] = []) =>
+    findManualMatches(rows, "Osobiste", existing, new Set(taken)).map((match) => [match.row.id, match.entry.id]);
+
+  it("pyta o ręczny wpis z tą samą kwotą i inną nazwą, także zaksięgowany po weekendzie", () => {
+    expect(ids([row("r")], [entry("m")])).toEqual([["r", "m"]]);
+    expect(ids([row("r", { isoDate: "2026-12-14" })], [entry("m")])).toEqual([["r", "m"]]);
+  });
+
+  it.each([
+    ["za późno zaksięgowany", { isoDate: "2026-12-05" }],
+    ["inna kwota", { amount: 54.21 }],
+    ["inne konto", { account: "Oszczędności" }],
+    ["inna waluta", { currency: "EUR" as const }],
+    ["przychód", { type: "income" as const }],
+    ["wpis z wyciągu", { sourceFile: "wyciag.csv" }],
+    ["wpis cykliczny", { recurringRuleId: "r1" }],
+    ["opłacony rachunek", { sourcePaymentId: "p1" }],
+    ["część podzielonego wpisu", { splitFrom: { id: "x", amount: 100 } }]
+  ])("nie pyta: %s", (_name, patch) => {
+    expect(ids([row("r")], [entry("m", patch)])).toEqual([]);
+  });
+
+  it("nie pyta o wpis z PDF bez opisu źródła ani o wpis rozpoznany wcześniej", () => {
+    expect(ids([row("r")], [entry("tx-pdf-1-a")])).toEqual([]);
+    expect(ids([row("r")], [entry("m")], ["m"])).toEqual([]);
+  });
+
+  it("jeden wpis odpowiada jednej operacji, a wygrywa najbliższa data", () => {
+    const rows = [row("later", { isoDate: "2026-12-12" }), row("sameDay")];
+    expect(ids(rows, [entry("m")])).toEqual([["sameDay", "m"]]);
+    expect(ids(rows, [entry("m"), entry("m2", { isoDate: "2026-12-11" })])).toEqual([["sameDay", "m"], ["later", "m2"]]);
+  });
+
+  it("połączony wpis ma dane banku, a zachowuje id, kategorię, tagi i kredyt", () => {
+    const merged = mergeManualEntry({
+      row: row("r", { isoDate: "2026-12-12", sourceFile: "wyciag.csv", category: "Transport" }),
+      entry: entry("m", { tags: ["dom"], debtId: "d1", paidBy: "partner" })
+    });
+    expect(merged).toMatchObject({
+      id: "m", name: "BIEDRONKA 1234", isoDate: "2026-12-12", rawSource: "a | b", sourceFile: "wyciag.csv",
+      category: "Żywność", tags: ["dom"], debtId: "d1", paidBy: "partner"
+    });
+  });
+
+  it("gdy wpis nie miał kategorii, bierze ją z wyciągu", () => {
+    const uncategorized = entry("m", { category: "Inne", needsReview: true });
+    expect(mergeManualEntry({ row: row("r", { category: "Transport" }), entry: uncategorized })).not.toHaveProperty("needsReview");
+    expect(mergeManualEntry({ row: row("r"), entry: uncategorized })).toMatchObject({ category: "Inne", needsReview: true });
   });
 });

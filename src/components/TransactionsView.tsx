@@ -34,7 +34,7 @@ interface TransactionsViewProps {
   profile: Profile;
   onOpenTxModal: (tx?: Transaction) => void;
   onReplaceTransactions: ReplaceTransactions;
-  onImportTransactions: (newTransactions: Transaction[]) => void;
+  onImportTransactions: (newTransactions: Transaction[], confirmed?: Transaction[]) => void;
   onBeforeImport?: () => void;
   onApplySmartRulesBulk?: (selectedTxIds?: string[]) => { appliedCount: number };
   onShowToast?: ShowToast;

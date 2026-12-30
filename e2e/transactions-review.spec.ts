@@ -49,3 +49,41 @@ test("dwie strony przelewu z wyciągów łączą się w jeden wpis, a ponowny im
   await page.getByRole("button", { name: "Cofnij" }).last().click();
   await expect(table.getByText("Qwxz wyjscie")).toBeVisible();
 });
+
+test("ręczny wydatek z wyciągu łączy się w jeden wpis, a ponowny import o nic nie pyta", async ({ page }) => {
+  await setupApp(page);
+  await navigateToView(page, "settings", { tab: "accounts" });
+  const card = page.locator("#settings-bank-accounts-card");
+  await page.locator("#input-account-name").fill("E2E Osobiste");
+  await card.getByRole("button", { name: "Zapisz konto" }).click();
+  await page.locator("#btn-open-add-account").click();
+  await page.locator("#input-account-name").fill("E2E Drugie");
+  await card.getByRole("button", { name: "Zapisz konto" }).click();
+
+  await navigateToView(page, "transactions");
+  await page.getByRole("button", { name: /Dodaj (wpis|transakcję)/ }).first().click();
+  await page.locator("#input-tx-amount").fill("54,27");
+  await page.locator("#input-tx-name").fill("Qwxz recznie");
+  await page.locator("#select-tx-category").selectOption("Zdrowie");
+  await page.locator("#select-tx-account").selectOption("E2E Osobiste");
+  await page.locator("#input-tx-date").fill("2026-08-01");
+  await page.locator("#btn-tx-submit").click();
+
+  const table = page.locator("#tx-table");
+  await expect(table.getByText("Qwxz recznie")).toBeVisible();
+
+  const csv = "Data;Kwota;Tytuł\n2026-08-03;-54,27;Vbnm sklep";
+  const dialog = await importStatement(page, "E2E Osobiste", csv);
+  await expect(dialog.locator("#btn-confirm-import")).toBeDisabled();
+  await dialog.getByRole("button", { name: "Ta sama" }).click();
+  await dialog.locator("#btn-confirm-import").click();
+
+  const row = table.getByRole("row").filter({ hasText: "Vbnm sklep" });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Zdrowie");
+  await expect(table.getByText("Qwxz recznie")).toHaveCount(0);
+
+  const again = await importStatement(page, "E2E Osobiste", csv);
+  await expect(again.getByText("Czy to te same operacje?")).toHaveCount(0);
+  await expect(again.getByLabel("Zaznacz transakcję Vbnm sklep")).not.toBeChecked();
+});

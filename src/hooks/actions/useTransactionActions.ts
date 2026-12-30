@@ -203,9 +203,12 @@ export function useTransactionActions({
 
   // Zapisuje wszystko, co zaznaczono w podglądzie. O duplikatach decyduje osoba w oknie importu, bo dwie
   // identyczne operacje jednego dnia (np. dwie kawy) to nie pomyłka. Tutaj odpada tylko powtórzone id.
+  // `confirmed` to istniejące wpisy uzupełnione danymi z wyciągu; podmieniają się w miejscu po id.
   const handleImportTransactions = useCallback(
-    (newTransactions: Transaction[]) => {
+    (newTransactions: Transaction[], confirmed: Transaction[] = []) => {
       updateActiveProfile((p) => {
+        const confirmedById = new Map(confirmed.map((tx) => [tx.id, tx]));
+        const current = confirmed.length > 0 ? p.transactions.map((tx) => confirmedById.get(tx.id) ?? tx) : p.transactions;
         const existingIds = new Set(p.transactions.map((t) => t.id));
         const validAndUnique: Transaction[] = [];
 
@@ -231,11 +234,11 @@ export function useTransactionActions({
           validAndUnique.push(enrichedTx);
         }
 
-        if (validAndUnique.length === 0) {
+        if (validAndUnique.length === 0 && confirmed.length === 0) {
           return {};
         }
 
-        return { transactions: [...validAndUnique, ...p.transactions] };
+        return { transactions: [...validAndUnique, ...current] };
       });
     },
     [updateActiveProfile]

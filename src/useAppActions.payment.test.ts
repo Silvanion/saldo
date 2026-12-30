@@ -202,6 +202,29 @@ describe("Payment status toggling in useAppActions", () => {
   });
 
   describe("handleImportTransactions deduplication & sanity checks", () => {
+    it("wpis potwierdzony wyciągiem podmienia się w miejscu, także bez nowych operacji", () => {
+      const entry = { id: "m1", name: "Zakupy", amount: 54.2, type: "expense" as const, category: "Żywność", account: "Konto", isoDate: "2026-08-01", currency: "PLN" as const };
+      let profile: Profile = {
+        id: "p1", name: "Test", kind: "personal", payments: [], goals: [], investments: [], currency: "PLN", budgets: {},
+        transactions: [{ ...entry, id: "a" }, entry, { ...entry, id: "b" }]
+      };
+      const { result } = renderHook(() =>
+        useAppActions({
+          state: { profiles: [profile], activeProfileId: "p1" },
+          saveState: async (next: AppState) => { profile = next.profiles[0]; },
+          activeProfile: profile,
+          makeUndoBackup: vi.fn(),
+          unlockProfile: vi.fn(),
+          lockProfile: vi.fn(),
+          setActiveView: vi.fn(),
+          showToast: vi.fn(),
+          openModal: vi.fn()
+        })
+      );
+      act(() => result.current.handleImportTransactions([], [{ ...entry, name: "BIEDRONKA 1234" }]));
+      expect(profile.transactions.map((tx) => [tx.id, tx.name])).toEqual([["a", "Zakupy"], ["m1", "BIEDRONKA 1234"], ["b", "Zakupy"]]);
+    });
+
     it("Import 2x tego samego CSV (tych samych transakcji) -> liczba transakcji nie podwaja się", () => {
       const mockSaveState = vi.fn();
       let currentProfile: Profile = {

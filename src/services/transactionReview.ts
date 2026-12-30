@@ -151,3 +151,69 @@ export function findAutoRecorded(
     )
     .sort((a, b) => daysApart(a) - daysApart(b))[0];
 }
+
+export interface ManualMatch {
+  row: Transaction;
+  entry: Transaction;
+}
+
+/** Wpis dodany ręcznie: bez śladu po imporcie, regule cyklicznej, rachunku i podziale. */
+function isManualEntry(tx: Transaction): boolean {
+  if (tx.type === "transfer" || tx.recurringRuleId || tx.sourcePaymentId || tx.splitFrom) return false;
+  // Wiersze z PDF i wklejonego tekstu nie zawsze mają opis źródła, ale zdradza je id.
+  return !tx.rawSource && !tx.sourceFile && !/^tx-(csv|pdf|txt)-/.test(tx.id);
+}
+
+/**
+ * Ręczne wpisy, które mogą być tymi samymi operacjami co wiersze wyciągu („Zakupy” i „BIEDRONKA 1234”).
+ * Nazwa nic tu nie mówi, a zgodna kwota bywa przypadkowa, dlatego to tylko pytania do użytkownika.
+ */
+export function findManualMatches(
+  rows: Transaction[],
+  account: string,
+  existing: Transaction[],
+  alreadyMatched: ReadonlySet<string>
+): ManualMatch[] {
+  if (!account) return [];
+  const manual = existing.filter((tx) => !alreadyMatched.has(tx.id) && isManualEntry(tx) && accountKey(tx.account) === accountKey(account));
+  const candidates = rows.flatMap((row) =>
+    manual.flatMap((entry) => {
+      if (entry.type !== row.type || entry.currency !== row.currency || cents(entry.amount) !== cents(row.amount)) return [];
+      // Bank księguje płatność kartą do kilku dni po zakupie.
+      const delay = transferDelay(entry.isoDate, row.isoDate);
+      return delay === null ? [] : [{ row, entry, distance: Math.abs(delay) }];
+    })
+  );
+
+  // Najbliższe daty wygrywają, a każdy wpis i wiersz trafia najwyżej do jednej pary.
+  const used = new Set<string>();
+  return candidates
+    .sort((a, b) => a.distance - b.distance)
+    .filter(({ row, entry }) => {
+      if (used.has(row.id) || used.has(entry.id)) return false;
+      used.add(row.id).add(entry.id);
+      return true;
+    })
+    .map(({ row, entry }) => ({ row, entry }));
+}
+
+/** Ręczny wpis potwierdzony wyciągiem: data i opis z banku, a kategoria, tagi i reszta z wpisu. */
+export function mergeManualEntry({ row, entry }: ManualMatch): Transaction {
+  const hasCategory = entry.category !== FALLBACK_CATEGORY;
+  const { needsReview: _needsReview, ...kept } = entry;
+  const category = hasCategory ? entry.category : row.category;
+  return {
+    ...kept,
+    name: row.name,
+    isoDate: row.isoDate,
+    category,
+    categoryIcon: hasCategory ? entry.categoryIcon : row.categoryIcon,
+    ...(category === FALLBACK_CATEGORY ? { needsReview: true } : {}),
+    rawSource: row.rawSource,
+    sourceFile: row.sourceFile,
+    sourceRow: row.sourceRow,
+    balanceAfter: row.balanceAfter,
+    balanceContinuity: row.balanceContinuity,
+    validationStatus: row.validationStatus
+  };
+}
