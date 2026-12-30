@@ -3,6 +3,7 @@ import { DelayedTooltip } from "./DelayedTooltip";
 import type { MoMTrend } from "../../services/budgetCalculations";
 import { formatMoney } from "../../utils/format";
 import { TrendingUp, TrendingDown, Wallet, ArrowRight } from "lucide-react";
+import type { AppView } from "../../uiTypes";
 
 interface StatsWidgetProps {
   currency: string;
@@ -12,7 +13,7 @@ interface StatsWidgetProps {
   emergencyLimit: number;
   investmentCushion: number;
   momTrends?: MoMTrend;
-  onChangeView: (view: string) => void;
+  onChangeView: (view: AppView) => void;
 }
 
 export const StatsWidget = memo(function StatsWidget({

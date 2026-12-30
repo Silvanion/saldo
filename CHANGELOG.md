@@ -9,6 +9,15 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ### Naprawiono
 - **macOS: „Dodaj wpis” na górnej belce działa.** Od wersji 1.3.1 system traktował kliknięcie w ten przycisk jak chwycenie okna. To samo dotyczyło ustawień na belce w wąskim oknie oraz górnych krawędzi wysokich okien dialogowych.
+- **„Edytuj reguły” otwiera listę reguł.** Zamiast niej pojawiał się komunikat o błędzie.
+- **Kredyty: historia płatności nie wywraca się**, gdy po filtrach w bieżącym okresie nie zostaje żadna płatność.
+- **Import PDF: odrzucone wiersze pokazują numer linii i treść.** Wcześniej lista była pusta.
+- **Licznik rachunków na ikonie** liczy dzień według czasu lokalnego, a nie UTC.
+- **Kopia, której nie da się odczytać albo ma ponad 100 MB, daje komunikat** w Ustawieniach.
+- **Komputer:** tło okna przy starcie zgadza się z motywem systemu.
+
+### Bezpieczeństwo
+- **Komputer:** okno ma dostęp tylko do powiadomień i zapisu do schowka, a lokalny serwer przyjmuje zapytania wyłącznie z własnego adresu. Pliki z kluczem i danymi biometrii może czytać tylko właściciel konta (macOS i Linux). Wyciąg otwierany z systemu może mieć do 50 MB.
 
 ## [v1.9.1] - Grudzień 2026, tylko Android, wydanie próbne
 Pierwszy APK po 1.6.7. Na macOS i Windows najnowsza pozostaje wersja 1.9.0. APK ma nowy podpis, więc 1.6.7 trzeba odinstalować; to usuwa jej dane. Sprawdzone na jednym telefonie z Androidem 13.

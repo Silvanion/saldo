@@ -2,6 +2,7 @@ import React, { memo } from "react";
 import type { BudgetWarning } from "../../services/budgetCalculations";
 import { formatMoney } from "../../utils/format";
 import { WidgetCard, WidgetEmpty } from "./WidgetCard";
+import type { AppView } from "../../uiTypes";
 
 interface BudgetWarningsWidgetProps {
   currency: string;
@@ -9,7 +10,7 @@ interface BudgetWarningsWidgetProps {
   totalActualSpentInBudget: number;
   /** Kategorie z limitem, od najbardziej wykorzystanej. */
   budgetWarnings: BudgetWarning[];
-  onChangeView: (view: string) => void;
+  onChangeView: (view: AppView) => void;
   onOpenBudgetModal: () => void;
 }
 

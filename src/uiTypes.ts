@@ -65,3 +65,8 @@ export type ModalState =
   | { type: "bugReport" }
   | { type: "tour" }
   | { type: null };
+
+type PayloadArgs<S> = S extends { payload: infer P } ? [payload: P] : S extends { payload?: infer P } ? [payload?: P] : [];
+
+/** Otwiera okno; typ danych wynika z `ModalState`, więc nowe okno dopisuje się tylko tam. */
+export type OpenModal = <T extends NonNullable<ModalType>>(type: T, ...args: PayloadArgs<Extract<ModalState, { type: T }>>) => void;

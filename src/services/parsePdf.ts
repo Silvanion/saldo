@@ -1,6 +1,6 @@
 import { SupportedCurrency, Transaction, TransactionRule } from "../types";
 import { autoCategorizeTransaction, iconByCategory } from "../utils";
-import { parseCsvAmount, parseCsvDate } from "./parseCsv";
+import { parseCsvAmount, parseCsvDate, type RejectedCsvRow } from "./parseCsv";
 import { detectDirection, matchDirectionValue, type ImportDirectionInfo } from "./directionDetector";
 import { generateEntityId } from "../utils/id";
 import { validateTransactionsBalanceContinuity } from "./balanceValidator";
@@ -114,7 +114,7 @@ function applyBalanceChanges(rows: PdfCandidate[], opening?: number): void {
 
 export interface PdfImportResult {
   transactions: Transaction[];
-  rejectedRows: Array<{ row: number; reason: string; raw: string }>;
+  rejectedRows: RejectedCsvRow[];
   extractedText: string;
   /** Ostrzeżenia dla wierszy wyglądających na operacje pomocnicze/przelewy własne (klucz: id transakcji). */
   importHints?: Record<string, ImportHint>;
@@ -337,7 +337,7 @@ export function parsePdfTransactions(
     aliorRows.forEach((row, index) => {
       const isoDate = parseCsvDate(row.date);
       if (!isoDate || row.name.length < 2) {
-        rejectedRows.push({ row: index + 1, reason: "Nie udało się jednoznacznie rozpoznać daty, kwoty lub opisu.", raw: row.raw });
+        rejectedRows.push({ rowIndex: index + 1, reason: "Nie udało się jednoznacznie rozpoznać daty, kwoty lub opisu.", rawText: row.raw });
         return;
       }
       const transaction = buildTransaction(
@@ -369,7 +369,7 @@ export function parsePdfTransactions(
       const isoDate = parseCsvDate(row.date);
       const name = zenName(row.description, row.type);
       if (!isoDate || name.length < 2) {
-        rejectedRows.push({ row: index + 1, reason: "Nie udało się jednoznacznie rozpoznać daty, kwoty lub opisu.", raw: row.raw });
+        rejectedRows.push({ rowIndex: index + 1, reason: "Nie udało się jednoznacznie rozpoznać daty, kwoty lub opisu.", rawText: row.raw });
         return;
       }
       const currency = supported.includes(row.currency as SupportedCurrency) ? (row.currency as SupportedCurrency) : options.currency;
@@ -528,9 +528,9 @@ export function parsePdfTransactions(
 
     if (!date || !parsedAmount || name.length < 2) {
       rejectedRows.push({
-        row: index + 1,
+        rowIndex: index + 1,
         reason: "Nie udało się jednoznacznie rozpoznać daty, kwoty lub opisu.",
-        raw: row
+        rawText: row
       });
       return;
     }
