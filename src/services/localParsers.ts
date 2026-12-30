@@ -1,5 +1,5 @@
 import { Payment, SupportedCurrency, TransactionRule } from "../types";
-import { autoCategorizeTransaction } from "../utils/categories";
+import { autoCategorizeTransaction } from "./autoCategorizer";
 import { getLocalDateIso } from "../utils/date";
 import { formatMoney } from "../utils/format";
 import { cleanCsvBomAndEncoding, detectCsvSeparator, parseCsvAmount, parseCsvDate } from "./parseCsv";

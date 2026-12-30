@@ -9,7 +9,6 @@ updates:
       capacitor:
         patterns:
           - "@capacitor/*"
-          - "@capgo/*"
       minor-and-patch:
         update-types: [minor, patch]
         # Bez tego Dependabot uznaje tę grupę za bardziej szczegółową i pomija grupę capacitor.

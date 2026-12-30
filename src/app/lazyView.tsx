@@ -12,6 +12,7 @@ export function lazyView<P extends object>(load: () => Promise<ComponentType<P>>
   const LazyComponent = lazy(() => loadOnce().then((component) => ({ default: component }))) as unknown as ComponentType<P>;
   loaders.push(loadOnce);
 
+  // biome-ignore lint/correctness/noComponentHookFactories: fabryka tworzy stabilny komponent widoku wywoływana raz na poziomie modułu.
   return function LazyView(props: P) {
     const [View] = useState<ComponentType<P>>(() => loaded ?? LazyComponent);
     return <View {...props} />;

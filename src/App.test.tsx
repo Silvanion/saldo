@@ -65,7 +65,7 @@ describe('Full App Diagnostic Loop - Forms', () => {
   });
 
   it('should test all forms', async () => {
-    let renderResult;
+    let renderResult: ReturnType<typeof render> | undefined;
     await act(async () => {
       renderResult = render(
         <AppProvider>

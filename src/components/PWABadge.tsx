@@ -8,6 +8,10 @@ const isElectron = typeof navigator !== 'undefined' && navigator.userAgent.toLow
 
 export function PWABadge() {
   if (isElectron || Capacitor.isNativePlatform()) return null;
+  return <PWABadgeInner />;
+}
+
+function PWABadgeInner() {
   const {
     offlineReady: [offlineReady, setOfflineReady],
     needRefresh: [needRefresh, setNeedRefresh],

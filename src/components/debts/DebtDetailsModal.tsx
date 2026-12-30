@@ -33,6 +33,7 @@ import { formatNumber, formatMoney } from "../../utils/format";
 import { formatDate } from "../../utils/date";
 import { downloadFile } from "../../utils/csv";
 import {
+  type DebtDetailTab,
   DEBT_REPAYMENT_MILESTONES,
   calculateDebtRepaymentProgress,
   calculateNextDebtMilestoneForecast,
@@ -65,7 +66,7 @@ import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { dialogMotion } from "../ui/dialogMotion";
 
-export type DebtDetailTab = "overview" | "history" | "schedule" | "overpayment" | "refinance" | "terms";
+export type { DebtDetailTab };
 
 export interface DebtPaymentHistorySessionFilters {
   status: DebtPaymentHistoryStatusFilter;

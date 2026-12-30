@@ -1,8 +1,5 @@
 import { Capacitor } from "@capacitor/core";
 
-// @simplewebauthn/browser (~32 kB) ładujemy leniwie — potrzebny tylko przy wykrywaniu/użyciu passkeys, nie na starcie aplikacji.
-const loadWebAuthn = () => import("@simplewebauthn/browser");
-
 export type SupportedPlatform = "macos" | "windows" | "linux" | "android" | "web";
 
 export interface BiometricPlatformInfo {
@@ -25,9 +22,9 @@ export interface BiometricHardwareStatus {
 }
 
 /**
- * BiometricService - Autonaprawa i Zaawansowana Detekcja Biometrii
- * Wspiera macOS (Touch ID / Apple Biometrics), Windows (Windows Hello / DPAPI),
- * Linux (kontrola Secure Enclave/TPM z eleganckim fallbackiem) oraz Web (WebAuthn).
+ * BiometricService - Detekcja i obsługa biometrii dla starszego trybu PIN (bez skarbca).
+ * Na desktopie (macOS Touch ID) deleguje do IPC Electrona; na Androidzie biometrię
+ * obsługuje własny sejf urządzenia (DeviceVaultPlugin), a na webie nie jest wspierana.
  */
 export class BiometricService {
   /**
@@ -75,8 +72,9 @@ export class BiometricService {
           platform: "android",
           label: "Biometria Android (BiometricPrompt)",
           hardwareDescription: "Czytnik linii papilarnych / Face Unlock",
-          storageBackend: "Android Keystore (Hardware-backed EncryptedSharedPreferences)",
-          isSupported: true
+          storageBackend: "Android Keystore (DeviceVault)",
+          isSupported: false,
+          unsupportedReason: "Na Androidzie odblokowanie odciskiem palca obsługuje sejf urządzenia (tryb skarbca)."
         };
       case "windows":
         return {
@@ -100,10 +98,11 @@ export class BiometricService {
       default:
         return {
           platform: "web",
-          label: "WebAuthn / Passkeys",
-          hardwareDescription: "Przeglądarkowy czytnik biometryczny (FIDO2)",
-          storageBackend: "WebCrypto non-extractable storage",
-          isSupported: true
+          label: "Biometria w przeglądarce",
+          hardwareDescription: "Brak natywnego mostka biometrii",
+          storageBackend: "Niedostępne",
+          isSupported: false,
+          unsupportedReason: "Przeglądarka nie obsługuje natywnego odblokowania PIN-u biometrią. Używaj hasła głównego lub kodu PIN."
         };
     }
   }
@@ -113,46 +112,6 @@ export class BiometricService {
    */
   static async checkHardwareStatus(profileId?: string): Promise<BiometricHardwareStatus> {
     const info = this.getPlatformInfo();
-
-    // 0. Środowisko natywne Android (Capacitor Native Biometric)
-    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
-      try {
-        const { NativeBiometric } = await import("@capgo/capacitor-native-biometric");
-        const res = await NativeBiometric.isAvailable({ useFallback: false });
-        const available = Boolean(res?.isAvailable);
-        let isEnrolled = false;
-        if (profileId && available) {
-          try {
-            // Sam status: nie odczytujemy zapisanego PIN-u.
-            const saved = await NativeBiometric.isCredentialsSaved({
-              server: `com.saldo.app.biometrics.${profileId}`,
-            });
-            isEnrolled = saved.isSaved;
-          } catch {
-            isEnrolled = false;
-          }
-        }
-        return {
-          available,
-          isEnrolledForProfile: isEnrolled,
-          platform: "android",
-          label: info.label,
-          hardwareDescription: info.hardwareDescription,
-          storageBackend: info.storageBackend,
-          unsupportedReason: available ? undefined : "Brak czytnika biometrycznego lub nie zarejestrowano odcisku palca w ustawieniach systemu Android."
-        };
-      } catch (err: any) {
-        return {
-          available: false,
-          isEnrolledForProfile: false,
-          platform: "android",
-          label: info.label,
-          hardwareDescription: info.hardwareDescription,
-          storageBackend: info.storageBackend,
-          unsupportedReason: err?.message || "Błąd podsystemu biometrii Android."
-        };
-      }
-    }
 
     // 1. Środowisko natywne Electron (macOS / Windows)
     if (typeof window !== "undefined" && window.electronAPI?.checkBiometricsStatus) {
@@ -180,34 +139,7 @@ export class BiometricService {
       }
     }
 
-    // 2. Środowisko przeglądarki WWW (WebAuthn Platform Authenticator)
-    const webauthn = typeof window !== "undefined" ? await loadWebAuthn() : null;
-    if (webauthn && webauthn.browserSupportsWebAuthn()) {
-      try {
-        const hasPlatformAuth = await webauthn.platformAuthenticatorIsAvailable();
-        return {
-          available: hasPlatformAuth,
-          isEnrolledForProfile: false,
-          platform: "web",
-          label: info.label,
-          hardwareDescription: info.hardwareDescription,
-          storageBackend: info.storageBackend,
-          unsupportedReason: hasPlatformAuth ? undefined : "Przeglądarka lub urządzenie nie wspiera autentykacji platformowej FIDO2."
-        };
-      } catch {
-        return {
-          available: false,
-          isEnrolledForProfile: false,
-          platform: "web",
-          label: info.label,
-          hardwareDescription: info.hardwareDescription,
-          storageBackend: info.storageBackend,
-          unsupportedReason: "Nie udało się zweryfikować czytnika FIDO2."
-        };
-      }
-    }
-
-    // 3. Fallback dla środowisk bez wsparcia
+    // 2. Fallback dla środowisk bez mostka Electron (Android w trybie skarbca / web / Linux)
     return {
       available: false,
       isEnrolledForProfile: false,
@@ -220,23 +152,9 @@ export class BiometricService {
   }
 
   /**
-   * Rejestruje klucz biometryczny dla danego profilu (zapisuje zaszyfrowany sekret w Keychain/DPAPI/Android Keystore)
+   * Rejestruje klucz biometryczny dla danego profilu (zapisuje zaszyfrowany sekret w Keychain/DPAPI)
    */
   static async enrollBiometrics(profileId: string, secretPin: string): Promise<{ success: boolean; error?: string }> {
-    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
-      try {
-        const { NativeBiometric } = await import("@capgo/capacitor-native-biometric");
-        await NativeBiometric.setCredentials({
-          username: profileId,
-          password: secretPin,
-          server: `com.saldo.app.biometrics.${profileId}`,
-        });
-        return { success: true };
-      } catch (err: any) {
-        return { success: false, error: err?.message || "Nie udało się zapisać danych biometrycznych w Android Keystore." };
-      }
-    }
-
     if (typeof window !== "undefined" && window.electronAPI?.saveBiometricsPin) {
       return await window.electronAPI.saveBiometricsPin(profileId, secretPin);
     }
@@ -254,27 +172,6 @@ export class BiometricService {
       ? "Potwierdź tożsamość, aby odblokować profil Saldo"
       : "Zezwól Windows Hello na odblokowanie profilu Saldo";
 
-    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
-      try {
-        const { NativeBiometric } = await import("@capgo/capacitor-native-biometric");
-        await NativeBiometric.verifyIdentity({
-          reason: promptReason || defaultReason,
-          title: "Odblokowanie biometryczne",
-          subtitle: "Saldo — finanse osobiste",
-          description: "Przyłóż palec do czytnika lub użyj rozpoznawania twarzy",
-        });
-        const creds = await NativeBiometric.getCredentials({
-          server: `com.saldo.app.biometrics.${profileId}`,
-        });
-        if (creds?.password) {
-          return { success: true, pin: creds.password };
-        }
-        return { success: false, error: "Brak zapisanego klucza w Android Keystore." };
-      } catch (err: any) {
-        return { success: false, error: err?.message || "Weryfikacja biometryczna anulowana lub nie powiodła się." };
-      }
-    }
-
     if (typeof window !== "undefined" && window.electronAPI?.promptBiometricsUnlock) {
       return await window.electronAPI.promptBiometricsUnlock(profileId, promptReason || defaultReason);
     }
@@ -285,18 +182,6 @@ export class BiometricService {
    * Usuwa powiązanie biometrii z profilem
    */
   static async removeBiometrics(profileId: string): Promise<{ success: boolean; error?: string }> {
-    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
-      try {
-        const { NativeBiometric } = await import("@capgo/capacitor-native-biometric");
-        await NativeBiometric.deleteCredentials({
-          server: `com.saldo.app.biometrics.${profileId}`,
-        });
-        return { success: true };
-      } catch (err: any) {
-        return { success: false, error: err?.message || "Błąd usuwania danych z Android Keystore." };
-      }
-    }
-
     if (typeof window !== "undefined" && window.electronAPI?.removeBiometricsPin) {
       return await window.electronAPI.removeBiometricsPin(profileId);
     }

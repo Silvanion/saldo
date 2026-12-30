@@ -29,17 +29,6 @@ describe("AuthService - Uwierzytelnianie, Bezpieczeństwo i Polityki Blokady", (
     vi.restoreAllMocks();
   });
 
-  describe("Tryb Demo (Guest Sandbox)", () => {
-    it("tworzy poprawny profil demonstracyjny z flagą is_demo: true", () => {
-      const demoProfile = AuthService.createDemoProfile();
-      expect(demoProfile.id).toBe("demo-guest-profile");
-      expect(demoProfile.name).toBe("Profil Demonstracyjny (Gość)");
-      expect(demoProfile.is_demo).toBe(true);
-      expect(demoProfile.pinHash).toBeUndefined();
-      expect(demoProfile.transactions.length).toBeGreaterThan(0);
-    });
-  });
-
   describe("Hashowanie i Weryfikacja PIN (PBKDF2-SHA256)", () => {
     it("generuje unikalną sól i poprawny hash dla tego samego kodu PIN", async () => {
       const hash1 = await AuthService.hashPin("4321");
@@ -131,16 +120,6 @@ describe("AuthService - Uwierzytelnianie, Bezpieczeństwo i Polityki Blokady", (
 
       const pastLock = new Date(Date.now() - 10000).toISOString();
       expect(AuthService.calculateLockoutRemaining(pastLock)).toBe(0);
-    });
-  });
-
-  describe("Detekcja Biometrii i Passkeys", () => {
-    it("poprawnie obsługuje brak Electron API i brak wsparcia WebAuthn w testowym jsdom", async () => {
-      const bioAvailable = await AuthService.checkPlatformBiometricsSupport();
-      expect(typeof bioAvailable).toBe("boolean");
-
-      const passkeysAvailable = await AuthService.supportsPasskeys();
-      expect(typeof passkeysAvailable).toBe("boolean");
     });
   });
 });

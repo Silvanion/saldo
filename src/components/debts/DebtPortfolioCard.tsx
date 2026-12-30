@@ -17,7 +17,7 @@ import {
   Landmark,
   Check
 } from "lucide-react";
-import { DebtDetailTab } from "./DebtDetailsModal";
+export type DebtDetailTab = "overview" | "history" | "schedule" | "overpayment" | "refinance" | "terms";
 
 export const DEBT_REPAYMENT_MILESTONES = [25, 50, 75, 100] as const;
 export type DebtRepaymentMilestone = (typeof DEBT_REPAYMENT_MILESTONES)[number];

@@ -242,11 +242,10 @@ Szczegóły: **[SECURITY_AUTH_PRIVACY.md](SECURITY_AUTH_PRIVACY.md)** · **[SECU
 
 ## 🛠️ Dla deweloperów
 
-Monorepo (`npm workspaces`):
+Struktura repozytorium:
 
 ```
 saldo/
-├── packages/core/   # @saldo/core: logika finansowa, podatki 2026, parsery wyciągów (bez zależności od UI)
 ├── src/             # aplikacja: React 19, Vite, Tailwind CSS v4
 ├── electron/        # proces główny Electrona, tray, autoaktualizacje, sejf systemu
 ├── android/         # powłoka Capacitor dla Androida
@@ -271,7 +270,8 @@ npm run build:android     # APK; JDK 21, Android SDK i klucz wydania (docs/ANDRO
 **Testy uruchamiane w CI:**
 
 ```bash
-npm run lint                            # TypeScript
+npm run typecheck                       # TypeScript
+npm run lint                            # Biome
 npm test                                # Vitest: testy jednostkowe i integracyjne
 npm run test:e2e                        # Playwright na serwerze deweloperskim
 npm run build && npm run test:e2e:prod  # Playwright na buildzie produkcyjnym (CSP, offline, tryb w pełni lokalny)

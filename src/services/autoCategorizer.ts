@@ -389,3 +389,21 @@ export function autoCategorizeDetailed(
     confidence: 0.1
   };
 }
+
+export function autoCategorizeTransaction(
+  txName: string,
+  rules: TransactionRule[],
+  originalCategory: string,
+  type?: Transaction["type"]
+): { category: string; categoryIcon: string } {
+  const result = autoCategorizeDetailed(txName, {
+    rules,
+    originalCategory,
+    fallback: originalCategory || "Inne",
+    type
+  });
+  return {
+    category: result.category,
+    categoryIcon: result.categoryIcon
+  };
+}

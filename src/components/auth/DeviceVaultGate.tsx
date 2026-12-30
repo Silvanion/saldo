@@ -80,7 +80,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
    */
   const openApp = useCallback(async (opts: { existingVault: boolean; canLock: boolean }) => {
     setVaultMode(true);
-    let result;
+    let result: Awaited<ReturnType<typeof migrateLocalStateToVault>>;
     try {
       result = await migrateLocalStateToVault(writeBackup);
     } catch (err: any) {

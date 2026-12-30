@@ -1,6 +1,6 @@
 // Różnice między eksportami CSV polskich banków, których nie widać w samych nagłówkach kolumn.
 
-import { parseCsvAmount, parseCsvDate } from "./parseCsv";
+import { parseCsvAmount, parseCsvDate } from "./csvFields";
 
 /** Santander (dziś Erste Bank Polska) nie zapisuje nagłówków: pierwszy wiersz to dane rachunku. */
 const SANTANDER_HEADERS = [
