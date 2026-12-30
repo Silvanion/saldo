@@ -52,6 +52,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
     strategy:
       fail-fast: false
       matrix:
@@ -77,6 +79,7 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           img="system-images;android-${{ matrix.api }};google_apis;x86_64"
           (yes || true) | "$sdk/sdkmanager" --install emulator platform-tools "$img" > sdk.log 2>&1 || { tail -20 sdk.log; exit 1; }
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$sdk/avdmanager" create avd -n t -k "$img" -d pixel_4 --force
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           ls -l /dev/kvm; "$ANDROID_HOME/emulator/emulator" -accel-check || true
@@ -86,6 +89,7 @@ jobs:
           adb start-server < /dev/null > /dev/null 2>&1
           setsid nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 < /dev/null > emulator.log 2>&1 &
           for i in $(seq 100); do
+            grep -q '^ERROR' emulator.log && { cat emulator.log; exit 1; }
             [ "$(timeout 10 adb shell getprop sys.boot_completed < /dev/null 2>/dev/null | tr -d '\r')" = 1 ] && break
             sleep 3
           done
