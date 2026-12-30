@@ -251,6 +251,19 @@ export const helpArticles: HelpArticle[] = [
     keywords: "prywatność serwer ai local-first internet szyfrowanie google synchronizacja chmura"
   },
   {
+    id: "which-code",
+    section: "Dane i bezpieczeństwo",
+    question: "Który PIN, hasło albo klucz do czego służy?",
+    answer: [
+      "Na co dzień na Macu i Windowsie: jeden PIN do Saldo, wspólny dla wszystkich profili. Jest opcjonalny, ustawisz go w Ustawieniach → Bezpieczeństwo. W przeglądarce zamiast niego jest hasło, a na telefonie odcisk palca albo blokada ekranu.",
+      "Awaryjnie: klucz odzyskiwania. Potrzebny, gdy zapomnisz PIN-u, zmienisz komputer albo otwierasz automatyczną kopię z innego urządzenia.",
+      "Do pliku: hasło, które sam nadajesz przy zapisywaniu zaszyfrowanej kopii. Otwiera tylko ten plik.",
+      "Starsze wersje miały też osobny PIN każdego profilu. Saldo na komputerze poprosi o niego ostatni raz i już go nie używa.",
+      "Okno macOS z prośbą o hasło do Pęku kluczy pochodzi od systemu, a nie od Saldo. Wpisuje się w nim hasło do komputera."
+    ],
+    keywords: "pin hasło kod klucz odzyskiwania blokada pęk kluczy profil"
+  },
+  {
     id: "lost-password",
     section: "Dane i bezpieczeństwo",
     question: "Co, jeśli zapomnę hasła lub PIN-u?",

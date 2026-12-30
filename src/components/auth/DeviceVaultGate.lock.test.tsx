@@ -148,7 +148,7 @@ describe("blokada otwartego skarbca", () => {
     mountGate(store);
     await screen.findByText("TAJNE");
 
-    fireEvent.click(screen.getByText("Ustaw PIN skarbca"));
+    fireEvent.click(screen.getByText("Ustaw PIN do Saldo"));
     fireEvent.change(screen.getByLabelText(/^Nowy PIN/), { target: { value: PIN } });
     fireEvent.change(screen.getByLabelText("Powtórz nowy PIN"), { target: { value: PIN } });
     fireEvent.click(screen.getByText("Zapisz PIN"));

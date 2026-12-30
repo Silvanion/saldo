@@ -1,3 +1,4 @@
+import { isVaultMode } from "../services/masterKey";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { Camera, Loader2, Lock, AlertTriangle, Download, X, Fingerprint } from "lucide-react";
@@ -720,6 +721,11 @@ export function UnlockModal({ isOpen, profileName, profileId, onUnlock, onSelect
             <p className="text-sm text-text-faint text-center mb-8 line-clamp-2" title={`Profil ${profileName} wymaga autoryzacji.`}>
               Profil <strong>{profileName}</strong> wymaga autoryzacji.
             </p>
+            {isVaultMode() && (
+              <p className="text-sm text-text-muted text-center mb-6">
+                To PIN ze starszej wersji. Wpisz go ostatni raz, potem profil nie będzie miał osobnego PIN-u.
+              </p>
+            )}
           </div>
 
           <form id="unlock-modal-form" onSubmit={handleSubmit} className="space-y-4 shrink-0">

@@ -17,6 +17,7 @@ import { AuthService } from "../../services/authService";
 import { BiometricService } from "../../services/BiometricService";
 import { ModernAvatar } from "../avatar/ModernAvatar";
 import { LEGACY_PIN_MIN, PROFILE_PIN_MIN } from "../../services/pinPolicy";
+import { isVaultMode } from "../../services/masterKey";
 
 interface ProfileSelectionScreenProps {
   profiles: Profile[];
@@ -108,7 +109,7 @@ export const ProfileSelectionScreen: React.FC<ProfileSelectionScreenProps> = ({
     // (np. demo lub niezabezpieczony) — zachowane jako obrona w głąb nawet
     // po przejściu na BiometricService, bo te pola nadal istnieją w schemacie
     // i mogły trafić do profilu z importu/backupu.
-    if (!profile.pinHash && !profile.hasBiometrics && !profile.passkeyCredentialId) {
+    if (!profile.pinHash && (isVaultMode() || (!profile.hasBiometrics && !profile.passkeyCredentialId))) {
       onUnlockSuccess(profile);
       return;
     }
@@ -222,7 +223,7 @@ export const ProfileSelectionScreen: React.FC<ProfileSelectionScreenProps> = ({
                 Kto dzisiaj zarządza budżetem?
               </h1>
               <p className="text-sm sm:text-base text-text-muted max-w-md mx-auto">
-                Wybierz profil, aby odblokować swoje finanse za pomocą biometrii, Passkey lub kodu PIN.
+                Wybierz profil, który chcesz otworzyć.
               </p>
             </div>
 
@@ -284,7 +285,7 @@ export const ProfileSelectionScreen: React.FC<ProfileSelectionScreenProps> = ({
                             <KeyRound className="w-3.5 h-3.5" /> Kod PIN
                           </span>
                         ) : (
-                          <span>Bez hasła</span>
+                          !isVaultMode() && <span>Bez hasła</span>
                         )}
                       </div>
                       {isLocked && (
@@ -311,7 +312,7 @@ export const ProfileSelectionScreen: React.FC<ProfileSelectionScreenProps> = ({
                   Utwórz nowy profil
                 </span>
                 <span className="text-xs text-text-muted mt-1">
-                  Kreator z biometrią i Passkey
+                  Osobny budżet, konta i cele
                 </span>
               </motion.button>
             </div>

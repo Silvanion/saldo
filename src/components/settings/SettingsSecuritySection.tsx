@@ -147,7 +147,7 @@ export function SettingsSecuritySection({
               ? "Wszystkie profile chroni Twoje hasło. Gdy je zapomnisz, dane otworzy klucz odzyskiwania."
               : vaultLock.systemPrompt
                 ? "Klucz do wszystkich profili leży w sejfie telefonu. Saldo odblokowuje odcisk palca albo blokada ekranu, a gdy sejf straci klucz (np. po wyłączeniu blokady ekranu), klucz odzyskiwania. Na nowy telefon dane przeniesiesz eksportem kopii."
-                : "Klucz do wszystkich profili leży w sejfie systemu. Saldo odblokowuje PIN skarbca, jeśli jest ustawiony, a na nowym komputerze klucz odzyskiwania."
+                : "Klucz do wszystkich profili leży w sejfie systemu. Jeden PIN do Saldo, jeśli go ustawisz, otwiera wszystkie. Gdy go zapomnisz albo zmienisz komputer, dane otworzy klucz odzyskiwania."
           }
           action={
             vaultLock.canLock && (
@@ -159,7 +159,7 @@ export function SettingsSecuritySection({
         >
           {!vaultLock.canLock && !vaultLock.systemPrompt && (
             <p className="text-sm text-text-muted" id="vault-no-pin-note">
-              Skarbiec nie ma PIN-u, więc Saldo nie blokuje się po bezczynności ani po zablokowaniu ekranu.
+              Nie masz PIN-u do Saldo, więc aplikacja nie blokuje się po bezczynności ani po zablokowaniu ekranu.
               Danych na dysku chroni szyfrowanie, a otwartej aplikacji tylko blokada systemu.
             </p>
           )}

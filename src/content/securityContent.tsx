@@ -23,8 +23,8 @@ export const securityFeatures: SecurityFeature[] = [
     title: "Klucze Kryptograficzne",
     description: (
       <>
-        Na komputerze i telefonie klucz jest losowy i leży w sejfie systemu. Komputer odblokowuje aplikację opcjonalnym
-        PIN-em, telefon odciskiem palca albo blokadą ekranu. W przeglądarce i na Linuksie bez systemowego magazynu haseł
+        Na komputerze i telefonie klucz jest losowy i leży w sejfie systemu. Na komputerze całe Saldo otwiera jeden
+        opcjonalny PIN, telefon odciskiem palca albo blokadą ekranu. W przeglądarce i na Linuksie bez systemowego magazynu haseł
         klucz chroni Twoje hasło. Gdy sejf straci klucz albo zapomnisz hasła, dane otworzy klucz odzyskiwania.
       </>
     )
