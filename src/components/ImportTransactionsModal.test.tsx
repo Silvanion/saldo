@@ -302,6 +302,16 @@ invalid_date;100;Błędna data;PLN
     expect(await screen.findByText("PLN: 2")).toBeTruthy();
   });
 
+  it("odrzucone wiersze PDF mają numer linii i treść", async () => {
+    vi.mocked(extractPdfText).mockResolvedValueOnce("Data Opis Kwota\n11.09.2026 Piekarnia -24,50 PLN\n12.09.2026 X -10,00 PLN");
+    const file = new File(["%PDF"], "wyciag.pdf", { type: "application/pdf" });
+    render(<ImportTransactionsModal isOpen={true} onClose={vi.fn()} onImport={vi.fn()} initialFile={file} onConsumeInitialFile={vi.fn()} />);
+
+    fireEvent.click(await screen.findByText("Szczegóły"));
+    expect(screen.getByText(/^Linia \d+:/)).toBeTruthy();
+    expect(screen.getByText(/12\.09\.2026 X/)).toBeTruthy();
+  });
+
   it("skan PDF bez warstwy tekstowej wyświetla czytelny komunikat błędu", async () => {
     const file = new File(["%PDF"], "skan.pdf", { type: "application/pdf" });
     render(<ImportTransactionsModal isOpen={true} onClose={vi.fn()} onImport={vi.fn()} initialFile={file} onConsumeInitialFile={vi.fn()} />);

@@ -144,7 +144,7 @@ describe("parsePdfTransactions", () => {
         summary[transaction.type] += transaction.amount;
         return summary;
       },
-      { income: 0, expense: 0 }
+      { income: 0, expense: 0 } as Record<string, number>
     );
 
     expect(result.transactions).toHaveLength(3);

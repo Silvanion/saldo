@@ -11,7 +11,8 @@ import { useTheme } from "../../hooks/useTheme";
 import { setCustomCategories } from "../../utils/categories";
 import { useToast } from "../../hooks/useToast";
 
-type BudgetData = ReturnType<typeof useBudgetState>;
+// makeUndoBackup z akcji zastępuje ten ze stanu: pilnuje też przycisku „Cofnij wczytanie kopii”.
+type BudgetData = Omit<ReturnType<typeof useBudgetState>, "makeUndoBackup">;
 type ProfileSecurityData = ReturnType<typeof useProfileSecurity>;
 type AppActionsData = ReturnType<typeof useAppActions>;
 type ModalManagerData = ReturnType<typeof useModalManager>;

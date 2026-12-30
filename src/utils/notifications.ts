@@ -1,4 +1,4 @@
-import { Payment, Profile, SupportedCurrency } from "../types";
+import { Payment, Profile } from "../types";
 import { formatMoney, resolveCurrency } from "./format";
 import { formatDate } from "./date";
 
@@ -10,7 +10,7 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   return permission;
 }
 
-export function checkAndNotifyPayments(profile: Profile, appCurrency?: SupportedCurrency) {
+export function checkAndNotifyPayments(profile: Profile) {
   if (typeof window === "undefined" || !("Notification" in window)) return;
   if (Notification.permission !== "granted") return;
 
@@ -52,7 +52,7 @@ export function checkAndNotifyPayments(profile: Profile, appCurrency?: Supported
     else if (diffDays === 1) timeLabel = "jutro";
     else timeLabel = `za ${diffDays} dni`;
 
-    const resolvedCur = resolveCurrency(p.currency, profile.currency, appCurrency);
+    const resolvedCur = resolveCurrency(p.currency, profile.currency);
     const title = diffDays < 0 ? "Rachunek po terminie" : "Zbliża się termin płatności";
     const body = `Rachunek "${p.name}" na kwotę ${formatMoney(p.amount, resolvedCur)} ${diffDays < 0 ? "jest po terminie" : `jest do opłacenia ${timeLabel}`} (${formatDate(p.dueDate)}).`;
     

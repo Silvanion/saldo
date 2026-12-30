@@ -4,12 +4,13 @@ import type { CalculationReason } from "../../types";
 import type { RunwayCalculation, calculateEndOfMonthForecast } from "../../services/budgetCalculations";
 import { formatNumber, formatMoney } from "../../utils/format";
 import { ReasonCard } from "../shared/ReasonCard";
+import type { AppView } from "../../uiTypes";
 
 interface ForecastWidgetProps {
   currency: string;
   endOfMonthForecast: ReturnType<typeof calculateEndOfMonthForecast>;
   runway?: RunwayCalculation;
-  onChangeView: (view: string) => void;
+  onChangeView: (view: AppView) => void;
 }
 
 /** Prognoza salda na koniec miesiąca i na ile miesięcy wystarczą oszczędności. */

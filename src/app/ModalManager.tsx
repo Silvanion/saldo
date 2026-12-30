@@ -12,6 +12,7 @@ import { splitTransaction, type SplitPart } from "../services/transactionSplit";
 import { averageMonthlySpending } from "../services/budgetPlanning";
 import { countEntries } from "../utils/format";
 import { generateEntityId } from "../utils/id";
+import { iconByCategory } from "../utils/categories";
 import {
   TransactionModal,
   PaymentModal,
@@ -52,9 +53,11 @@ export function ModalManager() {
     handleApplyAuditRepair
   } = useApp();
 
+  const editedTransactionId = modalState.type === "transaction" ? modalState.payload?.id : undefined;
+
   const onSaveTransaction = (data: any, splitParts?: SplitPart[]) => {
     if (splitParts?.length && activeProfile) {
-      const saved = activeProfile.transactions.find((tx) => tx.id === modalState.payload?.id);
+      const saved = activeProfile.transactions.find((tx) => tx.id === editedTransactionId);
       const { needsReview: _needsReview, ...whole } = { ...saved, ...data, id: saved?.id ?? generateEntityId("transaction") };
       const parts = splitTransaction(whole, splitParts);
       replaceWithUndo({
@@ -79,7 +82,7 @@ export function ModalManager() {
 
   const onDeleteTransaction = () => {
     // Usuwany jest zapisany wpis: payload okna może być niepełny.
-    const saved = activeProfile?.transactions.find((tx) => tx.id === modalState.payload?.id);
+    const saved = activeProfile?.transactions.find((tx) => tx.id === editedTransactionId);
     if (activeProfile && saved) {
       replaceWithUndo({
         replace: handleReplaceTransactions,
@@ -230,9 +233,8 @@ export function ModalManager() {
               onToggleRule={handleToggleSmartRule}
               onDeleteRule={handleDeleteSmartRule}
               getCategoryName={(id) => {
-                const icon = activeProfile.categories?.find(c => c.id === id)?.icon || "";
-                const name = activeProfile.categories?.find(c => c.id === id)?.name || id;
-                return icon ? `${icon} ${name}` : name;
+                const icon = iconByCategory[id];
+                return icon ? `${icon} ${id}` : id;
               }}
             />
           </Suspense>

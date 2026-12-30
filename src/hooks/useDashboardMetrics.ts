@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Profile, RecurringRule, Payment } from '../types';
+import { Profile, RecurringRule, Payment, SupportedCurrency } from '../types';
 import {
   calculateEndOfMonthForecast,
   calculateBudgetWarnings,
@@ -43,6 +43,7 @@ export interface DashboardRecentTransaction {
   recurringRuleId?: string;
   paidBy?: "me" | "partner" | "joint";
   splitMode?: "none" | "equal";
+  currency: SupportedCurrency;
 }
 
 export interface DashboardMetrics {

@@ -5,12 +5,13 @@ import type { SafeToSpendBreakdown } from "../../services/budgetCalculations";
 import { buildSafeToSpendTimeline, type SafeToSpendPoint } from "../../services/safeToSpendTimeline";
 import { getLocalDateIso } from "../../utils";
 import { formatMoney } from "../../utils/format";
+import type { AppView } from "../../uiTypes";
 
 interface SafeToSpendHeroProps {
   profile: Profile;
   recurringRules: RecurringRule[];
   breakdown: SafeToSpendBreakdown;
-  onChangeView: (view: string) => void;
+  onChangeView: (view: AppView) => void;
 }
 
 const formatDay = (iso: string) =>

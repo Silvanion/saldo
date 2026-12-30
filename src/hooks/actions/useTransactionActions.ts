@@ -300,7 +300,7 @@ export function useTransactionActions({
       };
       updateActiveProfile((p) => ({ payments: [...p.payments, newPayment] }));
     },
-    [updateActiveProfile]
+    [updateActiveProfile, activeProfile?.currency]
   );
 
   const handleUpdatePayment = useCallback(

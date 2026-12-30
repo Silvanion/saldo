@@ -120,7 +120,7 @@ export function PasswordVaultGate({ enabled, children }: { enabled: boolean; chi
     setPhase({ kind: "unlock" });
   }, []);
 
-  const vaultLock = useMemo(() => ({ canLock: true, lock, changePassword: changeVaultPassword }), [lock]);
+  const vaultLock = useMemo(() => ({ canLock: true, systemPrompt: false, lock, changePassword: changeVaultPassword }), [lock]);
 
   if (phase.kind === "pass") return <>{children}</>;
   if (phase.kind === "open") return <VaultLockContext.Provider value={vaultLock}>{children}</VaultLockContext.Provider>;

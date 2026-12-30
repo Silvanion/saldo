@@ -1,4 +1,5 @@
 import { Settings, Lock, ArrowRight, Plus } from "lucide-react";
+import { getLocalDateIso } from "../utils";
 import { listWordRules } from "../services/smartRules";
 import { SaldoMark } from "../components/ui/SaldoMark";
 import { useApp } from "./providers/AppContext";
@@ -52,7 +53,7 @@ export function AppViewRouter({
   onOpenGoalDepositModal: (goal: Goal, direction: "deposit" | "withdraw") => void;
   onOpenProfileModal: () => void;
   onOpenPinModal: () => void;
-  openModal: (type: import("../uiTypes").ModalType, payload?: any) => void;
+  openModal: import("../uiTypes").OpenModal;
 }) {
   const {
     state, saveState,
@@ -161,7 +162,7 @@ export function AppViewRouter({
     if (isDemoMode || !window.electronAPI?.updateBadge || !activeProfile?.payments) return;
     
     // Obliczamy liczbę "zaległych" lub "na dziś" rachunków
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getLocalDateIso();
     const pendingCount = activeProfile.payments.filter(p => {
       if (p.status === "Opłacono") return false;
       return p.dueDate <= todayStr;
@@ -258,6 +259,42 @@ export function AppViewRouter({
   }
 
   const renderView = () => {
+    if (activeView === "settings") {
+        return (
+          <SettingsView
+            tab={settingsTab}
+            onTabChange={setSettingsTab}
+            showToast={showToast}
+            state={state}
+            saveState={saveState}
+            profiles={profiles}
+            activeProfileId={activeProfileId}
+            onSelectProfile={onSelectProfile}
+            onUpdateProfile={handleUpdateProfile}
+            onDeleteProfile={handleDeleteProfile}
+            onOpenProfileModal={onOpenProfileModal}
+            onOpenPinModal={onOpenPinModal}
+            transactionRules={activeProfile ? listWordRules(activeProfile) : []}
+            onSaveTransactionRules={handleSaveTransactionRules}
+            recurringRules={activeProfile?.recurringRules || []}
+            onSaveRecurringRules={handleSaveRecurringRules}
+            onSaveAccounts={handleSaveAccounts}
+            onSaveCategories={handleSaveCategories}
+            onOpenExportReports={(tab) => openModal("exportReports", { initialTab: tab })}
+            onOpenDataAuditor={() => openModal("dataAuditor")}
+            onExportData={onExportData}
+            onResetData={onResetData}
+            onImportLocalData={onImportLocalData}
+            isDemoMode={isDemoMode}
+            onUndoRestore={canUndoRestore ? handleUndoRestore : undefined}
+            theme={theme}
+            onThemeChange={onThemeChange}
+            unlockedProfileId={unlockedProfileId}
+          />
+        );
+    }
+    if (!activeProfile) return null;
+
     switch (activeView) {
       case "dashboard":
         return (
@@ -379,39 +416,6 @@ export function AppViewRouter({
             onOpenFinancialSkills={() => openModal("financialSkills")}
             onOpenFinancialStory={(year, monthIdx) => openModal("financialStory", { year, monthIdx })}
             onOpenB2bTax={() => openModal("b2bTax")}
-          />
-        );
-      case "settings":
-        return (
-          <SettingsView
-            tab={settingsTab}
-            onTabChange={setSettingsTab}
-            showToast={showToast}
-            state={state}
-            saveState={saveState}
-            profiles={profiles}
-            activeProfileId={activeProfileId}
-            onSelectProfile={onSelectProfile}
-            onUpdateProfile={handleUpdateProfile}
-            onDeleteProfile={handleDeleteProfile}
-            onOpenProfileModal={onOpenProfileModal}
-            onOpenPinModal={onOpenPinModal}
-            transactionRules={activeProfile ? listWordRules(activeProfile) : []}
-            onSaveTransactionRules={handleSaveTransactionRules}
-            recurringRules={activeProfile?.recurringRules || []}
-            onSaveRecurringRules={handleSaveRecurringRules}
-            onSaveAccounts={handleSaveAccounts}
-            onSaveCategories={handleSaveCategories}
-            onOpenExportReports={(tab) => openModal("exportReports", { initialTab: tab })}
-            onOpenDataAuditor={() => openModal("dataAuditor")}
-            onExportData={onExportData}
-            onResetData={onResetData}
-            onImportLocalData={onImportLocalData}
-            isDemoMode={isDemoMode}
-            onUndoRestore={canUndoRestore ? handleUndoRestore : undefined}
-            theme={theme}
-            onThemeChange={onThemeChange}
-            unlockedProfileId={unlockedProfileId}
           />
         );
       case "help":
