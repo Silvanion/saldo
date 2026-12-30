@@ -40,7 +40,7 @@ export function ManualMatchQuestions({ matches, rows, onAnswer }: ManualMatchQue
           </button>
         )}
       </div>
-      <ul className="max-h-56 space-y-2 overflow-y-auto custom-scrollbar">
+      <ul className="space-y-2 custom-scrollbar md:max-h-72 md:overflow-y-auto">
         {matches.map(({ rowId, entry, answer }) => {
           const row = rows.find((tx) => tx.id === rowId);
           if (!row) return null;

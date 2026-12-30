@@ -1034,7 +1034,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                 <div className="bg-surface border border-border p-3 rounded-xl flex flex-col justify-between">
                   <span className="text-[11px] font-semibold text-text-muted">Do zaimportowania</span>
                   <div className="flex items-baseline gap-1.5 mt-1">
-                    <span className="text-lg font-black text-brand">{selectedTxIds.size}</span>
+                    <span className="text-lg font-black text-brand">{selectedTxIds.size + confirmedMatches.length}</span>
                     <span className="text-xs text-text-muted">/ {mappedTransactions.length}</span>
                   </div>
                 </div>

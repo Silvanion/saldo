@@ -62,12 +62,13 @@ test("ręczny wydatek z wyciągu łączy się w jeden wpis, a ponowny import o n
 
   await navigateToView(page, "transactions");
   await page.getByRole("button", { name: /Dodaj (wpis|transakcję)/ }).first().click();
-  await page.locator("#input-tx-amount").fill("54,27");
+  await page.locator("#input-tx-amount").fill("54.27");
   await page.locator("#input-tx-name").fill("Qwxz recznie");
   await page.locator("#select-tx-category").selectOption("Zdrowie");
   await page.locator("#select-tx-account").selectOption("E2E Osobiste");
   await page.locator("#input-tx-date").fill("2026-08-01");
   await page.locator("#btn-tx-submit").click();
+  await page.locator("#btn-dismiss-smart-rule-suggestion").click();
 
   const table = page.locator("#tx-table");
   await expect(table.getByText("Qwxz recznie")).toBeVisible();
