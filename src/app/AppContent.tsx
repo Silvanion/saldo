@@ -167,12 +167,16 @@ export function AppContent() {
 
   if (!isDemoMode && !activeProfile) {
     return (
-      <ProfileSelectionScreen
-        profiles={state.profiles}
-        onUnlockSuccess={(profile, pin) => { handleSelectAndUnlockProfile(profile, pin); }}
-        onStartOnboarding={() => openModal("profile")}
-        onEnterDemo={() => setIsDemoMode(true)}
-      />
+      <>
+        <ProfileSelectionScreen
+          profiles={state.profiles}
+          onUnlockSuccess={(profile, pin) => { handleSelectAndUnlockProfile(profile, pin); }}
+          onStartOnboarding={() => openModal("profile")}
+          onEnterDemo={() => setIsDemoMode(true)}
+        />
+        <ModalManager />
+        <ToastContainer />
+      </>
     );
   }
 

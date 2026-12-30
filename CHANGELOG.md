@@ -20,6 +20,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Kredyty: prognoza progu spłaty i skutek nadpłaty uwzględniają odsetki.** Wcześniej cała rata liczyła się jako kapitał, więc data wychodziła za wczesna.
 - **Rozliczenie z partnerem przelicza waluty** po kursie NBP. Wcześniej 100 EUR liczyło się jak 100 zł.
 - **Tryb demonstracyjny ma przykładowe dane** i nie pokazuje prawdziwych profili. Nic się w nim nie zapisuje.
+- **„Utwórz nowy profil” na ekranie wyboru profilu działa.** Wcześniej kliknięcie nic nie robiło.
 - **Utrata danych profilu z PIN-em.** Otwarcie zablokowanego profilu w Ustawieniach pokazywało okno „Ustaw kod PIN” zamiast prośby o PIN, a zapisanie w nim nowego PIN-u zastępowało zaszyfrowane dane pustym profilem. Teraz Saldo prosi o obecny PIN, a zablokowanemu profilowi nie da się ustawić nowego.
 - **macOS: „Dodaj wpis” na górnej belce działa.** Od wersji 1.3.1 system traktował kliknięcie w ten przycisk jak chwycenie okna. To samo dotyczyło ustawień na belce w wąskim oknie oraz górnych krawędzi wysokich okien dialogowych.
 - **„Edytuj reguły” otwiera listę reguł.** Zamiast niej pojawiał się komunikat o błędzie.
