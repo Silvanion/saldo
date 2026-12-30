@@ -20,17 +20,21 @@ async function openComputer(browser: Browser): Promise<Page> {
 
 async function openPhone(browser: Browser): Promise<Page> {
   const page = await (await browser.newContext({ viewport: { width: 393, height: 851 }, hasTouch: true })).newPage();
+  // Udawany sejf telefonu żyje w teście, nie w pamięci strony, więc przetrwa jej przeładowanie.
+  let kept = "";
+  await page.exposeFunction("deviceVaultRead", () => kept);
+  await page.exposeFunction("deviceVaultWrite", (value: string) => { kept = value; });
   await page.addInitScript(() => {
     const listener = async () => ({ remove: async () => undefined });
     const files: Record<string, string> = {};
-    let secret = sessionStorage.getItem("secret") ?? "";
+    const vault = window as any;
     (window as any).sent = [];
     const plugins: Record<string, Record<string, unknown>> = {
       DeviceVault: {
-        status: async () => ({ screenLock: true, enrolled: Boolean(secret) }),
-        store: async (o: { secret: string }) => { secret = o.secret; sessionStorage.setItem("secret", secret); },
-        unlock: async () => ({ secret }),
-        remove: async () => { secret = ""; }
+        status: async () => ({ screenLock: true, enrolled: Boolean(await vault.deviceVaultRead()) }),
+        store: async (o: { secret: string }) => vault.deviceVaultWrite(o.secret),
+        unlock: async () => ({ secret: await vault.deviceVaultRead() }),
+        remove: async () => vault.deviceVaultWrite("")
       },
       LaunchRequest: { take: async () => ({}), addListener: listener },
       AppPresence: { addListener: listener },
