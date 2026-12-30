@@ -37,6 +37,7 @@ async function step(name, fn) {
     results.push(["OK", name, note ?? ""]);
   } catch (e) {
     results.push(["BŁĄD", name, String(e.message).split("\n").slice(0, 6).join(" | ")]);
+    try { console.log("  LOG:", adbRaw("logcat", "-d", "-t", "1500").split("\n").filter((l) => /com\.saldo\.app|AndroidRuntime/.test(l) && !/uiautomator/i.test(l)).slice(-14).map((l) => "    " + l.slice(0, 220)).join("\n")); } catch { /* */ }
     try { console.log("  OKNO:", focus().replace(/\s+/g, " ").slice(0, 160)); console.log("  EKRAN:", dump().match(/(?:text|content-desc)="[^"]+"/g)?.slice(0, 25).join(" ")); } catch { /* */ }
   }
   capture(name);
@@ -68,7 +69,8 @@ async function confirmWithPin(pin = PIN) {
     await sleep(1500);
     if (!promptOpen()) return;
     // Android 16 nie zawsze ustawia fokus w polu PIN-u sam.
-    if (i > 0) await tapText(/^PIN area$/i, 1500).catch(() => {});
+    if (i > 0) await tapText(/^(PIN area|Use PIN)$/i, 1500).catch(() => {});
+    if (i > 0) await sleep(1200);
     adb(`input text ${pin}`);
     adb("input keyevent 66");
     if (await until("zamknięcie okna", () => !promptOpen(), 5000).catch(() => false)) return;
@@ -332,7 +334,7 @@ await step("Przypomnienia o rachunkach: zgoda systemu", async () => {
   stop();
   const page = await unlockFromStart();
   await go(page, "payments");
-  await page.locator("#toggle-payment-reminders").click();
+  await page.locator("label", { has: page.locator("#toggle-payment-reminders") }).click();
   if (sdk >= 33) await tapText(/^allow$/i);
   await sleep(1500);
   if (promptOpen()) await confirmWithPin();
@@ -367,11 +369,11 @@ await step("Odcisk palca odblokowuje Saldo", async () => {
 });
 
 await step("Obrót ekranu i duża czcionka nie psują widoku", async () => {
-  const page = await app();
-  await go(page, "dashboard");
+  // Zmiana wielkości czcionki tworzy ekran Androida od nowa, więc Saldo prosi o potwierdzenie.
+  stop();
   adb("settings put system font_scale 1.3");
   await sleep(1500);
-  if (promptOpen()) await confirmWithPin();
+  const page = await unlockFromStart();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   capture("czcionka-130");
   adb("settings put system font_scale 1.0");
@@ -445,6 +447,9 @@ const log = adbRaw("logcat", "-d");
 writeFileSync(`${outDir}/logcat.txt`, log);
 const crashes = log.split("\n").filter((l) => /FATAL EXCEPTION|ANR in com\.saldo|Capacitor\/Console: .*(Error|Uncaught)/.test(l) || (/ E Capacitor/.test(l)));
 console.log(`\nAwarie i błędy w logu (${crashes.length}):\n${crashes.slice(0, 40).join("\n")}`);
+const lines = log.split("\n").filter((l) => /Capacitor/.test(l));
+const at = lines.findIndex((l) => l.includes("Msg: [object Object]"));
+if (at >= 0) console.log(`\nKontekst błędu mostu:\n${lines.slice(Math.max(0, at - 14), at + 2).map((l) => l.replace(/"(secret|data|json|value)":"[^"]*"/g, '"$1":"…"').slice(0, 260)).join("\n")}`);
 console.log("\n=== WYNIK ===");
 for (const [s, n, note] of results) console.log(`${s}\t${n}\t${note}`);
 console.log(`odcisk w emulatorze: ${fingerprint}`);
