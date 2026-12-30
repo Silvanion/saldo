@@ -119,7 +119,15 @@ export function ModalManager() {
     return calculateSafeToSpend(afterDeposit, activeProfile.recurringRules || []).safeToSpend;
   };
   const onSaveProfile = (data: any) => { handleAddProfile(data); closeModal(); };
-  const onSavePin = async (pin: string) => { await handleSetProfilePin(pin); closeModal(); };
+  const onSavePin = async (pin: string) => {
+    try {
+      await handleSetProfilePin(pin);
+    } catch (err) {
+      // Profil zablokował się przy otwartym oknie: PIN-u nie zmieniamy, zostaje prośba o obecny.
+      showToast(err instanceof Error ? err.message : "Nie udało się zapisać PIN-u.", "error");
+    }
+    closeModal();
+  };
   const onSaveBudgets = (budgets: any) => { handleSaveBudgets(budgets); closeModal(); };
 
   return (
