@@ -65,6 +65,8 @@ const tapText = async (regex, ms = 15_000) => until(`przycisk ${regex}`, () => {
 }, ms);
 async function confirmWithPin(pin = PIN) {
   await until("okno potwierdzenia blokady ekranu", promptOpen);
+  // Z zapisanym odciskiem okno zaczyna od czytnika, a PIN jest za przyciskiem.
+  if (fingerprint) { await sleep(1500); await tapText(/^Use PIN$/i, 6000); await sleep(1500); }
   for (let i = 0; i < 4; i++) {
     await sleep(1500);
     if (!promptOpen()) return;
@@ -80,6 +82,7 @@ async function confirmWithPin(pin = PIN) {
 
 // --- WebView ---
 let device;
+let fingerprint = false;
 const launch = () => adb(`am start -W -n ${PKG}/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`);
 const stop = () => adb(`am force-stop ${PKG}`);
 async function app() {
@@ -123,6 +126,7 @@ console.log(`Android ${adb("getprop ro.build.version.release").trim()} (API ${sd
 tryAdb("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put secure show_ime_with_hard_keyboard 0; svc power stayon true");
 [device] = await _android.devices();
 device.setDefaultTimeout(30_000);
+await until("spokój Usług Google po starcie", async () => { const a = tryAdb("pidof com.google.android.gms.persistent").trim(); await sleep(20_000); return a && a === tryAdb("pidof com.google.android.gms.persistent").trim(); }, 120_000).catch(() => {});
 adb("logcat -c");
 
 await step("1.9.1: instalacja i start bez blokady ekranu", async () => {
@@ -343,7 +347,6 @@ await step("Przypomnienia o rachunkach: zgoda systemu", async () => {
   await expect(page.locator("#phone-reminders-card")).toContainText("zezwól Saldo na autostart");
 });
 
-let fingerprint = false;
 await step("Odcisk palca odblokowuje Saldo", async () => {
   if (sdk < 30) return "pominięte: na Androidzie 10 i starszym Saldo używa ekranu blokady systemu";
   stop();
@@ -374,6 +377,7 @@ await step("Obrót ekranu i duża czcionka nie psują widoku", async () => {
   adb("settings put system font_scale 1.3");
   await sleep(1500);
   const page = await unlockFromStart();
+  await go(page, "dashboard");
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   capture("czcionka-130");
   adb("settings put system font_scale 1.0");
@@ -383,6 +387,7 @@ await step("Obrót ekranu i duża czcionka nie psują widoku", async () => {
 await step("Wyłączenie blokady ekranu: klucz odzyskiwania otwiera dane", async () => {
   stop();
   adb(`locksettings clear --old ${PIN}`);
+  fingerprint = false; // system kasuje odciski razem z blokadą
   launch();
   let page = await app();
   await expect(page.locator("#vault-title")).toHaveText("Odzyskaj dostęp", { timeout: 30_000 });
