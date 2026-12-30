@@ -309,8 +309,43 @@ export interface Profile {
   financialPlans?: FinancialActionPlan[];
   ownedAssets?: OwnedAsset[];
   netWorthHistory?: NetWorthSnapshot[];
+  /** Telefon w parze z komputerem: ponumerowane zmiany wpisów do wysłania (services/exchange). */
+  exchangeJournal?: ExchangeChange[];
   currency: SupportedCurrency;
 }
+
+/** Wpis w postaci do przesłania. Konto i własna kategoria mają id, bo ich nazwę można na komputerze zmienić. */
+export interface ExchangeEntry {
+  tx: Transaction;
+  accountId?: string;
+  toAccountId?: string;
+  categoryId?: string;
+}
+
+export interface ExchangeChange {
+  no: number;
+  /** Dzień zmiany, „RRRR-MM-DD”. */
+  isoDate: string;
+  entryId: string;
+  /** Odcisk wpisu sprzed zmiany; null = wpis dodany. Komputer poznaje po nim, czy sam nie zmienił wpisu. */
+  base: string | null;
+  /** null = wpis usunięty. */
+  entry: ExchangeEntry | null;
+}
+
+/**
+ * Stan wymiany telefonu z komputerem. Nie zawiera kwot ani klucza pary, więc może leżeć poza zaszyfrowanym profilem.
+ * `line` rośnie przy każdym przywróceniu danych komputera, a `version` przy każdym wysłanym stanie.
+ */
+export type ExchangeState =
+  | { role: "computer"; phoneId: string; lastAccepted: number; line: number; version: number }
+  | {
+      role: "phone"; phoneId: string; lastNo: number; lastAccepted: number; line: number; version: number;
+      /** Zmiany do tego numeru włącznie usunięto już z dziennika. */
+      prunedTo: number;
+      /** Kiedy komputer zapisał ostatnio wczytany stan. */
+      stateCreatedAt: string;
+    };
 
 export interface AppState {
   profiles: Profile[];
@@ -335,6 +370,8 @@ export interface AppState {
   autoLockMinutes?: number; // 1 | 5 | 15 | 30 | 0 (nigdy); domyślnie undefined → 5
   /** Android: blokada po zminimalizowaniu, 0 = od razu | 1 | 5; domyślnie undefined → 1. */
   lockAfterLeaveMinutes?: number;
+  /** Para telefon i komputer; brak = urządzenie działa samodzielnie. */
+  exchange?: ExchangeState;
 }
 
 export type AppLanguage = "pl" | "en";

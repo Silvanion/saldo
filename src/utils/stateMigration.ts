@@ -1,4 +1,4 @@
-import { AppState, Profile, RecurringRule, TransactionRule } from "../types";
+import { AppState, Profile, ExchangeState, RecurringRule, TransactionRule } from "../types";
 import { DEFAULT_PAYMENT_CATEGORY, getLocalDateIso } from "../utils";
 
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -87,6 +87,17 @@ function findTargetProfile(
   return null;
 }
 
+/** Niepełny stan wymiany jest gorszy niż żaden: zły numer pominąłby albo powtórzył wpisy. */
+function normalizeExchangeState(raw: unknown): ExchangeState | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const value = raw as Record<string, unknown>;
+  const isCount = (field: string) => Number.isSafeInteger(value[field]) && (value[field] as number) >= 0;
+  if (typeof value.phoneId !== "string" || !["lastAccepted", "line", "version"].every(isCount)) return undefined;
+  if (value.role === "computer") return raw as ExchangeState;
+  const isPhone = value.role === "phone" && ["lastNo", "prunedTo"].every(isCount) && typeof value.stateCreatedAt === "string";
+  return isPhone ? (raw as ExchangeState) : undefined;
+}
+
 /**
  * Świeży stan początkowy z jednym pustym profilem.
  */
@@ -149,6 +160,9 @@ export function validateAndMigrateState(raw: unknown, defaultEmail = "użytkowni
     migrated.lockAfterLeaveMinutes = Math.max(0, data.lockAfterLeaveMinutes);
   }
 
+  const exchange = normalizeExchangeState(data.exchange);
+  if (exchange) migrated.exchange = exchange;
+
   // Ensure each profile is fully typed with all arrays initialized
   migrated.profiles = migrated.profiles.map((p: unknown) => {
     const profileObj = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
@@ -207,6 +221,7 @@ export function validateAndMigrateState(raw: unknown, defaultEmail = "użytkowni
       ...(Array.isArray(profileObj.netWorthHistory) ? { netWorthHistory: profileObj.netWorthHistory } : {}),
       ...(Array.isArray(profileObj.customCategories) ? { customCategories: profileObj.customCategories } : {}),
       ...(Array.isArray(profileObj.removedAccounts) ? { removedAccounts: profileObj.removedAccounts } : {}),
+      ...(Array.isArray(profileObj.exchangeJournal) ? { exchangeJournal: profileObj.exchangeJournal } : {}),
       currency: (typeof profileObj.currency === "string" ? profileObj.currency : (data.currencyPreference ?? "PLN")) as import("../types").SupportedCurrency
     };
 

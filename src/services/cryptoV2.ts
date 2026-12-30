@@ -106,11 +106,11 @@ function base32Decode(text: string): Uint8Array {
 }
 
 /** 128 bitów jako 26 znaków Crockford base32 w grupach po 4 (np. ABCD-EFGH-…). */
-function formatRecoveryKey(bytes: Uint8Array): string {
+export function formatRecoveryKey(bytes: Uint8Array): string {
   return base32Encode(bytes).match(/.{1,4}/g)!.join("-");
 }
 
-function parseRecoveryKey(input: string): Uint8Array {
+export function parseRecoveryKey(input: string): Uint8Array {
   const normalized = input.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
   if (normalized.length !== 26) throw new CryptoV2Error("INVALID_RECOVERY_KEY", "Nieprawidłowy klucz odzyskiwania.");
   const bytes = base32Decode(normalized);

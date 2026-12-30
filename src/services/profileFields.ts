@@ -9,7 +9,7 @@ import type { Profile } from "../types";
 export const PROFILE_DATA_FIELDS = [
   "transactions", "payments", "goals", "investments", "budgets", "recurringRules", "transactionRules",
   "settlements", "accounts", "smartRules", "debts", "debtPayoffScenarios", "financialPlans",
-  "ownedAssets", "netWorthHistory", "removedAccounts", "customCategories"
+  "ownedAssets", "netWorthHistory", "removedAccounts", "customCategories", "exchangeJournal"
 ] as const;
 
 /** Dane osobowe: szyfrowane w v2, jawne w v1, bo ekran wyboru profilu pokazuje je przed podaniem PIN-u. */
@@ -33,7 +33,7 @@ export type ProfileData = Required<Pick<Profile, DataField>>;
 export const emptyProfileData = (): ProfileData => ({
   transactions: [], payments: [], goals: [], investments: [], budgets: {}, recurringRules: [], transactionRules: [],
   settlements: [], accounts: [], smartRules: [], debts: [], debtPayoffScenarios: [], financialPlans: [],
-  ownedAssets: [], netWorthHistory: [], removedAccounts: [], customCategories: []
+  ownedAssets: [], netWorthHistory: [], removedAccounts: [], customCategories: [], exchangeJournal: []
 });
 
 /** Dane z pierwszego źródła, które ma dane pole; bez żadnego: wartość pusta. */
