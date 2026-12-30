@@ -77,12 +77,12 @@ export function AppContent() {
 
   // Check and display browser notifications for upcoming payments
   useEffect(() => {
-    if (activeProfile?.payments) {
+    if (!isDemoMode && activeProfile?.payments) {
       checkAndNotifyPayments(activeProfile, state.currencyPreference);
     }
-  }, [activeProfile?.payments]);
+  }, [isDemoMode, activeProfile?.payments]);
 
-  usePaymentReminders(state.profiles);
+  usePaymentReminders(state.profiles, !isDemoMode);
 
   // Blokada po bezczynności: skarbiec z PIN-em albo profil z PIN-em (v1)
   const autoLockMs = state.autoLockMinutes !== undefined
@@ -107,7 +107,7 @@ export function AppContent() {
   });
 
   // Automatyczna kopia lokalna — hook musi być przed wczesnymi return poniżej.
-  useAutoBackup(state.updatedAt, state.profiles.length);
+  useAutoBackup(isDemoMode ? undefined : state.updatedAt, state.profiles.length);
 
   // Kursy NBP tylko dla profili z walutami obcymi. Przeliczenia są memoizowane w widokach, więc po
   // nadejściu nowej tabeli widoki montują się od nowa (klucz), żeby nie pokazywać starych kwot.

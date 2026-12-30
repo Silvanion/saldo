@@ -3,6 +3,7 @@ import { Goal, Payment, AppState, Profile } from "../../types";
 import { AppView } from "../../uiTypes";
 import type { SettingsTab } from "../../components/settings/settingsTabs";
 import { useBudgetState } from "../../hooks/useBudgetState";
+import { useDemoState } from "../../hooks/useDemoState";
 import { useProfileSecurity } from "../../hooks/useProfileSecurity";
 import { useAppActions } from "../../hooks/useAppActions";
 import { useModalManager } from "../../hooks/useModalManager";
@@ -38,7 +39,6 @@ export interface AppContextType extends ThemeData, BudgetData, ProfileSecurityDa
 export const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [isDemoMode, setIsDemoMode] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [activeView, setActiveView] = useState<AppView>("dashboard");
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
@@ -58,7 +58,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const budgetData = useBudgetState();
+  // Tryb demonstracyjny podmienia cały stan, więc nie widzi prawdziwych profili i niczego nie zapisuje na dysku.
+  const storedBudget = useBudgetState();
+  const { demoBudget, startDemo, endDemo } = useDemoState();
+  const isDemoMode = demoBudget !== null;
+  const budgetData = demoBudget ?? storedBudget;
 
   const activeProfile = budgetData.state.profiles.find((p) => p.id === budgetData.state.activeProfileId) || null;
   // Przed dziećmi i w trakcie renderu, bo listy kategorii czyta też kod spoza Reacta (import, raporty).
@@ -88,6 +92,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     showToast: toastData.showToast,
     openModal: modalData.openModal
   });
+
+  const setIsDemoMode = (isOn: boolean) => {
+    if (isOn) startDemo();
+    else endDemo();
+    modalData.closeModal();
+    setActiveView("dashboard");
+    setSettingsTab(null);
+    setSelectedDate(new Date());
+  };
 
   const handlePrevMonth = () => {
     setSelectedDate(new Date(selectedDate.getFullYear(), selectedDate.getMonth() - 1, 15));
