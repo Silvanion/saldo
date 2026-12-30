@@ -18,7 +18,7 @@ export interface ConfirmPayload {
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: "danger" | "warning" | "default";
-  onConfirm: () => void | Promise<void>;
+  onConfirm: () => unknown;
 }
 
 export type ModalType =
