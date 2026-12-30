@@ -36,9 +36,9 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
       - name: Type check (tsc)
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
-      - name: Lint
+      - name: Lint (Biome)
         run: npm run lint
 
       - name: Unit & Integration tests (Vitest + coverage thresholds)

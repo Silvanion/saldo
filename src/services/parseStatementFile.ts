@@ -1,6 +1,7 @@
 import type { SupportedCurrency, Transaction, TransactionRule } from "../types";
 import { generateEntityId } from "../utils/id";
-import { autoCategorizeTransaction, FALLBACK_CATEGORY } from "../utils/categories";
+import { FALLBACK_CATEGORY } from "../utils/categories";
+import { autoCategorizeTransaction } from "./autoCategorizer";
 import { MAX_IMPORT_ROWS, type RejectedCsvRow } from "./parseCsv";
 
 // Formaty wyciągów z ustaloną budową: MT940, CAMT.053 i OFX. W odróżnieniu od CSV nie wymagają mapowania kolumn.

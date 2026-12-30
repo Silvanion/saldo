@@ -158,7 +158,6 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon
 
       - name: "Test: native unit tests"
-        if: env.MODE == 'test'
         working-directory: android
         shell: bash
         # JUnit pobiera tylko ten krok, a Maven Central potrafi odpowiedzieć 429. Ponawiamy samo

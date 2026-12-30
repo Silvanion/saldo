@@ -97,7 +97,7 @@ describe("BiometricService - Detekcja platformy i sprzętu biometrii", () => {
     expect(removeRes.success).toBe(true);
   });
 
-  it("wykrywa platformę Android i zwraca metadane Biometria Android z Keystore", () => {
+  it("wykrywa platformę Android i wskazuje sejf urządzenia zamiast starszego trybu PIN", () => {
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(true);
     vi.spyOn(Capacitor, "getPlatform").mockReturnValue("android");
 
@@ -106,7 +106,34 @@ describe("BiometricService - Detekcja platformy i sprzętu biometrii", () => {
 
     const info = BiometricService.getPlatformInfo();
     expect(info.label).toContain("Biometria Android");
-    expect(info.isSupported).toBe(true);
-    expect(info.storageBackend).toContain("Android Keystore");
+    expect(info.isSupported).toBe(false);
+    expect(info.unsupportedReason).toContain("sejf urządzenia");
+    expect(info.storageBackend).toContain("DeviceVault");
+  });
+
+  it("dla platformy web raportuje brak natywnej biometrii bez WebAuthn", async () => {
+    vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
+    (globalThis as any).window = {};
+    const origNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", {
+      value: { userAgent: "Mozilla/5.0" },
+      configurable: true
+    });
+    try {
+      const platform = BiometricService.getPlatform();
+      expect(platform).toBe("web");
+
+      const info = BiometricService.getPlatformInfo();
+      expect(info.isSupported).toBe(false);
+      expect(info.unsupportedReason).toContain("Przeglądarka");
+
+      const status = await BiometricService.checkHardwareStatus("prof_123");
+      expect(status.available).toBe(false);
+      expect(status.platform).toBe("web");
+      expect(status.unsupportedReason).toContain("Przeglądarka");
+    } finally {
+      if (origNavigator) Object.defineProperty(globalThis, "navigator", origNavigator);
+      (globalThis as any).window = originalWindow;
+    }
   });
 });

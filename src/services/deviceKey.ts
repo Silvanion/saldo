@@ -50,7 +50,6 @@ export interface DeviceKeyStore {
 }
 
 const SECRET_BYTES = 32;
-const ANDROID_SERVER = "com.saldo.app.device-key.v1";
 
 export function secretFromB64(b64: string | undefined): Uint8Array | null {
   if (!b64) return null;

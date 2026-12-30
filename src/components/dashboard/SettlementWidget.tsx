@@ -13,9 +13,12 @@ interface SettlementWidgetProps {
   showToast: (message: string, type?: "success" | "error" | "info") => void;
 }
 
-export function SettlementWidget({ profile, onAddSettlement, onDeleteSettlement, showToast }: SettlementWidgetProps) {
-  if (profile.kind !== 'shared') return null;
+export function SettlementWidget(props: SettlementWidgetProps) {
+  if (props.profile.kind !== 'shared') return null;
+  return <SettlementWidgetContent {...props} />;
+}
 
+function SettlementWidgetContent({ profile, onAddSettlement, onDeleteSettlement, showToast }: SettlementWidgetProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
 
