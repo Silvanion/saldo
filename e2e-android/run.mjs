@@ -1,0 +1,434 @@
+// Próba zbudowanego APK (debug) na emulatorze: prawdziwy WebView, Keystore i okna systemu.
+// Użycie: node e2e-android/run.mjs <stary.apk> <nowy.apk> <katalog na zrzuty>
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { _android } from "playwright";
+import { expect } from "@playwright/test";
+
+const [oldApk, newApk, outDir] = process.argv.slice(2);
+mkdirSync(outDir, { recursive: true });
+const PKG = "com.saldo.app";
+const PIN = "1234";
+const adbRaw = (...args) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 64e6, timeout: 60_000 });
+const adb = (...args) => adbRaw("shell", ...args);
+const tryAdb = (...args) => { try { return adb(...args); } catch (e) { return `ERR ${e.message}`; } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (what, fn, ms = 20_000) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await Promise.resolve().then(fn).catch(() => null);
+    if (v) return v;
+    if (Date.now() > end) throw new Error(`Nie doczekano: ${what}`);
+    await sleep(400);
+  }
+};
+
+const results = [];
+let shot = 0;
+const capture = (name) => {
+  const file = `${outDir}/${String(++shot).padStart(2, "0")}-${name.replace(/[^a-z0-9]+/gi, "-").slice(0, 50)}.png`;
+  try { writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64e6, timeout: 30_000 })); } catch { /* zrzut jest dodatkiem */ }
+};
+async function step(name, fn) {
+  const t = Date.now();
+  try {
+    const note = await fn();
+    results.push(["OK", name, note ?? ""]);
+  } catch (e) {
+    results.push(["BŁĄD", name, String(e.message).split("\n").slice(0, 6).join(" | ")]);
+    try { console.log("  EKRAN:", dump().match(/(?:text|content-desc)="[^"]+"/g)?.slice(0, 25).join(" ")); } catch { /* */ }
+  }
+  capture(name);
+  const [s, , n] = results.at(-1);
+  console.log(`[${s}] ${name} (${Math.round((Date.now() - t) / 1000)} s) ${n}`);
+}
+
+// --- System ---
+const focus = () => tryAdb("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'");
+const promptOpen = () => {
+  const f = focus();
+  return /BiometricPrompt|ConfirmDeviceCredential|ConfirmLock|AuthCredential|BiometricUI|ConfirmDevice/i.test(f) || /Auth.*Dialog/i.test(f);
+};
+const dump = () => { adb("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; true"); return adb("cat /sdcard/ui.xml"); };
+const tapText = async (regex, ms = 15_000) => until(`przycisk ${regex}`, () => {
+  for (const node of dump().match(/<node [^>]+>/g) ?? []) {
+    const label = `${node.match(/ text="([^"]*)"/)?.[1] ?? ""}\n${node.match(/content-desc="([^"]*)"/)?.[1] ?? ""}`;
+    const b = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+    if (b && label.split("\n").some((l) => regex.test(l))) {
+      adb(`input tap ${(+b[1] + +b[3]) >> 1} ${(+b[2] + +b[4]) >> 1}`);
+      return true;
+    }
+  }
+  return false;
+}, ms);
+async function confirmWithPin(pin = PIN) {
+  await until("okno potwierdzenia blokady ekranu", promptOpen);
+  await sleep(1200);
+  adb(`input text ${pin}`);
+  adb("input keyevent 66");
+  await until("zamknięcie okna potwierdzenia", () => !promptOpen());
+}
+
+// --- WebView ---
+let device;
+const launch = () => adb(`am start -W -n ${PKG}/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`);
+const stop = () => adb(`am force-stop ${PKG}`);
+async function app() {
+  // Po restarcie procesu Playwright oddaje nowy WebView; stary bywa jeszcze na liście.
+  return until("WebView aplikacji", async () => {
+    const pid = tryAdb(`pidof ${PKG}`).trim();
+    const view = device.webViews().find((w) => String(w.pid()) === pid);
+    if (!view) return null;
+    const page = await view.page();
+    page.setDefaultTimeout(15_000);
+    await page.evaluate(() => 1);
+    return page;
+  }, 40_000);
+}
+const title = (page) => page.locator("#vault-title").innerText({ timeout: 1000 }).catch(() => "");
+const opened = async (page) => until("otwarta aplikacja", async () => (await page.locator("#app-root-shell").count()) > 0, 30_000);
+const plain = async (loc) => (await loc.innerText()).replace(/\s+/g, " ");
+async function unlockFromStart() {
+  launch();
+  await confirmWithPin();
+  const page = await app();
+  await opened(page);
+  return page;
+}
+const TABS = { settings: "settings", budget: "plan", payments: "plan", goals: "plan", netWorth: "wealth", debts: "wealth", dashboard: "start", transactions: "transactions", analysis: "analysis", help: "settings" };
+async function go(page, view, tab) {
+  // Na wąskim ekranie Ustawienia otwiera przycisk na belce, a nie dolne menu.
+  const nav = page.locator(`#nav-${TABS[view]}`);
+  if (await nav.isVisible().catch(() => false)) await nav.click(); else await page.locator("#btn-mobile-settings").click();
+  if (["plan", "wealth", "settings"].includes(TABS[view])) await page.locator(`#tab-${view}`).click();
+  if (tab) {
+    const back = page.locator("#btn-settings-back");
+    if (await back.isVisible().catch(() => false)) await back.click();
+    await page.locator(`#btn-settings-tab-${tab}`).click();
+  }
+}
+
+let recoveryKey = "";
+const sdk = Number(adb("getprop ro.build.version.sdk").trim());
+console.log(`Android ${adb("getprop ro.build.version.release").trim()} (API ${sdk}), WebView: ${tryAdb("dumpsys webviewupdate | grep 'Current WebView'").trim()}`);
+tryAdb("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put secure show_ime_with_hard_keyboard 0; svc power stayon true");
+[device] = await _android.devices();
+device.setDefaultTimeout(30_000);
+adb("logcat -c");
+
+await step("1.9.1: instalacja i start bez blokady ekranu", async () => {
+  adbRaw("install", "-r", "-t", oldApk);
+  launch();
+  const page = await app();
+  await expect(page.locator("#vault-title")).toHaveText("Włącz blokadę ekranu", { timeout: 30_000 });
+});
+
+await step("1.9.1: założenie skarbca pod blokadą ekranu", async () => {
+  adb(`locksettings set-pin ${PIN}`);
+  let page = await app();
+  await page.getByRole("button", { name: "Sprawdź ponownie" }).click();
+  await expect(page.locator("#vault-title")).toHaveText("Zaszyfruj dane na tym telefonie");
+  await page.getByRole("button", { name: "Dalej" }).click();
+  await confirmWithPin();
+  await expect(page.locator("#vault-title")).toHaveText("Zapisz klucz odzyskiwania");
+  recoveryKey = (await page.getByTestId("recovery-key").innerText()).trim();
+  await page.getByLabel(/Zapisałem klucz/).check();
+  await page.getByLabel(/drugą grupę/).fill(recoveryKey.split("-")[1]);
+  await page.getByRole("button", { name: "Zaszyfruj dane" }).click();
+  await page.locator("#btn-onboarding-start").waitFor({ timeout: 30_000 });
+});
+
+await step("1.9.1: profil, konto i wydatek", async () => {
+  const page = await app();
+  await page.locator("#btn-onboarding-start").click();
+  await page.locator("#input-onboarding-name").fill("Profil z 1.9.1");
+  await page.locator("#btn-onboarding-profile-next").click();
+  await page.locator("#btn-tour-skip").click();
+  await opened(page);
+  await go(page, "settings", "accounts");
+  if (await page.locator("#btn-open-add-account").isVisible()) await page.locator("#btn-open-add-account").click();
+  await page.locator("#input-account-name").fill("Konto osobiste");
+  await page.locator("#input-account-balance").fill("5000,50");
+  await page.locator("#btn-save-new-account").click();
+  await page.locator("[id^=account-balance-]").first().waitFor();
+  await go(page, "transactions");
+  await addExpense(page, "Zakupy sprzed aktualizacji", "19,99");
+  await sleep(1500);
+});
+
+async function addExpense(page, name, amount) {
+  if (!(await page.locator("#tx-modal").isVisible().catch(() => false))) await page.locator("#btn-quick-add-fab").click();
+  await page.locator("#input-tx-amount").fill(amount);
+  await page.locator("#input-tx-name").fill(name);
+  await page.locator("#btn-tx-submit").click();
+  await page.locator("#input-tx-amount").waitFor({ state: "detached" });
+  // Pytanie o regułę kategorii czeka na wybór.
+  const dismiss = page.locator("#btn-dismiss-smart-rule-suggestion");
+  if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
+}
+
+await step("Aktualizacja 1.9.1 do nowej wersji zachowuje dane", async () => {
+  stop();
+  adbRaw("install", "-r", "-t", newApk);
+  const page = await unlockFromStart();
+  await go(page, "transactions");
+  await page.getByText("Zakupy sprzed aktualizacji").first().waitFor();
+  await go(page, "settings", "accounts");
+  return `stan konta: ${await plain(page.locator("[id^=account-balance-]").first())}`;
+});
+
+await step("Anulowanie potwierdzenia i ponowne odblokowanie", async () => {
+  stop();
+  launch();
+  await until("okno potwierdzenia", promptOpen);
+  await sleep(1000);
+  for (let i = 0; i < 3 && promptOpen(); i++) { adb("input keyevent 4"); await sleep(1000); }
+  const page = await app();
+  await expect(page.locator("#vault-title")).toHaveText("Odblokuj Saldo");
+  if (await page.locator("#app-root-shell").count()) throw new Error("Aplikacja widoczna mimo anulowania");
+  await page.getByRole("button", { name: "Odblokuj", exact: true }).click();
+  await confirmWithPin();
+  await opened(page);
+});
+
+await step("Zły PIN ekranu nie otwiera Saldo", async () => {
+  stop();
+  launch();
+  await until("okno potwierdzenia", promptOpen);
+  await sleep(1000);
+  adb("input text 9999"); adb("input keyevent 66");
+  await sleep(2000);
+  const page = await app();
+  if (await page.locator("#app-root-shell").count()) throw new Error("Otwarte po złym PIN-ie");
+  await confirmWithPin();
+  await opened(page);
+});
+
+await step("Blokada od razu po zminimalizowaniu", async () => {
+  let page = await app();
+  await go(page, "settings", "security");
+  await page.locator("#select-lock-after-leave").selectOption("0");
+  await sleep(500);
+  adb("input keyevent 3");
+  await sleep(2500);
+  launch();
+  await until("okno potwierdzenia po powrocie", promptOpen);
+  if (await page.locator("#app-root-shell").count()) throw new Error("Dane widoczne pod oknem potwierdzenia");
+  await confirmWithPin();
+  page = await app();
+  await opened(page);
+});
+
+await step("Wszystkie widoki otwierają się bez błędu", async () => {
+  const page = await app();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const wide = [];
+  for (const view of ["dashboard", "transactions", "budget", "payments", "goals", "netWorth", "debts", "analysis", "settings", "help"]) {
+    await go(page, view);
+    await sleep(700);
+    if (await page.getByText(/Coś poszło nie tak|Wystąpił błąd/).count()) errors.push(`${view}: ekran błędu`);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (over > 1) wide.push(`${view} +${over}px`);
+    capture(`widok-${view}`);
+  }
+  if (errors.length || wide.length) throw new Error([...errors, ...wide].join("; "));
+});
+
+await step("Skrót „Dodaj wydatek” otwiera formularz po odblokowaniu", async () => {
+  stop();
+  adb(`am start -n ${PKG}/.MainActivity -a ${PKG}.ADD_EXPENSE`);
+  await confirmWithPin();
+  const page = await app();
+  await page.locator("#tx-modal").waitFor();
+  await addExpense(page, "Wydatek ze skrótu", "7,50");
+  await go(page, "transactions");
+  await page.getByText("Wydatek ze skrótu").first().waitFor();
+});
+
+await step("Kafelek szybkich ustawień otwiera formularz", async () => {
+  stop();
+  tryAdb(`cmd statusbar add-tile ${PKG}/.QuickExpenseTileService`);
+  await sleep(1500);
+  tryAdb("cmd statusbar expand-settings");
+  await sleep(1500);
+  tryAdb(`cmd statusbar click-tile ${PKG}/.QuickExpenseTileService`);
+  await sleep(1500);
+  await confirmWithPin();
+  const page = await app();
+  await page.locator("#tx-modal").waitFor();
+  await page.locator("#close-tx-modal").click();
+});
+
+await step("„Udostępnij” z plikiem CSV otwiera import i zapisuje", async () => {
+  const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  writeFileSync("/tmp/wyciag.csv", `Data;Kwota;Tytuł\n${day(3)};-48,20;Apteka z wyciągu\n${day(2)};-131,45;Paliwo z wyciągu\n`);
+  adbRaw("push", "/tmp/wyciag.csv", "/sdcard/Download/wyciag.csv");
+  tryAdb("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/wyciag.csv");
+  tryAdb("content call --uri content://media --method scan_volume --arg external_primary");
+  const id = await until("plik w MediaStore", () => adb(`content query --uri content://media/external/file --projection _id:_display_name | grep wyciag.csv`).match(/_id=(\d+)/)?.[1]);
+  stop();
+  const uri = `content://media/external/file/${id}`;
+  adb(`am start -n ${PKG}/.MainActivity -a android.intent.action.SEND -t text/csv -d ${uri} --eu android.intent.extra.STREAM ${uri} --grant-read-uri-permission`);
+  await confirmWithPin();
+  const page = await app();
+  await page.locator("#import-modal-title").waitFor();
+  const preview = page.getByRole("button", { name: /podgląd/i });
+  if (await preview.isVisible().catch(() => false)) await preview.click();
+  await page.locator("#btn-confirm-import").waitFor();
+  capture("podglad-importu");
+  await page.locator("#btn-confirm-import").click();
+  await go(page, "transactions");
+  await page.getByText("Apteka z wyciągu").first().waitFor();
+});
+
+await step("Kopia automatyczna w wybranym folderze", async () => {
+  adb("mkdir -p /sdcard/Documents/KopieSaldo");
+  const page = await app();
+  await go(page, "settings", "backup");
+  await page.locator("#phone-backup-card").getByRole("button", { name: "Wybierz folder" }).click();
+  await sleep(2500);
+  adb("input keyevent 0");
+  // Okno zaczyna w różnych miejscach zależnie od wersji systemu.
+  for (const name of [/^Documents$/, /^KopieSaldo$/]) await tapText(name, 8000).catch(() => {});
+  await tapText(/^(use this folder|allow access.*)$/i);
+  await tapText(/^allow$/i);
+  if (await until("odpowiedź aplikacji", async () => promptOpen() || (await page.getByRole("button", { name: "Zmień folder" }).count()) > 0, 20_000) && promptOpen()) await confirmWithPin();
+  await page.getByRole("button", { name: "Zmień folder" }).waitFor();
+  const file = await until("plik kopii", () => adb("find /sdcard/Documents /sdcard/Download -name 'saldo-auto-*'").trim());
+  const json = adb(`cat '${file.split("\n")[0]}'`);
+  if (/Zakupy sprzed|Apteka z wyci/.test(json)) throw new Error("Kopia zawiera jawne nazwy operacji");
+  return `${file}, ${json.length} B, bez jawnych nazw`;
+});
+
+await step("Kursy NBP przez natywny HTTP", async () => {
+  const page = await app();
+  const res = await page.evaluate(async () => {
+    const r = await window.Capacitor.Plugins.CapacitorHttp.get({ url: "https://api.nbp.pl/api/exchangerates/rates/a/eur/?format=json", connectTimeout: 10000, readTimeout: 10000 });
+    return { status: r.status, mid: r.data?.rates?.[0]?.mid };
+  });
+  if (res.status !== 200 || !(res.mid > 0)) throw new Error(JSON.stringify(res));
+  return `EUR ${res.mid}`;
+});
+
+await step("Przypomnienia o rachunkach: zgoda systemu", async () => {
+  const page = await app();
+  await go(page, "payments");
+  await page.locator("#toggle-payment-reminders").click();
+  if (sdk >= 33) await tapText(/^allow$/i);
+  await sleep(1500);
+  if (promptOpen()) await confirmWithPin();
+  const alert = await page.locator("#phone-reminders-card [role=alert]").count();
+  if (alert) throw new Error(await page.locator("#phone-reminders-card [role=alert]").innerText());
+  await expect(page.locator("#phone-reminders-card")).toContainText("zezwól Saldo na autostart");
+});
+
+let fingerprint = false;
+await step("Odcisk palca odblokowuje Saldo", async () => {
+  if (sdk < 30) return "pominięte: na Androidzie 10 i starszym Saldo używa ekranu blokady systemu";
+  stop();
+  adb("am start -a android.settings.FINGERPRINT_ENROLL");
+  await sleep(2500);
+  adb(`input text ${PIN}`); adb("input keyevent 66");
+  await sleep(2500);
+  const press = (re) => tapText(re, 6000).catch(() => {});
+  for (let i = 0; i < 3; i++) await press(/^(more|i agree|agree|next|start|continue)$/i);
+  for (let i = 0; i < 14; i++) { try { adbRaw("emu", "finger", "touch", "1"); await sleep(500); adbRaw("emu", "finger", "remove"); } catch { /* */ } await sleep(500); }
+  capture("rejestracja-odcisku");
+  await press(/^done$/i);
+  const n = tryAdb("dumpsys fingerprint | grep -oE '\"count\":[0-9]+' | head -1");
+  if (!/[1-9]/.test(n)) throw new Error(`Nie udało się zarejestrować odcisku w emulatorze (${n.trim()})`);
+  fingerprint = true;
+  launch();
+  await until("okno odcisku", promptOpen);
+  await sleep(1500);
+  capture("okno-odcisku");
+  adbRaw("emu", "finger", "touch", "1"); await sleep(400); adbRaw("emu", "finger", "remove");
+  const page = await app();
+  await opened(page);
+});
+
+await step("Obrót ekranu i duża czcionka nie psują widoku", async () => {
+  const page = await app();
+  await go(page, "dashboard");
+  adb("settings put system font_scale 1.3");
+  await sleep(1500);
+  if (promptOpen()) await confirmWithPin();
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  capture("czcionka-130");
+  adb("settings put system font_scale 1.0");
+  if (over > 1) throw new Error(`poziome przewijanie ${over}px`);
+});
+
+await step("Wyłączenie blokady ekranu: klucz odzyskiwania otwiera dane", async () => {
+  stop();
+  adb(`locksettings clear --old ${PIN}`);
+  launch();
+  let page = await app();
+  await expect(page.locator("#vault-title")).toHaveText("Odzyskaj dostęp", { timeout: 30_000 });
+  await page.getByLabel("Klucz odzyskiwania").fill(recoveryKey);
+  await page.getByRole("button", { name: "Odblokuj", exact: true }).click();
+  await opened(page);
+  await go(page, "transactions");
+  await page.getByText("Zakupy sprzed aktualizacji").first().waitFor();
+});
+
+await step("Nowa blokada ekranu: klucz odzyskiwania zapisuje nowy klucz w sejfie", async () => {
+  stop();
+  adb("locksettings set-pin 5678");
+  launch();
+  let page = await app();
+  const seen = await until("ekran skarbca", async () => { if (promptOpen()) { await sleep(500); await confirmWithPin("5678"); } const t = await title(page); return /Odzyskaj|Odblokuj/.test(t) ? t : null; });
+  if (/Odblokuj/.test(seen)) await page.getByRole("button", { name: "Użyj klucza odzyskiwania" }).click();
+  await page.getByLabel("Klucz odzyskiwania").fill(recoveryKey);
+  await page.getByRole("button", { name: "Odblokuj", exact: true }).click();
+  await confirmWithPin("5678");
+  await opened(page);
+  stop();
+  launch();
+  await confirmWithPin("5678");
+  page = await app();
+  await opened(page);
+  await go(page, "transactions");
+  await page.getByText("Wydatek ze skrótu").first().waitFor();
+});
+
+await step("Nowy telefon: kopia z folderu i klucz odzyskiwania przywracają dane", async () => {
+  adb(`pm clear ${PKG}`);
+  const file = adb("find /sdcard/Documents /sdcard/Download -name 'saldo-auto-*' | sort | tail -1").trim();
+  if (!file) throw new Error("Brak pliku kopii z wcześniejszego kroku");
+  adbRaw("pull", file, "/tmp/kopia.json");
+  launch();
+  const page = await app();
+  await page.getByRole("button", { name: "Dalej" }).click();
+  await confirmWithPin("5678");
+  const key2 = (await page.getByTestId("recovery-key").innerText()).trim();
+  await page.getByLabel(/Zapisałem klucz/).check();
+  await page.getByLabel(/drugą grupę/).fill(key2.split("-")[1]);
+  await page.getByRole("button", { name: "Zaszyfruj dane" }).click();
+  await page.locator("#onboarding-backup-input").setInputFiles("/tmp/kopia.json");
+  await sleep(2500);
+  capture("przywracanie");
+  const field = page.getByLabel(/klucz odzyskiwania/i).first();
+  await field.fill(recoveryKey);
+  await page.keyboard.press("Enter");
+  await sleep(2500);
+  capture("przywracanie-po-kluczu");
+  console.log("  PRZYCISKI:", (await page.getByRole("button").allInnerTexts()).join(" / ").slice(0, 600));
+  const ok = page.getByRole("button", { name: /Importuj|Przywróć|Wczytaj/ }).last();
+  if (await ok.isVisible().catch(() => false)) await ok.click();
+  if (await page.locator("#btn-tour-skip").isVisible({ timeout: 3000 }).catch(() => false)) await page.locator("#btn-tour-skip").click();
+  await opened(page);
+  await go(page, "transactions");
+  await page.getByText("Zakupy sprzed aktualizacji").first().waitFor();
+});
+
+const log = adbRaw("logcat", "-d");
+writeFileSync(`${outDir}/logcat.txt`, log);
+const crashes = log.split("\n").filter((l) => /FATAL EXCEPTION|ANR in com\.saldo|Capacitor\/Console: .*(Error|Uncaught)/.test(l) || (/ E Capacitor/.test(l)));
+console.log(`\nAwarie i błędy w logu (${crashes.length}):\n${crashes.slice(0, 40).join("\n")}`);
+console.log("\n=== WYNIK ===");
+for (const [s, n, note] of results) console.log(`${s}\t${n}\t${note}`);
+console.log(`odcisk w emulatorze: ${fingerprint}`);
+await device.close();
+process.exit(results.some(([s]) => s !== "OK") ? 1 : 0);
