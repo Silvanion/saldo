@@ -32,7 +32,7 @@ export const DebtPayoffChart: React.FC<DebtPayoffChartProps> = ({ comparison, ac
     baselineRes.timeline?.[baselineRes.timeline.length - 1]?.month || 0
   );
 
-  const data = [];
+  const data: Array<{ month: number; monthLabel: string; activeBalance: number; baselineBalance: number }> = [];
   for (let m = 0; m <= maxMonth; m++) {
     const activeData = activeRes.timeline.find(t => t.month === m);
     const baseData = baselineRes.timeline?.find(t => t.month === m);
@@ -65,7 +65,7 @@ export const DebtPayoffChart: React.FC<DebtPayoffChartProps> = ({ comparison, ac
             width={64}
           />
           <Tooltip 
-            formatter={(value: number) => [formatCurrency(value), "Saldo"]}
+            formatter={(value) => [formatCurrency(Number(value ?? 0)), "Saldo"]}
             labelStyle={{ color: '#1F2937', fontWeight: 600 }}
             contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
           />

@@ -537,7 +537,7 @@ export function DebtsView({
   };
 
   const debtsWithoutDueDate = useMemo(
-    () => listDebtsWithoutDueDate(profile, profile.recurringRules || []),
+    () => (profile ? listDebtsWithoutDueDate(profile, profile.recurringRules || []) : []),
     [profile]
   );
 

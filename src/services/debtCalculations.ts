@@ -2404,7 +2404,7 @@ export function calculateDebtPortfolioAnalytics(debts: DebtItem[] = []): DebtAna
 
   // 2. Cost Concentration
   const sortedByInterest = [...debtsWithInterest].sort((a, b) => b.estimatedInterest - a.estimatedInterest);
-  let top1Debt = null;
+  let top1Debt: { name: string; type: DebtType; interestAmount: number; sharePct: number } | null = null;
   let top2SharePct = 0;
 
   if (sortedByInterest.length > 0 && totalEstimatedInterest > 0) {
@@ -2441,8 +2441,8 @@ export function calculateDebtPortfolioAnalytics(debts: DebtItem[] = []): DebtAna
 
   // 4. Payoff Horizon
   const debtsWithMonths = debtsWithInterest.filter((d) => d.months > 0);
-  let shortest = null;
-  let longest = null;
+  let shortest: { name: string; months: number } | null = null;
+  let longest: { name: string; months: number } | null = null;
 
   if (debtsWithMonths.length > 0) {
     const sortedByMonths = [...debtsWithMonths].sort((a, b) => a.months - b.months);

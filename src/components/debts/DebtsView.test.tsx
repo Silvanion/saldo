@@ -372,7 +372,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
   it("handles single active debt safely with disabled reorder buttons", () => {
     const singleDebtProfile = {
       ...mockProfile,
-      debts: [mockProfile.debts[0]]
+      debts: [mockProfile.debts![0]]
     };
 
     render(<DebtsView profile={singleDebtProfile} />);

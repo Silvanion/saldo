@@ -21,6 +21,7 @@
 - [x] Audyt Faza 1 (GitHub): porządek w gałęziach/PR-ach, konfiguracja Dependabota, ochrona `main` (ruleset), Secret Scanning + Push Protection, Dependabot alerts
 - [x] Audyt Faza 2 (kod/bezpieczeństwo): trwały zapis keyringu (`tx.oncomplete`), usunięcie wyjątku `saldo_vault_sec_`, limity rozmiaru plików IPC, `setPermissionRequestHandler` i `nativeTheme` w Electronie, ścisły CORS i `404` dla `/api/*`, walidacja JSON w Android `StorageScrubPlugin`, zastrzeżenie podatkowe B2B, manifest Winget `1.9.0`
 - [x] Audyt Faza 3A (jakość, CI i porządki): Biome (`lint` bez wymuszania formatowania, w `ci.yml` zamiast podwójnego `tsc`), naprawione naruszenia Rules of Hooks w `SettlementWidget` i `PWABadge`, rozszerzony `typecheck` (`server.ts`, `e2e*`, `scripts/`), natywne testy Androida na wszystkich wyzwalaczach `android-build.yml`, podniesione progi coverage (`75/67/68/77`), usunięte `packages/core`, `@simplewebauthn/browser`, `@capgo/capacitor-native-biometric` i martwy kod Passkeys/WebAuthn z `authService.ts` / `BiometricService.ts`, usunięta stała `ANDROID_SERVER`, `@types/compression` w `devDependencies`, usunięte relikty z `vite.config.ts` / `vitest.config.ts`, rozbite wszystkie 3 cykle importów w `src/`
+- [x] Audyt Faza 3B (strict TypeScript): włączone 7 flag strict w całym repo (`strictNullChecks`, `strictFunctionTypes`, `strictBindCallApply`, `strictPropertyInitialization`, `noImplicitThis`, `alwaysStrict`, `useUnknownInCatchVariables`), osłona na brakujący `profile` w `DebtsView.tsx` i poprawione typowania w pozostałych 8 plikach
 
 ---
 
@@ -37,7 +38,7 @@
 ## Backlog techniczny (kolejne etapy Fazy 3)
 
 ### Jakość kodu i CI
-- [ ] Stopniowo włączać `strictNullChecks` / `strict: true` w `tsconfig.json` (zacząć od `src/services/`)
+- [ ] Dodać `@types/react` / `@types/react-dom` i włączyć `noImplicitAny` (`strict: true`) w `tsconfig.json`
 - [ ] Stopniowo czyścić ostrzeżenia Biome (m.in. `useExhaustiveDependencies` — 48 miejsc, nieużywane importy, `noExplicitAny`)
 - [ ] Zweryfikować włączanie `minifyEnabled true` (R8/ProGuard) dla wydania release na Androidzie
 - [ ] Monitorować alerty Dependabota (m.in. pośredni `minimatch` blokowany przez `electron-builder` i `vite-plugin-pwa`) oraz planować migrację do Vite 8 i Capacitor 9 jako osobne zadania
