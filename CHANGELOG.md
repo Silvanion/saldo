@@ -7,6 +7,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+## [v1.9.2] - Grudzień 2026
+Wydanie poprawek na macOS, Windows i Androida, wspólne pierwszy raz od 1.6.7. **Zaktualizuj, jeśli profil ma PIN z wcześniejszej wersji:** 1.8.0, 1.9.0 i 1.9.1 mogły zastąpić jego dane pustym profilem.
+
 ### Zmieniono
 - **Jeden PIN do całego Saldo na Macu, Windowsie i Linuksie z magazynem haseł.** Osobne PIN-y profili ze starszych wersji znikają: Saldo prosi o każdy ostatni raz przy starcie, a potem wszystkie profile otwiera PIN do Saldo. Jeśli go nie było, zostaje nim stary PIN profilu, a gdy ma mniej niż 6 cyfr, Saldo proponuje ustawić nowy.
 - „PIN skarbca” nazywa się teraz „PIN do Saldo”, a Pomoc wyjaśnia, który PIN, hasło albo klucz do czego służy.
@@ -29,9 +32,14 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Licznik rachunków na ikonie** liczy dzień według czasu lokalnego, a nie UTC.
 - **Kopia, której nie da się odczytać albo ma ponad 100 MB, daje komunikat** w Ustawieniach.
 - **Komputer:** tło okna przy starcie zgadza się z motywem systemu.
+- **Import pyta, czy wpis ręczny i wiersz wyciągu to ta sama operacja**, zamiast dopisywać ją drugi raz.
+- **Android: system nie zamyka już Saldo razem z Usługami Google.** Zbędna biblioteka emoji łączyła się z ich procesem.
+- **Motyw „auto”:** pasek stanu na Androidzie i przełącznik motywu w wyszukiwarce zgadzają się z tym, co widać na ekranie.
 
 ### Bezpieczeństwo
 - **Komputer:** okno ma dostęp tylko do powiadomień i zapisu do schowka, a lokalny serwer przyjmuje zapytania wyłącznie z własnego adresu. Pliki z kluczem i danymi biometrii może czytać tylko właściciel konta (macOS i Linux). Wyciąg otwierany z systemu może mieć do 50 MB.
+- **macOS:** przy starcie znikają zaszyfrowane klucze usług AI, które mogły zostać po starszych wersjach. Windows i Linux usuwały je już wcześniej.
+- **Android:** Capacitor 8.7.2.
 
 ## [v1.9.1] - Grudzień 2026, tylko Android, wydanie próbne
 Pierwszy APK po 1.6.7. Na macOS i Windows najnowsza pozostaje wersja 1.9.0. APK ma nowy podpis, więc 1.6.7 trzeba odinstalować; to usuwa jej dane. Sprawdzone na jednym telefonie z Androidem 13.

@@ -1233,12 +1233,12 @@ app.whenReady().then(async () => {
     log.warn("[Biometrics] Nie udało się ograniczyć praw pliku:", err);
   }
   try {
-    // Usuń PIN-y profili zapisane przez wcześniejsze wersje tam, gdzie biometria nie jest już obsługiwana (SEC-07).
+    // Usuń PIN-y profili tam, gdzie biometria nie jest już obsługiwana (SEC-07), i wszędzie dawne klucze usług AI.
     const stored = loadBiometricsData();
     const kept = biometricsPolicy.purgeUnsupportedProfilePins(process.platform, stored);
     if (Object.keys(kept).length !== Object.keys(stored).length) {
       saveBiometricsData(kept);
-      log.info("[Biometrics] Usunięto zapisane PIN-y profili (platforma bez obsługi biometrii).");
+      log.info("[Biometrics] Usunięto wpisy, których ta wersja nie używa.");
     }
   } catch (err) {
     log.warn("[Biometrics] Nie udało się wyczyścić zapisanych PIN-ów:", err);

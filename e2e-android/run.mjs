@@ -5,6 +5,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { _android } from "playwright";
 import { expect } from "@playwright/test";
 
+// Gniazdo do WebView zamkniętego przez system rzuca poza obietnicą i przerwałoby całą próbę. Krok i tak to wykryje.
+process.on("uncaughtException", (e) => {
+  if (!["EPIPE", "ECONNRESET"].includes(e.code)) throw e;
+  console.log(`  GNIAZDO: ${e.code}`);
+});
+
 const [oldApk, newApk, outDir] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const PKG = "com.saldo.app";
@@ -452,9 +458,8 @@ const log = adbRaw("logcat", "-d");
 writeFileSync(`${outDir}/logcat.txt`, log);
 const crashes = log.split("\n").filter((l) => /FATAL EXCEPTION|ANR in com\.saldo|Capacitor\/Console: .*(Error|Uncaught)/.test(l) || (/ E Capacitor/.test(l)));
 console.log(`\nAwarie i błędy w logu (${crashes.length}):\n${crashes.slice(0, 40).join("\n")}`);
-const lines = log.split("\n").filter((l) => /Capacitor/.test(l));
-const at = lines.findIndex((l) => l.includes("Msg: [object Object]"));
-if (at >= 0) console.log(`\nKontekst błędu mostu:\n${lines.slice(Math.max(0, at - 14), at + 2).map((l) => l.replace(/"(secret|data|json|value)":"[^"]*"/g, '"$1":"…"').slice(0, 260)).join("\n")}`);
+const killed = log.split("\n").filter((l) => /Killing \d+:com\.saldo\.app/.test(l) && !/stop com\.saldo|clear data|force stop|installPackage/i.test(l));
+console.log(`\nZamknięcia przez system (${killed.length}):\n${killed.join("\n")}`);
 console.log("\n=== WYNIK ===");
 for (const [s, n, note] of results) console.log(`${s}\t${n}\t${note}`);
 console.log(`odcisk w emulatorze: ${fingerprint}`);

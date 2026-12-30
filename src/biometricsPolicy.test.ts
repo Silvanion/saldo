@@ -20,10 +20,11 @@ describe("polityka biometrii (SEC-07)", () => {
     expect(isBiometricsAvailable({ platform: "win32", canPromptTouchID: false, encryptionAvailable: true })).toBe(false);
   });
 
-  it("czyszczenie na Windows i Linuksie usuwa wszystkie zapisane wpisy, w tym stare klucze vault", () => {
+  it("czyszczenie usuwa stare klucze usług AI wszędzie, a PIN-y profili tam, gdzie nie ma Touch ID", () => {
     const data = { "profile-1": "enc1", "profile-2": "enc2", saldo_vault_sec_ai_cloud_key_gemini: "key" };
     expect(purgeUnsupportedProfilePins("win32", data)).toEqual({});
     expect(purgeUnsupportedProfilePins("linux", data)).toEqual({});
-    expect(purgeUnsupportedProfilePins("darwin", data)).toEqual(data);
+    // macOS zostawia PIN-y profili (Touch ID), ale nie klucze usług AI.
+    expect(purgeUnsupportedProfilePins("darwin", data)).toEqual({ "profile-1": "enc1", "profile-2": "enc2" });
   });
 });

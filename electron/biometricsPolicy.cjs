@@ -13,10 +13,11 @@ function isBiometricsAvailable({ platform, canPromptTouchID, encryptionAvailable
   return platform === "darwin" && Boolean(canPromptTouchID) && Boolean(encryptionAvailable);
 }
 
-// Zwraca dane bez zapisanych wpisów na platformach, które nie obsługują biometrii.
+// Zwraca dane bez zapisanych wpisów na platformach, które nie obsługują biometrii. Na macOS zostają PIN-y profili,
+// a znikają klucze usług AI z wersji, które je miały: nic ich już nie czyta.
 function purgeUnsupportedProfilePins(platform, data) {
-  if (canStoreProfilePin(platform)) return data;
-  return {};
+  if (!canStoreProfilePin(platform)) return {};
+  return Object.fromEntries(Object.entries(data).filter(([key]) => !key.startsWith("saldo_vault_sec_")));
 }
 
 module.exports = { canStoreProfilePin, isBiometricsAvailable, purgeUnsupportedProfilePins };

@@ -1,15 +1,24 @@
-name: Android emulator (próba 1.9.2)
+name: Android emulator
 
-# Tymczasowy workflow gałęzi próbnej: debug APK z android-v1.9.1 i z tej gałęzi na emulatorach. Bez sekretów.
+# Uruchamia zbudowaną aplikację na emulatorach: aktualizacja z poprzedniego wydania, blokada, import, kopia, odzyskiwanie.
+# Kroki są w e2e-android/run.mjs. Debug APK, bez sekretów i bez klucza wydania.
+# `ref` starego APK zmieniamy po każdym wydaniu na Androida.
 on:
-  push:
-    branches: [claude/project-thread-agzitv]
+  pull_request:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "e2e-android/**"
+      - "package-lock.json"
+      - "capacitor.config.*"
+      - ".github/workflows/android-emulator.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-emulator
+  group: android-emulator-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,7 +36,7 @@ jobs:
           ref: ${{ matrix.ref }}
           persist-credentials: false
       - id: apk
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ matrix.name }}.apk
           key: debug-apk-${{ matrix.name }}-${{ hashFiles('src/**', 'android/**', 'package-lock.json', 'index.html', 'vite.config.ts') }}
@@ -63,7 +72,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22, cache: npm }
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { path: apk, merge-multiple: true }
       - run: npm ci
       - name: Podpis obu APK jednym jednorazowym kluczem

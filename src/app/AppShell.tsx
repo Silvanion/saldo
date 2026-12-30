@@ -37,7 +37,7 @@ export function AppShell({
     activeProfile,
     handleSwitchProfile,
     handleSelectProfile,
-    theme,
+    isDark,
     handleThemeChange,
     setPendingImportFile,
     refreshState,
@@ -80,7 +80,7 @@ export function AppShell({
   );
 
   // Android Capacitor dynamic status bar style and color synchronization
-  useMobileStatusBar(theme === "dark" ? "dark" : "light");
+  useMobileStatusBar(isDark ? "dark" : "light");
 
   // Global keyboard shortcut listener for Command Palette (Cmd+K / Ctrl+K / "/")
   useEffect(() => {
@@ -415,8 +415,8 @@ export function AppShell({
                 setSettingsTab(tab);
                 setActiveView("settings");
               }}
-              theme={theme === "dark" ? "dark" : "light"}
-              onToggleTheme={() => handleThemeChange(theme === "dark" ? "light" : "dark")}
+              theme={isDark ? "dark" : "light"}
+              onToggleTheme={() => handleThemeChange(isDark ? "light" : "dark")}
             />
           </Suspense>
         </ErrorBoundary>
