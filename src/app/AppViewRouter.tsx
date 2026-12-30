@@ -91,6 +91,8 @@ export function AppViewRouter({
     handleExportData,
     handleResetData,
     handleImportLocalData,
+    canUndoRestore,
+    handleUndoRestore,
     theme,
     handleThemeChange,
     handleUpdateProfile,
@@ -404,6 +406,7 @@ export function AppViewRouter({
             onExportData={onExportData}
             onResetData={onResetData}
             onImportLocalData={onImportLocalData}
+            onUndoRestore={canUndoRestore ? handleUndoRestore : undefined}
             theme={theme}
             onThemeChange={onThemeChange}
             unlockedProfileId={unlockedProfileId}

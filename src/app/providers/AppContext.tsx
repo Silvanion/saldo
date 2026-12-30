@@ -80,6 +80,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     getLatestState: budgetData.getLatestState,
     activeProfile,
     makeUndoBackup: budgetData.makeUndoBackup,
+    undo: budgetData.undo,
     unlockProfile: securityData.unlockProfile,
     lockProfile: securityData.lockProfile,
     setActiveView,

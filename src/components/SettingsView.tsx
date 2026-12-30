@@ -43,6 +43,8 @@ export interface SettingsViewProps {
   onResetData: () => void;
 
   onImportLocalData: (state: AppState) => void;
+  /** Jest tylko wtedy, gdy wczytanie kopii da się jeszcze cofnąć. */
+  onUndoRestore?: () => void;
 
   // Theme settings
   theme: "light" | "dark" | "auto";
@@ -77,6 +79,7 @@ export function SettingsView({
   onExportData,
   onResetData,
   onImportLocalData,
+  onUndoRestore,
   theme,
   onThemeChange,
   recurringRules,
@@ -193,6 +196,7 @@ export function SettingsView({
               activeProfileId={activeProfileId}
               unlockedProfileId={unlockedProfileId}
               onImportLocalData={onImportLocalData}
+              onUndoRestore={onUndoRestore}
               onExportData={onExportData}
               onOpenPinModal={onOpenPinModal}
               onOpenExportReports={onOpenExportReports}

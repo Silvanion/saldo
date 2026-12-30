@@ -1,3 +1,4 @@
+import type { StatedBalance } from "../services/accountBalances";
 import React, { useState, useEffect, useMemo, Suspense, lazy, memo } from "react";
 import { Download, MoreHorizontal, ReceiptText, Settings, Sparkles, Tag, UploadCloud } from "lucide-react";
 import { DebtItem, Profile, Transaction } from "../types";
@@ -34,7 +35,7 @@ interface TransactionsViewProps {
   profile: Profile;
   onOpenTxModal: (tx?: Transaction) => void;
   onReplaceTransactions: ReplaceTransactions;
-  onImportTransactions: (newTransactions: Transaction[], confirmed?: Transaction[]) => void;
+  onImportTransactions: (newTransactions: Transaction[], confirmed?: Transaction[], stated?: StatedBalance) => void;
   onBeforeImport?: () => void;
   onApplySmartRulesBulk?: (selectedTxIds?: string[]) => { appliedCount: number };
   onShowToast?: ShowToast;

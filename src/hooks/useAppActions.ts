@@ -6,7 +6,8 @@ import { applyGoalTransferToProfile } from "../services/goalTransfers";
 import { changeProfileCurrency } from "../services/profileCurrency";
 import { applySmartRulesToTransactions, getCategoryRules, saveListedRules } from "../services/smartRules";
 import { applyCategoriesChange } from "../services/customCategories";
-import { applyAccountsChange } from "../services/accountBalances";
+import type { ShowToast } from "./useToast";
+import { applyAccountsChange, keepStatedBalances } from "../services/accountBalances";
 import { recordNetWorth } from "../services/netWorthHistory";
 import { applyRecurringRules } from "../services/recurringEngine";
 import { useTransactionActions } from "./actions/useTransactionActions";
@@ -22,11 +23,12 @@ interface UseAppActionsProps {
   getLatestState?: () => AppState;
   activeProfile: Profile | null;
   makeUndoBackup: () => void;
+  undo?: () => Promise<boolean>;
   unlockProfile: (profileId: string) => void;
   lockProfile: () => void;
   setActiveView: (view: any) => void;
   setApiError?: (message: string | null) => void;
-  showToast: (message: string, type?: "success" | "error" | "info") => void;
+  showToast: ShowToast;
   openModal: (type: "confirm", payload: import("../uiTypes").ConfirmPayload) => void;
 }
 
@@ -35,7 +37,8 @@ export function useAppActions({
   saveState,
   getLatestState,
   activeProfile,
-  makeUndoBackup,
+  makeUndoBackup: makeSharedUndoBackup,
+  undo,
   unlockProfile,
   lockProfile,
   setActiveView,
@@ -57,6 +60,18 @@ export function useAppActions({
     },
     [saveState, setApiError]
   );
+
+  const syncActions = useDataSyncActions({
+    state,
+    saveState,
+    makeUndoBackup: makeSharedUndoBackup,
+    undo,
+    lockProfile,
+    setActiveView,
+    showToast,
+    openModal
+  });
+  const { makeUndoBackup } = syncActions;
 
   // Helper to update active profile safely
   const updateActiveProfile = useCallback(
@@ -80,7 +95,8 @@ export function useAppActions({
           }
           if (isChanged) {
             hasChanges = true;
-            const updated = { ...p, ...patch };
+            const patched = { ...p, ...patch };
+            const updated = { ...patched, accounts: keepStatedBalances(p, patched) };
             // Bieżący miesiąc historii majątku nadąża za zmianami; pierwszy wpis tworzy handleRecordNetWorth.
             const today = getLocalDateIso();
             return updated.netWorthHistory?.some((snapshot) => snapshot.month === today.slice(0, 7))
@@ -697,16 +713,6 @@ export function useAppActions({
   const txActions = useTransactionActions({
     activeProfile,
     updateActiveProfile
-  });
-
-  const syncActions = useDataSyncActions({
-    state,
-    saveState,
-    makeUndoBackup,
-    lockProfile,
-    setActiveView,
-    showToast,
-    openModal
   });
 
   return {
