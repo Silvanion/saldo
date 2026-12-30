@@ -3,13 +3,14 @@ import type { Payment } from "../../types";
 import { formatDate } from "../../utils";
 import { formatMoney } from "../../utils/format";
 import { PaidByTag, WidgetCard, WidgetEmpty } from "./WidgetCard";
+import type { AppView } from "../../uiTypes";
 
 interface BillsWidgetProps {
   currency: string;
   unpaidPayments: Payment[];
   urgentPaymentsCount: number;
   onTogglePaymentStatus: (id: string) => void;
-  onChangeView: (view: string) => void;
+  onChangeView: (view: AppView) => void;
   onOpenPaymentModal: () => void;
 }
 

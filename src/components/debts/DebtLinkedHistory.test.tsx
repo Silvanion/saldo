@@ -85,6 +85,28 @@ describe("Sprint 77: Debt-Linked Transaction History", () => {
     expect(screen.queryByText("Paliwo")).toBeNull();
   });
 
+  it("porównanie okresów nie wywraca okna, gdy filtr zostawia płatności tylko z poprzedniego okresu", () => {
+    render(
+      <DebtDetailsModal
+        isOpen={true}
+        onClose={vi.fn()}
+        debt={mockDebt}
+        transactions={[
+          { ...tx1, isoDate: "2026-02-10", amount: 5000 },
+          { ...tx2, isoDate: "2026-06-10", amount: 1000 }
+        ]}
+        initialTab="history"
+      />
+    );
+    fireEvent.click(screen.getByText("Widoczne po filtrach"));
+    fireEvent.change(screen.getByLabelText("Okres:"), { target: { value: "last_3_months" } });
+    fireEvent.change(screen.getByLabelText("Kapitał:"), { target: { value: "with_principal" } });
+
+    const share = screen.getByText("Udział kapitału").parentElement!;
+    expect(share.textContent).toContain("—");
+    expect(share.textContent).not.toContain("różnica");
+  });
+
   it("renders linked transactions and correctly filters out unrelated ones", () => {
     render(
       <DebtDetailsModal 

@@ -229,6 +229,7 @@ export function SmartRulesManagerModal({
           )}
         </AnimatePresence>
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

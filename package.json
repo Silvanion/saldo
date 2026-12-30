@@ -137,6 +137,8 @@
     "@types/jsdom": "^28.0.3",
     "@types/node": "^22.14.0",
     "@types/papaparse": "^5.5.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.0.4",
     "@vitest/coverage-v8": "^5.1.0",
     "electron": "^44.3.0",

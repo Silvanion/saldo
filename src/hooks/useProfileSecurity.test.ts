@@ -121,7 +121,7 @@ describe("useProfileSecurity - lockSession (SEC-05)", () => {
     const profile = makeProfile();
     const state: AppState = { profiles: [profile], activeProfileId: "p1" } as AppState;
     const { result } = renderHook(() => useProfileSecurity({ state, activeProfile: profile, saveState: vi.fn() }), {
-      wrapper: ({ children }) => createElement(VaultLockContext.Provider, { value: { canLock: true, lock } }, children)
+      wrapper: ({ children }) => createElement(VaultLockContext.Provider, { value: { canLock: true, systemPrompt: false, lock } }, children)
     });
     await act(async () => { await result.current.lockSession(); });
     expect(lock).toHaveBeenCalledOnce();

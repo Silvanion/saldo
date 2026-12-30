@@ -54,19 +54,19 @@ describe("SEC-01: zapis lokalny profilu z PIN", () => {
   it("z kluczem w pamięci dysk nie zawiera jawnego tekstu", async () => {
     activeKeys["p1"] = await deriveKeyFromPin("1234", "aabbcc");
     const h = mount();
-    await act(async () => { await h.current.saveState(makeState(SECRET), true); });
+    await act(async () => { await h.current.saveState(makeState(SECRET)); });
     expect(await diskDump()).not.toContain(SECRET);
   });
 
   it("po utracie klucza (auto-lock) kolejny zapis nie wypisuje jawnych danych na dysk i zachowuje wcześniejszą wersję zaszyfrowaną", async () => {
     activeKeys["p1"] = await deriveKeyFromPin("1234", "aabbcc");
     const h = mount();
-    await act(async () => { await h.current.saveState(makeState(SECRET), true); });
+    await act(async () => { await h.current.saveState(makeState(SECRET)); });
     const before = (await localDb.loadStateFromIDBOnly())!.profiles[0].encryptedPayload;
     expect(before).toBeTruthy();
 
     clearActiveKeys(); // dokładnie to robi AppContent.onLock
-    await act(async () => { await h.current.saveState(makeState(SECRET_2), true); });
+    await act(async () => { await h.current.saveState(makeState(SECRET_2)); });
 
     const dump = await diskDump();
     expect(dump).not.toContain(SECRET);
@@ -78,7 +78,7 @@ describe("SEC-01: zapis lokalny profilu z PIN", () => {
 
   it("gdy nie ma zaszyfrowanej wersji do zachowania, zablokowany zapis nie trafia na dysk jawnie", async () => {
     const h = mount();
-    await act(async () => { await h.current.saveState(makeState(SECRET), true); });
+    await act(async () => { await h.current.saveState(makeState(SECRET)); });
     expect(await diskDump()).not.toContain(SECRET);
   });
 
@@ -87,7 +87,7 @@ describe("SEC-01: zapis lokalny profilu z PIN", () => {
     const state = makeState(SECRET);
     state.profiles[0] = { ...state.profiles[0], pinHash: undefined, salt: undefined, encryptedPayload: v2 };
     const h = mount();
-    await act(async () => { await h.current.saveState(state, true); });
+    await act(async () => { await h.current.saveState(state); });
     const dump = await diskDump();
     expect(dump).not.toContain(SECRET);
     expect((await localDb.loadStateFromIDBOnly())!.profiles[0].encryptedPayload).toBe(v2);

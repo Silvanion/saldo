@@ -2,12 +2,13 @@ import React, { useMemo } from "react";
 import { Profile, RecurringRule } from "../../types";
 import { getFinancialHealthSummary } from "../../services/financialHealth";
 import { Activity, AlertCircle, AlertTriangle, CheckCircle2, ChevronRight, Info } from "lucide-react";
+import type { AppView } from "../../uiTypes";
 
 interface FinancialHealthBridgeCardProps {
   profile: Profile;
   recurringRules?: RecurringRule[];
   selectedDate?: Date;
-  onChangeView: (view: string) => void;
+  onChangeView: (view: AppView) => void;
 }
 
 function HealthProgressCircle({ score, grade }: { score: number | null; grade: string }) {

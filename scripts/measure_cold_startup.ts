@@ -33,6 +33,7 @@ async function runColdStartup() {
   const t_after_module_load = performance.now();
 
   // Initialize fake-indexeddb environment
+  // @ts-expect-error: pakiet nie eksportuje typów dla /auto
   await import("fake-indexeddb/auto");
   const t_after_idb_env = performance.now();
 

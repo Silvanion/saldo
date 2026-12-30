@@ -7,10 +7,11 @@ import { listOwnedAssets, OWNED_ASSET_LABELS, type OwnedAssetRow } from "../../s
 import { formatDate, formatMoney, getLocalDateIso } from "../../utils";
 import { NetWorthHistoryCard } from "./NetWorthHistoryCard";
 import { OwnedAssetModal, type OwnedAssetDraft } from "./OwnedAssetModal";
+import type { AppView } from "../../uiTypes";
 
 export interface NetWorthViewProps {
   profile: Profile;
-  onChangeView?: (view: string) => void;
+  onChangeView?: (view: AppView) => void;
   onSaveAsset?: (data: Omit<OwnedAsset, "id">, assetId?: string) => void;
   onDeleteAsset?: (assetId: string) => void;
   onOpenDebt?: (debtId: string) => void;
@@ -54,7 +55,7 @@ export function NetWorthView({ profile, onChangeView, onSaveAsset, onDeleteAsset
   const money = (value: number) => formatMoney(value, currency);
   const countedDebts = useMemo(() => listCountedDebts(profile), [profile]);
   const isEmpty = assets.totalAssets === 0 && liabilities.totalLiabilities === 0;
-  const goTo = (view: string) => (onChangeView ? () => onChangeView(view) : undefined);
+  const goTo = (view: AppView) => (onChangeView ? () => onChangeView(view) : undefined);
 
   const openNewAsset = () => setDraft({});
 

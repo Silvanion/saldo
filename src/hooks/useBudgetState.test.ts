@@ -457,7 +457,7 @@ describe("useBudgetState hydration race condition protection", () => {
     });
 
     await act(async () => {
-      await hookRef.current.saveState(savedState, true);
+      await hookRef.current.saveState(savedState);
     });
 
     expect(hookRef.current.state.profiles[0].name).toBe("User Saved Profile");

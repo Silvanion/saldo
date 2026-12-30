@@ -1,14 +1,15 @@
 import React, { memo } from "react";
-import type { Transaction } from "../../types";
+import type { DashboardRecentTransaction } from "../../hooks/useDashboardMetrics";
 import { formatDate } from "../../utils";
 import { formatMoney, transactionSign } from "../../utils/format";
 import { PaidByTag, WidgetCard, WidgetEmpty } from "./WidgetCard";
+import type { AppView } from "../../uiTypes";
 
 interface ActivityWidgetProps {
   currency: string;
   profileKind?: "personal" | "shared";
-  recentTransactions: Transaction[];
-  onChangeView: (view: string) => void;
+  recentTransactions: DashboardRecentTransaction[];
+  onChangeView: (view: AppView) => void;
   onOpenTxModal: () => void;
 }
 
