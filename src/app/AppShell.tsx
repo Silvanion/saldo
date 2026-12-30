@@ -185,6 +185,11 @@ export function AppShell({
     };
   }, [setActiveView, setPendingImportFile]);
 
+  // Widoki dzielą jeden przewijany obszar, więc bez tego nowy otwierałby się w miejscu, w którym skończył się poprzedni.
+  useEffect(() => {
+    document.getElementById("main-content")?.scrollTo?.(0, 0);
+  }, [activeView]);
+
   const weekday = new Intl.DateTimeFormat("pl-PL", { weekday: "long" }).format(new Date());
   const dayAndMonth = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long" }).format(new Date());
 

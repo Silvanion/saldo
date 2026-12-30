@@ -4,6 +4,7 @@ import { convertAmountToCurrency } from "./currencyService";
 import { getMonthName, expenseCategories, iconByCategory, cleanPolishChars } from "../utils";
 import { formatMoney, transactionSign } from "../utils/format";
 import { estimateRemainingMonths } from "./debtCalculations";
+import { KNF_RATE_BUFFER } from "./mortgageCalculations";
 import { calculateAccountBalance } from "./accountBalances";
 import {
   calculate503020,
@@ -1489,8 +1490,8 @@ export function generateMortgageReportPdf(
     doc.text(cleanStr("Wymaga uzupelnienia wartosci nieruchomosci."), 18, y + 21);
   }
 
-  // Card 2: KNF Stress Test (+250 pb — Rekomendacja S minimum since X 2022)
-  const monthlyRate = (debt.interestRate + 2.5) / 100 / 12;
+  // Card 2: KNF Stress Test (Rekomendacja S)
+  const monthlyRate = (debt.interestRate + KNF_RATE_BUFFER) / 100 / 12;
   const pow = Math.pow(1 + monthlyRate, months ?? 0);
   const knfPayment = months ? Math.round(((debt.balance * monthlyRate * pow) / (pow - 1)) * 100) / 100 : null;
   const knfDiff = knfPayment === null ? 0 : Math.max(0, Math.round((knfPayment - debt.monthlyPayment) * 100) / 100);
@@ -1503,7 +1504,7 @@ export function generateMortgageReportPdf(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(...colors.expenseCoral);
-  doc.text(cleanStr("TEST ODPORNOSCI KNF (+2.50 P.P.)"), 112, y + 6);
+  doc.text(cleanStr(`TEST ODPORNOSCI KNF (+${KNF_RATE_BUFFER.toFixed(2)} P.P.)`), 112, y + 6);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BankAccount, Transaction } from "../types";
-import { calculateAccountBalance, calculateTotalBalance, keepStatedBalances, withBalanceDate } from "./accountBalances";
+import { calculateAccountBalance, calculateTotalBalance, keepStatedBalances, OUTSIDE_ACCOUNT, withBalanceDate } from "./accountBalances";
 
 const account: BankAccount = {
   id: "a", name: "Konto", bankName: "", hasCreditLimit: false, creditLimit: 0, openingBalance: 5000.5, balanceDate: "2026-12-29"
@@ -60,5 +60,20 @@ describe("stan konta przepisany z banku", () => {
     const accounts = withBalanceDate(legacy.accounts, { account: "konto", balanceDate: "2026-12-29" })!;
     const imported = change(legacy, { ...legacy, accounts, transactions: [...older, ...legacy.transactions] });
     expect(balance(imported)).toBe(balance(legacy));
+  });
+});
+
+describe("wpis opłacony spoza kont w Saldo", () => {
+  it("nie zmienia stanu konta ani łącznego salda", () => {
+    const profile = profileWith([
+      tx("partner", 300, "expense", "2026-12-30", { account: OUTSIDE_ACCOUNT, paidBy: "partner" }),
+      tx("ja", 100, "expense", "2026-12-30", { paidBy: "me" })
+    ]);
+    expect(balance(profile)).toBe(4900.5);
+    expect(calculateTotalBalance(profile)).toBe(4900.5);
+  });
+
+  it("wydatek partnera z konta prowadzonego w Saldo dalej je zmniejsza", () => {
+    expect(balance(profileWith([tx("partner", 300, "expense", "2026-12-30", { paidBy: "partner" })]))).toBe(4700.5);
   });
 });

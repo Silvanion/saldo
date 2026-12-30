@@ -21,7 +21,7 @@ import { openBackupWithRecoveryKey, prepareBackupRestore, UNRECOVERABLE_BACKUP_M
 import { validateAndMigrateState } from "../utils/stateMigration";
 import { decryptExport, isEncryptedExport, type EncryptedExport } from "../services/exportCrypto";
 import { ExportPasswordModal } from "../components/settings/ExportPasswordModal";
-import { useExchangeRates } from "../hooks/useExchangeRates";
+import { useExchangeRates, useRatesKey } from "../hooks/useExchangeRates";
 import { profileNeedsExchangeRates } from "../services/currencyService";
 
 export function AppContent() {
@@ -111,8 +111,7 @@ export function AppContent() {
 
   // Kursy NBP tylko dla profili z walutami obcymi. Przeliczenia są memoizowane w widokach, więc po
   // nadejściu nowej tabeli widoki montują się od nowa (klucz), żeby nie pokazywać starych kwot.
-  const ratesInfo = useExchangeRates(profileNeedsExchangeRates(activeProfile));
-  const ratesKey = ratesInfo.tableNo ?? "fallback";
+  const ratesKey = useRatesKey(useExchangeRates(profileNeedsExchangeRates(activeProfile)));
 
   if (!isDemoMode && state.profiles.length === 0) {
     const restoreState = async (parsed: unknown) => {

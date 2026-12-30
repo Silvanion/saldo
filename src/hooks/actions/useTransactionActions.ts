@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { Profile, Transaction, Payment } from "../../types";
 import { autoCategorizeTransaction, getLocalDateIso, iconByCategory, DEFAULT_PAYMENT_CATEGORY, TRANSFER_CATEGORY } from "../../utils";
 import { calculateDebtPaymentBreakdown, calculateDebtPaymentReversal } from "../../services/debtCalculations";
-import { withBalanceDate, type StatedBalance } from "../../services/accountBalances";
+import { OUTSIDE_ACCOUNT, withBalanceDate, type StatedBalance } from "../../services/accountBalances";
 import { getActiveWordRules } from "../../services/smartRules";
 import { FALLBACK_CATEGORY } from "../../utils/categories";
 import { generateEntityId } from "../../utils/id";
@@ -371,7 +371,7 @@ export function useTransactionActions({
           amount: settlement?.amount ?? payment.amount,
           category,
           categoryIcon: iconByCategory[category] || "✨",
-          account: settlement?.account || payment.account || p.accounts?.[0]?.name || "Konto główne",
+          account: settlement?.account || payment.account || (p.kind === "shared" && payment.paidBy === "partner" ? OUTSIDE_ACCOUNT : p.accounts?.[0]?.name) || "Konto główne",
           type: isTransfer ? "transfer" : "expense",
           isoDate: settlement?.isoDate || getLocalDateIso(),
           sourcePaymentId: payment.id,

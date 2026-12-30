@@ -232,7 +232,7 @@ test.describe("Smoke: Core Application Flow", () => {
     await expect(modalTitle).toBeVisible({ timeout: 5000 });
     await expect(modalTitle).toContainText("Kalkulator hipoteki");
 
-    // 5. Check Tab 1: Stress-Test KNF (+300 pb)
+    // 5. Check Tab 1: Stress-Test KNF
     await expect(page.locator("#tab-mortgage-stress-test")).toBeVisible();
     await expect(page.getByText(/Bufor ostrożnościowy KNF/i).first()).toBeVisible({ timeout: 5000 });
     await expect(page.locator("#btn-export-mortgage-pdf")).toBeVisible();
