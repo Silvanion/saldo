@@ -79,7 +79,7 @@ describe("ExportReportsModal", () => {
     onClose: vi.fn(),
     activeProfile: mockProfile,
     initialTab: "pdf" as const,
-    onExportData: vi.fn(),
+    onOpenBackupSettings: vi.fn(),
     showToast: vi.fn()
   };
 
@@ -113,20 +113,13 @@ describe("ExportReportsModal", () => {
     expect(screen.getByText("Pobierz Excel (.xlsx)")).toBeDefined();
   });
 
-  it("przełącza się na zakładkę Kopia bazy i uruchamia onExportData po kliknięciu", () => {
-    const onExportData = vi.fn();
-    const showToast = vi.fn();
-    render(<ExportReportsModal {...defaultProps} onExportData={onExportData} showToast={showToast} />);
-
-    const backupTabBtn = screen.getByText("Kopia bazy");
-    fireEvent.click(backupTabBtn);
-
-    expect(screen.getByText("Pełna kopia zapasowa JSON")).toBeDefined();
-    const downloadJsonBtn = screen.getByText("Pobierz pełną kopię zapasową (.json)");
-    fireEvent.click(downloadJsonBtn);
-
-    expect(onExportData).toHaveBeenCalled();
-    expect(showToast).toHaveBeenCalledWith("Kopia zapasowa JSON została wygenerowana", "success");
+  it("zakładka Kopia bazy nie zapisuje jawnego pliku, tylko prowadzi do Kopii i raportów", () => {
+    const onOpenBackupSettings = vi.fn();
+    render(<ExportReportsModal {...defaultProps} onOpenBackupSettings={onOpenBackupSettings} />);
+    fireEvent.click(screen.getByText("Kopia bazy"));
+    expect(screen.queryByText(/\.json/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Otwórz Kopie i raporty" }));
+    expect(onOpenBackupSettings).toHaveBeenCalledTimes(1);
   });
 
   it("zamyka modal po kliknięciu przycisku zamykania", () => {
