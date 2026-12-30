@@ -171,8 +171,8 @@ function SettlementWidgetContent({ profile, onAddSettlement, onDeleteSettlement,
                     {s.note && <p className="text-text-muted text-xs mt-0.5 truncate font-medium" title={s.note}>{s.note}</p>}
                   </div>
                   <div className="flex items-center gap-3 shrink-0 ml-2 max-w-[40%]">
-                    <span className={`font-black truncate ${isPartnerPaid ? 'text-brand' : 'text-danger'}`} title={isPartnerPaid ? `+${formatMoney(s.amount, profile?.currency || 'PLN')}` : `-${formatMoney(Math.abs(s.amount), profile?.currency || 'PLN')}`}>
-                      {isPartnerPaid ? `+${formatMoney(s.amount, profile?.currency || 'PLN')}` : `-${formatMoney(Math.abs(s.amount), profile?.currency || 'PLN')}`}
+                    <span className={`font-black truncate ${isPartnerPaid ? 'text-brand' : 'text-danger'}`} title={isPartnerPaid ? `+${formatMoney(s.amount, s.currency || profile.currency)}` : `-${formatMoney(Math.abs(s.amount), s.currency || profile.currency)}`}>
+                      {isPartnerPaid ? `+${formatMoney(s.amount, s.currency || profile.currency)}` : `-${formatMoney(Math.abs(s.amount), s.currency || profile.currency)}`}
                     </span>
                     {onDeleteSettlement && (
                       <button
