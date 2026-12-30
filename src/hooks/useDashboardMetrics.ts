@@ -83,8 +83,9 @@ export function calculateDashboardMetrics(profile: Profile, selectedDate: Date, 
 
   const safeBreakdown = calculateSafeToSpend(profile, recurringRules);
 
-  const targetMonths = [];
-  const targetMonthsMap = new Map<string, { year: number; month: number; label: string; income: number; expense: number; isCurrent: boolean }>();
+  type TargetMonthPoint = { year: number; month: number; label: string; income: number; expense: number; isCurrent: boolean };
+  const targetMonths: TargetMonthPoint[] = [];
+  const targetMonthsMap = new Map<string, TargetMonthPoint>();
   const todayDate = new Date(selectedDate);
   for (let i = 5; i >= 0; i--) {
     const d = new Date(todayDate.getFullYear(), todayDate.getMonth() - i, 1);

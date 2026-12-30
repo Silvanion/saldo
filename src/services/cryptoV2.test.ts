@@ -79,7 +79,7 @@ describe("cryptoV2 — klucze i hasło główne", () => {
 
   it("domyślnie 600 000 iteracji, zapisane w nagłówku", async () => {
     const { keyring } = await createKeyring(PASSWORD);
-    expect(keyring.kdf.iter).toBe(DEFAULT_KDF_ITERATIONS);
+    expect(keyring.kdf?.iter).toBe(DEFAULT_KDF_ITERATIONS);
     expect(DEFAULT_KDF_ITERATIONS).toBe(600_000);
   });
 });
@@ -115,7 +115,7 @@ describe("cryptoV2 — odporność na zmanipulowane dane", () => {
   it("keyring z nieprawidłową liczbą iteracji jest odrzucany bez wykonywania pracy (ochrona przed DoS)", async () => {
     const { keyring } = await createKeyring(PASSWORD, FAST);
     for (const iter of [1, MIN_KDF_ITERATIONS - 1, 2_000_000_000, 1.5, NaN]) {
-      const tampered: Keyring = { ...keyring, kdf: { ...keyring.kdf, iter } };
+      const tampered: Keyring = { ...keyring, kdf: { ...keyring.kdf!, iter } };
       expect(await code(unlockWithPassword(tampered, PASSWORD))).toBe("INVALID_KEYRING");
     }
   });

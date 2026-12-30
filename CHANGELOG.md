@@ -9,6 +9,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ### Naprawiono
 - **Utrata danych profilu z PIN-em.** Otwarcie zablokowanego profilu w Ustawieniach pokazywało okno „Ustaw kod PIN” zamiast prośby o PIN, a zapisanie w nim nowego PIN-u zastępowało zaszyfrowane dane pustym profilem. Teraz Saldo prosi o obecny PIN, a zablokowanemu profilowi nie da się ustawić nowego.
+- **macOS: „Dodaj wpis” na górnej belce działa.** Od wersji 1.3.1 system traktował kliknięcie w ten przycisk jak chwycenie okna. To samo dotyczyło ustawień na belce w wąskim oknie oraz górnych krawędzi wysokich okien dialogowych.
 
 ## [v1.9.1] - Grudzień 2026, tylko Android, wydanie próbne
 Pierwszy APK po 1.6.7. Na macOS i Windows najnowsza pozostaje wersja 1.9.0. APK ma nowy podpis, więc 1.6.7 trzeba odinstalować; to usuwa jej dane. Sprawdzone na jednym telefonie z Androidem 13.

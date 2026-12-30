@@ -169,7 +169,7 @@ describe("Sprint 77: Debt-Linked Transaction History", () => {
     const txMissingDesc = { ...tx1, id: "tx-missing-desc", name: "" };
     const txMissingDate = { ...tx2, id: "tx-missing-date", isoDate: "" };
     const txInvalidDate = { ...tx2, id: "tx-invalid-date", isoDate: "invalid-date" };
-    const txMissingCurr = { ...tx1, id: "tx-missing-curr", currency: undefined };
+    const txMissingCurr = { ...tx1, id: "tx-missing-curr", currency: undefined } as unknown as Transaction;
 
     render(
       <DebtDetailsModal 
@@ -243,7 +243,7 @@ describe("Sprint 77: Debt-Linked Transaction History", () => {
   });
 
   it("renders row-level review state for missing currency", () => {
-    const txMissingCurr = { ...tx1, id: "tx-missing-curr", currency: undefined };
+    const txMissingCurr = { ...tx1, id: "tx-missing-curr", currency: undefined } as unknown as Transaction;
     render(
       <DebtDetailsModal isOpen={true} onClose={vi.fn()} debt={mockDebt} transactions={[txMissingCurr]} />
     );
