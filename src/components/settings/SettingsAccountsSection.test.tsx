@@ -50,6 +50,20 @@ describe("SettingsAccountsSection: saldo konta", () => {
     expect(screen.getByRole("alert").textContent).toContain("już istnieje");
   });
 
+  it("nie zapisuje stanu konta, który nie jest liczbą", () => {
+    const onSave = setup();
+    fireEvent.click(screen.getByLabelText("Edytuj konto Osobiste"));
+    fireEvent.change(document.getElementById("edit-account-balance")!, { target: { value: "abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(screen.getByRole("alert").textContent).toContain("musi być liczbą");
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj konto" }));
+    fireEvent.change(screen.getAllByLabelText("Nazwa konta")[0], { target: { value: "Nowe" } });
+    fireEvent.change(document.getElementById("input-account-balance")!, { target: { value: "abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz konto" }));
+    expect(screen.getAllByRole("alert")).toHaveLength(2);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("usuwa konto dopiero po potwierdzeniu", async () => {
     const onSave = setup();
     fireEvent.click(screen.getByLabelText("Usuń konto bankowe Osobiste"));

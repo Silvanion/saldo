@@ -48,7 +48,8 @@ export const helpArticles: HelpArticle[] = [
     question: "Jak prowadzić wspólny budżet?",
     answer: [
       "Utwórz profil wspólny w Ustawieniach → Profile. Każdy profil ma osobne konta, wpisy i cele.",
-      "Przy wydatku zaznacz, kto płacił i jak dzielicie koszt. Saldo podaje jedną kwotę wyrównania. Wydatki w obcej walucie przelicza po kursie NBP."
+      "Przy wydatku zaznacz, kto płacił i jak dzielicie koszt. Saldo podaje jedną kwotę wyrównania. Wydatki w obcej walucie przelicza po kursie NBP.",
+      "Gdy płacił partner, konto ustawia się na „Poza kontami w Saldo” i stan Twoich kont się nie zmienia. Jeśli prowadzisz tu także konto partnera, wybierz je z listy. Wpisy z wcześniejszych wersji zostają przy swoim koncie; popraw je przez edycję."
     ],
     keywords: "partner rozliczenia podział 50/50 domowy"
   },

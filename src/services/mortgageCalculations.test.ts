@@ -91,7 +91,7 @@ describe("mortgageCalculations", () => {
   });
 
   describe("calculateInterestRateStressTest", () => {
-    it("generates realistic scenarios and KNF +300 pb stress test", () => {
+    it("generates realistic scenarios and KNF buffer stress test", () => {
       const result = calculateInterestRateStressTest(400000, 7.0, 300);
       expect(result.baseRate).toBe(7.0);
       expect(result.scenarios.length).toBeGreaterThanOrEqual(8);
@@ -103,10 +103,10 @@ describe("mortgageCalculations", () => {
       expect(plus100Scenario?.simulatedRate).toBe(8.0);
       expect(plus100Scenario?.paymentDiff).toBeGreaterThan(200);
 
-      const plus300Scenario = result.scenarios.find((s) => s.rateDelta === 3.0);
-      expect(plus300Scenario?.simulatedRate).toBe(10.0);
-      expect(result.knfPlus300PbPayment).toBe(plus300Scenario?.simulatedMonthlyPayment);
-      expect(result.knfPlus300PbDiff).toBeGreaterThan(0);
+      const knfScenario = result.scenarios.find((s) => s.rateDelta === 2.5);
+      expect(knfScenario?.simulatedRate).toBe(9.5);
+      expect(result.knfPayment).toBe(knfScenario?.simulatedMonthlyPayment);
+      expect(result.knfDiff).toBeGreaterThan(0);
     });
   });
 

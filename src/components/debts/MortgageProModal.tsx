@@ -26,7 +26,8 @@ import {
   calculateLtvMetrics,
   calculateInterestRateStressTest,
   calculateCreditVacationImpact,
-  compareAnnuityVsDecreasing
+  compareAnnuityVsDecreasing,
+  KNF_RATE_BUFFER
 } from "../../services/mortgageCalculations";
 import { estimateRemainingMonths } from "../../services/debtCalculations";
 import { dialogMotion } from "../ui/dialogMotion";
@@ -68,7 +69,7 @@ export function MortgageProModal({
   const [activeTab, setActiveTab] = useState<MortgageProTab>(initialTab);
 
   // Tab 1: Stress Test State
-  const [selectedDelta, setSelectedDelta] = useState<number>(3.0); // Domyślnie test KNF +300 pb
+  const [selectedDelta, setSelectedDelta] = useState<number>(KNF_RATE_BUFFER);
 
   // Tab 2: Credit Vacation State
   const [vacationMonths, setVacationMonths] = useState<number>(4);
@@ -335,20 +336,20 @@ export function MortgageProModal({
                 {/* TAB 1: STRESS TEST */}
                 {activeTab === "stress_test" && stressTest && (
                   <div className="space-y-6 animate-fade-in">
-                    {/* KNF Recommendation 300 pb Card */}
+                    {/* Bufor z Rekomendacji S */}
                     <div className="bg-brand-subtle/40 border border-brand/20 rounded-xl p-4 flex items-start gap-3.5 shadow-xs">
                       <Sparkles className="w-5 h-5 text-brand shrink-0 mt-0.5" />
                       <div className="text-xs space-y-1">
                         <strong className="font-bold text-text-main block">
-                          Bufor ostrożnościowy KNF (+3.00 p.p. / +300 pb)
+                          Bufor ostrożnościowy KNF (+{formatNumber(KNF_RATE_BUFFER)} p.p.)
                         </strong>
                         <p className="text-text-muted leading-relaxed">
-                          Komisja Nadzoru Finansowego nakazuje bankom testować odporność kredytobiorców na skok stóp o 300 pb.
-                          Przy stopie <strong className="text-text-main font-semibold tabular-nums">{formatNumber(stressTest.baseRate + 3)}%</strong> Twoja rata wzrośnie z{" "}
+                          Przy ocenie zdolności kredytowej bank dolicza do stopy co najmniej {formatNumber(KNF_RATE_BUFFER)} p.p. (Rekomendacja S). Przy zmiennej stopie może doliczyć więcej.
+                          Przy stopie <strong className="text-text-main font-semibold tabular-nums">{formatNumber(stressTest.baseRate + KNF_RATE_BUFFER)}%</strong> Twoja rata wzrośnie z{" "}
                           <strong className="text-text-main font-semibold tabular-nums">{formatMoney(stressTest.currentPayment, currency)}</strong> do{" "}
-                          <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPlus300PbPayment, currency)}</strong>{" "}
-                          (wzrost o <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPlus300PbDiff, currency)}/mc</strong>, czyli{" "}
-                          <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPlus300PbDiff * 12, currency)}/rok</strong>).
+                          <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPayment, currency)}</strong>{" "}
+                          (wzrost o <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfDiff, currency)}/mc</strong>, czyli{" "}
+                          <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfDiff * 12, currency)}/rok</strong>).
                         </p>
                       </div>
                     </div>
@@ -358,7 +359,7 @@ export function MortgageProModal({
                       <label className="text-xs font-bold text-text-muted uppercase tracking-wider block mb-2">
                         Wybierz symulowaną zmianę stóp procentowych:
                       </label>
-                      <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5">
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                         {stressTest.scenarios.map((sc) => (
                           <button
                             key={sc.rateDelta}

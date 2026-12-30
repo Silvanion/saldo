@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { PaymentSettlement } from "../hooks/actions/useTransactionActions";
+import { OUTSIDE_ACCOUNT } from "../services/accountBalances";
 import { advanceDueDate } from "../services/debtInstallments";
 import { Payment, Profile } from "../types";
 import { DEFAULT_PAYMENT_CATEGORY, expenseCategories, formatDate, getLocalDateIso, parseAmountInput } from "../utils";
@@ -34,15 +35,17 @@ export function PayPaymentModal({ payment, profile, onClose, onConfirm }: PayPay
   useFocusTrap(modalRef, true, onClose);
 
   const accountNames = (profile.accounts || []).map((acc) => acc.name);
-  const [toAccount, setToAccount] = useState(() => suggestTargetAccount(payment, profile));
+  const isPartnerPaying = profile.kind === "shared" && payment.paidBy === "partner";
+  const [toAccount, setToAccount] = useState(() => (isPartnerPaying && !payment.account ? "" : suggestTargetAccount(payment, profile)));
   const [account, setAccount] = useState(
-    payment.account || accountNames.find((name) => name !== toAccount) || "Konto główne"
+    payment.account || (isPartnerPaying ? OUTSIDE_ACCOUNT : undefined) || accountNames.find((name) => name !== toAccount) || "Konto główne"
   );
   const [amount, setAmount] = useState(String(payment.amount));
   const [isoDate, setIsoDate] = useState(getLocalDateIso());
   const [category, setCategory] = useState(payment.category || DEFAULT_PAYMENT_CATEGORY);
 
-  const accountOptions = accountNames.includes(account) ? accountNames : [...accountNames, account];
+  const knownAccounts = isPartnerPaying ? [OUTSIDE_ACCOUNT, ...accountNames] : accountNames;
+  const accountOptions = knownAccounts.includes(account) ? knownAccounts : [...knownAccounts, account];
   const categoryOptions = expenseCategories.includes(category) ? expenseCategories : [...expenseCategories, category];
   const numAmount = parseAmountInput(amount);
   const isValid = numAmount !== null && numAmount > 0 && Boolean(isoDate) && toAccount !== account;
@@ -117,7 +120,7 @@ export function PayPaymentModal({ payment, profile, onClose, onConfirm }: PayPay
                 value={account}
                 onChange={(e) => {
                   setAccount(e.target.value);
-                  if (e.target.value === toAccount) setToAccount("");
+                  if (e.target.value === toAccount || e.target.value === OUTSIDE_ACCOUNT) setToAccount("");
                 }}
                 className={`${fieldClass} cursor-pointer`}
               >
@@ -126,7 +129,7 @@ export function PayPaymentModal({ payment, profile, onClose, onConfirm }: PayPay
                 ))}
               </select>
             </div>
-            {accountNames.length > 1 && (
+            {accountNames.length > 1 && account !== OUTSIDE_ACCOUNT && (
               <div>
                 <label className={labelClass} htmlFor="select-pay-target">Dokąd trafiają pieniądze</label>
                 <select

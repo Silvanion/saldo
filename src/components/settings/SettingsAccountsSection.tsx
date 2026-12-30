@@ -3,7 +3,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { BankAccount, Profile, SupportedCurrency } from "../../types";
 import { formatDate, getLocalDateIso } from "../../utils";
 import { formatMoney, parseAmountInput } from "../../utils/format";
-import { accountNameError, calculateAccountBalance, openingBalanceFor } from "../../services/accountBalances";
+import { accountNameError, calculateAccountBalance, openingBalanceFor, OUTSIDE_ACCOUNT } from "../../services/accountBalances";
 import { ConfirmModal } from "../ConfirmModal";
 import { SettingsCard, fieldClass, iconButtonClass, labelClass, primaryButtonClass, secondaryButtonClass } from "./settingsUi";
 
@@ -48,6 +48,9 @@ export function BankAccountsManager({
     return { ...acc, openingBalance: openingBalanceFor(profile, acc, entered), balanceDate: getLocalDateIso(yesterday) };
   };
 
+  const amountError = (raw: string, label: string) =>
+    raw.trim() && parseAmountInput(raw) === null ? `${label} musi być liczbą, na przykład 2450,00.` : "";
+
   const balanceText = (acc: BankAccount) => calculateAccountBalance(profile, acc).toFixed(2).replace(".", ",");
 
   const startEdit = (acc: BankAccount) => {
@@ -68,6 +71,11 @@ export function BankAccountsManager({
       setEditError(nameError);
       return;
     }
+    const balanceError = amountError(editBalance, "Stan konta");
+    if (balanceError) {
+      setEditError(balanceError);
+      return;
+    }
     // Saldo liczymy jeszcze po starej nazwie, bo pod nią są teraz zapisane wpisy.
     // Nietknięty stan zostaje przy swoim dniu: zmiana nazwy nie potwierdza stanu z banku.
     const isBalanceTouched = editBalance !== balanceText(edited) || editCurrency !== (edited.currency || profile.currency);
@@ -83,6 +91,15 @@ export function BankAccountsManager({
     // Transakcje wskazują konto po nazwie, więc dwa konta o tej samej nazwie miałyby to samo saldo.
     if (accounts.some((a) => a.name.trim().toLowerCase() === accName.trim().toLowerCase())) {
       setFormError("Konto o tej nazwie już istnieje.");
+      return;
+    }
+    if (accName.trim().toLowerCase() === OUTSIDE_ACCOUNT.toLowerCase()) {
+      setFormError("Tej nazwy Saldo używa dla wpisów opłaconych spoza Twoich kont. Wybierz inną.");
+      return;
+    }
+    const balanceError = amountError(accBalance, "Stan konta") || (accHasLimit ? amountError(accLimitAmount, "Limit") : "");
+    if (balanceError) {
+      setFormError(balanceError);
       return;
     }
     setFormError("");

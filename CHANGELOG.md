@@ -14,6 +14,12 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Wpisany stan konta ma datę.** Dopisanie, zmiana albo usunięcie operacji sprzed tego dnia nie rusza stanu konta. Przy koncie z wcześniejszych wersji import zapyta o ten dzień raz.
 
 ### Naprawiono
+- **Wpis dostaje walutę wybranego konta.** Wydatek z konta w EUR zapisywał się jako PLN, jeśli nie zmieniono waluty ręcznie. To samo dotyczyło importu pliku bez kolumny waluty.
+- **Wydatek opłacony przez partnera nie zmniejsza stanu Twojego konta.** Nowe wpisy i rachunki dostają konto „Poza kontami w Saldo”; można też wskazać konto z listy. Wcześniejsze wpisy zostają bez zmian.
+- **Wklejony wyciąg: wiersz bez daty jest odrzucany** i widać go na liście. Wcześniej dostawał dzisiejszą datę.
+- **Stan konta i limit, które nie są liczbą, dają komunikat.** Wcześniej były pomijane po cichu.
+- **Bufor KNF wynosi 2,5 p.p. na ekranie i w PDF.** Ekran podawał 3 p.p.
+- **Nowy widok otwiera się od góry**, a nie w miejscu przewinięcia poprzedniego.
 - **Import starszych operacji nie zawyża stanu konta.** Wyciąg sprzed dnia, w którym podano stan, był do niego doliczany drugi raz. Okno importu pokazuje teraz stan po imporcie.
 - **Wczytanie kopii da się cofnąć.** Saldo to obiecywało, ale przycisku nie było. Działa do zamknięcia aplikacji.
 - **Hipoteka: kalkulator i PDF liczą prawdziwy okres kredytu**, z kwoty, raty i oprocentowania. Wcześniej zawsze przyjmowały 20 lat.

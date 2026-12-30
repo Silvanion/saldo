@@ -2,7 +2,7 @@ import { Payment, SupportedCurrency, TransactionRule } from "../types";
 import { autoCategorizeTransaction } from "./autoCategorizer";
 import { getLocalDateIso } from "../utils/date";
 import { formatMoney } from "../utils/format";
-import { cleanCsvBomAndEncoding, detectCsvSeparator, parseCsvAmount, parseCsvDate } from "./parseCsv";
+import { cleanCsvBomAndEncoding, detectCsvSeparator, parseCsvAmount, parseCsvDate, type RejectedCsvRow } from "./parseCsv";
 
 /**
  * Deterministyczne parsery działające w całości na urządzeniu.
@@ -171,20 +171,19 @@ const HEADER_CELL = /^(data|kwota|opis|tytuł|tytul|saldo|nadawca|odbiorca|typ|w
  * Parsuje wklejony wyciąg bankowy. Separator wykrywany jest tak samo jak przy imporcie
  * pliku CSV, więc przecinek dziesiętny w "-45,99" nie rozbija wiersza.
  * Znak kwoty decyduje o typie: wartość ujemna → wydatek.
+ * Wiersz z kwotą, ale bez daty trafia do odrzuconych: wpis z dzisiejszą datą byłby zmyślony.
  */
 export function parseStatementText(
   text: string,
-  currentDate?: string,
   rules: TransactionRule[] = [],
   defaultAccount = "Konto główne"
-): ParsedStatementRow[] {
-  const referenceDate = normalizeReferenceDate(currentDate);
+): { rows: ParsedStatementRow[]; rejectedRows: RejectedCsvRow[] } {
   const cleaned = cleanCsvBomAndEncoding(text || "");
-  const lines = cleaned.split(/\r?\n/).filter((line) => line.trim().length > 0);
-  if (lines.length === 0) return [];
+  const lines = cleaned.split(/\r?\n/);
 
   const separator = detectCsvSeparator(cleaned);
   const rows: ParsedStatementRow[] = [];
+  const rejectedRows: RejectedCsvRow[] = [];
 
   // Wykrycie kolejności kolumn Saldo vs Kwota z ewentualnego wiersza nagłówka
   let saldoBeforeKwota = false;
@@ -198,11 +197,11 @@ export function parseStatementText(
     }
   }
 
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const parts = line.split(separator).map((p) => p.trim()).filter(Boolean);
     if (parts.length < 2) continue;
 
-    let isoDate = referenceDate;
+    let isoDate = "";
     const nonAmountParts: string[] = [];
     const amountCandidates: Array<{ raw: string; amount: number; isNegative: boolean }> = [];
 
@@ -229,6 +228,10 @@ export function parseStatementText(
     }
 
     if (amountCandidates.length === 0) continue;
+    if (!isoDate) {
+      rejectedRows.push({ rowIndex: index + 1, rawText: line.trim(), reason: "brak daty" });
+      continue;
+    }
 
     let amount = 0;
     let isNegative = false;
@@ -273,7 +276,7 @@ export function parseStatementText(
     });
   }
 
-  return rows;
+  return { rows, rejectedRows };
 }
 
 export interface CalendarReminderDraft {

@@ -131,9 +131,8 @@ describe("parseQuickEntry", () => {
 
 describe("parseStatementText", () => {
   it("parsuje wyciąg rozdzielany średnikami", () => {
-    const rows = parseStatementText(
-      ["2026-01-05;Biedronka Warszawa;-45,99", "2026-01-06;Wynagrodzenie;5000,00"].join("\n"),
-      TODAY
+    const { rows } = parseStatementText(
+      ["2026-01-05;Biedronka Warszawa;-45,99", "2026-01-06;Wynagrodzenie;5000,00"].join("\n")
     );
 
     expect(rows).toHaveLength(2);
@@ -148,31 +147,34 @@ describe("parseStatementText", () => {
   });
 
   it("pomija wiersz nagłówkowy", () => {
-    const rows = parseStatementText(["Data;Opis;Kwota", "2026-01-05;Orlen;-200,00"].join("\n"), TODAY);
+    const { rows } = parseStatementText(["Data;Opis;Kwota", "2026-01-05;Orlen;-200,00"].join("\n"));
     expect(rows).toHaveLength(1);
     expect(rows[0].name).toBe("Orlen");
     expect(rows[0].category).toBe("Transport");
   });
 
   it("obsługuje daty w formacie DD.MM.YYYY", () => {
-    const rows = parseStatementText("05.01.2026;Lidl;-30,00", TODAY);
+    const { rows } = parseStatementText("05.01.2026;Lidl;-30,00");
     expect(rows[0].isoDate).toBe("2026-01-05");
   });
 
-  it("używa daty odniesienia gdy w wierszu nie ma daty", () => {
-    const rows = parseStatementText("Lidl;-30,00", TODAY);
-    expect(rows[0].isoDate).toBe(TODAY);
+  it("odrzuca wiersz bez daty zamiast wpisywać dzisiejszą", () => {
+    const { rows, rejectedRows } = parseStatementText("05.01.2026;Orlen;-200,00\n\nLidl;-30,00\n32.01.2026;Żabka;-5,00");
+    expect(rows.map((row) => row.name)).toEqual(["Orlen"]);
+    expect(rejectedRows).toEqual([
+      { rowIndex: 3, rawText: "Lidl;-30,00", reason: "brak daty" },
+      { rowIndex: 4, rawText: "32.01.2026;Żabka;-5,00", reason: "brak daty" }
+    ]);
   });
 
   it("pomija wiersze bez kwoty oraz o kwocie zerowej", () => {
-    expect(parseStatementText("2026-01-05;Tylko opis", TODAY)).toHaveLength(0);
-    expect(parseStatementText("2026-01-05;Opis;0,00", TODAY)).toHaveLength(0);
+    expect(parseStatementText("2026-01-05;Tylko opis").rows).toHaveLength(0);
+    expect(parseStatementText("2026-01-05;Opis;0,00").rows).toHaveLength(0);
   });
 
   it("nigdy nie zwraca kwot nieskończonych ani NaN", () => {
-    const rows = parseStatementText(
-      ["2026-01-05;Test;1e999", "2026-01-06;Test2;abc", "2026-01-07;Test3;-12,50"].join("\n"),
-      TODAY
+    const { rows } = parseStatementText(
+      ["2026-01-05;Test;1e999", "2026-01-06;Test2;abc", "2026-01-07;Test3;-12,50"].join("\n")
     );
     for (const row of rows) {
       expect(Number.isFinite(row.amount)).toBe(true);
@@ -181,12 +183,12 @@ describe("parseStatementText", () => {
   });
 
   it("pusty tekst daje pustą listę", () => {
-    expect(parseStatementText("", TODAY)).toEqual([]);
-    expect(parseStatementText("\n\n  \n", TODAY)).toEqual([]);
+    expect(parseStatementText("").rows).toEqual([]);
+    expect(parseStatementText("\n\n  \n").rows).toEqual([]);
   });
 
   it("przypisuje kategorie istniejące w aplikacji (nie 'Rachunki')", () => {
-    const rows = parseStatementText("2026-01-05;Netflix;-43,00", TODAY);
+    const { rows } = parseStatementText("2026-01-05;Netflix;-43,00");
     expect(rows[0].category).toBe("Rozrywka");
   });
 });

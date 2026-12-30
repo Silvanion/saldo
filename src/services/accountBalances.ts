@@ -5,6 +5,12 @@ import { convertAmountToCurrency } from "./currencyService";
 /** Konto, na które import z mBanku zapisuje przelewy na cele. */
 export const MBANK_GOALS_ACCOUNT = "Cele mBank";
 
+/**
+ * Konto wpisu, za który pieniądze nie wyszły z żadnego konta w Saldo ani na nie nie wpłynęły, np. partner zapłacił swoją
+ * kartą. Wpis liczy się w wydatkach i w rozliczeniu, ale nie rusza stanu kont.
+ */
+export const OUTSIDE_ACCOUNT = "Poza kontami w Saldo";
+
 type BalanceProfile = Pick<Profile, "accounts" | "transactions" | "currency" | "removedAccounts">;
 
 const sameAccount = (a?: string, b?: string) =>
@@ -12,6 +18,7 @@ const sameAccount = (a?: string, b?: string) =>
 
 /** Wpływ transakcji na łączne saldo profilu. Przelew własny przenosi pieniądze między kontami, więc daje 0. */
 function totalEffect(tx: Transaction, currency: SupportedCurrency): number {
+  if (sameAccount(tx.account, OUTSIDE_ACCOUNT)) return 0;
   const amount = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, currency);
   if (tx.type === "income") return amount;
   if (tx.type === "expense") return -amount;
@@ -98,6 +105,7 @@ export function applyAccountsChange(profile: Profile, accounts: BankAccount[]): 
 export function accountNameError(profile: Profile, account: BankAccount, name: string): string | null {
   if (!name.trim()) return "Podaj nazwę konta.";
   if (sameAccount(account.name, name)) return null;
+  if (sameAccount(name, OUTSIDE_ACCOUNT)) return "Tej nazwy Saldo używa dla wpisów opłaconych spoza Twoich kont. Wybierz inną.";
   if (sameAccount(account.name, MBANK_GOALS_ACCOUNT)) {
     return "Import z mBanku rozpoznaje to konto po nazwie, więc nie można jej zmienić.";
   }

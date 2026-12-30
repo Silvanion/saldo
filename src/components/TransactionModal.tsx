@@ -5,6 +5,7 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { motion } from "motion/react";
 import { useApp } from "../app/providers/AppContext";
 import { expenseCategories, incomeCategories, iconByCategory, getLocalDateIso, parseAmountInput, TRANSFER_CATEGORY } from "../utils";
+import { OUTSIDE_ACCOUNT } from "../services/accountBalances";
 import { checkDuplicate } from "../services/duplicateDetector";
 import { autoCategorizeDetailed } from "../services/autoCategorizer";
 import type { SplitPart } from "../services/transactionSplit";
@@ -80,6 +81,10 @@ export function TransactionModal({
   const [paidBy, setPaidBy] = useState<"me" | "partner" | "joint">("me");
   const [splitMode, setSplitMode] = useState<"none" | "equal">("equal");
   const [currency, setCurrency] = useState<import("../types").SupportedCurrency>("PLN");
+  // Waluta idzie za kontem do pierwszego ręcznego wyboru; płatność kartą w innej walucie zostaje taka, jak ją wpisano.
+  const [isCurrencyChosen, setIsCurrencyChosen] = useState(false);
+  const currencyOf = (accountName: string): import("../types").SupportedCurrency =>
+    activeProfile?.accounts?.find((acc: any) => acc.name === accountName)?.currency || activeProfile?.currency || "PLN";
   
   useEffect(() => {
     if (type === "income") {
@@ -122,7 +127,8 @@ export function TransactionModal({
           setPaidBy(initialData.paidBy as "me" | "partner" | "joint" || "me");
           setSplitMode(initialData.splitMode as "none" | "equal" || "equal");
         }
-        setCurrency(initialData.currency || activeProfile?.currency || "PLN");
+        setIsCurrencyChosen(Boolean(initialData.currency || initialData.id));
+        setCurrency(initialData.currency || (initialData.id ? activeProfile?.currency || "PLN" : currencyOf(initialData.account || defaultAccount)));
       } else {
         // defaults
         setType("expense");
@@ -135,7 +141,8 @@ export function TransactionModal({
         setDebtId("");
         setPaidBy("me");
         setSplitMode("equal");
-        setCurrency(activeProfile?.currency || "PLN");
+        setIsCurrencyChosen(false);
+        setCurrency(currencyOf(defaultAccount));
       }
     }
     // Tylko id profilu: zapis zmienia cały profil, a to czyściłoby formularz i pytanie o regułę.
@@ -190,6 +197,10 @@ export function TransactionModal({
         ];
   const withCurrent = (value: string) =>
     value && !accountOptions.some((o) => o.value === value) ? [...accountOptions, { value, label: value }] : accountOptions;
+  const canBeOutside = type !== "transfer" && activeProfile?.kind === "shared" && paidBy === "partner";
+  const sourceOptions = canBeOutside
+    ? [{ value: OUTSIDE_ACCOUNT, label: OUTSIDE_ACCOUNT }, ...accountOptions, ...(account !== OUTSIDE_ACCOUNT ? withCurrent(account).slice(accountOptions.length) : [])]
+    : withCurrent(account);
   const targetOptions = withCurrent(toAccount).filter((o) => o.value !== account);
   const isTransferValid = Boolean(toAccount) && toAccount !== account;
 
@@ -198,7 +209,20 @@ export function TransactionModal({
   const totalAmount = parseAmountInput(amount) ?? 0;
   const splitParts = splitDrafts.length > 0 ? toSplitParts(splitDrafts, totalAmount) : [];
 
+  const handleAccountChange = (next: string) => {
+    setAccount(next);
+    if (!isCurrencyChosen) setCurrency(currencyOf(next));
+  };
+
+  // Partner zwykle płaci ze swojego konta, którego w Saldo nie ma. Kto je tu prowadzi, wybiera je z listy.
+  const handlePaidByChange = (next: typeof paidBy) => {
+    setPaidBy(next);
+    if (next === "partner") handleAccountChange(OUTSIDE_ACCOUNT);
+    else if (account === OUTSIDE_ACCOUNT) handleAccountChange(defaultAccount);
+  };
+
   const handleTypeChange = (next: typeof type) => {
+    if (next === "transfer" && account === OUTSIDE_ACCOUNT) handleAccountChange(defaultAccount);
     // Gotowa nazwa, żeby przelew własny dało się zapisać samą kwotą i kontami.
     if (next === "transfer" && !name.trim()) setName(TRANSFER_CATEGORY);
     if (next !== "transfer" && name === TRANSFER_CATEGORY) setName("");
@@ -506,7 +530,10 @@ export function TransactionModal({
               <label className="block text-xs font-medium text-text-muted mb-1" htmlFor="select-tx-currency">Waluta</label>
               <select
                 value={currency}
-                onChange={(e) => setCurrency(e.target.value as any)}
+                onChange={(e) => {
+                  setIsCurrencyChosen(true);
+                  setCurrency(e.target.value as any);
+                }}
                 className="w-full rounded-xl border border-border p-2.5 bg-surface text-text-main placeholder:text-text-faint focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors"
                 id="select-tx-currency"
               >
@@ -569,11 +596,11 @@ export function TransactionModal({
               </label>
               <select
                 value={account}
-                onChange={(e) => setAccount(e.target.value)}
+                onChange={(e) => handleAccountChange(e.target.value)}
                 className="w-full rounded-xl border border-border p-2.5 bg-surface text-text-main placeholder:text-text-faint focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors"
                 id="select-tx-account"
               >
-                {withCurrent(account).map((o) => (
+                {sourceOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
               </select>
@@ -596,6 +623,12 @@ export function TransactionModal({
               </div>
             )}
           </div>
+
+          {canBeOutside && account === OUTSIDE_ACCOUNT && (
+            <p className="text-xs text-text-muted" id="tx-outside-hint">
+              Ten wpis nie zmieni stanu żadnego konta, ale policzy się w budżecie i w rozliczeniu z partnerem.
+            </p>
+          )}
 
           {type === "transfer" && (
             <p className="text-xs text-text-muted" id="tx-transfer-hint">
@@ -640,7 +673,7 @@ export function TransactionModal({
                     <label className="block text-xs font-medium text-text-muted mb-1">Kto {type === 'expense' ? 'zapłacił' : 'otrzymał'}?</label>
                     <select
                       value={paidBy}
-                      onChange={(e) => setPaidBy(e.target.value as any)}
+                      onChange={(e) => handlePaidByChange(e.target.value as any)}
                       className="w-full rounded-xl border border-border p-2 text-sm focus-visible:ring-2 focus-visible:ring-focus-ring bg-surface transition-colors"
                       id="select-transaction-paidby"
                     >

@@ -135,6 +135,8 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
 
   // Waluty liczone z podglądu, więc każda ścieżka importu (CSV, PDF, tekst, pliki bankowe) pokazuje własne.
   const profileCurrency: SupportedCurrency = activeProfile?.currency || "PLN";
+  // Plik bez kolumny waluty jest w walucie konta, z którego pochodzi.
+  const importCurrency: SupportedCurrency = activeProfile?.accounts?.find((acc) => acc.name === importAccount)?.currency || profileCurrency;
   const detectedCurrencies = React.useMemo(() => {
     const counts: Partial<Record<SupportedCurrency, number>> = {};
     for (const tx of mappedTransactions) {
@@ -341,7 +343,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   const processStatement = (text: string, format: StatementFormat, name: string) => {
     try {
       const result = parseStatementFile(text, format, {
-        currency: activeProfile?.currency || "PLN",
+        currency: importCurrency,
         account: importAccount,
         rules,
         fileName: name
@@ -390,7 +392,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       const result = parseAndMapCsv({
         rawCsvText: cleaned,
         presetId: selectedPresetId,
-        currency: activeProfile?.currency || "PLN",
+        currency: importCurrency,
         rules
       });
 
@@ -477,7 +479,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         throw new Error("Ten PDF nie zawiera warstwy tekstowej (jest zeskanowanym obrazem). Pobierz plik CSV ze swojego banku lub PDF z warstwą tekstową.");
       }
       const result = parsePdfTransactions(text, {
-        currency: activeProfile?.currency || "PLN",
+        currency: importCurrency,
         account: importAccount,
         rules
       });
@@ -528,7 +530,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         defaultCategory,
         defaultAccount: importAccount,
         typeStrategy,
-        currency: activeProfile?.currency || "PLN",
+        currency: importCurrency,
         rules
       });
 
@@ -580,15 +582,14 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     setIsTextProcessing(true);
     setTextError("");
     try {
-      const parsed = parseStatementText(
+      const { rows: parsed, rejectedRows: undated } = parseStatementText(
         pastedText,
-        getLocalDateIso(),
         rules,
         importAccount
       );
 
       if (parsed.length === 0) {
-        setTextError("Nie rozpoznano żadnej transakcji. Sprawdź, czy każdy wiersz zawiera opis i kwotę.");
+        setTextError(undated.length > 0 ? "Żaden wiersz z kwotą nie ma daty. Skopiuj wyciąg razem z kolumną daty albo dopisz ją, np. 05.01.2026." : "Nie rozpoznano żadnej transakcji. Sprawdź, czy każdy wiersz zawiera opis i kwotę.");
         return;
       }
 
@@ -601,7 +602,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         category: t.category || defaultCategory,
         categoryIcon: t.categoryIcon || iconByCategory[t.category] || "✨",
         account: importAccount,
-        currency: activeProfile?.currency || "PLN"
+        currency: importCurrency
       }));
 
       setStatement(null);
@@ -610,7 +611,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       setDuplicateWarningsByTxId(warningsMap);
       setManualMatches(matches);
       setSelectedTxIds(nonDuplicateIds);
-      setRejectedRows([]);
+      setRejectedRows(undated);
       setStep(3);
     } catch (err: any) {
       setTextError(err.message || "Wystąpił problem podczas przetwarzania tekstu.");

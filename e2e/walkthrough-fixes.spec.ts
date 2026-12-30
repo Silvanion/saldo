@@ -108,3 +108,29 @@ test("raporty prowadzą do kopii zamiast zapisywać jawny plik", async ({ page }
   await page.locator("#btn-open-backup-settings").click();
   await expect(page.getByRole("heading", { name: "Zapisz kopię" })).toBeVisible();
 });
+
+test("wklejony wyciąg: waluta konta, wiersz bez daty odrzucony, nowy widok od góry", async ({ page }) => {
+  await setupApp(page);
+  await navigateToView(page, "settings", { tab: "accounts" });
+  await page.locator("#input-account-name").fill("Konto walutowe");
+  await page.locator("#select-account-currency").selectOption("EUR");
+  await page.locator("#btn-save-new-account").click();
+
+  await navigateToView(page, "transactions");
+  await page.locator("#btn-import-csv").click();
+  await page.getByRole("button", { name: /Wklej tekst/ }).click();
+  await page.getByPlaceholder(/Wklej historię/).fill(`${isoDaysAgo(3)};Hotel Berlin;-120,00\nTaksówka;-30,00`);
+  await page.getByRole("button", { name: "Rozpoznaj transakcje" }).click();
+  await page.getByRole("button", { name: "Szczegóły", exact: true }).click();
+  await expect(page.getByText("Linia 2: brak daty")).toBeVisible();
+  await page.locator("#btn-confirm-import").click();
+  await expect.poll(async () => JSON.parse((await readStoredState(page)).idb).profiles[0].transactions.map((tx: { name: string; currency: string }) => [tx.name, tx.currency])).toEqual([["Hotel Berlin", "EUR"]]);
+
+  await page.setViewportSize({ width: 1280, height: 400 });
+  const scroller = page.locator("#main-content");
+  await navigateToView(page, "help");
+  await scroller.evaluate((el) => el.scrollTo(0, 300));
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await navigateToView(page, "dashboard");
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0);
+});
