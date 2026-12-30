@@ -142,13 +142,8 @@ export function AppViewRouter({
   const onDeleteGoal = handleDeleteGoal;
   const profiles = state.profiles;
   const activeProfileId = state.activeProfileId;
-  const onSelectProfile = (id: string) => {
-    handleSelectProfile(id);
-    const p = state.profiles.find((pr: any) => pr.id === id);
-    if (p?.pinHash && unlockedProfileId !== id) {
-      onOpenPinModal();
-    }
-  };
+  // Zablokowany profil sam pokazuje okno odblokowania (AppContent).
+  const onSelectProfile = handleSelectProfile;
   const onSaveTransactionRules = handleSaveTransactionRules;
   const onSaveRecurringRules = handleSaveRecurringRules;
   const onSaveAccounts = handleSaveAccounts;
