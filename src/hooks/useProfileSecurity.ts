@@ -160,6 +160,8 @@ export function useProfileSecurity({
   const handleSetProfilePin = useCallback(
     async (pin: string | null) => {
       if (!activeProfile) return;
+      // Zablokowany profil ma w pamięci puste pola. Nowy PIN zaszyfrowałby je i nadpisał prawdziwe dane.
+      if (isProfileLocked) throw new Error("Najpierw odblokuj profil obecnym PIN-em.");
       // Zmiana lub usunięcie PIN-u unieważnia to, co Touch ID/Windows Hello ma
       // zapisane w Keychain/DPAPI — bez tego biometryczne odblokowanie po
       // zmianie PIN-u po cichu się nie udaje (odszyfrowuje stary PIN, który
@@ -196,7 +198,7 @@ export function useProfileSecurity({
         await saveState({ ...state, profiles: updatedProfiles });
       }
     },
-    [activeProfile, state, saveState, unlockProfile]
+    [activeProfile, isProfileLocked, state, saveState, unlockProfile]
   );
 
   // Aktywuje i (jeśli podano PIN) odszyfrowuje wskazany profil w jednym kroku —
