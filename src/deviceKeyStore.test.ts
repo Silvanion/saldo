@@ -45,6 +45,7 @@ describe("deviceKeyStore (sekret urządzenia, proces główny Electrona)", () =>
     expect(ok).toBe(true);
     expect(Buffer.from(secret, "base64")).toHaveLength(32);
     expect(fs.readFileSync(store.filePath).toString("latin1")).not.toContain(secret);
+    if (process.platform !== "win32") expect(fs.statSync(store.filePath).mode & 0o777).toBe(0o600);
     expect(store.unlock()).toEqual({ ok: true, secret });
     expect(store.status()).toMatchObject({ available: true, enrolled: true, pinSet: false });
   });

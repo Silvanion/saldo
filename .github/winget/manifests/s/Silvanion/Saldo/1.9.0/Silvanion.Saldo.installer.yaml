@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: Silvanion.Saldo
+PackageVersion: 1.9.0
+InstallerType: nullsoft
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+UpgradeBehavior: install
+ReleaseDate: 2026-12-27
+Installers:
+- Architecture: x64
+  Scope: user
+  InstallerUrl: https://github.com/Silvanion/saldo/releases/download/v1.9.0/Saldo-Setup-1.9.0.exe
+  InstallerSha256: F032BF1326FED362A4FCCFDC3D6688D8A43D011C7DC629299BEF9824367D06E1
+  ProductCode: 3f91bf50-0141-57ff-a4fd-a81bd8c708bc
+ManifestType: installer
+ManifestVersion: 1.28.0

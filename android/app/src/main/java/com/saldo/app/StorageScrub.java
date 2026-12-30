@@ -37,6 +37,11 @@ final class StorageScrub {
 
     /** Krok 1. Rzuca, gdy zapis się nie powiódł: wtedy nic nie wolno kasować. */
     void prepare(String json) throws IOException {
+        if (json == null) throw new IOException("Brak danych do przeniesienia.");
+        String trimmed = json.trim();
+        if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) {
+            throw new IOException("Nieprawidłowy format danych do przeniesienia.");
+        }
         File tmp = file(PENDING + ".tmp");
         try (FileOutputStream out = new FileOutputStream(tmp)) {
             out.write(json.getBytes(StandardCharsets.UTF_8));

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import "fake-indexeddb/auto";
-import { loadState, saveState, clearState, LOCAL_STORAGE_KEY_V1, LOCAL_STORAGE_KEY_V2 } from "./services/localDb";
+import { loadState, saveState, clearState, saveKeyringLocal, loadKeyringLocal, LOCAL_STORAGE_KEY_V1, LOCAL_STORAGE_KEY_V2 } from "./services/localDb";
+import type { Keyring } from "./services/cryptoV2";
 import { AppState } from "./types";
 
 // Polyfill localStorage for Node vitest environment if missing
@@ -296,5 +297,58 @@ describe("PROMPT C1 — localDb & IndexedDB storage with migration & fallback", 
     vi.restoreAllMocks();
     indexedDB.open = originalOpen;
     localStorage.setItem = originalSetItem;
+  });
+
+  it("saveKeyringLocal and loadKeyringLocal round-trip a keyring", async () => {
+    const keyring: Keyring = {
+      v: 2,
+      wrapRec: { iv: "iv-rec", data: "data-rec", salt: "salt-rec" },
+      wrapDev: { iv: "iv-dev", data: "data-dev", salt: "salt-dev" }
+    };
+    await saveKeyringLocal(keyring);
+    await expect(loadKeyringLocal()).resolves.toEqual(keyring);
+  });
+
+  it("saveKeyringLocal resolves only after tx.oncomplete and rejects if tx.onabort fires after req.onsuccess", async () => {
+    const keyring: Keyring = {
+      v: 2,
+      wrapRec: { iv: "iv-rec", data: "data-rec", salt: "salt-rec" },
+      wrapDev: { iv: "iv-dev", data: "data-dev", salt: "salt-dev" }
+    };
+
+    const runWithMockTx = (finish: (tx: any) => void) => {
+      const tx: any = { error: null, oncomplete: null, onabort: null, onerror: null };
+      const req: any = { result: undefined, error: null, onsuccess: null, onerror: null };
+      const store = { put: () => { setTimeout(() => { req.onsuccess?.(); setTimeout(() => finish(tx), 10); }, 0); return req; } };
+      tx.objectStore = () => store;
+      const db = { transaction: () => tx };
+      vi.spyOn(indexedDB, "open").mockImplementation(() => {
+        const openReq: any = { result: db, onupgradeneeded: null, onsuccess: null, onerror: null };
+        setTimeout(() => openReq.onsuccess?.(), 0);
+        return openReq;
+      });
+      return tx;
+    };
+
+    try {
+      let resolved = false;
+      const txOk = runWithMockTx((tx) => {
+        expect(resolved).toBe(false);
+        tx.oncomplete?.();
+      });
+      const pOk = saveKeyringLocal(keyring).then(() => { resolved = true; });
+      await pOk;
+      expect(resolved).toBe(true);
+      expect(txOk.oncomplete).toBeTypeOf("function");
+
+      vi.restoreAllMocks();
+      runWithMockTx((tx) => {
+        tx.error = new Error("abort-after-success");
+        tx.onabort?.();
+      });
+      await expect(saveKeyringLocal(keyring)).rejects.toThrow("abort-after-success");
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

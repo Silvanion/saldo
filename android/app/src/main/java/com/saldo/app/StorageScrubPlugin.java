@@ -11,12 +11,37 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.IOException;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 /** Kroki StorageScrub wywoływane z src/services/storageScrub.ts. */
 @CapacitorPlugin(name = "StorageScrub")
 public class StorageScrubPlugin extends Plugin {
 
     static StorageScrub scrub(Context context) {
         return new StorageScrub(context.getDataDir(), context.getFilesDir());
+    }
+
+    private static void validateTransfer(String json) throws IOException, JSONException {
+        if (json == null) throw new IOException("Niekompletne lub niezaszyfrowane dane do przeniesienia.");
+        JSONObject data = new JSONObject(json);
+        JSONObject state = data.optJSONObject("state");
+        JSONArray profiles = state == null ? null : state.optJSONArray("profiles");
+        boolean sealed = profiles != null && profiles.length() > 0;
+        if (sealed) {
+            for (int i = 0; i < profiles.length(); i++) {
+                JSONObject profile = profiles.optJSONObject(i);
+                if (profile == null || profile.optString("encryptedPayload", "").isEmpty()) {
+                    sealed = false;
+                    break;
+                }
+            }
+        }
+        JSONObject keyring = data.optJSONObject("keyring");
+        if (!sealed || keyring == null || keyring.optJSONObject("wrapRec") == null || data.optJSONObject("localStorage") == null) {
+            throw new IOException("Niekompletne lub niezaszyfrowane dane do przeniesienia.");
+        }
     }
 
     @PluginMethod
@@ -29,9 +54,11 @@ public class StorageScrubPlugin extends Plugin {
     /** Odkłada dane i uruchamia aplikację w nowym procesie, bo stare pliki da się skasować tylko przed startem WebView. */
     @PluginMethod
     public void restart(PluginCall call) {
+        String json = call.getString("json");
         try {
-            scrub(getContext()).prepare(call.getString("json"));
-        } catch (IOException | RuntimeException e) {
+            validateTransfer(json);
+            scrub(getContext()).prepare(json);
+        } catch (IOException | JSONException | RuntimeException e) {
             call.reject("Nie udało się odłożyć danych.", e);
             return;
         }

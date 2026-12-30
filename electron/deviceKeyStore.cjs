@@ -77,7 +77,7 @@ function createDeviceKeyStore({ safeStorage, fs, path, dir, platform, now = () =
   function write(record) {
     fs.mkdirSync(dir, { recursive: true });
     const tmp = `${filePath}.tmp`;
-    fs.writeFileSync(tmp, safeStorage.encryptString(JSON.stringify(record)));
+    fs.writeFileSync(tmp, safeStorage.encryptString(JSON.stringify(record)), { mode: 0o600 });
     fs.renameSync(tmp, filePath); // atomowo: przerwany zapis nie zostawia uszkodzonego pliku
   }
 

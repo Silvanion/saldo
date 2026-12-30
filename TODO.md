@@ -1,157 +1,53 @@
-# TODO Lista Rozwoju Saldo v1.7+
+# TODO i Backlog Saldo (stan po v1.9.1)
 
-> **Zasada:** Aplikacja jest **local-first i w pełni deterministyczna**. Moduły AI/LLM (Ollama, Gemini, OpenAI, Anthropic, BYOK) zostały usunięte 17.11.2026 (`4c46122`, `5a7206c`). Dane zostają na urządzeniu; logowanie Google, synchronizacja Firestore, Dysk i Kalendarz Google zostały usunięte (grudzień 2026). Jedyne połączenia zewnętrzne to:
-> - **Kursy NBP** (`api.nbp.pl`): pobierane tylko gdy profil ma pozycje w obcej walucie lub walutę bazową inną niż PLN, cache 24 h (PR #32). Na Androidzie przez natywny HTTP Capacitora (bez zależności od CORS).
-
----
-
-## ✅ ZAKOŃCZONE (v1.6.1)
-- [x] Refaktoryzacja typów (usunięcie duplikatów z AppState)
-- [x] Centralne generowanie ID (`src/utils/id.ts`)
-- [x] Centralna normalizacja tekstu (`src/utils/text.ts`)
-- [x] Optymalizacja detekcji duplikatów (O(n²) → O(n))
-- [x] Naprawa auto-updatera (duplikowanie, restart, startup check)
-- [x] MCP serwery (filesystem + shell)
-- [x] Release v1.6.1 z artefaktami macOS
-
-## ✅ ZAKOŃCZONE (11–12.2026)
-- [x] Usunięcie modułów AI/LLM, deterministyczne zamienniki (17.11)
-- [x] Hook `useExchangeRates` faktycznie podpięty w `AppContent` (wcześniej istniał, ale nie był używany), data tabeli NBP w formularzu transakcji, „Kurs przybliżony” offline (PR #32)
-- [x] Testy e2e trybu w pełni lokalnego `e2e-prod/local-only.spec.ts`: zero żądań poza localhost (PR #32)
-- [x] Firebase opcjonalny: usunięty `firebase-admin`, martwy token lokalnego API (SEC-11) i middleware (PR #33)
-- [x] Audyt dostępności axe-core w e2e (A11Y-04)
+> **Zasada:** Aplikacja jest **local-first, bez konta, bez chmury i w pełni deterministyczna**. Moduły AI/LLM (Ollama, Gemini, OpenAI, Anthropic, BYOK) oraz integracje Google (Auth, Firestore, Drive, Calendar) zostały usunięte. Jedyne połączenia zewnętrzne to:
+> - **Kursy NBP** (`api.nbp.pl`): pobierane tylko gdy profil ma pozycje w obcej walucie lub walutę bazową inną niż PLN, cache 24 h. Na Androidzie przez natywny HTTP Capacitora.
+> - **Sprawdzanie aktualizacji na GitHubie** (tylko desktop, wyłącznik w Ustawieniach → Wygląd).
 
 ---
 
-## 🎯 NOWE ZADANIA (v1.7.0) - Onboarding, Google Sync, UI Polish
+## Zrobione (v1.8.0 – v1.9.1 + audyt Faza 1/2)
 
-### Onboarding Wizard v2.0 (Profesjonalny First-Run Experience)
-- [ ] Nowy styl wizualny: gradientowe tło, animowane karty, micro-interactions
-- [ ] Krok 1: Welcome z ilustracją Lottie/SVG, tagline, CTA
-- [ ] Krok 2: Profil (nazwa, awatar, waluta, typ profilu) - lepszy UX
-- [ ] Krok 3: Bezpieczeństwo - PIN (dziś 4 cyfry) LUB hasło główne (SEC-02, `audit-2026-11/DESIGN-HASLO-GLOWNE.md`)
-- [ ] Krok 4: Biometria (opcjonalna) - upsell z wyjaśnieniem
-- [ ] **Nowość:** Krok 5: Backup lokalny - eksport zaszyfrowany na dysk (AES-GCM, plik .saldo)
-- [ ] **Nowość:** Krok 6: Google Sync - opcjonalne łączenie z Google Drive + Calendar (pomijany w buildzie bez Firebase)
-- [ ] **Nowość:** Krok 6b: Google Calendar - uprawnienia do wydarzeń/płatności
-- [ ] Progress bar / stepper z animacją
-- [ ] Dark/Light mode awareness w onboardingu
-- [ ] Testy E2E dla nowego flow
-
-### Google Integration v2.0 (Optymalizacja & Naprawa) — opcjonalna
-- [ ] **Google Auth:** Lepsze obsługa popup blocking / redirect fallback
-- [ ] **Token Management:** Automatyczne odświeżanie tokenów (refresh token rotation)
-- [ ] **Google Drive:** Retry logic (exponential backoff), lepsze error handling
-- [ ] **Google Calendar:** Pełna integracja - sync płatności jako wydarzeń, remindery
-- [ ] **Conflict Resolution:** Lepszy UI konfliktów (diff viewer, merge options)
-- [ ] **Offline Queue:** Kolejka operacji do Google Drive/Calendar przy braku sieci
-- [ ] **Token Storage:** Bezpieczne przechowywanie refresh tokenów w SecurityVault
-
-### Tryb lokalny — znane problemy
-- [x] Nagłówek pokazywał „Zsynchronizowano”, choć nic nie jest synchronizowane (teraz „Zapisano lokalnie”)
-- [x] UI aktualizował się przed zapisem (natychmiastowe przeładowanie gubiło ostatnią zmianę); kopia w localStorage jest teraz zapisywana synchronicznie, IDB czeka na commit, starszy zapis nie nadpisuje nowszego; web pyta przed zamknięciem karty w trakcie zapisu, Electron czeka z zamknięciem okna (≤5 s), błędy zapisu widoczne dla użytkownika. Nie do zagwarantowania: zabicie procesu przez system
-- [ ] Ręcznie sprawdzić pobieranie kursów NBP na Androidzie, w webie i w Electronie (CORS `api.nbp.pl` niezweryfikowany poza testami z mockiem)
-
-### UI/UX Polish (Ogólne Poprawki)
-- [ ] Design System: spójne spacing, typografia, kolory, cienie
-- [ ] Micro-interactions: hover/tap states, loading skeletons, transitions
-- [ ] Dark mode: poprawne kontrasty, wsparcie system preferences
-- [ ] Accessibility: focus management, keyboard navigation (ARIA i kontrast: A11Y-01..04 zrobione)
-- [ ] Mobile-first: touch-friendly targets, swipe gestures, responsive breakpoints
-- [ ] Performance: lazy loading, code splitting, memoization
-- [ ] Error Boundaries: ładne error UI z retry
-- [ ] Loading states: skeleton loaders, progress indicators
-- [ ] Toast/Notification system: spójne, animowane, dostępne
-
-### Testy i Jakość
-- [ ] E2E Playwright: google sync, conflict resolution
-- [ ] Visual regression tests (Chromatic/Percy)
-- [ ] Performance budgets (Lighthouse CI)
+- [x] Nowy układ aplikacji: Start, Transakcje, Plan, Majątek, Analizy, Ustawienia w 6 działach, nowa pomoc i samouczek
+- [x] Salda kont, przelewy własne, własne kategorie, zmiana nazwy konta, podział wpisu na kategorie
+- [x] Import MT940, CAMT.053, OFX oraz ulepszony odczyt CSV/PDF polskich banków z kontrolą salda
+- [x] Kryptografia v2 (SEC-02): losowy DEK, klucz odzyskiwania, sejf systemu (Keychain / DPAPI / Android Keystore) oraz hasło główne w przeglądarce i na Linuksie bez keyringa
+- [x] Czyszczenie jawnych resztek LevelDB (`StorageScrub`) na desktopie i Androidzie
+- [x] Zaszyfrowane kopie automatyczne (desktop: 7 dni + drugi folder; Android: SAF + „Wyślij kopię”)
+- [x] Android v1.9.1 (wydanie próbne): wyciąg przez „Udostępnij”, szybki wydatek, blokada po zminimalizowaniu, przypomnienia o rachunkach bez nazw i kwot
+- [x] Usunięcie AI/LLM oraz logowania i synchronizacji Google/Firebase; czyszczenie starych pozostałości przy starcie (`legacyCloudCleanup.ts`)
+- [x] CSP bez `unsafe-inline` (`helmet` + `<meta>`), e2e na buildzie produkcyjnym (`e2e-prod`), Electron fuses, testy natywne macOS/Windows w CI
+- [x] Dostępność: kontrast tokenów WCAG AA, `prefers-reduced-motion`, audyt `axe-core` w e2e
+- [x] Audyt Faza 1 (GitHub): porządek w gałęziach/PR-ach, konfiguracja Dependabota, ochrona `main` (ruleset), Secret Scanning + Push Protection, Dependabot alerts
+- [x] Audyt Faza 2 (kod/bezpieczeństwo): trwały zapis keyringu (`tx.oncomplete`), usunięcie wyjątku `saldo_vault_sec_`, limity rozmiaru plików IPC, `setPermissionRequestHandler` i `nativeTheme` w Electronie, ścisły CORS i `404` dla `/api/*`, walidacja JSON w Android `StorageScrubPlugin`, zastrzeżenie podatkowe B2B, manifest Winget `1.9.0`
 
 ---
 
-## 📋 BACKLOG PRIORYTETOWY
+## Do zrobienia ręcznie (właściciel repo)
 
-### P0 — KRYTYCZNE (Fundamenty)
-
-#### 1. Hasło główne / zero-knowledge (SEC-02) 🔐
-- [x] Faza 1: moduł kryptograficzny `cryptoV2.ts`
-- [x] Faza 2a/2b: rozpoznawanie v2, warstwa danych (niepodpięta)
-- [ ] Faza 2c: podpięcie + UI (czeka na decyzje właściciela)
-- [ ] Faza 3–5: migracja, szybkie odblokowanie, chmura
-
-#### 2. End-to-End Encryption (E2EE) dla Sync 🔐🔄
-- [ ] Klucz szyfrowania z hasła głównego (SEC-02), AES-GCM
-- [ ] Szyfrowanie przed wyjściem z urządzenia
-- [ ] Migracja istniejących danych przy pierwszej synchronizacji
-- [ ] Testy penetracyjne / audyt krypto
-
-#### 3. Passkeys / WebAuthn (FIDO2) 🔐
-- [ ] Rejestracja poświadczenia (Touch ID, Windows Hello, Face ID)
-- [ ] Logowanie bez PIN-u
-- [ ] Fallback na PIN
-- [ ] Integracja z `SecurityVault` i `BiometricService`
-
-#### 4. CRDT / Automerge dla Sync (Conflict-Free) 🔄
-- [ ] Integracja Yjs lub Automerge
-- [ ] Automatyczne scalanie konfliktów
-- [ ] Historia zmian + undo/redo
-- [ ] Offline queue z retry
+- [ ] Zweryfikować odcisk certyfikatu APK (`keytool -list -v -keystore ~/saldo-signing/saldo-release.jks -alias saldo | grep SHA256`) i ustawić zmienną repozytorium `ANDROID_CERT_SHA256`
+- [ ] Ręcznie zweryfikować pobieranie kursów NBP (`api.nbp.pl`) na Androidzie, w webie i w Electronie (CORS poza mockiem)
+- [ ] Przetestować Android APK na większej liczbie urządzeń i wersji Androida (wydanie próbne sprawdzone na 1 telefonie z Androidem 13)
+- [ ] Podpisywanie kodu i notaryzacja na macOS / Windows (wymaga płatnego certyfikatu Apple Developer lub spełnienia progów SignPath)
+- [ ] Aktywacja automatycznej publikacji Winget (`WINGET_ENABLED` + `WINGET_TOKEN`) po przyjęciu pakietu w `microsoft/winget-pkgs`
 
 ---
 
-### P1 — WAŻNE (Wartość Dodana)
+## Backlog techniczny (Faza 3 — jakość i architektura)
 
-#### 5. Budget Insights (deterministyczne, lokalne)
-- [ ] Automatyczne kategoryzowanie 50/30/20 (reguły, `autoCategorizer.ts`)
-- [ ] Prognoza cashflow 30/60/90 dni (`cashflowForecast.ts` — sprawdzić, co już pokrywa)
-- [ ] Alerty: "Za 3 dni kończy się budżet na Transport"
+### Jakość kodu i CI
+- [ ] Dodać prawdziwy linter (Biome lub ESLint z `react-hooks` + `typescript-eslint`) i zastąpić podwójny krok `tsc --noEmit` w `.github/workflows/ci.yml`
+- [ ] Rozszerzyć zakres `tsc --noEmit` na `server.ts`, `packages/core`, `e2e*` i `scripts/`
+- [ ] Stopniowo włączać `strictNullChecks` / `strict: true` w `tsconfig.json` (zacząć od `src/services/`)
+- [ ] Uruchamiać natywne testy Androida (`:app:testDebugUnitTest`) również w `workflow_dispatch` i `workflow_call`
+- [ ] Podnieść progi coverage w `vitest.config.ts` bliżej obecnego poziomu (~77/69/70/79)
+- [ ] Zweryfikować włączanie `minifyEnabled true` (R8/ProGuard) dla wydania release na Androidzie
+- [ ] Monitorować alerty Dependabota (m.in. pośredni `minimatch` blokowany przez `electron-builder` i `vite-plugin-pwa`) oraz planować migrację do Vite 8 i Capacitor 9 jako osobne zadania
 
-#### 6. Open Banking / PSD2 (Polska) 🏦
-- [ ] Integracja KIR / BlueMedia / Enable Banking (wymaga decyzji: to łamie zasadę „dane na urządzeniu”)
-- [ ] OAuth2 z PKCE
-- [ ] Automatyczny import co 24h / na żądanie
-- [ ] Kategoryzacja regułami użytkownika
-
-#### 7. PWA + Background Sync + Push Notifications 🔔
-- [x] Service Worker z precache (PERF-03)
-- [ ] Background Sync API
-- [ ] Web Push (VAPID) + natywne w Electron
-- [ ] Powiadomienia: terminy, cele, wydatki partnera
-
----
-
-### P2 — ROZSZERZENIA
-
-#### 8. Multi-user / Household Sharing 👥
-- [ ] Zaproszenia e-mail / link do profilu `kind: "shared"`
-- [ ] Role: Owner / Editor / Viewer
-- [ ] Podział wydatków: ja / partner / wspólne (%)
-- [ ] Rozliczenia + historia spłat
-
-#### 9. Eksport do Excel / PDF z Szablonami 📊
-- [ ] Szablony: PIT-36/37, VAT, KPiR, raport miesięczny
-- [ ] Własne szablony (Handlebars)
-- [ ] Podpis cyfrowy / kod QR
-
-#### 10. E2E Tests + CI/CD Hardening 🧪
-- [ ] Playwright scenariusze: onboarding → PIN → biometria → wydatki → sync → import
-- [ ] Testy macOS (ARM/Intel) + Windows w GitHub Actions
-- [ ] Contract testing (Zod schemas)
-- [ ] SBOM dla release'ów
-
----
-
-## 🏷️ LEGENDA OZNACZEŃ
-
-| Symbol | Znaczenie |
-|--------|-----------|
-| 🔐 | **SECURITY** — funkcja bezpieczeństwa/kryptografia |
-| 🔄 | **SYNC** — dotyczy synchronizacji danych (opcjonalnej, przez Google) |
-| 🧪 | **TESTING** — testy / jakość kodu |
-
----
-
-## 🚀 ROZPOCZĘCIE PRACY
-
-**Następny krok:** SEC-02 faza 2c (po decyzjach właściciela) oraz poprawki z sekcji „Tryb lokalny — znane problemy”. Szczegółowy plan i statusy: `audit-2026-11/HARMONOGRAM.md`.
+### Architektura i porządki
+- [ ] Rozstrzygnąć los workspace `packages/core` (usunąć martwe re-eksporty albo realnie przenieść logikę domenową i używać `@saldo/core` w `src/`)
+- [ ] Usunąć martwy kod Passkeys/WebAuthn z `src/services/authService.ts` (zostawić tylko używane `verifyPin`), zweryfikować potrzebę `@simplewebauthn/browser` i `@capgo/capacitor-native-biometric` oraz usunąć nieużywaną stałą `ANDROID_SERVER` w `src/services/deviceKey.ts`
+- [ ] Przenieść `@types/compression` z `dependencies` do `devDependencies` oraz usunąć martwą sekcję `test:` z `vite.config.ts` i relikty Firebase z wykluczeń `vitest.config.ts`
+- [ ] Rozbić 3 cykle importów (`categories.ts ↔ autoCategorizer.ts`, `parseCsv.ts ↔ bankLayouts.ts`, `DebtDetailsModal.tsx ↔ DebtPortfolioCard.tsx`)
+- [ ] Stopniowo dzielić największe moduły (`DebtDetailsModal.tsx`, `debtCalculations.ts`, `pdfGenerator.ts`, `ImportTransactionsModal.tsx`, `electron/main.cjs`, `DebtsView.tsx`, `parseCsv.ts`)
+- [ ] Zaplanować kolejną wersję release (`1.9.2` lub `1.10.0`, aby nie dublować `versionCode 10901` z próbnego APK `android-v1.9.1`)

@@ -39,9 +39,13 @@ export async function startServer(customPort?: number) {
   }));
 
   // CORS configuration
-  const allowedOrigins = process.env.ALLOWED_ORIGINS 
+  const allowedOrigins = process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean)
-    : (process.env.IS_ELECTRON === "true" ? ["http://localhost", "http://127.0.0.1"] : []);
+    : [];
+  const electronAllowedOrigins = new Set([
+    `http://localhost:${actualPort}`,
+    `http://127.0.0.1:${actualPort}`,
+  ]);
 
   app.use(cors({
     origin: (origin, callback) => {
@@ -50,9 +54,11 @@ export async function startServer(customPort?: number) {
         return callback(null, true);
       }
       if (process.env.IS_ELECTRON === "true") {
-        if (origin.startsWith("http://localhost:") || origin.startsWith("http://127.0.0.1:") || origin === "null") {
+        if (electronAllowedOrigins.has(origin)) {
           return callback(null, true);
         }
+        console.warn(`CORS blocked request from origin: ${origin}`);
+        return callback(null, false);
       }
       if (process.env.NODE_ENV === "production" && allowedOrigins.length > 0) {
         if (allowedOrigins.includes(origin) || allowedOrigins.includes("*")) {
@@ -77,6 +83,9 @@ export async function startServer(customPort?: number) {
   app.use("/api", globalLimiter);
 
   app.use(express.json({ limit: "2mb" }));
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ error: "Not found" });
+  });
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {

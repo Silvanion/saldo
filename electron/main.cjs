@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, Menu, dialog, ipcMain, Notification, powerMonitor, Tray, globalShortcut, nativeImage, systemPreferences, safeStorage, session } = require("electron");
+const { app, BrowserWindow, shell, Menu, dialog, ipcMain, Notification, powerMonitor, Tray, globalShortcut, nativeImage, nativeTheme, systemPreferences, safeStorage, session } = require("electron");
 const path = require("path");
 const net = require("net");
 const { execFile } = require("child_process");
@@ -61,6 +61,7 @@ let importListenerReady = false;
 // the in-app dropzone (ImportTransactionsModal), which only reacts to drops
 // made while that modal is already open.
 const IMPORT_FILE_EXTENSIONS = ['.csv', '.pdf', '.sta', '.mt940', '.940', '.xml', '.ofx', '.qfx'];
+const MAX_IMPORT_FILE_BYTES = 20 * 1024 * 1024; // 20 MB (spójnie z LaunchRequestPlugin.java)
 
 function isImportableFile(filePath) {
   return typeof filePath === 'string' && IMPORT_FILE_EXTENSIONS.includes(path.extname(filePath).toLowerCase());
@@ -80,6 +81,12 @@ async function openImportFile(filePath) {
     return;
   }
   try {
+    const stat = await fs.promises.stat(filePath);
+    if (stat.size > MAX_IMPORT_FILE_BYTES) {
+      log.warn(`[OpenFile] Odrzucono plik przekraczający limit rozmiaru (${stat.size} B): ${path.basename(filePath)}`);
+      dialog.showErrorBox('Plik jest za duży', 'Maksymalny rozmiar pliku wyciągu do importu to 20 MB.');
+      return;
+    }
     const bytes = await fs.promises.readFile(filePath);
     mainWindow.webContents.send('import-file-dropped', { name: path.basename(filePath), bytes });
   } catch (err) {
@@ -544,6 +551,10 @@ handleFromMain('import-data', null, async (event) => {
     filters: [{ name: 'JSON Files', extensions: ['json'] }]
   });
   if (canceled || filePaths.length === 0) return null;
+  const stat = await fs.promises.stat(filePaths[0]);
+  if (stat.size > autoBackup.MAX_BACKUP_BYTES) {
+    throw new Error('Plik kopii jest za duży (maksymalnie 100 MB).');
+  }
   const data = await fs.promises.readFile(filePaths[0], 'utf-8');
   return data;
 });
@@ -656,6 +667,11 @@ handleFromMain('set-progress-bar', undefined, (event, progress) => {
 
 // --- Biometria / Touch ID & Bezpieczny Magazyn ---
 const biometricsPolicy = require("./biometricsPolicy.cjs");
+// `mode` przy zapisie działa tylko dla nowych plików, a starsze wersje tworzyły ten plik z prawami domyślnymi.
+function restrictBiometricsFile() {
+  const biometricsFilePath = path.join(app.getPath('userData'), 'biometrics.json');
+  if (fs.existsSync(biometricsFilePath)) fs.chmodSync(biometricsFilePath, 0o600);
+}
 function loadBiometricsData() {
   try {
     const biometricsFilePath = path.join(app.getPath('userData'), 'biometrics.json');
@@ -671,7 +687,7 @@ function loadBiometricsData() {
 function saveBiometricsData(data) {
   try {
     const biometricsFilePath = path.join(app.getPath('userData'), 'biometrics.json');
-    fs.writeFileSync(biometricsFilePath, JSON.stringify(data), 'utf8');
+    fs.writeFileSync(biometricsFilePath, JSON.stringify(data), { encoding: 'utf8', mode: 0o600 });
   } catch (err) {
     log.error("[Biometrics] Błąd zapisu danych biometrii:", err);
   }
@@ -760,7 +776,7 @@ handleFromMain('install-update', undefined, () => {
 });
 
 handleFromMain('biometrics-save-pin', { success: false, error: 'FORBIDDEN_SENDER' }, async (event, profileId, pin) => {
-  if (!biometricsPolicy.isVaultKey(profileId) && !biometricsPolicy.canStoreProfilePin(process.platform)) {
+  if (!biometricsPolicy.canStoreProfilePin(process.platform)) {
     return { success: false, error: 'Odblokowanie biometryczne nie jest obsługiwane na tej platformie.' };
   }
   if (typeof safeStorage.isEncryptionAvailable !== 'function' || !safeStorage.isEncryptionAvailable()) {
@@ -779,7 +795,7 @@ handleFromMain('biometrics-save-pin', { success: false, error: 'FORBIDDEN_SENDER
 });
 
 handleFromMain('biometrics-prompt-unlock', { success: false, error: 'FORBIDDEN_SENDER' }, async (event, profileId, promptReason) => {
-  if (!biometricsPolicy.isVaultKey(profileId) && !biometricsPolicy.canStoreProfilePin(process.platform)) {
+  if (!biometricsPolicy.canStoreProfilePin(process.platform)) {
     return { success: false, error: 'Odblokowanie biometryczne nie jest obsługiwane na tej platformie.' };
   }
   const data = loadBiometricsData();
@@ -964,13 +980,9 @@ async function createWindow(port) {
 
   // Electron paints a blank window before the SPA finishes loading; without
   // an explicit backgroundColor that default is white, which is a jarring
-  // flash in dark mode. Match the app's own light/dark bg-base token using
-  // the same time-of-day heuristic src/hooks/useTheme.ts uses for its
-  // default "auto" theme (we can't read the renderer's localStorage choice
-  // this early), so the flash blends in for most users most of the time.
-  const currentHour = new Date().getHours();
-  const isLikelyDark = currentHour >= 18 || currentHour < 6;
-  const backgroundColor = isLikelyDark ? "#101614" : "#f6f8f7";
+  // flash in dark mode. Match the OS theme via nativeTheme (same default as
+  // the app's "auto" mode in src/hooks/useTheme.ts).
+  const backgroundColor = nativeTheme.shouldUseDarkColors ? "#101614" : "#f6f8f7";
 
   mainWindow = new BrowserWindow({
     x: mainWindowState.x,
@@ -1205,6 +1217,21 @@ app.whenReady().then(async () => {
   // Samo `spellcheck: false` okna nie wystarcza: sesja i tak pobierała słownik z serwera Google.
   session.defaultSession.setSpellCheckerEnabled(false);
   session.defaultSession.setSpellCheckerLanguages([]);
+  // Domyślnie odrzucamy wszystkie uprawnienia przeglądarkowe (kamera, mikrofon, geolokalizacja itd.);
+  // zostawiamy oknu głównemu powiadomienia (przypomnienia o płatnościach) i zapis do schowka („Kopiuj”), bez odczytu.
+  const ALLOWED_PERMISSIONS = new Set(["notifications", "clipboard-sanitized-write"]);
+  const isMainWindowContent = (wc) => Boolean(mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents);
+  session.defaultSession.setPermissionCheckHandler((webContents, permission) =>
+    ALLOWED_PERMISSIONS.has(permission) && (!webContents || isMainWindowContent(webContents))
+  );
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+    callback(ALLOWED_PERMISSIONS.has(permission) && isMainWindowContent(webContents));
+  });
+  try {
+    restrictBiometricsFile();
+  } catch (err) {
+    log.warn("[Biometrics] Nie udało się ograniczyć praw pliku:", err);
+  }
   try {
     // Usuń PIN-y profili zapisane przez wcześniejsze wersje tam, gdzie biometria nie jest już obsługiwana (SEC-07).
     const stored = loadBiometricsData();

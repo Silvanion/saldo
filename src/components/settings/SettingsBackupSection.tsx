@@ -130,7 +130,15 @@ export function SettingsBackupSection({
 
   const chooseBackupFile = async () => {
     if (window.electronAPI) {
-      const json = await window.electronAPI.importData();
+      let json: string | null;
+      try {
+        json = await window.electronAPI.importData();
+      } catch (err) {
+        // Electron poprzedza komunikat z procesu głównego własnym, angielskim tekstem.
+        const tooLarge = err instanceof Error && err.message.includes("za duży");
+        showToast(tooLarge ? "Plik kopii jest za duży (maksymalnie 100 MB)." : "Nie udało się odczytać pliku kopii.", "error");
+        return;
+      }
       if (json) void processJsonString(json);
     } else {
       document.getElementById("local-backup-file-input")?.click();
