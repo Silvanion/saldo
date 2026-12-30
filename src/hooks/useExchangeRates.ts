@@ -21,3 +21,27 @@ export function useExchangeRates(enabled: boolean): RatesInfo {
 
   return info;
 }
+
+/** Otwarte okno albo formularz w widoku: ponowne montowanie skasowałoby to, co wpisano. */
+const isUserEditing = () => Boolean(document.querySelector('[role="dialog"], #main-content form'));
+
+/**
+ * Klucz, od którego widoki montują się od nowa z nowymi kursami. Czeka, aż zamknie się otwarte okno i formularz;
+ * do tego czasu widok pokazuje kwoty po poprzednim kursie.
+ */
+export function useRatesKey(info: RatesInfo): string {
+  const latest = info.tableNo ?? "fallback";
+  const [applied, setApplied] = useState(latest);
+
+  useEffect(() => {
+    if (latest === applied) return;
+    const apply = () => {
+      if (!isUserEditing()) setApplied(latest);
+    };
+    apply();
+    const timer = setInterval(apply, 500);
+    return () => clearInterval(timer);
+  }, [latest, applied]);
+
+  return applied;
+}

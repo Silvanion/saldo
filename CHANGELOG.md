@@ -17,6 +17,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Wpis dostaje walutę wybranego konta.** Wydatek z konta w EUR zapisywał się jako PLN, jeśli nie zmieniono waluty ręcznie. To samo dotyczyło importu pliku bez kolumny waluty.
 - **Wydatek opłacony przez partnera nie zmniejsza stanu Twojego konta.** Nowe wpisy i rachunki dostają konto „Poza kontami w Saldo”; można też wskazać konto z listy. Wcześniejsze wpisy zostają bez zmian.
 - **Wklejony wyciąg: wiersz bez daty jest odrzucany** i widać go na liście. Wcześniej dostawał dzisiejszą datę.
+- **Pobranie kursów NBP nie zamyka otwartego importu ani formularza.** Przy koncie lub wpisach w obcej walucie znikało wtedy to, co wpisano.
 - **Stan konta i limit, które nie są liczbą, dają komunikat.** Wcześniej były pomijane po cichu.
 - **Bufor KNF wynosi 2,5 p.p. na ekranie i w PDF.** Ekran podawał 3 p.p.
 - **Nowy widok otwiera się od góry**, a nie w miejscu przewinięcia poprzedniego.

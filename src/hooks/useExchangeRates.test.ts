@@ -2,8 +2,8 @@
  * @vitest-environment jsdom
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
-import { useExchangeRates } from "./useExchangeRates";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { useExchangeRates, useRatesKey } from "./useExchangeRates";
 import { RATES_CACHE_KEY } from "../services/currencyService";
 
 describe("useExchangeRates", () => {
@@ -38,5 +38,24 @@ describe("useExchangeRates", () => {
     const { result } = renderHook(() => useExchangeRates(true));
     await new Promise((r) => setTimeout(r, 20));
     expect(result.current.source).toBe("fallback");
+  });
+});
+
+describe("useRatesKey", () => {
+  it("nie montuje widoków od nowa, dopóki otwarte jest okno", () => {
+    vi.useFakeTimers();
+    const dialog = document.body.appendChild(document.createElement("div"));
+    dialog.setAttribute("role", "dialog");
+    const { result, rerender, unmount } = renderHook(({ tableNo }: { tableNo: string | null }) => useRatesKey({ source: "nbp", effectiveDate: null, tableNo }), {
+      initialProps: { tableNo: null as string | null }
+    });
+    rerender({ tableNo: "1/A" });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(result.current).toBe("fallback");
+    dialog.remove();
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(result.current).toBe("1/A");
+    unmount();
+    vi.useRealTimers();
   });
 });

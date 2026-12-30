@@ -110,6 +110,16 @@ test("raporty prowadzą do kopii zamiast zapisywać jawny plik", async ({ page }
 });
 
 test("wklejony wyciąg: waluta konta, wiersz bez daty odrzucony, nowy widok od góry", async ({ page }) => {
+  // Konto w EUR uruchamia pobranie kursów. Tabela przychodzi dopiero przy otwartym oknie i nie może go zamknąć.
+  let sendRates = () => {};
+  const ratesReady = new Promise<void>((resolve) => { sendRates = resolve; });
+  await page.route("**/api.nbp.pl/**", async (route) => {
+    await ratesReady;
+    await route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: [{ table: "A", no: "1/A/NBP/2026", effectiveDate: isoDaysAgo(0), rates: [{ code: "EUR", mid: 4.5 }] }]
+    });
+  });
   await setupApp(page);
   await navigateToView(page, "settings", { tab: "accounts" });
   await page.locator("#input-account-name").fill("Konto walutowe");
@@ -120,6 +130,9 @@ test("wklejony wyciąg: waluta konta, wiersz bez daty odrzucony, nowy widok od g
   await page.locator("#btn-import-csv").click();
   await page.getByRole("button", { name: /Wklej tekst/ }).click();
   await page.getByPlaceholder(/Wklej historię/).fill(`${isoDaysAgo(3)};Hotel Berlin;-120,00\nTaksówka;-30,00`);
+  sendRates();
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).toContain("1/A/NBP/2026");
+  await page.waitForTimeout(1000);
   await page.getByRole("button", { name: "Rozpoznaj transakcje" }).click();
   await page.getByRole("button", { name: "Szczegóły", exact: true }).click();
   await expect(page.getByText("Linia 2: brak daty")).toBeVisible();
