@@ -28,7 +28,8 @@ import {
 import { DelayedTooltip } from "./dashboard/DelayedTooltip";
 import { autoCategorizeDetailed } from "../services/autoCategorizer";
 import { checkDuplicate, DuplicateCheckResult } from "../services/duplicateDetector";
-import { findAutoRecorded, findRecordedSplit, findRecordedTransfer } from "../services/transactionReview";
+import { findAutoRecorded, findManualMatches, findRecordedSplit, findRecordedTransfer, mergeManualEntry } from "../services/transactionReview";
+import { ManualMatchQuestions, type ManualMatchItem } from "./transactions/ManualMatchQuestions";
 import { getActiveWordRules } from "../services/smartRules";
 import { categoriesForType, FALLBACK_CATEGORY } from "../utils/categories";
 import type { ImportHint } from "../services/aliorImport";
@@ -54,7 +55,8 @@ const STATEMENT_FILE_ACCEPT = backupFileAccept(".csv,.sta,.mt940,.940,.txt,.xml,
 interface ImportTransactionsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onImport: (transactions: Transaction[]) => void;
+  /** `confirmed`: ręczne wpisy rozpoznane na wyciągu, uzupełnione jego danymi. */
+  onImport: (transactions: Transaction[], confirmed: Transaction[]) => void;
   onBeforeImport?: () => void;
   // Pre-supplied file (dropped on the OS window/Dock icon, or opened via
   // "Open with Saldo") to process automatically as soon as the modal mounts,
@@ -146,6 +148,19 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   // (do wyświetlenia ostrzeżeń), za każdym razem gdy zmieniały się mappedTransactions.
   const [duplicateWarningsByTxId, setDuplicateWarningsByTxId] = useState<Record<string, DuplicateCheckResult>>({});
 
+  // Wiersze, które mogą być ręcznie dodanymi wpisami. O każdym decyduje użytkownik, zanim cokolwiek się zapisze.
+  const [manualMatches, setManualMatches] = useState<ManualMatchItem[]>([]);
+  const manualMatchByRowId = new Map<string, ManualMatchItem>(manualMatches.map((match) => [match.rowId, match]));
+  /** Wiersz czeka na odpowiedź albo zostanie połączony, więc nie może wejść jako nowa operacja. */
+  const isHeldRow = (rowId: string) => {
+    const match = manualMatchByRowId.get(rowId);
+    return match !== undefined && match.answer !== "different";
+  };
+  const hasUnansweredMatch = manualMatches.some((match) => !match.answer);
+  const confirmedMatches = manualMatches.filter((match) => match.answer === "same");
+  const selectableRows = mappedTransactions.filter((tx) => !isHeldRow(tx.id));
+  const isAllSelected = selectableRows.length > 0 && selectableRows.every((tx) => selectedTxIds.has(tx.id));
+
   const duplicateAnalysis = React.useMemo(() => {
     let duplicateCount = 0;
     const enriched = mappedTransactions.map((tx) => {
@@ -166,13 +181,16 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   // Jedyne miejsce, w którym faktycznie biegnie checkDuplicate dla nowego zestawu
   // transakcji z importu. Zwraca zarówno mapę ostrzeżeń (do stanu/UI), jak i zbiór id
   // transakcji NIE będących duplikatami (do domyślnego zaznaczenia) — bez powtórnego skanu.
-  const scanForDuplicates = (transactions: Transaction[], account = importAccount) => {
+  const scanForDuplicates = (transactions: Transaction[], account = importAccount, takenEntryIds: string[] = []) => {
     const existing = activeProfile?.transactions || [];
     const warningsMap: Record<string, DuplicateCheckResult> = {};
     const nonDuplicateIds = new Set<string>();
     const checked = transactions.map((tx) => ({ tx, res: checkDuplicate(withImportAccount(tx, account), existing) }));
     // Jeden zapisany wpis odpowiada jednej operacji, więc drugi abonament o tej samej kwocie nie jest duplikatem.
-    const matchedIds = new Set(checked.flatMap(({ res }) => (res.matchedTransactionId ? [res.matchedTransactionId] : [])));
+    const matchedIds = new Set([
+      ...takenEntryIds,
+      ...checked.flatMap(({ res }) => (res.matchedTransactionId ? [res.matchedTransactionId] : []))
+    ]);
     for (const { tx, res } of checked) {
       const recordedTransfer = findRecordedTransfer(tx, account, existing);
       const recordedSplit = findRecordedSplit(tx, account, existing);
@@ -204,21 +222,43 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         }
       }
     }
-    return { warningsMap, nonDuplicateIds };
+    const unmatchedRows = transactions.filter((tx) => nonDuplicateIds.has(tx.id));
+    const matches: ManualMatchItem[] = findManualMatches(unmatchedRows, account, existing, matchedIds)
+      .map(({ row, entry }) => ({ rowId: row.id, entry }));
+    for (const { rowId } of matches) nonDuplicateIds.delete(rowId);
+    return { warningsMap, nonDuplicateIds, matches };
+  };
+
+  const answerManualMatches = (rowIds: string[], answer: "same" | "different") => {
+    const answered = new Set(rowIds);
+    setManualMatches((matches) => matches.map((match) => (answered.has(match.rowId) ? { ...match, answer } : match)));
+    setSelectedTxIds((prev) => {
+      const next = new Set(prev);
+      for (const id of rowIds) {
+        if (answer === "different") next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   };
 
   // Zapisany przelew własny lub podzielony wpis da się rozpoznać dopiero po wskazaniu konta, a konto można zmienić także w podglądzie.
   const handleAccountChange = (account: string) => {
     setChosenAccount(account);
     if (mappedTransactions.length === 0) return;
-    const { warningsMap } = scanForDuplicates(mappedTransactions, account);
-    const isNewlyFlagged = (id: string) => Boolean(warningsMap[id]) && !duplicateWarningsByTxId[id];
-    const isCleared = (id: string) => !warningsMap[id] && Boolean(duplicateWarningsByTxId[id]);
+    const { warningsMap, matches } = scanForDuplicates(mappedTransactions, account);
+    // Każda zmiana konta wskazuje inne wpisy, więc wcześniejsze odpowiedzi tracą ważność.
+    const heldIds = new Set(matches.map((match) => match.rowId));
+    const isFlagged = (id: string) => Boolean(warningsMap[id]) || heldIds.has(id);
+    const wasFlagged = (id: string) => Boolean(duplicateWarningsByTxId[id]) || manualMatchByRowId.has(id);
+    const isNewlyFlagged = (id: string) => heldIds.has(id) || (Boolean(warningsMap[id]) && !duplicateWarningsByTxId[id]);
+    const isCleared = (id: string) => !isFlagged(id) && wasFlagged(id);
     setSelectedTxIds((prev) => {
       const kept = [...prev].filter((id) => !isNewlyFlagged(id));
       const restored = mappedTransactions.map((tx) => tx.id).filter((id) => isCleared(id) && importHintsById[id]?.kind !== "credit-line");
       return new Set([...kept, ...restored]);
     });
+    setManualMatches(matches);
     setDuplicateWarningsByTxId(warningsMap);
   };
 
@@ -244,8 +284,15 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     const category = categoriesForType(type).includes(tx.category) ? tx.category : FALLBACK_CATEGORY;
     const updated = { ...tx, type, category, categoryIcon: iconByCategory[category] || "✨" };
     updateRow(tx.id, updated);
-    const { warningsMap } = scanForDuplicates([updated]);
+    const otherMatches = manualMatches.filter((match) => match.rowId !== tx.id);
+    const { warningsMap, matches } = scanForDuplicates([updated], importAccount, otherMatches.map((match) => match.entry.id));
     setDuplicateWarningsByTxId(({ [tx.id]: _previous, ...others }) => ({ ...others, ...warningsMap }));
+    setManualMatches([...otherMatches, ...matches]);
+    if (matches.length > 0) {
+      setSelectedTxIds((prev) => new Set([...prev].filter((id) => id !== tx.id)));
+    } else if (isHeldRow(tx.id) && !warningsMap[tx.id]) {
+      setSelectedTxIds((prev) => new Set([...prev, tx.id]));
+    }
   };
 
   const uncategorizedCount = React.useMemo(
@@ -303,8 +350,9 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       setMappedTransactions(result.transactions);
       setRejectedRows(result.rejectedRows);
       setImportHintsById({});
-      const { warningsMap, nonDuplicateIds } = scanForDuplicates(result.transactions);
+      const { warningsMap, nonDuplicateIds, matches } = scanForDuplicates(result.transactions);
       setDuplicateWarningsByTxId(warningsMap);
+      setManualMatches(matches);
       setSelectedTxIds(nonDuplicateIds);
       setImportStats({
         invalidAmount: 0,
@@ -437,11 +485,10 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       setRejectedRows(result.rejectedRows);
       const pdfHints = result.importHints || {};
       setImportHintsById(pdfHints);
-      const { warningsMap } = scanForDuplicates(result.transactions);
+      const { warningsMap, nonDuplicateIds, matches } = scanForDuplicates(result.transactions);
       setDuplicateWarningsByTxId(warningsMap);
-      setSelectedTxIds(new Set(result.transactions
-        .filter((transaction) => !warningsMap[transaction.id] && pdfHints[transaction.id]?.kind !== "credit-line")
-        .map((transaction) => transaction.id)));
+      setManualMatches(matches);
+      setSelectedTxIds(new Set([...nonDuplicateIds].filter((id) => pdfHints[id]?.kind !== "credit-line")));
       setImportStats({
         invalidAmount: result.rejectedRows.filter((row) => row.reason.includes("kwoty")).length,
         invalidDate: result.rejectedRows.filter((row) => row.reason.includes("daty")).length,
@@ -486,6 +533,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       if (result.structureError) {
         setCsvError(result.structureError);
         setMappedTransactions([]);
+        setManualMatches([]);
         setRejectedRows([]);
         setSelectedTxIds(new Set());
         setImportStats({ invalidAmount: 0, invalidDate: 0, skippedEmpty: 0, tooMany: false, truncated: 0 });
@@ -497,8 +545,9 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       setRejectedRows(result.rejectedRows || []);
 
       // Pre-select all non-duplicate transactions by default (jeden skan, patrz scanForDuplicates)
-      const { warningsMap, nonDuplicateIds } = scanForDuplicates(result.transactions);
+      const { warningsMap, nonDuplicateIds, matches } = scanForDuplicates(result.transactions);
       setDuplicateWarningsByTxId(warningsMap);
+      setManualMatches(matches);
 
       const hints = result.importHints || {};
       setImportHintsById(hints);
@@ -552,8 +601,9 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
 
       setStatement(null);
       setMappedTransactions(processed);
-      const { warningsMap, nonDuplicateIds } = scanForDuplicates(processed);
+      const { warningsMap, nonDuplicateIds, matches } = scanForDuplicates(processed);
       setDuplicateWarningsByTxId(warningsMap);
+      setManualMatches(matches);
       setSelectedTxIds(nonDuplicateIds);
       setRejectedRows([]);
       setStep(3);
@@ -565,21 +615,18 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   };
 
   const handleToggleSelectAll = () => {
-    if (selectedTxIds.size === mappedTransactions.length) {
-      setSelectedTxIds(new Set());
-    } else {
-      setSelectedTxIds(new Set(mappedTransactions.map((tx) => tx.id)));
-    }
+    setSelectedTxIds(new Set(isAllSelected ? [] : selectableRows.map((tx) => tx.id)));
   };
 
   const handleDeselectDuplicates = () => {
     const nonDuplicates = duplicateAnalysis.enriched
-      .filter((item) => !item.warning)
+      .filter((item) => !item.warning && !isHeldRow(item.tx.id))
       .map((item) => item.tx.id);
     setSelectedTxIds(new Set(nonDuplicates));
   };
 
   const handleToggleRow = (txId: string) => {
+    if (isHeldRow(txId)) return;
     setSelectedTxIds((prev) => {
       const next = new Set(prev);
       if (next.has(txId)) {
@@ -598,14 +645,19 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         ...withImportAccount(tx),
         ...(tx.type !== "transfer" && tx.category === FALLBACK_CATEGORY ? { needsReview: true } : {})
       }));
-    if (!importAccount || toImport.length === 0) return;
+    const confirmed = confirmedMatches.flatMap(({ rowId, entry }) => {
+      const row = mappedTransactions.find((tx) => tx.id === rowId);
+      return row ? [mergeManualEntry({ row, entry })] : [];
+    });
+    if (!importAccount || hasUnansweredMatch || toImport.length + confirmed.length === 0) return;
     if (onBeforeImport) onBeforeImport();
-    onImport(toImport);
+    onImport(toImport, confirmed);
     const summary = [`Zapisane operacje: ${toImport.length} (konto „${importAccount}”).`];
-    const skippedCount = mappedTransactions.length - toImport.length;
+    if (confirmed.length > 0) summary.push(`Połączone z ręcznymi wpisami: ${confirmed.length}.`);
+    const skippedCount = mappedTransactions.length - toImport.length - confirmed.length;
     if (skippedCount > 0) summary.push(`Pominięte: ${skippedCount}.`);
     if (rejectedRows.length > 0) summary.push(`Odrzucone wiersze: ${rejectedRows.length}.`);
-    const uncategorized = toImport.filter((tx) => "needsReview" in tx).length;
+    const uncategorized = [...toImport, ...confirmed].filter((tx) => tx.needsReview).length;
     if (uncategorized > 0) summary.push(`Bez kategorii: ${countEntries(uncategorized)} (zakładka „Do sprawdzenia”).`);
     showToast?.(summary.join(" "), "success");
     onClose();
@@ -982,7 +1034,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                 <div className="bg-surface border border-border p-3 rounded-xl flex flex-col justify-between">
                   <span className="text-[11px] font-semibold text-text-muted">Do zaimportowania</span>
                   <div className="flex items-baseline gap-1.5 mt-1">
-                    <span className="text-lg font-black text-brand">{selectedTxIds.size}</span>
+                    <span className="text-lg font-black text-brand">{selectedTxIds.size + confirmedMatches.length}</span>
                     <span className="text-xs text-text-muted">/ {mappedTransactions.length}</span>
                   </div>
                 </div>
@@ -1142,6 +1194,8 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                 </p>
               )}
 
+              <ManualMatchQuestions matches={manualMatches} rows={mappedTransactions} onAnswer={answerManualMatches} />
+
               {/* 2. Selection Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5 shrink-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1151,8 +1205,8 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                     className="text-xs font-semibold text-text-muted hover:text-text-main px-2.5 py-1 rounded-lg hover:bg-surface-2 border border-border transition-colors flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-focus-ring"
                     id="btn-import-toggle-all"
                   >
-                    {selectedTxIds.size === mappedTransactions.length ? <CheckSquare className="w-3.5 h-3.5 text-brand" /> : <Square className="w-3.5 h-3.5" />}
-                    {selectedTxIds.size === mappedTransactions.length ? "Odznacz wszystkie" : "Zaznacz wszystkie"}
+                    {isAllSelected ? <CheckSquare className="w-3.5 h-3.5 text-brand" /> : <Square className="w-3.5 h-3.5" />}
+                    {isAllSelected ? "Odznacz wszystkie" : "Zaznacz wszystkie"}
                   </button>
 
                   {uncategorizedCount > 0 && (
@@ -1193,7 +1247,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                         <input
                           type="checkbox"
                           id="chk-import-header-toggle"
-                          checked={selectedTxIds.size === mappedTransactions.length && mappedTransactions.length > 0}
+                          checked={isAllSelected}
                           onChange={handleToggleSelectAll}
                           aria-label="Zaznacz lub odznacz wszystkie transakcje"
                           className="rounded border-border text-brand focus:ring-focus-ring cursor-pointer"
@@ -1214,6 +1268,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                     {duplicateAnalysis.enriched.map(({ tx, warning }, idx) => {
                       const isSelected = selectedTxIds.has(tx.id);
                       const importHint = importHintsById[tx.id];
+                      const heldMatch = isHeldRow(tx.id) ? manualMatchByRowId.get(tx.id) : undefined;
                       return (
                         <tr
                           key={tx.id || idx}
@@ -1234,6 +1289,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                               id={`chk-import-row-${idx}`}
                               checked={isSelected}
                               onChange={() => handleToggleRow(tx.id)}
+                              disabled={heldMatch !== undefined}
                               aria-label={`Zaznacz transakcję ${tx.name}`}
                               className="rounded border-border text-brand focus:ring-focus-ring cursor-pointer"
                             />
@@ -1260,6 +1316,11 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                             {statement && tx.rawSource && (
                               <div className="truncate max-w-[140px] sm:max-w-xs text-text-muted" title={tx.rawSource}>{tx.rawSource}</div>
                             )}
+                            {heldMatch && (
+                              <div className="text-text-main">
+                                {heldMatch.answer ? `Połączy się z wpisem „${heldMatch.entry.name}”` : "Czeka na odpowiedź powyżej"}
+                              </div>
+                            )}
                             <div className="text-text-muted sm:hidden">{tx.isoDate}</div>
                           </td>
                           <td className="hidden sm:table-cell py-2 px-3 text-text-muted whitespace-nowrap">{tx.isoDate}</td>
@@ -1274,7 +1335,9 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                             </span>
                           </td>
                           <td className="py-2 px-3">
-                            {tx.type === "transfer" ? (
+                            {heldMatch?.answer === "same" && heldMatch.entry.category !== FALLBACK_CATEGORY ? (
+                              <span className="text-text-main">{heldMatch.entry.category}</span>
+                            ) : tx.type === "transfer" ? (
                               <span className="text-text-muted">{tx.category}</span>
                             ) : (
                               <select
@@ -1353,11 +1416,11 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                     type="button"
                     id="btn-confirm-import"
                     onClick={handleConfirmImport}
-                    disabled={selectedTxIds.size === 0 || !importAccount}
+                    disabled={selectedTxIds.size + confirmedMatches.length === 0 || hasUnansweredMatch || !importAccount}
                     className="bg-brand text-text-inverse font-bold py-2.5 px-6 rounded-xl hover:bg-brand-hover active:scale-[0.98] transition-all shadow-md text-xs disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     <Check className="w-4 h-4" />
-                    <span>Zaimportuj wybrane ({selectedTxIds.size})</span>
+                    <span>Zaimportuj wybrane ({selectedTxIds.size + confirmedMatches.length})</span>
                   </button>
                 </div>
               </div>

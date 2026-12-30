@@ -2,8 +2,8 @@
  * @vitest-environment jsdom
  */
 import React from "react";
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import { ImportTransactionsModal } from "./ImportTransactionsModal";
 import { Profile, Transaction } from "../types";
 import { MAX_IMPORT_ROWS } from "../services/parseCsv";
@@ -356,6 +356,64 @@ invalid_date;100;Błędna data;PLN
     } finally {
       mockActiveProfile = original;
     }
+  });
+
+  describe("ręczny wpis, który jest też na wyciągu", () => {
+    const original = mockActiveProfile;
+    const manual = (id: string, name: string, amount: number): Transaction => ({
+      id, name, amount, type: "expense", category: "Zdrowie", account: "Konto główne", isoDate: "2026-08-01", currency: "PLN"
+    });
+    const csv = "Data;Kwota;Tytuł\n2026-08-03;-54,20;Qwxz sklep\n2026-08-03;-14,00;Vbnm punkt\n2026-08-03;-9,99;Nowa operacja";
+    beforeEach(() => {
+      mockActiveProfile = { ...original, transactions: [manual("m1", "Zakupy", 54.2), manual("m2", "Kawa", 14)] };
+    });
+    afterEach(() => { mockActiveProfile = original; });
+
+    it("czeka na odpowiedzi, a potem łączy ten sam i dopisuje inny", () => {
+      const onImport = openPreview(csv);
+      expect(confirmButton().disabled).toBe(true);
+      expect((screen.getByLabelText("Zaznacz transakcję Qwxz sklep") as HTMLInputElement).disabled).toBe(true);
+
+      fireEvent.click(within(screen.getByRole("group", { name: "Zakupy i Qwxz sklep" })).getByRole("button", { name: "Ta sama" }));
+      expect(confirmButton().disabled).toBe(true);
+      fireEvent.click(within(screen.getByRole("group", { name: "Kawa i Vbnm punkt" })).getByRole("button", { name: "Inna" }));
+      fireEvent.click(confirmButton());
+
+      const [added, confirmed] = onImport.mock.calls[0] as Transaction[][];
+      expect(added.map((tx) => tx.name).sort()).toEqual(["Nowa operacja", "Vbnm punkt"]);
+      expect(confirmed).toHaveLength(1);
+      expect(confirmed[0]).toMatchObject({ id: "m1", name: "Qwxz sklep", isoDate: "2026-08-03", category: "Zdrowie" });
+    });
+
+    it("„Zaznacz wszystkie” nie dopisuje wierszy, które się połączą", () => {
+      const onImport = openPreview(csv);
+      fireEvent.click(screen.getByRole("button", { name: "Wszystkie są te same" }));
+      fireEvent.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
+      fireEvent.click(screen.getByRole("button", { name: "Zaznacz wszystkie" }));
+      fireEvent.click(confirmButton());
+      const [added, confirmed] = onImport.mock.calls[0] as Transaction[][];
+      expect(added.map((tx) => tx.name)).toEqual(["Nowa operacja"]);
+      expect(confirmed.map((tx) => tx.id)).toEqual(["m1", "m2"]);
+    });
+
+    it("PDF: połączona operacja nie zapisuje się drugi raz", async () => {
+      vi.mocked(extractPdfText).mockResolvedValueOnce("03.08.2026 Qwxz sklep -54,20 PLN");
+      const onImport = vi.fn();
+      const file = new File(["%PDF"], "wyciag.pdf", { type: "application/pdf" });
+      render(<ImportTransactionsModal isOpen={true} onClose={vi.fn()} onImport={onImport} initialFile={file} onConsumeInitialFile={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Ta sama" }));
+      fireEvent.click(confirmButton());
+      expect(onImport.mock.calls[0][0]).toEqual([]);
+      expect(onImport.mock.calls[0][1]).toHaveLength(1);
+    });
+
+    it("po zmianie rodzaju wiersza pytanie znika, a wiersz wraca do zaznaczonych", () => {
+      openPreview(csv);
+      fireEvent.change(screen.getByLabelText("Rodzaj: Qwxz sklep"), { target: { value: "income" } });
+      expect(screen.queryByRole("group", { name: "Zakupy i Qwxz sklep" })).toBeNull();
+      expect((screen.getByLabelText("Zaznacz transakcję Qwxz sklep") as HTMLInputElement).checked).toBe(true);
+      expect(screen.getByRole("group", { name: "Kawa i Vbnm punkt" })).toBeTruthy();
+    });
   });
 
   it("pozwala zmienić rodzaj i kategorię wiersza przed zapisem", () => {
