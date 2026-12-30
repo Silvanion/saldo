@@ -73,6 +73,47 @@ test("lokalne API health check zwraca status OK, a nieznane /api/* zwraca 404 JS
   } finally { await app.close(); }
 });
 
+test("kopiowanie do schowka działa, a odczyt schowka i pozostałe uprawnienia są odrzucone", async () => {
+  const { app, page } = await launch();
+  try {
+    await page.waitForSelector("#root *", { timeout: 30_000 });
+    // Zapis do schowka wymaga aktywnego okna i gestu użytkownika, stąd prawdziwe kliknięcie.
+    await page.evaluate(() => {
+      const button = document.createElement("button");
+      button.id = "copy-probe";
+      button.style.cssText = "position:fixed;inset:0;z-index:2147483647";
+      button.onclick = () => {
+        navigator.clipboard.writeText("saldo-schowek").then(
+          () => { button.dataset.result = "ok"; },
+          (err) => { button.dataset.result = String(err); }
+        );
+      };
+      document.documentElement.appendChild(button);
+    });
+    await page.locator("#copy-probe").click();
+    await expect(page.locator("#copy-probe")).toHaveAttribute("data-result", "ok");
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe("saldo-schowek");
+    const states = await page.evaluate(async () => {
+      const state = async (name: string) => (await navigator.permissions.query({ name: name as PermissionName })).state;
+      return { read: await state("clipboard-read"), camera: await state("camera"), geolocation: await state("geolocation") };
+    });
+    expect(states).toEqual({ read: "denied", camera: "denied", geolocation: "denied" });
+  } finally { await app.close(); }
+});
+
+test("start ogranicza prawa istniejącego pliku biometrii do właściciela", async () => {
+  test.skip(process.platform === "win32", "Windows nie ma praw POSIX.");
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), PREFIX));
+  made.push(userData);
+  const file = path.join(userData, "biometrics.json");
+  fs.writeFileSync(file, "{}");
+  fs.chmodSync(file, 0o644);
+  const { app } = await launch({}, userData);
+  try {
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+  } finally { await app.close(); }
+});
+
 test("biometria na Linuksie jest niedostępna, zapis i odczyt PIN-u oraz dawnych kluczy vault odrzucone (SEC-07)", async () => {
   test.skip(process.platform !== "linux", "Test dotyczy polityki biometrii na Linuksie.");
   const { app, page } = await launch();

@@ -667,6 +667,11 @@ handleFromMain('set-progress-bar', undefined, (event, progress) => {
 
 // --- Biometria / Touch ID & Bezpieczny Magazyn ---
 const biometricsPolicy = require("./biometricsPolicy.cjs");
+// `mode` przy zapisie działa tylko dla nowych plików, a starsze wersje tworzyły ten plik z prawami domyślnymi.
+function restrictBiometricsFile() {
+  const biometricsFilePath = path.join(app.getPath('userData'), 'biometrics.json');
+  if (fs.existsSync(biometricsFilePath)) fs.chmodSync(biometricsFilePath, 0o600);
+}
 function loadBiometricsData() {
   try {
     const biometricsFilePath = path.join(app.getPath('userData'), 'biometrics.json');
@@ -1213,14 +1218,20 @@ app.whenReady().then(async () => {
   session.defaultSession.setSpellCheckerEnabled(false);
   session.defaultSession.setSpellCheckerLanguages([]);
   // Domyślnie odrzucamy wszystkie uprawnienia przeglądarkowe (kamera, mikrofon, geolokalizacja itd.);
-  // zostawiamy tylko powiadomienia z okna głównego (używane przez przypomnienia o płatnościach).
+  // zostawiamy oknu głównemu powiadomienia (przypomnienia o płatnościach) i zapis do schowka („Kopiuj”), bez odczytu.
+  const ALLOWED_PERMISSIONS = new Set(["notifications", "clipboard-sanitized-write"]);
   const isMainWindowContent = (wc) => Boolean(mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents);
   session.defaultSession.setPermissionCheckHandler((webContents, permission) =>
-    permission === "notifications" && (!webContents || isMainWindowContent(webContents))
+    ALLOWED_PERMISSIONS.has(permission) && (!webContents || isMainWindowContent(webContents))
   );
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-    callback(permission === "notifications" && isMainWindowContent(webContents));
+    callback(ALLOWED_PERMISSIONS.has(permission) && isMainWindowContent(webContents));
   });
+  try {
+    restrictBiometricsFile();
+  } catch (err) {
+    log.warn("[Biometrics] Nie udało się ograniczyć praw pliku:", err);
+  }
   try {
     // Usuń PIN-y profili zapisane przez wcześniejsze wersje tam, gdzie biometria nie jest już obsługiwana (SEC-07).
     const stored = loadBiometricsData();
