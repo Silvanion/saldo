@@ -313,3 +313,25 @@ test("zamknięcie aplikacji w trakcie wolnego zapisu przy pełnym localStorage c
     await second.app.close();
   }
 });
+
+// Na Macu system zabiera kliknięcia w obszarze przeciągania okna, a Playwright klika z jego pominięciem,
+// dlatego test sprawdza sam styl: najbliższy przodek z ustawionym app-region musi mieć no-drag.
+test("przyciski górnej belki i okna dialogowe nie leżą w obszarze przeciągania okna", async () => {
+  const { app, page } = await launch();
+  try {
+    await onboard(page, "Belka E2E");
+    const draggable = (selector: string) => page.locator(selector).evaluateAll((elements) => elements.filter((element) => {
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const region = getComputedStyle(node).getPropertyValue("-webkit-app-region");
+        if (region === "drag") return true;
+        if (region === "no-drag") return false;
+      }
+      return false;
+    }).map((element) => element.id || element.outerHTML.slice(0, 120)));
+
+    expect(await draggable("#top-bar-header")).toEqual(["top-bar-header"]);
+    expect(await draggable("#top-bar-header button, #sidebar-panel button")).toEqual([]);
+    await page.locator("#btn-quick-add-tx").click();
+    await expect(page.locator(".dialog-panel")).toHaveCSS("-webkit-app-region", "no-drag");
+  } finally { await app.close(); }
+});

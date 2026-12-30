@@ -304,7 +304,7 @@ export function AppShell({
             {activeProfile && !isProfileLocked && (
               <button
                 onClick={onQuickAdd}
-                className="hidden lg:inline-flex items-center gap-1.5 bg-brand text-text-inverse font-semibold min-h-[44px] px-4 rounded-lg hover:bg-brand-hover active:scale-[0.98] transition-all shadow-xs text-sm cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring whitespace-nowrap"
+                className="hidden lg:inline-flex items-center gap-1.5 bg-brand text-text-inverse font-semibold min-h-[44px] px-4 rounded-lg hover:bg-brand-hover active:scale-[0.98] transition-all shadow-xs text-sm cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring whitespace-nowrap [-webkit-app-region:no-drag]"
                 id="btn-quick-add-tx"
                 aria-label="Dodaj wpis: nowa transakcja"
               >
@@ -315,7 +315,7 @@ export function AppShell({
 
             <button
               onClick={() => setActiveView(SETTINGS_SECTION.views[0].view)}
-              className="lg:hidden w-12 h-12 flex items-center justify-center rounded-xl text-text-main hover:bg-surface-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="lg:hidden w-12 h-12 flex items-center justify-center rounded-xl text-text-main hover:bg-surface-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring [-webkit-app-region:no-drag]"
               id="btn-mobile-settings"
               aria-label={SETTINGS_SECTION.label}
               aria-current={getSectionForView(activeView) === SETTINGS_SECTION ? "page" : undefined}
