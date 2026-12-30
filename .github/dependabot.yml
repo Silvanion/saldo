@@ -6,8 +6,22 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      capacitor:
+        patterns:
+          - "@capacitor/*"
+          - "@capgo/*"
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # engines.node >= 22 i CI działa na Node 22: wyższy major @types/node dopuszczałby API spoza Node 22.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Bug Vitest + jsdom >=31.3.0 ("Vitest cannot read the bytes of a jsdom Blob"); package.json celowo trzyma ~31.0.1.
+      - dependency-name: "jsdom"
+        versions: [">=31.3.0 <32.0.0"]
+      # @vitejs/plugin-react v6 wymaga vite@^8 (repo używa vite 6) — migracja Vite 8 jako osobne zadanie.
+      - dependency-name: "@vitejs/plugin-react"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
