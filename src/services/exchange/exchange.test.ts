@@ -8,7 +8,10 @@ import {
   acceptReview, buildComputerState, markRestored, reviewPackage, unresolvedItems,
   type ChangesPackage, type ComputerState, type ReviewDecisions, type ReviewItem
 } from "./computer";
-import { buildChangesPackage, countUnconfirmed, isEditableOnPhone, loadComputerState, recordPhoneChanges } from "./phone";
+import {
+  buildChangesPackage, countUnconfirmed, ENTRY_BLOCKED, explainPhoneBlock, isEditableOnPhone, joinComputer, leavePair, loadComputerState, PLAN_BLOCKED, recordPhoneChanges
+} from "./phone";
+import { restoreBackup, undoTo } from "./restore";
 
 const TODAY = "2026-12-30";
 const NOW = "2026-12-30T10:00:00.000Z";
@@ -311,6 +314,72 @@ describe("zapis stanu wymiany", () => {
     expect(reopened.exchange).toEqual(d.phone.exchange);
     expect(reopened.profiles[0].exchangeJournal).toEqual(d.phone.profiles[0].exchangeJournal);
     expect(validateAndMigrateState({ profiles: [], exchange: { role: "phone", phoneId: "x", lastAccepted: 1 } }).exchange).toBeUndefined();
+  });
+});
+
+describe("łączenie urządzeń", () => {
+  const alone = (patch: Partial<Profile>): AppState => ({ profiles: [profile({ id: "tel-1", name: "Mój", accounts: [{ id: "x1", name: "Portfel", bankName: "", hasCreditLimit: false, creditLimit: 0 }], ...patch })], activeProfileId: "tel-1" });
+
+  it("zostaje plan komputera, a wpisy telefonu czekają na sprawdzenie bez odwołań do planu z telefonu", () => {
+    const d = pairOf(profile({ budgets: { Dom: 500 } }));
+    const before = alone({ budgets: { Dom: 1 }, transactions: [tx("t2", { account: "Portfel" }), tx("t1", { account: "Portfel", debtId: "stary", sourcePaymentId: "stary" })] });
+    const joined = joinComputer(before, d.sendState(), { "tel-1": "p1" }, TODAY);
+    expect(joined).toMatchObject({ activeProfileId: "p1", profiles: [{ id: "p1", budgets: { Dom: 500 } }] });
+    expect(names(joined)).toEqual(["Wpis t1", "Wpis t2"]);
+    const review = d.review(buildChangesPackage(joined, NOW));
+    expect(kinds(review)).toEqual(["missingAccount", "missingAccount"]);
+    const mapped = d.review(buildChangesPackage(joined, NOW), { x1: "a1" });
+    expect(kinds(mapped)).toEqual(["add", "add"]);
+    expect(JSON.stringify(mapped)).not.toContain("stary");
+    expect(countUnconfirmed(joinComputer(before, d.sendState(), {}, TODAY))).toBe(0);
+  });
+
+  it("ponowne połączenie przenosi tylko niepotwierdzone zmiany", () => {
+    const d = pairOf(profile());
+    d.onPhone(add(tx("t1")));
+    d.accept(d.pack());
+    d.load(d.sendState());
+    d.onPhone(add(tx("t2", { amount: 77 })));
+    d.computer = { ...d.computer, exchange: { role: "computer", phoneId: "nowy", lastAccepted: 0, line: 1, version: 0 } };
+    const joined = joinComputer(d.phone, d.sendState(), { p1: "p1" }, TODAY);
+    expect(names(joined)).toEqual(["Wpis t1", "Wpis t2"]);
+    expect(kinds(d.accept(buildChangesPackage(joined, NOW)))).toEqual(["add"]);
+  });
+});
+
+describe("telefon w parze", () => {
+  it("nie zmienia planu ani wpisów z komputera, a własne wpisy i opłacanie rachunku działa", () => {
+    const d = pairOf(profile({ transactions: [tx("k1")], payments: [{ id: "r1", name: "Prąd", amount: 80, dueDate: "2026-12-15", status: "Do opłacenia" } as any] }));
+    const [current] = d.phone.profiles;
+    const why = (after: Profile) => explainPhoneBlock(d.phone, current, after);
+    expect(why({ ...current, budgets: { Dom: 5 } })).toBe(PLAN_BLOCKED);
+    expect(why({ ...current, payments: [] })).toBe(PLAN_BLOCKED);
+    expect(why(edit("k1", { amount: 5 })(current))).toBe(ENTRY_BLOCKED);
+    expect(why(remove("k1")(current))).toBe(ENTRY_BLOCKED);
+    expect(why(add(tx("t1"))(current))).toBeNull();
+    expect(why(add(tx("t1", { sourcePaymentId: "r1" }))(current))).toBeNull();
+    expect(explainPhoneBlock(leavePair(d.phone), current, { ...current, budgets: { Dom: 5 } })).toBeNull();
+  });
+
+  it("„Cofnij” wysyła usunięcie pod nowym numerem, zamiast użyć numeru drugi raz", () => {
+    const d = pairOf(profile());
+    const before = d.phone;
+    d.onPhone(add(tx("t1")));
+    d.accept(d.pack());
+    const undone = recordPhoneChanges(d.phone, undoTo(before, d.phone, 9), TODAY);
+    expect(undone.exchange).toMatchObject({ lastNo: 2 });
+    expect(kinds(d.accept(buildChangesPackage(undone, NOW)))).toEqual(["remove"]);
+    expect(names(d.computer)).toEqual([]);
+  });
+
+  it("kopia z telefonu wczytana na komputerze nie robi z komputera telefonu", () => {
+    const d = pairOf(profile());
+    d.onPhone(add(tx("t1")));
+    const restored = restoreBackup(d.phone, { profiles: [], activeProfileId: null }, "computer", 9);
+    expect(restored.exchange).toBeUndefined();
+    expect(restored.profiles[0].exchangeJournal).toBeUndefined();
+    expect(names(restored)).toEqual(["Wpis t1"]);
+    expect(restoreBackup(d.phone, d.computer, "computer", 9).exchange).toMatchObject({ role: "computer", lastAccepted: 0, line: 9 });
   });
 });
 

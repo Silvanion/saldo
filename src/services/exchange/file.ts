@@ -35,7 +35,7 @@ export type ExchangeFileErrorCode = "NOT_EXCHANGE_FILE" | "NEWER_VERSION" | "WRO
 const MESSAGES: Record<ExchangeFileErrorCode, string> = {
   NOT_EXCHANGE_FILE: "To nie jest plik wymiany Saldo.",
   NEWER_VERSION: "Ten plik zapisała nowsza wersja Saldo. Zaktualizuj Saldo na tym urządzeniu.",
-  WRONG_KIND: "Ten plik jest przeznaczony dla drugiego urządzenia.",
+  WRONG_KIND: "To inny plik wymiany niż potrzebny tutaj. Wybierz najnowszy plik z drugiego urządzenia.",
   OTHER_PAIR: "Ten plik należy do innej pary urządzeń. Połącz telefon z komputerem ponownie.",
   WRONG_CODE: "Nieprawidłowy kod albo uszkodzony plik.",
   DAMAGED: "Plik jest uszkodzony. Wyślij go jeszcze raz."

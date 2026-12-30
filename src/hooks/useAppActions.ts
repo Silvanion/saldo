@@ -1,5 +1,5 @@
 import { activeKeys, generateRandomSalt, deriveKeyFromPin } from "../services/crypto";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { AppState, Profile, Transaction, Payment, Goal, Investment, CustomCategory, RecurringRule, TransactionRule, SmartRule, BankAccount, SettlementEntry, SupportedCurrency, OwnedAsset, DebtItem, DebtPayoffScenario, FinancialActionPlan } from "../types";
 import { autoCategorizeTransaction, hashPin, getLocalDateIso } from "../utils";
 import { applyGoalTransferToProfile } from "../services/goalTransfers";
@@ -12,6 +12,7 @@ import { applyRecurringRules } from "../services/recurringEngine";
 import { useTransactionActions } from "./actions/useTransactionActions";
 import { useDataSyncActions } from "./actions/useDataSyncActions";
 import { generateEntityId } from "../utils/id";
+import { explainPhoneBlock, isPairedPhone, PLAN_BLOCKED } from "../services/exchange/phone";
 
 export type InvestmentInput = Pick<Investment, "name" | "amount" | "isoDate" | "type" | "currentValue" | "valueDate">;
 
@@ -40,9 +41,15 @@ export function useAppActions({
   lockProfile,
   setActiveView,
   setApiError,
-  showToast,
+  showToast: showAnyToast,
   openModal
 }: UseAppActionsProps) {
+  // Telefon połączony z komputerem odrzuca zmiany planu; po odmowie nie może pojawić się „Zapisano”.
+  const wasBlocked = useRef(false);
+  const showToast = useCallback<typeof showAnyToast>(
+    (message, type) => { if (!wasBlocked.current) showAnyToast(message, type); },
+    [showAnyToast]
+  );
   const persistState = useCallback(
     (nextState: AppState) => {
       try {
@@ -58,10 +65,11 @@ export function useAppActions({
     [saveState, setApiError]
   );
 
-  // Helper to update active profile safely
+  /** Zmienia aktywny profil. `false` = telefon w parze nie może tego zmienić; `isTrusted` pomija to sprawdzenie. */
   const updateActiveProfile = useCallback(
-    (updater: (profile: Profile) => Partial<Profile>) => {
-      if (!activeProfile) return;
+    (updater: (profile: Profile) => Partial<Profile>, { isTrusted = false } = {}): boolean => {
+      wasBlocked.current = false;
+      if (!activeProfile) return true;
       const base = getLatestState ? getLatestState() : state;
       let hasChanges = false;
       const updatedProfiles = base.profiles.map((p) => {
@@ -92,11 +100,19 @@ export function useAppActions({
         return p;
       });
 
-      if (hasChanges) {
-        persistState({ ...base, profiles: updatedProfiles });
+      if (!hasChanges) return true;
+      const reason = isTrusted ? null : base.profiles.reduce<string | null>(
+        (found, profile, index) => found ?? explainPhoneBlock(base, profile, updatedProfiles[index]), null
+      );
+      if (reason) {
+        wasBlocked.current = true;
+        showAnyToast(reason, "error");
+        return false;
       }
+      persistState({ ...base, profiles: updatedProfiles });
+      return true;
     },
-    [activeProfile, state, getLatestState, persistState]
+    [activeProfile, state, getLatestState, persistState, showAnyToast]
   );
 
 
@@ -281,7 +297,7 @@ export function useAppActions({
             ? { transactions: [...result.generatedTransactions, ...(p.transactions || [])] }
             : {})
         };
-      });
+      }, { isTrusted: true });
     },
     [updateActiveProfile]
   );
@@ -581,7 +597,10 @@ export function useAppActions({
 
   const handleDeleteProfile = useCallback(
     (profileId: string) => {
-
+      if (isPairedPhone(state)) {
+        showAnyToast(PLAN_BLOCKED, "error");
+        return;
+      }
       const remainingProfiles = state.profiles.filter((p) => p.id !== profileId);
       
       let nextActiveId = state.activeProfileId;
@@ -606,11 +625,15 @@ export function useAppActions({
          setActiveView("dashboard");
       }
     },
-    [state, persistState, makeUndoBackup, setActiveView]
+    [state, persistState, makeUndoBackup, setActiveView, showAnyToast]
   );
 
   const handleUpdateProfile = useCallback(
     async (profileId: string, data: { name: string; kind: "personal" | "shared"; partnerName: string; avatar: string; color?: string; currency: SupportedCurrency }) => {
+      if (isPairedPhone(state)) {
+        showAnyToast(PLAN_BLOCKED, "error");
+        return;
+      }
       const profileIndex = state.profiles.findIndex((p) => p.id === profileId);
       if (profileIndex === -1) return;
 
@@ -627,7 +650,7 @@ export function useAppActions({
       const updatedState = { ...state, profiles: updatedProfiles };
       await saveState(updatedState);
     },
-    [state, saveState]
+    [state, saveState, showAnyToast]
   );
 
   const handleApplyAuditRepair = useCallback(
@@ -643,6 +666,10 @@ export function useAppActions({
       name: string; kind: "personal" | "shared"; partnerName: string; pin: string; avatar: string;
       color?: string; currency?: SupportedCurrency; hasBiometrics?: boolean; passkeyCredentialId?: string; id?: string;
     }) => {
+      if (isPairedPhone(state)) {
+        showAnyToast(PLAN_BLOCKED, "error");
+        return;
+      }
       const newId = data.id || "profile-" + Date.now();
       const newSalt = generateRandomSalt();
       const newProfile: Profile = {
@@ -691,7 +718,7 @@ export function useAppActions({
         setApiError?.("Nie udało się zapisać nowego profilu.");
       }
     },
-    [state, saveState, unlockProfile, setActiveView, setApiError]
+    [state, saveState, unlockProfile, setActiveView, setApiError, showAnyToast]
   );
 
   const txActions = useTransactionActions({
@@ -705,7 +732,7 @@ export function useAppActions({
     makeUndoBackup,
     lockProfile,
     setActiveView,
-    showToast,
+    showToast: showAnyToast,
     openModal
   });
 

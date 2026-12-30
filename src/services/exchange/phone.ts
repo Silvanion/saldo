@@ -1,6 +1,7 @@
 /** Strona telefonu: numeruje zmiany, przygotowuje paczkę i wczytuje stan z komputera. Niczego nie łączy. */
-import type { AppState, ExchangeChange, ExchangeState, Profile } from "../../types";
-import { diffEntries, entryFingerprint, foldChanges, putEntry, unpackEntry } from "./changes";
+import type { AppState, ExchangeChange, ExchangeState, Profile, Transaction } from "../../types";
+import { diffEntries, entryFingerprint, foldChanges, packEntry, putEntry, unpackEntry } from "./changes";
+import { PROFILE_DATA_FIELDS } from "../profileFields";
 import type { ChangesPackage, ComputerState } from "./computer";
 
 /** Tyle potwierdzone zmiany czekają na wypadek cofnięcia wymiany albo przywrócenia kopii na komputerze. */
@@ -15,9 +16,12 @@ function requirePhone(state: AppState): PhoneExchange {
 
 const journalOf = (profile: Profile): ExchangeChange[] => profile.exchangeJournal || [];
 
-/** Dopisuje do dziennika zmiany wpisów między dwoma stanami. Poza trybem pary zwraca `after` bez zmian. */
+/**
+ * Dopisuje do dziennika zmiany wpisów między dwoma stanami. Poza trybem pary zwraca `after` bez zmian.
+ * Nowy obiekt `exchange` oznacza wczytany stan z komputera albo nowe połączenie: to nie są zmiany użytkownika.
+ */
 export function recordPhoneChanges(before: AppState, after: AppState, todayIso: string): AppState {
-  if (after.exchange?.role !== "phone") return after;
+  if (after.exchange?.role !== "phone" || before.exchange !== after.exchange) return after;
   let { lastNo } = after.exchange;
   const profiles = after.profiles.map((profile) => {
     const previous = before.profiles.find((item) => item.id === profile.id);
@@ -33,6 +37,70 @@ export function isEditableOnPhone(state: AppState, profile: Profile, entryId: st
   const { exchange } = state;
   if (exchange?.role !== "phone") return true;
   return journalOf(profile).some((change) => change.entryId === entryId && change.base === null && change.no > exchange.lastAccepted);
+}
+
+export const PLAN_BLOCKED = "Plan prowadzisz na komputerze. Zmień to tam, a potem wczytaj stan w telefonie.";
+export const ENTRY_BLOCKED = "Ten wpis jest już na komputerze. Zmień go tam.";
+/** Zmieniają się same (historia majątku, dziennik) albo razem z wpisem (rachunek, saldo kredytu). */
+const FREE_FIELDS: readonly string[] = ["transactions", "netWorthHistory", "exchangeJournal"];
+const ENTRY_FIELDS: readonly string[] = ["payments", "debts"];
+
+export const isPairedPhone = (state: Pick<AppState, "exchange">): boolean => state.exchange?.role === "phone";
+
+/** Czemu telefon w parze nie może zapisać tej zmiany profilu; null = może. */
+export function explainPhoneBlock(state: AppState, before: Profile, after: Profile): string | null {
+  if (!isPairedPhone(state)) return null;
+  const isEntryChanged = before.transactions !== after.transactions;
+  const isPlanChanged = PROFILE_DATA_FIELDS.some(
+    (field) => before[field] !== after[field] && !FREE_FIELDS.includes(field) && !(isEntryChanged && ENTRY_FIELDS.includes(field))
+  );
+  if (isPlanChanged) return PLAN_BLOCKED;
+  const touchesConfirmed = diffEntries(before, after).some((change) => change.base !== null && !isEditableOnPhone(state, before, change.entryId));
+  return touchesConfirmed ? ENTRY_BLOCKED : null;
+}
+
+/** Dzień najstarszej zmiany, której komputer jeszcze nie potwierdził. */
+export function oldestUnconfirmedDay(state: AppState): string | null {
+  const { lastAccepted } = requirePhone(state);
+  const days = state.profiles.flatMap((profile) => journalOf(profile).filter((change) => change.no > lastAccepted).map((change) => change.isoDate));
+  return days.sort()[0] ?? null;
+}
+
+/**
+ * Łączy telefon z komputerem. Zostaje plan komputera, a z telefonu przechodzą wpisy: wszystkie, gdy telefon działał
+ * sam, albo tylko niepotwierdzone, gdy to ponowne połączenie. Komputer pokaże je do sprawdzenia przed zapisem.
+ * `targets`: profil telefonu → profil komputera; brak = wpisy z tego profilu nie przechodzą.
+ */
+export function joinComputer(state: AppState, incoming: ComputerState, targets: Record<string, string>, todayIso: string): AppState {
+  const wasPaired = isPairedPhone(state);
+  let no = 0;
+  const journals = new Map<string, ExchangeChange[]>();
+  for (const profile of state.profiles) {
+    const target = targets[profile.id];
+    if (!target) continue;
+    const changes = wasPaired
+      ? foldChanges(journalOf(profile).filter((change) => change.no > requirePhone(state).lastAccepted))
+      : [...profile.transactions].reverse().map((tx) => ({ entryId: tx.id, base: null, isoDate: todayIso, entry: packEntry(withoutPlanLinks(tx), profile) }));
+    journals.set(target, [...(journals.get(target) || []), ...changes.map((change) => ({ ...change, no: ++no, isoDate: todayIso }))]);
+  }
+  const base: AppState = {
+    ...state,
+    profiles: incoming.profiles.map((profile) => ({ ...profile, exchangeJournal: journals.get(profile.id) || [] })),
+    exchange: { role: "phone", phoneId: incoming.phoneId, lastNo: no, lastAccepted: 0, line: 0, version: 0, prunedTo: 0, stateCreatedAt: "" }
+  };
+  const loaded = loadComputerState(base, incoming, todayIso);
+  if (loaded.status !== "ok") throw new Error("Nie udało się wczytać stanu z komputera.");
+  return loaded.state;
+}
+
+/** Rachunki, kredyty i reguły z telefonu nie przechodzą na komputer, więc wpis nie może na nie wskazywać. */
+function withoutPlanLinks({ sourcePaymentId: _p, debtId: _d, recurringRuleId: _r, ...tx }: Transaction): Transaction {
+  return tx;
+}
+
+/** Koniec pary: telefon zostaje z danymi, które ma, i dalej działa samodzielnie. */
+export function leavePair({ exchange: _exchange, ...state }: AppState): AppState {
+  return { ...state, profiles: state.profiles.map(({ exchangeJournal: _journal, ...profile }) => profile) };
 }
 
 export function countUnconfirmed(state: AppState): number {

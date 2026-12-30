@@ -30,7 +30,7 @@ function removeLinkedTransactions(p: Profile, paymentId: string): Partial<Profil
 
 interface UseTransactionActionsProps {
   activeProfile: Profile | null;
-  updateActiveProfile: (updater: (profile: Profile) => Partial<Profile>) => void;
+  updateActiveProfile: (updater: (profile: Profile) => Partial<Profile>, options?: { isTrusted?: boolean }) => boolean | void;
 }
 
 export function useTransactionActions({
@@ -198,14 +198,15 @@ export function useTransactionActions({
         }
 
         return { transactions: [...validAndUnique, ...current] };
-      });
+        // Potwierdzenie „Ta sama” uzupełnia wpis danymi banku. Telefon wysyła to jako zmianę do sprawdzenia na komputerze.
+      }, { isTrusted: true });
     },
     [updateActiveProfile]
   );
 
   const handleReplaceTransactions: ReplaceTransactions = useCallback(
     (profileId, removedIds, added) => {
-      updateActiveProfile((p) => {
+      return updateActiveProfile((p) => {
         // „Cofnij” kliknięte po przełączeniu profilu nie może dopisać wpisów do innego.
         if (p.id !== profileId) return {};
         const removedSet = new Set(removedIds);

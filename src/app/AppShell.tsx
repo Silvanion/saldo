@@ -39,7 +39,7 @@ export function AppShell({
     handleSelectProfile,
     theme,
     handleThemeChange,
-    setPendingImportFile,
+    setPendingImportFile, setPendingExchangeFile,
     refreshState,
     isProfileLocked,
     toggleSecurityInfo,
@@ -139,6 +139,13 @@ export function AppShell({
   onLaunchRequest.current = (request) => {
     if (request.kind === "expense") {
       openModal("transaction");
+      return;
+    }
+    if (request.kind === "exchange") {
+      closeModal();
+      setPendingExchangeFile(request.content);
+      setSettingsTab("exchange");
+      setActiveView("settings");
       return;
     }
     // Okno importu otwiera widok transakcji; otwarty wcześniej formularz by je zasłonił.

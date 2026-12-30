@@ -23,9 +23,11 @@ interface OnboardingWizardProps {
   }) => void | Promise<void>;
   onEnterDemo: () => void;
   onImportBackup?: (file: File) => void;
+  /** Tylko telefon: ekran połączenia z komputerem. Pytanie o tryb pokazuje się, gdy ten ekran jest dostępny. */
+  pairing?: React.ReactNode;
 }
 
-type Step = "welcome" | "profile" | "pin" | "biometric" | "done";
+type Step = "welcome" | "pairing" | "profile" | "pin" | "biometric" | "done";
 
 const CURRENCIES: { value: SupportedCurrency; label: string }[] = [
   { value: "PLN", label: "PLN (Polski Złoty)" },
@@ -37,7 +39,7 @@ const CURRENCIES: { value: SupportedCurrency; label: string }[] = [
 
 const cardTransition = { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const };
 
-export function OnboardingWizard({ onComplete, onEnterDemo, onImportBackup }: OnboardingWizardProps) {
+export function OnboardingWizard({ onComplete, onEnterDemo, onImportBackup, pairing }: OnboardingWizardProps) {
   const [profileId] = useState(() => "profile-" + Date.now());
   const [step, setStep] = useState<Step>("welcome");
   const [name, setName] = useState("");
@@ -209,14 +211,30 @@ export function OnboardingWizard({ onComplete, onEnterDemo, onImportBackup }: On
                   <span>Dane zostają lokalnie na tym urządzeniu. Nie musisz logować się kontem e-mail ani Google, żeby zacząć korzystać z aplikacji.</span>
                 </p>
               </div>
+              {pairing && (
+                <div className="space-y-1 text-left">
+                  <h2 className="text-lg font-semibold text-text-main">Jak chcesz używać Saldo?</h2>
+                  <p className="text-sm text-text-muted">Sam telefon wystarczy do prowadzenia całego budżetu. Możesz to później zmienić w ustawieniach.</p>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setStep("profile")}
                 className="w-full rounded-xl bg-brand py-3.5 text-sm font-bold text-text-inverse shadow-lg hover:bg-brand-hover active:scale-[0.98] transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 cursor-pointer"
                 id="btn-onboarding-start"
               >
-                Rozpocznij <ArrowRight className="w-4 h-4" />
+                {pairing ? "Tylko telefon" : "Rozpocznij"} <ArrowRight className="w-4 h-4" />
               </button>
+              {pairing && (
+                <button
+                  type="button"
+                  onClick={() => setStep("pairing")}
+                  className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-bold text-text-main hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  id="btn-onboarding-pair"
+                >
+                  Telefon i komputer
+                </button>
+              )}
               <div className="pt-2 border-t border-border/60 flex flex-col gap-2">
                 {onImportBackup && (
                   <>
@@ -251,6 +269,19 @@ export function OnboardingWizard({ onComplete, onEnterDemo, onImportBackup }: On
                   Wypróbuj tryb demonstracyjny
                 </button>
               </div>
+            </motion.div>
+          )}
+
+          {step === "pairing" && (
+            <motion.div key="pairing" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={cardTransition} className="space-y-5">
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold text-text-main">Połącz z komputerem</h2>
+                <p className="text-sm text-text-muted">Plan prowadzisz na komputerze, a w telefonie dopisujesz wydatki i wyciągi.</p>
+              </div>
+              {pairing}
+              <button type="button" onClick={() => setStep("welcome")} className="min-h-11 cursor-pointer rounded-lg px-2 text-sm font-semibold text-brand focus-visible:ring-2 focus-visible:ring-focus-ring">
+                Wróć
+              </button>
             </motion.div>
           )}
 

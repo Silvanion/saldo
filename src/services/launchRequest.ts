@@ -7,7 +7,7 @@ interface LaunchRequestApi {
   addListener(event: "request", listener: () => void): Promise<PluginListenerHandle>;
 }
 
-export type LaunchRequest = { kind: "expense" } | { kind: "file"; file: File };
+export type LaunchRequest = { kind: "expense" } | { kind: "file"; file: File } | { kind: "exchange"; content: string };
 
 const plugin = registerPlugin<LaunchRequestApi>("LaunchRequest");
 
@@ -15,6 +15,9 @@ export async function takeLaunchRequest(): Promise<LaunchRequest | null> {
   const request = await plugin.take();
   if (request.kind === "expense") return { kind: "expense" };
   if (request.kind !== "file") return null;
+  if (/\.json$/i.test(request.name ?? "") || request.mimeType === "application/json") {
+    return { kind: "exchange", content: new TextDecoder().decode(Uint8Array.from(atob(request.data ?? ""), (char) => char.charCodeAt(0))) };
+  }
   const name = statementFileName(request.name, request.mimeType);
   if (!name) throw new Error("Saldo wczytuje wyciągi CSV, PDF, MT940, CAMT.053 i OFX. Ten plik ma inny format.");
   const bytes = Uint8Array.from(atob(request.data ?? ""), (char) => char.charCodeAt(0));

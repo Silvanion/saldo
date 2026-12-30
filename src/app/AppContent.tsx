@@ -19,6 +19,9 @@ import { usePaymentReminders } from "../hooks/usePaymentReminders";
 import { useVaultLock } from "../components/auth/VaultLockContext";
 import { openBackupWithRecoveryKey, prepareBackupRestore, UNRECOVERABLE_BACKUP_MESSAGE, type BackupState } from "../services/vaultBackup";
 import { validateAndMigrateState } from "../utils/stateMigration";
+import { exchangeDevice, restoreBackup } from "../services/exchange/restore";
+import { PhonePairing } from "../components/exchange/PhonePairing";
+import { clearPair } from "../services/exchange/storage";
 import { decryptExport, isEncryptedExport, type EncryptedExport } from "../services/exportCrypto";
 import { ExportPasswordModal } from "../components/settings/ExportPasswordModal";
 import { useExchangeRates } from "../hooks/useExchangeRates";
@@ -116,8 +119,9 @@ export function AppContent() {
 
   if (!isDemoMode && state.profiles.length === 0) {
     const restoreState = async (parsed: unknown) => {
-      const validated = validateAndMigrateState(parsed);
-      await saveState(validated);
+      const device = exchangeDevice();
+      if (device === "phone") await clearPair();
+      await saveState(restoreBackup(validateAndMigrateState(parsed), state, device, Date.now()));
       showToast("Baza danych została pomyślnie wczytana!", "success");
     };
     return (
@@ -138,6 +142,7 @@ export function AppContent() {
       )}
       <OnboardingWizard
         onEnterDemo={() => setIsDemoMode(true)}
+        pairing={exchangeDevice() === "phone" ? <PhonePairing /> : undefined}
         onComplete={async (data) => {
           await handleAddProfile(data);
           openModal("tour");

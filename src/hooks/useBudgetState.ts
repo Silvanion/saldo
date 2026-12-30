@@ -7,6 +7,8 @@ import { getLocalDateIso } from "../utils";
 import { validateAndMigrateState, CURRENT_SCHEMA_VERSION } from "../utils/stateMigration";
 import { isVaultMode } from "../services/masterKey";
 import { openVaultState } from "../services/vaultV2";
+import { recordPhoneChanges } from "../services/exchange/phone";
+import { undoTo } from "../services/exchange/restore";
 
 
 
@@ -126,8 +128,10 @@ export function useBudgetState() {
   }, []);
 
   // Zapis stanu: localStorage (synchronicznie) i IndexedDB.
-  const saveState = useCallback(async (newState: AppState) => {
+  const saveState = useCallback(async (requestedState: AppState) => {
     const seq = ++saveSeqRef.current;
+    // Każdy zapis przechodzi tędy, więc w telefonie połączonym z komputerem żadna zmiana wpisu nie ominie dziennika.
+    const newState = recordPhoneChanges(latestStateRef.current, requestedState, getLocalDateIso());
     latestStateRef.current = newState;
     const timestamp = new Date().toISOString();
     const userEmail = "lokalny";
@@ -208,7 +212,7 @@ export function useBudgetState() {
     if (!historyState) return false;
     const previous = JSON.parse(JSON.stringify(historyState));
     setHistoryState(null);
-    await saveState(previous);
+    await saveState(undoTo(previous, latestStateRef.current, Date.now()));
     return true;
   }, [historyState, saveState]);
 
@@ -222,6 +226,8 @@ export function useBudgetState() {
     refreshState: () => fetchState(true),
     undo,
     canUndo: historyState !== null,
+    /** Po wymianie „Cofnij” wróciłoby do danych sprzed niej, bez wiedzy drugiego urządzenia. */
+    clearUndo: useCallback(() => setHistoryState(null), []),
     makeUndoBackup
   };
 }
