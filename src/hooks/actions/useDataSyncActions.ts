@@ -1,6 +1,7 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "../../types";
 import { ConfirmPayload } from "../../uiTypes";
+import type { ShowToast } from "../useToast";
 import { getLocalDateIso, shareOrDownloadBlob } from "../../utils";
 import { validateAndMigrateState, createEmptyState } from "../../utils/stateMigration";
 
@@ -8,21 +9,48 @@ interface UseDataSyncActionsProps {
   state: AppState;
   saveState: (newState: AppState) => Promise<void>;
   makeUndoBackup: () => void;
+  /** Przywraca stan z ostatniego makeUndoBackup; false, gdy nie ma czego cofnąć. */
+  undo?: () => Promise<boolean>;
   lockProfile: () => void;
   setActiveView: (view: any) => void;
-  showToast: (message: string, type?: "success" | "error" | "info") => void;
+  showToast: ShowToast;
   openModal: (type: "confirm", payload: ConfirmPayload) => void;
 }
 
 export function useDataSyncActions({
   state,
   saveState,
-  makeUndoBackup,
+  makeUndoBackup: makeSharedUndoBackup,
+  undo,
   lockProfile,
   setActiveView,
   showToast,
   openModal
 }: UseDataSyncActionsProps) {
+  // Kopia stanu do cofania jest jedna. Gdy zastąpi ją inna operacja (import, reset, usunięcie profilu),
+  // „Cofnij wczytanie kopii” cofałoby już co innego, więc znika.
+  const [canUndoRestore, setCanUndoRestore] = useState(false);
+  const undoRef = useRef({ undo, canUndoRestore });
+  useEffect(() => {
+    undoRef.current = { undo, canUndoRestore };
+  });
+  const makeUndoBackup = useCallback(() => {
+    setCanUndoRestore(false);
+    makeSharedUndoBackup();
+  }, [makeSharedUndoBackup]);
+
+  const handleUndoRestore = useCallback(async () => {
+    const { undo: undoLast, canUndoRestore: isAvailable } = undoRef.current;
+    if (!isAvailable || !undoLast) return;
+    setCanUndoRestore(false);
+    const isUndone = await undoLast().catch((err) => {
+      console.error("Failed to undo the restore:", err);
+      return false;
+    });
+    if (isUndone) showToast("Przywrócono dane sprzed wczytania kopii.", "success");
+    else showToast("Nie udało się cofnąć wczytania kopii.", "error");
+  }, [showToast]);
+
   const handleExportData = useCallback(async () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const filename = `saldo-kopia-zapasowa-${getLocalDateIso()}.json`;
@@ -64,14 +92,15 @@ export function useDataSyncActions({
 
       openModal("confirm", {
         title: "Wczytanie kopii zapasowej",
-        message: "Czy chcesz zastąpić obecne dane danymi z pliku lokalnego? W razie potrzeby możesz cofnąć tę zmianę.",
+        message: "Dane z pliku zastąpią wszystkie obecne. Do zamknięcia Saldo możesz to cofnąć w Ustawieniach → Kopie i raporty.",
         confirmLabel: "Importuj i nadpisz",
         tone: "warning",
         onConfirm: async () => {
           try {
             makeUndoBackup();
             await saveState(validated);
-            showToast("Kopia lokalna została pomyślnie wczytana!", "success");
+            setCanUndoRestore(true);
+            showToast("Kopia lokalna została pomyślnie wczytana!", "success", { label: "Cofnij", onClick: () => void handleUndoRestore() });
           } catch (err) {
             console.error("Failed to import local data:", err);
             showToast("Nie udało się wczytać kopii lokalnej.", "error");
@@ -79,12 +108,15 @@ export function useDataSyncActions({
         }
       });
     },
-    [openModal, makeUndoBackup, saveState, showToast]
+    [openModal, makeUndoBackup, saveState, showToast, handleUndoRestore]
   );
 
   return {
     handleExportData,
     handleResetData,
-    handleImportLocalData
+    handleImportLocalData,
+    canUndoRestore,
+    handleUndoRestore,
+    makeUndoBackup
   };
 }

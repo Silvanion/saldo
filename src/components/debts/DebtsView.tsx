@@ -6,6 +6,7 @@ import { DebtItem, Profile, DebtPayoffScenario, SupportedCurrency, Transaction }
 import {
   calculatePortfolioDebtKpis,
   calculateDebtPortfolioAnalytics,
+  estimateRemainingMonths,
   DebtPayoffStrategyType
 } from "../../services/debtCalculations";
 import { useDebtStrategyAnalytics } from "../../hooks/useDebtStrategyAnalytics";
@@ -524,7 +525,7 @@ export function DebtsView({
           return (b.balance * b.interestRate) - (a.balance * a.interestRate);
         case "payoff_date":
         default:
-          return (a.remainingMonths || 999) - (b.remainingMonths || 999);
+          return (estimateRemainingMonths(a) ?? 999) - (estimateRemainingMonths(b) ?? 999);
       }
     });
 

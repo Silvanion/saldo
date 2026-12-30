@@ -183,7 +183,7 @@ describe("useDataSyncActions with ConfirmModal and showToast", () => {
 
       expect(mockMakeUndoBackup).toHaveBeenCalledTimes(1);
       expect(mockSaveState).toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledWith("Kopia lokalna została pomyślnie wczytana!", "success");
+      expect(mockShowToast).toHaveBeenCalledWith("Kopia lokalna została pomyślnie wczytana!", "success", expect.objectContaining({ label: "Cofnij" }));
       expect(window.alert).not.toHaveBeenCalled();
     });
 
@@ -206,7 +206,42 @@ describe("useDataSyncActions with ConfirmModal and showToast", () => {
       });
 
       expect(mockShowToast).toHaveBeenCalledWith("Nie udało się wczytać kopii lokalnej.", "error");
-      expect(mockShowToast).not.toHaveBeenCalledWith("Kopia lokalna została pomyślnie wczytana!", "success");
+      expect(mockShowToast).not.toHaveBeenCalledWith("Kopia lokalna została pomyślnie wczytana!", "success", expect.anything());
+    });
+  });
+
+  describe("cofnięcie wczytania kopii", () => {
+    const backup = { profiles: [{ id: "p2", name: "Import", kind: "personal", payments: [], transactions: [], goals: [], investments: [], currency: "PLN", budgets: {} }] };
+    const restore = async (result: any) => {
+      act(() => result.current.handleImportLocalData(backup));
+      await act(async () => { await mockOpenModal.mock.calls.at(-1)[1].onConfirm(); });
+    };
+
+    it("„Cofnij” z komunikatu i z Ustawień przywraca poprzednie dane, ale tylko raz", async () => {
+      const undo = vi.fn().mockResolvedValue(true);
+      const { result } = getHook({ undo });
+      expect(result.current.canUndoRestore).toBe(false);
+      await restore(result);
+      expect(result.current.canUndoRestore).toBe(true);
+
+      const action = mockShowToast.mock.calls.at(-1)[2];
+      await act(async () => { action.onClick(); });
+      expect(undo).toHaveBeenCalledTimes(1);
+      expect(result.current.canUndoRestore).toBe(false);
+      expect(mockShowToast).toHaveBeenLastCalledWith("Przywrócono dane sprzed wczytania kopii.", "success");
+
+      await act(async () => { await result.current.handleUndoRestore(); });
+      expect(undo).toHaveBeenCalledTimes(1);
+    });
+
+    it("znika, gdy kopię stanu do cofania zastąpi inna operacja", async () => {
+      const undo = vi.fn().mockResolvedValue(true);
+      const { result } = getHook({ undo });
+      await restore(result);
+      act(() => result.current.makeUndoBackup());
+      expect(result.current.canUndoRestore).toBe(false);
+      await act(async () => { mockShowToast.mock.calls.at(-1)[2].onClick(); });
+      expect(undo).not.toHaveBeenCalled();
     });
   });
 

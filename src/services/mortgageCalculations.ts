@@ -110,11 +110,9 @@ export function calculateInterestRateStressTest(
 
   const scenarios: StressTestScenario[] = deltas.map((delta) => {
     const simulatedRate = Math.max(0.1, Math.round((cleanRate + delta) * 100) / 100);
-    const simulatedMonthlyPayment = calculateAnnuityInstallment(
-      cleanBalance,
-      simulatedRate,
-      cleanMonths
-    );
+    // Bez zmiany stóp rata zostaje taka, jaka jest. Wzór dałby inną, bo ostatnia rata zwykle jest niepełna.
+    const simulatedMonthlyPayment =
+      delta === 0 ? baselinePayment : calculateAnnuityInstallment(cleanBalance, simulatedRate, cleanMonths);
     const paymentDiff = Math.round((simulatedMonthlyPayment - baselinePayment) * 100) / 100;
     const annualBudgetImpact = Math.round(paymentDiff * 12 * 100) / 100;
     const percentageChange =

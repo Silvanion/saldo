@@ -16,6 +16,7 @@ interface SettingsBackupSectionProps {
   activeProfileId: string | null;
   unlockedProfileId?: string | null;
   onImportLocalData: (state: AppState) => void;
+  onUndoRestore?: () => void;
   onExportData: () => void | Promise<void>;
   onOpenPinModal: () => void;
   onOpenExportReports?: (tab?: "pdf" | "csv" | "backup") => void;
@@ -29,6 +30,7 @@ export function SettingsBackupSection({
   activeProfileId,
   unlockedProfileId,
   onImportLocalData,
+  onUndoRestore,
   onExportData,
   onOpenPinModal,
   onOpenExportReports,
@@ -151,6 +153,17 @@ export function SettingsBackupSection({
 
   return (
     <div className="space-y-5">
+      {onUndoRestore && (
+        <SettingsCard
+          title="Wczytano kopię"
+          description="Możesz wrócić do danych sprzed wczytania. Znikną wtedy zmiany zrobione po nim. Po zamknięciu Saldo cofnięcie nie będzie już możliwe."
+          action={
+            <button type="button" id="btn-undo-restore" onClick={onUndoRestore} className={secondaryButtonClass}>
+              Cofnij wczytanie kopii
+            </button>
+          }
+        />
+      )}
       <SettingsCard
         id="settings-local-tools-card"
         title="Zapisz kopię"

@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { Profile, Transaction, Payment } from "../../types";
 import { autoCategorizeTransaction, getLocalDateIso, iconByCategory, DEFAULT_PAYMENT_CATEGORY, TRANSFER_CATEGORY } from "../../utils";
 import { calculateDebtPaymentBreakdown, calculateDebtPaymentReversal } from "../../services/debtCalculations";
+import { withBalanceDate, type StatedBalance } from "../../services/accountBalances";
 import { getActiveWordRules } from "../../services/smartRules";
 import { FALLBACK_CATEGORY } from "../../utils/categories";
 import { generateEntityId } from "../../utils/id";
@@ -205,7 +206,7 @@ export function useTransactionActions({
   // identyczne operacje jednego dnia (np. dwie kawy) to nie pomyłka. Tutaj odpada tylko powtórzone id.
   // `confirmed` to istniejące wpisy uzupełnione danymi z wyciągu; podmieniają się w miejscu po id.
   const handleImportTransactions = useCallback(
-    (newTransactions: Transaction[], confirmed: Transaction[] = []) => {
+    (newTransactions: Transaction[], confirmed: Transaction[] = [], stated?: StatedBalance) => {
       updateActiveProfile((p) => {
         const confirmedById = new Map(confirmed.map((tx) => [tx.id, tx]));
         const current = confirmed.length > 0 ? p.transactions.map((tx) => confirmedById.get(tx.id) ?? tx) : p.transactions;
@@ -238,7 +239,10 @@ export function useTransactionActions({
           return {};
         }
 
-        return { transactions: [...validAndUnique, ...current] };
+        return {
+          transactions: [...validAndUnique, ...current],
+          ...(stated ? { accounts: withBalanceDate(p.accounts, stated) } : {})
+        };
       });
     },
     [updateActiveProfile]

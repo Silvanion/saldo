@@ -92,6 +92,9 @@ export function AppViewRouter({
     handleExportData,
     handleResetData,
     handleImportLocalData,
+    canUndoRestore,
+    isDemoMode,
+    handleUndoRestore,
     theme,
     handleThemeChange,
     handleUpdateProfile,
@@ -156,7 +159,7 @@ export function AppViewRouter({
   useEffect(() => preloadViewsWhenIdle(), []);
 
   useEffect(() => {
-    if (!window.electronAPI?.updateBadge || !activeProfile?.payments) return;
+    if (isDemoMode || !window.electronAPI?.updateBadge || !activeProfile?.payments) return;
     
     // Obliczamy liczbę "zaległych" lub "na dziś" rachunków
     const todayStr = getLocalDateIso();
@@ -282,6 +285,8 @@ export function AppViewRouter({
             onExportData={onExportData}
             onResetData={onResetData}
             onImportLocalData={onImportLocalData}
+            isDemoMode={isDemoMode}
+            onUndoRestore={canUndoRestore ? handleUndoRestore : undefined}
             theme={theme}
             onThemeChange={onThemeChange}
             unlockedProfileId={unlockedProfileId}

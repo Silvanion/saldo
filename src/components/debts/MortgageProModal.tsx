@@ -28,6 +28,7 @@ import {
   calculateCreditVacationImpact,
   compareAnnuityVsDecreasing
 } from "../../services/mortgageCalculations";
+import { estimateRemainingMonths } from "../../services/debtCalculations";
 import { dialogMotion } from "../ui/dialogMotion";
 
 export type MortgageProTab = "stress_test" | "vacation" | "annuity_vs_decreasing" | "ltv";
@@ -101,16 +102,18 @@ export function MortgageProModal({
     }
   }, [currentDebt?.id]);
 
+  const remainingMonths = useMemo(() => (currentDebt ? estimateRemainingMonths(currentDebt) : null), [currentDebt]);
+
   // Tab 1: Stress test calculation
   const stressTest = useMemo(() => {
-    if (!currentDebt) return null;
+    if (!currentDebt || !remainingMonths) return null;
     return calculateInterestRateStressTest(
       currentDebt.balance,
       currentDebt.interestRate,
-      currentDebt.remainingMonths || 240,
+      remainingMonths,
       currentDebt.monthlyPayment
     );
-  }, [currentDebt]);
+  }, [currentDebt, remainingMonths]);
 
   const activeScenario = useMemo(() => {
     if (!stressTest) return null;
@@ -129,13 +132,13 @@ export function MortgageProModal({
 
   // Tab 3: Annuity vs Decreasing calculation
   const comparison = useMemo(() => {
-    if (!currentDebt) return null;
+    if (!currentDebt || !remainingMonths) return null;
     return compareAnnuityVsDecreasing(
       currentDebt.balance,
       currentDebt.interestRate,
-      currentDebt.remainingMonths || 240
+      remainingMonths
     );
-  }, [currentDebt]);
+  }, [currentDebt, remainingMonths]);
 
   // Tab 4: LTV calculation
   const ltvMetrics = useMemo(() => {
@@ -248,6 +251,7 @@ export function MortgageProModal({
                 <div className="flex items-center gap-3 text-text-muted tabular-nums">
                   <span>Saldo: <strong className="text-text-main font-semibold">{formatMoney(currentDebt.balance, currency)}</strong></span>
                   <span>Oprocentowanie: <strong className="text-text-main font-semibold">{formatNumber(currentDebt.interestRate)}%</strong></span>
+                  {remainingMonths && <span>Do końca: <strong className="text-text-main font-semibold" id="mortgage-remaining-months">{remainingMonths} mies.</strong></span>}
                   <span>Rata: <strong className="text-brand font-semibold">{formatMoney(currentDebt.monthlyPayment, currency)}</strong></span>
                 </div>
               )}
@@ -319,6 +323,15 @@ export function MortgageProModal({
               </div>
             ) : (
               <>
+                {!remainingMonths && (activeTab === "stress_test" || activeTab === "annuity_vs_decreasing") && (
+                  <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-subtle p-4 text-sm text-text-main" id="mortgage-term-unknown">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+                    {currentDebt.monthlyPayment > 0
+                      ? "Nie da się policzyć, ile rat zostało, bo zapisana rata nie pokrywa odsetek. Sprawdź saldo, oprocentowanie i ratę kredytu."
+                      : "Nie da się policzyć, ile rat zostało. Uzupełnij miesięczną ratę kredytu."}
+                  </p>
+                )}
+
                 {/* TAB 1: STRESS TEST */}
                 {activeTab === "stress_test" && stressTest && (
                   <div className="space-y-6 animate-fade-in">

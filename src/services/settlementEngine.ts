@@ -1,5 +1,6 @@
-import { Profile } from "../types";
+import { Profile, SupportedCurrency } from "../types";
 import { roundCurrency } from "../utils";
+import { convertAmountToCurrency } from "./currencyService";
 
 export interface SettlementResult {
   net: number; // total net = historyNet + upcomingNet (retained for backward compatibility)
@@ -52,6 +53,8 @@ function calculateItemSplit(
 /**
  * Oblicza saldo rozliczeń partnerów dla profilu wspólnego (shared).
  * 
+ * Kwoty w obcej walucie są przeliczane na walutę profilu po bieżącym kursie.
+ *
  * Zasady rozliczenia (dla pozycji z splitMode === "equal"):
  * 1. Transakcje (zrealizowane wydatek/przychód) -> historyNet:
  *    - Expense paidBy="me": Partner winien połowę (historyNet += amount / 2)
@@ -85,40 +88,54 @@ export function calculatePartnerSettlement(profile: Profile): SettlementResult {
     };
   }
 
-  let historyNet = 0;
-  let upcomingNet = 0;
-
-  let myPaidHistoryExpenses = 0;
-  let partnerPaidHistoryExpenses = 0;
-
-  let myPaidUpcomingExpenses = 0;
-  let partnerPaidUpcomingExpenses = 0;
+  // Najpierw suma w każdej walucie, potem przeliczenie: saldo rozliczone co do grosza zostaje zerem przy każdym kursie.
+  const newSums = () => ({ historyNet: 0, upcomingNet: 0, myPaidHistory: 0, partnerPaidHistory: 0, myPaidUpcoming: 0, partnerPaidUpcoming: 0, settlements: 0 });
+  type Sums = ReturnType<typeof newSums>;
+  const sumsByCurrency = new Map<SupportedCurrency, Sums>();
+  const sumsFor = (currency: SupportedCurrency = profile.currency) => {
+    const sums = sumsByCurrency.get(currency) ?? newSums();
+    sumsByCurrency.set(currency, sums);
+    return sums;
+  };
 
   // 1. Transakcje (wydatek i przychód) -> historyNet
   for (const tx of profile.transactions || []) {
     if (tx.type === "transfer") continue;
     const split = calculateItemSplit(tx.amount, tx.type, tx.paidBy, tx.splitMode);
-    historyNet += split.delta;
-    myPaidHistoryExpenses += split.myPaid;
-    partnerPaidHistoryExpenses += split.partnerPaid;
+    const sums = sumsFor(tx.currency);
+    sums.historyNet += split.delta;
+    sums.myPaidHistory += split.myPaid;
+    sums.partnerPaidHistory += split.partnerPaid;
   }
 
   // 2. Płatności (nadchodzące nieopłacone rachunki) -> upcomingNet
   for (const p of profile.payments || []) {
     if (p.status !== "Opłacono") {
       const split = calculateItemSplit(p.amount, "expense", p.paidBy, p.splitMode);
-      upcomingNet += split.delta;
-      myPaidUpcomingExpenses += split.myPaid;
-      partnerPaidUpcomingExpenses += split.partnerPaid;
+      const sums = sumsFor(p.currency);
+      sums.upcomingNet += split.delta;
+      sums.myPaidUpcoming += split.myPaid;
+      sums.partnerPaidUpcoming += split.partnerPaid;
     }
   }
 
   // 3. Rozliczenia ręczne (SettlementEntry) -> modyfikują historyNet
-  let settlementsTotal = 0;
   for (const s of profile.settlements || []) {
-    settlementsTotal += s.amount;
+    const sums = sumsFor(s.currency);
+    sums.settlements += s.amount;
+    sums.historyNet -= s.amount;
   }
-  historyNet -= settlementsTotal;
+
+  const total = (key: keyof Sums) =>
+    [...sumsByCurrency].reduce((sum, [currency, sums]) => sum + convertAmountToCurrency(roundCurrency(sums[key]), currency, profile.currency), 0);
+
+  const historyNet = total("historyNet");
+  const upcomingNet = total("upcomingNet");
+  const myPaidHistoryExpenses = total("myPaidHistory");
+  const partnerPaidHistoryExpenses = total("partnerPaidHistory");
+  const myPaidUpcomingExpenses = total("myPaidUpcoming");
+  const partnerPaidUpcomingExpenses = total("partnerPaidUpcoming");
+  const settlementsTotal = total("settlements");
 
   const net = historyNet + upcomingNet;
   const myPaidSharedExpenses = myPaidHistoryExpenses + myPaidUpcomingExpenses;

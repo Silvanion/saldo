@@ -48,7 +48,7 @@ export const helpArticles: HelpArticle[] = [
     question: "Jak prowadzić wspólny budżet?",
     answer: [
       "Utwórz profil wspólny w Ustawieniach → Profile. Każdy profil ma osobne konta, wpisy i cele.",
-      "Przy wydatku zaznacz, kto płacił i jak dzielicie koszt. Saldo podaje jedną kwotę wyrównania."
+      "Przy wydatku zaznacz, kto płacił i jak dzielicie koszt. Saldo podaje jedną kwotę wyrównania. Wydatki w obcej walucie przelicza po kursie NBP."
     ],
     keywords: "partner rozliczenia podział 50/50 domowy"
   },
@@ -60,6 +60,16 @@ export const helpArticles: HelpArticle[] = [
       "Samouczek pokazuje się raz, po utworzeniu pierwszego profilu. Możesz go obejrzeć ponownie w każdej chwili: wybierz „Pokaż samouczek” u góry tej strony."
     ],
     keywords: "wprowadzenie przewodnik tour animacja"
+  },
+  {
+    id: "demo",
+    section: "Pierwsze kroki",
+    question: "Jak wypróbować Saldo bez własnych danych?",
+    answer: [
+      "Na pierwszym ekranie albo przy wyborze profilu włącz tryb demonstracyjny. Zobaczysz przykładowe konta, wpisy, rachunki, cele i kredyt.",
+      "Zmiany w tym trybie nigdzie się nie zapisują, a Twoich profili w nim nie widać. Wyjdziesz przyciskiem na pasku u góry."
+    ],
+    keywords: "demo przykład test próba"
   },
   {
     id: "to-spend",
@@ -91,6 +101,7 @@ export const helpArticles: HelpArticle[] = [
       "Przy pliku CSV wybierz bank. Gotowe układy mają mBank, PKO BP, ING, Erste (dawny Santander), Millennium, Pekao, Alior, BNP Paribas i Revolut. Działa też wklejony tekst i PDF, w którym da się zaznaczyć tekst.",
       "Przed zapisem zobaczysz podgląd. Operacje podobne do zapisanych wcześniej są oznaczone, żeby się nie podwoiły. Dotyczy to też wpisów cyklicznych i opłaconych rachunków, które bank nazywa inaczej.",
       "Jeśli wydatek był już dodany ręcznie, Saldo zapyta, czy to ta sama operacja. Wpisy łączą się wtedy w jeden: data i opis są z banku, a kategoria z Twojego wpisu.",
+      "Import starszych operacji nie zmienia stanu konta, który wpisałeś w Ustawieniach → Konta. Saldo pamięta dzień, do którego ten stan jest aktualny, i pokazuje stan po imporcie, zanim cokolwiek zapisze. Dzień możesz tam poprawić.",
       "Na telefonie z Androidem nie trzeba szukać pliku: w aplikacji banku lub poczty użyj „Udostępnij” i wybierz Saldo."
     ],
     keywords: "csv sta xml excel duplikaty format santander"
@@ -293,7 +304,8 @@ export const helpArticles: HelpArticle[] = [
       "W Ustawieniach → Kopie i raporty zapisz kopię zaszyfrowaną hasłem i wczytaj ją na drugim urządzeniu.",
       "Na komputerze Saldo samo trzyma kopie z ostatnich 7 dni, ale na tym samym dysku. W tym samym dziale wybierz folder na drugą kopię, na przykład na dysku zewnętrznym albo w folderze synchronizowanym z chmurą.",
       "Na telefonie wybierz w tym samym dziale folder na automatyczne kopie. Kopia w pamięci telefonu zginie razem z nim, więc co jakiś czas użyj „Wyślij kopię”.",
-      "Do wybranego folderu trafiają tylko zaszyfrowane kopie. Na nowym urządzeniu otworzy je klucz odzyskiwania, więc trzymaj go osobno."
+      "Do wybranego folderu trafiają tylko zaszyfrowane kopie. Na nowym urządzeniu otworzy je klucz odzyskiwania, więc trzymaj go osobno.",
+      "Wczytanie kopii zastępuje obecne dane. Pomyłkę cofniesz przyciskiem „Cofnij wczytanie kopii” w tym samym dziale, ale tylko do zamknięcia Saldo."
     ],
     keywords: "backup eksport json nowy komputer przywracanie"
   },

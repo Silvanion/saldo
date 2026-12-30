@@ -476,4 +476,31 @@ invalid_date;100;Błędna data;PLN
     expect(confirmButton().disabled).toBe(true);
     expect(screen.getByText(/wyglądają na już zapisane/i)).toBeTruthy();
   });
+
+  describe("stan konta podany wcześniej", () => {
+    const csv = "Data;Kwota;Tytuł\n2026-08-01;1000,00;Pensja\n2026-08-20;-100,00;Sklep";
+    const original = mockActiveProfile;
+    const withAccount = (balanceDate?: string) => {
+      mockActiveProfile = { ...original, transactions: [], accounts: [{ ...original.accounts![0], openingBalance: 5000.5, balanceDate }] };
+    };
+    const balanceAfter = () => document.querySelector("#import-balance-after")?.textContent?.replace(/\s/g, " ");
+    afterEach(() => { mockActiveProfile = original; });
+
+    it("pokazuje stan po imporcie i nie dolicza operacji, które już obejmuje", () => {
+      withAccount("2026-08-10");
+      const onImport = openPreview(csv);
+      expect(balanceAfter()).toContain("4900,50");
+      fireEvent.click(confirmButton());
+      expect(onImport.mock.calls[0][2]).toEqual({ account: "Konto główne", balanceDate: "2026-08-10" });
+    });
+
+    it("bez znanego dnia pyta o niego, zanim pozwoli zapisać", () => {
+      withAccount();
+      openPreview(csv);
+      expect(confirmButton().disabled).toBe(true);
+      fireEvent.change(screen.getByLabelText("Obejmuje operacje do dnia"), { target: { value: "2026-08-31" } });
+      expect(balanceAfter()).toContain("5000,50");
+      expect(confirmButton().disabled).toBe(false);
+    });
+  });
 });

@@ -119,6 +119,39 @@ export function openingBalanceFor(profile: BalanceProfile, account: BankAccount,
   return roundCurrency(currentBalance - sumAccountMovements(profile, account));
 }
 
+/**
+ * Stan przepisany z banku obejmuje wszystkie operacje do `balanceDate`. Gdy takie operacje są dodawane, usuwane albo
+ * zmieniane, przesuwa się saldo początkowe, a dzisiejszy stan konta zostaje.
+ */
+export function keepStatedBalances(before: BalanceProfile, after: BalanceProfile): BankAccount[] | undefined {
+  if (!after.accounts || before.transactions === after.transactions) return after.accounts;
+  let hasChanges = false;
+  const accounts = after.accounts.map((acc) => {
+    if (!acc.balanceDate) return acc;
+    const until = acc.balanceDate;
+    const nameBefore = before.accounts?.find((other) => other.id === acc.id)?.name ?? acc.name;
+    const coveredSum = (profile: BalanceProfile, name: string) =>
+      sumAccountMovements(
+        { ...profile, transactions: profile.transactions.filter((tx) => Boolean(tx.isoDate) && tx.isoDate <= until) },
+        { ...acc, name }
+      );
+    const shift = roundCurrency(coveredSum(after, acc.name) - coveredSum(before, nameBefore));
+    if (shift === 0) return acc;
+    hasChanges = true;
+    return { ...acc, openingBalance: roundCurrency((Number(acc.openingBalance) || 0) - shift) };
+  });
+  return hasChanges ? accounts : after.accounts;
+}
+
+/** Dzień stanu konta potwierdzony przy imporcie wyciągu. */
+export interface StatedBalance {
+  account: string;
+  balanceDate: string;
+}
+
+export const withBalanceDate = (accounts: BankAccount[] | undefined, { account, balanceDate }: StatedBalance) =>
+  accounts?.map((acc) => (sameAccount(acc.name, account) ? { ...acc, balanceDate } : acc));
+
 /** Suma kont wyłączonych z kwoty do wydania (np. oszczędnościowych), w walucie profilu. */
 export function calculateExcludedBalance(profile: BalanceProfile): number {
   return (profile.accounts || [])

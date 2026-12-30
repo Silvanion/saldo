@@ -684,6 +684,34 @@ export function calculateDebtAmortizationSchedule(
   };
 }
 
+const MAX_LOAN_MONTHS = 600;
+
+/** Po ilu ratach saldo spadnie do podanej kwoty, gdy część raty idzie na odsetki. null = rata ich nie pokrywa. */
+export function monthsToReachBalance(debt: Pick<DebtItem, "balance" | "interestRate">, monthlyPayment: number, targetBalance: number): number | null {
+  const monthlyRate = Math.max(0, Number(debt.interestRate) || 0) / 100 / 12;
+  let balance = Number(debt.balance) || 0;
+  for (let month = 0; month <= MAX_LOAN_MONTHS; month++) {
+    if (balance <= targetBalance + 0.01) return month;
+    const principal = monthlyPayment - Math.round(balance * monthlyRate * 100) / 100;
+    if (principal <= 0) return null;
+    balance = Math.round((balance - principal) * 100) / 100;
+  }
+  return null;
+}
+
+/**
+ * Ile rat zostało do spłaty: liczba zapisana przy kredycie, inaczej wynikająca z salda, oprocentowania i raty (jak w harmonogramie),
+ * a bez raty z daty końca. null = nie da się policzyć.
+ */
+export function estimateRemainingMonths(debt: DebtItem, now = new Date()): number | null {
+  if (debt.remainingMonths && debt.remainingMonths > 0) return Math.round(debt.remainingMonths);
+  if (debt.monthlyPayment > 0) return monthsToReachBalance(debt, debt.monthlyPayment, 0) || null;
+  const [year, month] = (debt.endDate || "").split("-").map(Number);
+  if (!year || !month) return null;
+  const months = (year - now.getFullYear()) * 12 + month - 1 - now.getMonth();
+  return months > 0 ? months : null;
+}
+
 /**
  * Calculates single debt overpayment impact scenario (Sprint 17)
  */

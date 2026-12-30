@@ -3,7 +3,7 @@ import { convertAmountToCurrency } from "./currencyService";
 
 /**
  * Zmienia walutę profilu bez zmiany wartości danych:
- * - limity, rozliczenia i nadpłaty w scenariuszach nie mają własnej waluty, więc są przeliczane po kursie,
+ * - limity i nadpłaty w scenariuszach nie mają własnej waluty, więc są przeliczane po kursie,
  * - pozycje bez waluty dostają dotychczasową, bo inaczej 1000 zł stałoby się 1000 €.
  */
 export function changeProfileCurrency(profile: Profile, currency: SupportedCurrency): Profile {
@@ -26,7 +26,7 @@ export function changeProfileCurrency(profile: Profile, currency: SupportedCurre
     ownedAssets: profile.ownedAssets && keepCurrency(profile.ownedAssets),
     debts: profile.debts && keepCurrency(profile.debts),
     recurringRules: profile.recurringRules && keepCurrency(profile.recurringRules),
-    settlements: profile.settlements?.map((s) => ({ ...s, amount: convert(s.amount) })),
+    settlements: profile.settlements && keepCurrency(profile.settlements),
     debtPayoffScenarios: profile.debtPayoffScenarios?.map((s) => ({
       ...s,
       extraMonthlyPayment: convert(s.extraMonthlyPayment)

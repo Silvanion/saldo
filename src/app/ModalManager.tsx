@@ -265,7 +265,11 @@ export function ModalManager() {
               onClose={closeModal}
               activeProfile={activeProfile}
               initialTab={modalState.payload?.initialTab}
-              onExportData={handleExportData}
+              onOpenBackupSettings={() => {
+                closeModal();
+                setSettingsTab("backup");
+                setActiveView("settings");
+              }}
               showToast={showToast}
             />
           </Suspense>

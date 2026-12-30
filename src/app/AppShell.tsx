@@ -19,7 +19,7 @@ import { isStatementFileName } from "../utils/statementFile";
 import { hasPendingSaves, subscribePendingSaves } from "../services/pendingSaves";
 
 const CommandPaletteModal = lazyView(() => import("../components/CommandPaletteModal").then(m => m.CommandPaletteModal));
-import { AlertTriangle, Compass, Database, Plus, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
+import { AlertTriangle, Compass, Plus, Search, ShieldCheck, SlidersHorizontal } from "lucide-react";
 
 
 const isElectron = typeof navigator !== 'undefined' && navigator.userAgent.toLowerCase().includes('electron');
@@ -57,7 +57,6 @@ export function AppShell({
   useWindowScale();
 
   const isSavingLocally = useSyncExternalStore(subscribePendingSaves, hasPendingSaves, () => false);
-  const [showDemoBanner, setShowDemoBanner] = useState(true);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isTopUserMenuOpen, setIsTopUserMenuOpen] = useState(false);
 
@@ -203,31 +202,19 @@ export function AppShell({
 
       {/* MAIN VIEWPORT PANEL */}
       <main className="flex-1 flex flex-col h-full overflow-hidden min-w-0" id="main-viewport-panel">
-        {/* Demo Mode Compact Notice */}
-        {isDemoMode && showDemoBanner && (
-          <div className="bg-surface-2/90 text-text-main border-b border-border/60 px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3 shrink-0 z-20 text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              <Database className="w-3.5 h-3.5 text-brand shrink-0" strokeWidth={1.75} />
-              <span className="truncate text-[11px] sm:text-xs">
-                <strong className="font-semibold text-text-main">Tryb Lokalne Saldo</strong> — dane zapisywane prywatnie na tym urządzeniu.
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => setIsDemoMode(false)}
-                className="text-[11px] font-semibold text-brand hover:underline cursor-pointer"
-              >
-                Zakończ demo
-              </button>
-              <button
-                onClick={() => setShowDemoBanner(false)}
-                className="p-1 text-text-muted hover:text-text-main hover:bg-surface-offset rounded-md cursor-pointer"
-                title="Ukryj"
-                aria-label="Ukryj demonstracyjne powiadomienie"
-              >
-                <X className="w-3.5 h-3.5" strokeWidth={1.75} />
-              </button>
-            </div>
+        {isDemoMode && (
+          <div id="demo-banner" className="z-20 flex shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-surface-2 px-4 py-1.5 text-sm text-text-main sm:px-6">
+            <p className="min-w-0">
+              <strong className="font-semibold">Tryb demonstracyjny.</strong> Dane są zmyślone, a zmiany znikną po zakończeniu.
+            </p>
+            <button
+              type="button"
+              id="btn-end-demo"
+              onClick={() => setIsDemoMode(false)}
+              className="min-h-11 shrink-0 cursor-pointer rounded-lg px-2 font-semibold text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            >
+              Zakończ demo
+            </button>
           </div>
         )}
 
@@ -247,12 +234,6 @@ export function AppShell({
                     getSectionForView(activeView).label
                   )}
                 </h1>
-                {isDemoMode && (
-                  <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold text-text-muted bg-surface-2 border border-border/70 px-2 py-0.5 rounded-full shrink-0" title="Tryb Lokalne Saldo — dane prywatne na urządzeniu">
-                    <Database className="w-3 h-3 text-brand" strokeWidth={1.75} />
-                    <span>Lokalnie</span>
-                  </span>
-                )}
               </div>
             </div>
           </div>
@@ -267,7 +248,7 @@ export function AppShell({
             >
               <span className="w-2 h-2 rounded-full shrink-0 bg-emerald-500" />
               <span className="text-[11px] font-medium hidden xl:inline">
-                {isSavingLocally ? "Zapisywanie…" : "Zapisano lokalnie"}
+                {isDemoMode ? "Bez zapisu" : isSavingLocally ? "Zapisywanie…" : "Zapisano lokalnie"}
               </span>
             </div>
 

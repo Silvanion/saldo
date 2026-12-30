@@ -25,7 +25,7 @@ describe("changeProfileCurrency", () => {
     const result = changeProfileCurrency(profile, "EUR");
     expect(result.currency).toBe("EUR");
     expect(result.budgets["Żywność"]).toBe(convertAmountToCurrency(850, "PLN", "EUR"));
-    expect(result.settlements?.[0].amount).toBe(convertAmountToCurrency(-425, "PLN", "EUR"));
+    expect(result.settlements?.[0]).toMatchObject({ amount: -425, currency: "PLN" });
     expect(result.goals.map((g) => [g.target, g.currency])).toEqual([[1000, "PLN"], [1000, "USD"]]);
     expect(result.accounts?.[0]).toMatchObject({ openingBalance: 500, currency: "PLN" });
     expect(result.transactions[0]).toBe(profile.transactions[0]);

@@ -38,7 +38,8 @@ export interface ExportReportsModalProps {
   onClose: () => void;
   activeProfile: Profile;
   initialTab?: "pdf" | "csv" | "backup";
-  onExportData?: () => void;
+  /** Zamyka okno i otwiera Ustawienia → Kopie i raporty. */
+  onOpenBackupSettings: () => void;
   showToast?: (message: string, type?: "success" | "error" | "info") => void;
 }
 
@@ -47,7 +48,7 @@ export function ExportReportsModal({
   onClose,
   activeProfile,
   initialTab = "pdf",
-  onExportData,
+  onOpenBackupSettings,
   showToast
 }: ExportReportsModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
@@ -321,7 +322,7 @@ export function ExportReportsModal({
                   Raporty i eksport
                 </h2>
                 <p className="text-sm text-text-muted">
-                  Generuj czytelne zestawienia PDF, pobieraj pliki CSV lub twórz kopię zapasową.
+                  Generuj czytelne zestawienia PDF i pobieraj pliki CSV lub Excel.
                 </p>
               </div>
             </div>
@@ -810,67 +811,20 @@ export function ExportReportsModal({
             {/* TAB 3: KOPIA BAZY DANYCH */}
             {activeTab === "backup" && (
               <div className="space-y-5">
-                <div className="p-5 rounded-xl bg-brand/5 border border-brand/20 space-y-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-brand text-white flex items-center justify-center shrink-0">
-                      <Database className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-bold text-text-main">
-                        Pełna kopia zapasowa JSON
-                      </h3>
-                      <p className="text-[11px] text-text-muted">
-                        Zawiera całą bazę Saldo: profile, historię, cele, kredyty i ustawienia.
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-text-muted leading-relaxed">
-                    Plik JSON umożliwia natychmiastowe przeniesienie Twojej bazy danych na inny
-                    komputer, smartfon lub przywrócenie w razie wyczyszczenia pamięci przeglądarki.
+                <div className="space-y-3 rounded-xl border border-border/70 bg-surface p-5">
+                  <h3 className="text-base font-semibold text-text-main">Kopia wszystkich danych</h3>
+                  <p className="text-sm text-text-muted">
+                    Kopię zapiszesz w Ustawieniach → Kopie i raporty. Wybierz tam kopię zaszyfrowaną hasłem: plik bez
+                    szyfrowania pokaże całe Twoje finanse każdemu, kto go dostanie.
                   </p>
-
-                  <div className="flex flex-col sm:flex-row gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onExportData?.();
-                        showToast?.("Kopia zapasowa JSON została wygenerowana", "success");
-                      }}
-                      className="flex-1 min-h-[44px] px-5 py-2.5 bg-brand hover:bg-brand-dark text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98]"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>Pobierz pełną kopię zapasową (.json)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          const stateJson = JSON.stringify(activeProfile, null, 2);
-                          const blob = new Blob([stateJson], { type: "application/json" });
-                          const filename = `saldo-profil-${activeProfile.name || "backup"}-${new Date().toISOString().slice(0, 10)}.json`;
-                          const res = await shareOrDownloadBlob(blob, filename, `Kopia profilu Saldo: ${activeProfile.name}`);
-                          if (res.cancelled) {
-                            // okno udostępniania zamknięte: plik nigdzie nie trafił
-                          } else if (res.savedTo) {
-                            showToast?.(`Zapisano kopię profilu: ${res.savedTo}`, "success");
-                          } else if (res.shared) {
-                            showToast?.("Kopia została pomyślnie udostępniona", "success");
-                          } else {
-                            showToast?.("Kopia została pobrana na dysk", "success");
-                          }
-                        } catch (err) {
-                          console.error("Backup share failed:", err);
-                          showToast?.("Nie udało się udostępnić kopii", "error");
-                        }
-                      }}
-                      className="min-h-[44px] px-4 py-2.5 bg-surface-hover hover:bg-surface-hover/80 text-text-main border border-border rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.98]"
-                    >
-                      <Share2 className="w-4 h-4" />
-                      <span>Udostępnij kopię</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    id="btn-open-backup-settings"
+                    onClick={onOpenBackupSettings}
+                    className="min-h-[44px] cursor-pointer rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-text-inverse transition hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring active:scale-[0.98]"
+                  >
+                    Otwórz Kopie i raporty
+                  </button>
                 </div>
 
                 <div className="p-4 rounded-2xl border border-border/80 bg-surface flex items-start gap-3">
