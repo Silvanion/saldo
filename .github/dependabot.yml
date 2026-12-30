@@ -12,6 +12,10 @@ updates:
           - "@capgo/*"
       minor-and-patch:
         update-types: [minor, patch]
+        # Bez tego Dependabot uznaje tę grupę za bardziej szczegółową i pomija grupę capacitor.
+        exclude-patterns:
+          - "@capacitor/*"
+          - "@capgo/*"
     ignore:
       # engines.node >= 22 i CI działa na Node 22: wyższy major @types/node dopuszczałby API spoza Node 22.
       - dependency-name: "@types/node"
