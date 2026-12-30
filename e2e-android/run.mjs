@@ -31,12 +31,13 @@ const capture = (name) => {
 };
 async function step(name, fn) {
   const t = Date.now();
+  if (results.length && results[0][0] !== "OK") return; // bez działającego startu reszta tylko czeka
   try {
-    const note = await fn();
+    const note = await Promise.race([fn(), sleep(90_000).then(() => { throw new Error("krok dłuższy niż 90 s"); })]);
     results.push(["OK", name, note ?? ""]);
   } catch (e) {
     results.push(["BŁĄD", name, String(e.message).split("\n").slice(0, 6).join(" | ")]);
-    try { console.log("  EKRAN:", dump().match(/(?:text|content-desc)="[^"]+"/g)?.slice(0, 25).join(" ")); } catch { /* */ }
+    try { console.log("  OKNO:", focus().replace(/\s+/g, " ").slice(0, 160)); console.log("  EKRAN:", dump().match(/(?:text|content-desc)="[^"]+"/g)?.slice(0, 25).join(" ")); } catch { /* */ }
   }
   capture(name);
   const [s, , n] = results.at(-1);
@@ -63,10 +64,16 @@ const tapText = async (regex, ms = 15_000) => until(`przycisk ${regex}`, () => {
 }, ms);
 async function confirmWithPin(pin = PIN) {
   await until("okno potwierdzenia blokady ekranu", promptOpen);
-  await sleep(1200);
-  adb(`input text ${pin}`);
-  adb("input keyevent 66");
-  await until("zamknięcie okna potwierdzenia", () => !promptOpen());
+  for (let i = 0; i < 4; i++) {
+    await sleep(1500);
+    if (!promptOpen()) return;
+    // Android 16 nie zawsze ustawia fokus w polu PIN-u sam.
+    if (i > 0) await tapText(/^PIN area$/i, 1500).catch(() => {});
+    adb(`input text ${pin}`);
+    adb("input keyevent 66");
+    if (await until("zamknięcie okna", () => !promptOpen(), 5000).catch(() => false)) return;
+  }
+  throw new Error("Okno potwierdzenia nie przyjęło PIN-u");
 }
 
 // --- WebView ---
@@ -80,7 +87,7 @@ async function app() {
     const view = device.webViews().find((w) => String(w.pid()) === pid);
     if (!view) return null;
     const page = await view.page();
-    page.setDefaultTimeout(15_000);
+    page.setDefaultTimeout(8_000);
     await page.evaluate(() => 1);
     return page;
   }, 40_000);
@@ -98,7 +105,7 @@ async function unlockFromStart() {
 const TABS = { settings: "settings", budget: "plan", payments: "plan", goals: "plan", netWorth: "wealth", debts: "wealth", dashboard: "start", transactions: "transactions", analysis: "analysis", help: "settings" };
 async function go(page, view, tab) {
   // Na wąskim ekranie Ustawienia otwiera przycisk na belce, a nie dolne menu.
-  const nav = page.locator(`#nav-${TABS[view]}`);
+  const nav = page.locator(`#bottom-nav-${TABS[view]}`);
   if (await nav.isVisible().catch(() => false)) await nav.click(); else await page.locator("#btn-mobile-settings").click();
   if (["plan", "wealth", "settings"].includes(TABS[view])) await page.locator(`#tab-${view}`).click();
   if (tab) {
@@ -176,7 +183,7 @@ await step("Aktualizacja 1.9.1 do nowej wersji zachowuje dane", async () => {
   adbRaw("install", "-r", "-t", newApk);
   const page = await unlockFromStart();
   await go(page, "transactions");
-  await page.getByText("Zakupy sprzed aktualizacji").first().waitFor();
+  await page.locator("*:visible", { hasText: /^Zakupy sprzed aktualizacji$/ }).first().waitFor();
   await go(page, "settings", "accounts");
   return `stan konta: ${await plain(page.locator("[id^=account-balance-]").first())}`;
 });
@@ -224,7 +231,8 @@ await step("Blokada od razu po zminimalizowaniu", async () => {
 });
 
 await step("Wszystkie widoki otwierają się bez błędu", async () => {
-  const page = await app();
+  stop();
+  const page = await unlockFromStart();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const wide = [];
@@ -247,7 +255,7 @@ await step("Skrót „Dodaj wydatek” otwiera formularz po odblokowaniu", async
   await page.locator("#tx-modal").waitFor();
   await addExpense(page, "Wydatek ze skrótu", "7,50");
   await go(page, "transactions");
-  await page.getByText("Wydatek ze skrótu").first().waitFor();
+  await page.locator("*:visible", { hasText: /^Wydatek ze skrótu$/ }).first().waitFor();
 });
 
 await step("Kafelek szybkich ustawień otwiera formularz", async () => {
@@ -280,15 +288,20 @@ await step("„Udostępnij” z plikiem CSV otwiera import i zapisuje", async ()
   const preview = page.getByRole("button", { name: /podgląd/i });
   if (await preview.isVisible().catch(() => false)) await preview.click();
   await page.locator("#btn-confirm-import").waitFor();
+  // Konto z 1.9.1 nie ma dnia stanu, więc import musi o niego zapytać.
+  await page.locator("#input-import-balance-date").waitFor();
+  if (await page.locator("#btn-confirm-import").isEnabled()) throw new Error("Import nie czeka na dzień stanu konta");
+  await page.locator("#input-import-balance-date").fill(day(1));
   capture("podglad-importu");
   await page.locator("#btn-confirm-import").click();
   await go(page, "transactions");
-  await page.getByText("Apteka z wyciągu").first().waitFor();
+  await page.locator("*:visible", { hasText: /^Apteka z wyciągu$/ }).first().waitFor();
 });
 
 await step("Kopia automatyczna w wybranym folderze", async () => {
   adb("mkdir -p /sdcard/Documents/KopieSaldo");
-  const page = await app();
+  stop();
+  const page = await unlockFromStart();
   await go(page, "settings", "backup");
   await page.locator("#phone-backup-card").getByRole("button", { name: "Wybierz folder" }).click();
   await sleep(2500);
@@ -316,7 +329,8 @@ await step("Kursy NBP przez natywny HTTP", async () => {
 });
 
 await step("Przypomnienia o rachunkach: zgoda systemu", async () => {
-  const page = await app();
+  stop();
+  const page = await unlockFromStart();
   await go(page, "payments");
   await page.locator("#toggle-payment-reminders").click();
   if (sdk >= 33) await tapText(/^allow$/i);
@@ -374,7 +388,7 @@ await step("Wyłączenie blokady ekranu: klucz odzyskiwania otwiera dane", async
   await page.getByRole("button", { name: "Odblokuj", exact: true }).click();
   await opened(page);
   await go(page, "transactions");
-  await page.getByText("Zakupy sprzed aktualizacji").first().waitFor();
+  await page.locator("*:visible", { hasText: /^Zakupy sprzed aktualizacji$/ }).first().waitFor();
 });
 
 await step("Nowa blokada ekranu: klucz odzyskiwania zapisuje nowy klucz w sejfie", async () => {
@@ -394,7 +408,7 @@ await step("Nowa blokada ekranu: klucz odzyskiwania zapisuje nowy klucz w sejfie
   page = await app();
   await opened(page);
   await go(page, "transactions");
-  await page.getByText("Wydatek ze skrótu").first().waitFor();
+  await page.locator("*:visible", { hasText: /^Wydatek ze skrótu$/ }).first().waitFor();
 });
 
 await step("Nowy telefon: kopia z folderu i klucz odzyskiwania przywracają dane", async () => {
@@ -424,7 +438,7 @@ await step("Nowy telefon: kopia z folderu i klucz odzyskiwania przywracają dane
   if (await page.locator("#btn-tour-skip").isVisible({ timeout: 3000 }).catch(() => false)) await page.locator("#btn-tour-skip").click();
   await opened(page);
   await go(page, "transactions");
-  await page.getByText("Zakupy sprzed aktualizacji").first().waitFor();
+  await page.locator("*:visible", { hasText: /^Zakupy sprzed aktualizacji$/ }).first().waitFor();
 });
 
 const log = adbRaw("logcat", "-d");
