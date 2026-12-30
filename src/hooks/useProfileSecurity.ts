@@ -4,10 +4,8 @@ import { Profile, AppState } from "../types";
 import { hashPin } from "../utils";
 import { deriveKeyFromPin, activeKeys, decryptProfile, encryptProfile, generateRandomSalt, isNewerFormatProfile } from "../services/crypto";
 import { BiometricService } from "../services/BiometricService";
+import { profilePinLockoutMs } from "../services/pinPolicy";
 import { useVaultLock } from "../components/auth/VaultLockContext";
-
-const MAX_ATTEMPTS_BEFORE_LOCKOUT = 5;
-const BASE_LOCKOUT_MS = 30_000; // 30 seconds
 
 /** Skarbiec zdjął PIN profilu, więc jego kopia zapisana dla biometrii nie jest już do niczego potrzebna. */
 async function forgetConvertedPin(before: Profile, after: Profile): Promise<void> {
@@ -143,11 +141,8 @@ export function useProfileSecurity({
         // Failed attempt
         const newAttempts = failedAttempts + 1;
         setFailedAttempts(newAttempts);
-        if (newAttempts >= MAX_ATTEMPTS_BEFORE_LOCKOUT) {
-          const exponent = newAttempts - MAX_ATTEMPTS_BEFORE_LOCKOUT;
-          const lockoutMs = BASE_LOCKOUT_MS * Math.pow(2, Math.min(exponent, 6)); // cap at ~32 min
-          setLockoutUntil(Date.now() + lockoutMs);
-        }
+        const lockoutMs = profilePinLockoutMs(newAttempts);
+        if (lockoutMs > 0) setLockoutUntil(Date.now() + lockoutMs);
         return false;
       } catch (err) {
         console.error("Unlock profile error:", err);

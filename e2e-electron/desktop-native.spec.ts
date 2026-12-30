@@ -176,7 +176,7 @@ test("szyfruje jawne dane ze starszej wersji kluczem z sejfu systemu", async () 
 
   await expect(page.getByRole("heading", { name: "Zaszyfruj dane na tym komputerze" })).toBeVisible({ timeout: 30_000 });
   await shot(page, "01-szyfrowanie");
-  await page.getByLabel(/^PIN do odblokowania/).fill(PIN);
+  await page.getByLabel(/^PIN do Saldo/).fill(PIN);
   await page.getByLabel("Powtórz PIN").fill(PIN);
   await page.getByRole("button", { name: "Dalej" }).click();
   recoveryKey = (await page.getByTestId("recovery-key").innerText()).trim();

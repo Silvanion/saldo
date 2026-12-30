@@ -6,16 +6,17 @@
  *   2. zaszyfrowanie profili bez PIN-u DEK-iem, każdy z odczytem zwrotnym;
  *   3. zapis (IndexedDB + kopia w localStorage);
  *   4. ponowny odczyt z dysku, odszyfrowanie i porównanie z oryginałem.
- * Profile z PIN-em zostają w formacie v1 i przechodzą na v2 przy najbliższym odblokowaniu PIN-em
- * (wcześniej nie da się ich odszyfrować).
+ * Profile z PIN-em zostają w formacie v1 i przechodzą na v2 po podaniu PIN-u (wcześniej nie da się ich
+ * odszyfrować): na komputerze pyta o niego bramka, gdzie indziej okno profilu.
  *
  * Wymaga odblokowanego skarbca i włączonego trybu skarbca (`setVaultMode(true)`).
  */
 import type { AppState, Profile } from "../types";
 import * as localDb from "./localDb";
-import { prepareStateForRemoteSave } from "./crypto";
-import { openVaultState, profileDataSnapshot } from "./vaultV2";
+import { decryptProfile, deriveKeyFromPin, isNewerFormatProfile, prepareStateForRemoteSave } from "./crypto";
+import { openVaultState, profileDataSnapshot, sealProfileVerified } from "./vaultV2";
 import { hasMasterKey, isVaultMode } from "./masterKey";
+import { hashPin } from "../utils/security";
 
 export type WriteBackup = (json: string) => Promise<{ ok: boolean; error?: string }>;
 
@@ -69,4 +70,35 @@ export function convertUnlockedPinProfile(profile: Profile): Profile {
   if (!isVaultMode() || !profile.pinHash) return profile;
   const { pinHash: _h, salt: _s, encryptedPayload: _e, ...rest } = profile;
   return { ...rest, pinHash: "", cryptoVersion: 2 } as Profile;
+}
+
+/** Profile sprzed skarbca, które wciąż mają własny PIN. */
+export async function profilesWithOldPin(): Promise<Profile[]> {
+  const state = await localDb.loadState();
+  return (state?.profiles ?? []).filter((p) => Boolean(p.pinHash) && !isNewerFormatProfile(p));
+}
+
+/**
+ * Zdejmuje stary PIN z zapisanego profilu i szyfruje go kluczem skarbca. `false` = zły PIN, nic się nie zmienia.
+ * Wynik jest sprawdzany odczytem z dysku; gdy się nie zgadza, wraca poprzedni stan.
+ */
+export async function removeOldProfilePin(profileId: string, pin: string): Promise<boolean> {
+  if (!isVaultMode() || !hasMasterKey()) throw new Error("Skarbiec musi być odblokowany.");
+  const before = await localDb.loadState();
+  const profile = before?.profiles.find((p) => p.id === profileId);
+  if (!before || !profile?.pinHash) throw new Error("Nie znaleziono profilu z PIN-em.");
+  const salt = profile.salt || profile.id;
+  if ((await hashPin(pin, salt)) !== profile.pinHash) return false;
+
+  const opened = profile.encryptedPayload ? await decryptProfile(profile, await deriveKeyFromPin(pin, salt)) : profile;
+  const sealed = await sealProfileVerified(convertUnlockedPinProfile(opened));
+  await localDb.saveState({ ...before, profiles: before.profiles.map((p) => (p.id === profileId ? sealed : p)), updatedAt: new Date().toISOString() });
+
+  const saved = (await localDb.loadState())?.profiles.find((p) => p.id === profileId);
+  const reopened = saved && (await openVaultState({ profiles: [saved] })).state.profiles[0];
+  if (!reopened || fingerprint(reopened) !== fingerprint(opened)) {
+    await localDb.saveState(before);
+    throw new Error(`Nie udało się przenieść profilu „${profile.name}”. Dane nie zostały zmienione.`);
+  }
+  return true;
 }
