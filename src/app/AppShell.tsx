@@ -248,7 +248,7 @@ export function AppShell({
             >
               <span className="w-2 h-2 rounded-full shrink-0 bg-emerald-500" />
               <span className="text-[11px] font-medium hidden xl:inline">
-                {isSavingLocally ? "Zapisywanie…" : "Zapisano lokalnie"}
+                {isDemoMode ? "Bez zapisu" : isSavingLocally ? "Zapisywanie…" : "Zapisano lokalnie"}
               </span>
             </div>
 
