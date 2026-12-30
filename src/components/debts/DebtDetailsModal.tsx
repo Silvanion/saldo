@@ -1553,7 +1553,7 @@ export function DebtDetailsModal({
                             <div className="text-[11px] font-semibold text-text-muted">
                               {comparisonSnapshot.previousPrincipalSharePct !== null ? (
                                 <span>
-                                  vs {formatNumber(comparisonSnapshot.previousPrincipalSharePct)}% · różnica {comparisonSnapshot.principalShareDeltaPctPoints !== null && comparisonSnapshot.principalShareDeltaPctPoints >= 0 ? `+${formatNumber(comparisonSnapshot.principalShareDeltaPctPoints)}` : formatNumber(comparisonSnapshot.principalShareDeltaPctPoints)} pp
+                                  vs {formatNumber(comparisonSnapshot.previousPrincipalSharePct)}% · różnica {comparisonSnapshot.principalShareDeltaPctPoints === null ? "—" : comparisonSnapshot.principalShareDeltaPctPoints >= 0 ? `+${formatNumber(comparisonSnapshot.principalShareDeltaPctPoints)}` : formatNumber(comparisonSnapshot.principalShareDeltaPctPoints)} pp
                                 </span>
                               ) : (
                                 <span>Brak danych z poprzedniego okresu</span>

@@ -18,16 +18,9 @@ export interface ErrorBoundaryState {
   error: Error | null;
 }
 
-const BaseComponent = (React.Component || class {}) as any;
-
-export class ErrorBoundary extends BaseComponent {
-  public props!: ErrorBoundaryProps;
-  public state: ErrorBoundaryState;
-  public setState!: (updater: any) => void;
-
+export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
-    this.props = props;
     this.state = {
       hasError: false,
       error: null,

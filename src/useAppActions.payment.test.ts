@@ -269,10 +269,10 @@ describe("Payment status toggling in useAppActions", () => {
 
       const batchToImport = [
         { id: "tx-csv-1", name: "Zakupy", amount: 100, type: "expense" as const, category: "Jedzenie", account: "Konto", isoDate: "2026-07-20",
-            currency: "PLN"
+            currency: "PLN" as const
         },
         { id: "tx-csv-2", name: "Paliwo", amount: 200, type: "expense" as const, category: "Transport", account: "Konto", isoDate: "2026-07-21",
-            currency: "PLN"
+            currency: "PLN" as const
         }
       ];
 
@@ -336,10 +336,10 @@ describe("Payment status toggling in useAppActions", () => {
 
       const invalidBatch = [
         { id: "tx-valid", name: "Kawa", amount: 15, type: "expense" as const, category: "Jedzenie", account: "Konto", isoDate: "2026-07-20",
-            currency: "PLN"
+            currency: "PLN" as const
         },
         { id: "tx-nan", name: "Błędna transakcja", amount: NaN, type: "expense" as const, category: "Jedzenie", account: "Konto", isoDate: "2026-07-20",
-            currency: "PLN"
+            currency: "PLN" as const
         }
       ];
 

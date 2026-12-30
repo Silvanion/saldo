@@ -482,7 +482,13 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       }
       setStatement(null);
       setMappedTransactions(result.transactions);
-      setRejectedRows(result.rejectedRows);
+      setRejectedRows(
+        result.rejectedRows.map((r) => ({
+          rowIndex: r.row,
+          reason: r.reason,
+          rawText: r.raw
+        }))
+      );
       const pdfHints = result.importHints || {};
       setImportHintsById(pdfHints);
       const { warningsMap, nonDuplicateIds, matches } = scanForDuplicates(result.transactions);
@@ -493,7 +499,8 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         invalidAmount: result.rejectedRows.filter((row) => row.reason.includes("kwoty")).length,
         invalidDate: result.rejectedRows.filter((row) => row.reason.includes("daty")).length,
         skippedEmpty: 0,
-        tooMany: result.transactions.length >= 2000
+        tooMany: result.transactions.length >= 2000,
+        truncated: 0
       });
       setStep(3);
     } catch (error: any) {

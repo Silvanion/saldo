@@ -78,7 +78,7 @@ export function AppContent() {
   // Check and display browser notifications for upcoming payments
   useEffect(() => {
     if (activeProfile?.payments) {
-      checkAndNotifyPayments(activeProfile, state.currencyPreference);
+      checkAndNotifyPayments(activeProfile);
     }
   }, [activeProfile?.payments]);
 

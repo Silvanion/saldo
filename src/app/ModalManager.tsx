@@ -4,6 +4,7 @@ import React, { Suspense, lazy } from "react";
 import { AnimatePresence } from "motion/react";
 import { Profile, Goal, Payment } from "../types";
 import { getLocalDateIso } from "../utils";
+import { iconByCategory } from "../utils/categories";
 import { applyGoalTransferToProfile } from "../services/goalTransfers";
 import { calculateSafeToSpend } from "../services/budgetCalculations";
 import { ModalState } from "../uiTypes";
@@ -53,8 +54,9 @@ export function ModalManager() {
   } = useApp();
 
   const onSaveTransaction = (data: any, splitParts?: SplitPart[]) => {
+    const editingId = modalState.type === "transaction" ? modalState.payload?.id : undefined;
     if (splitParts?.length && activeProfile) {
-      const saved = activeProfile.transactions.find((tx) => tx.id === modalState.payload?.id);
+      const saved = activeProfile.transactions.find((tx) => tx.id === editingId);
       const { needsReview: _needsReview, ...whole } = { ...saved, ...data, id: saved?.id ?? generateEntityId("transaction") };
       const parts = splitTransaction(whole, splitParts);
       replaceWithUndo({
@@ -69,8 +71,8 @@ export function ModalManager() {
       return;
     }
     // Brak "id" w payloadzie = nowy wpis wypełniony wstępnie, nie edycja.
-    if (modalState.type === "transaction" && modalState.payload?.id) {
-      handleUpdateTransaction(modalState.payload.id, data);
+    if (editingId) {
+      handleUpdateTransaction(editingId, data);
     } else {
       handleAddTransaction(data);
     }
@@ -79,7 +81,8 @@ export function ModalManager() {
 
   const onDeleteTransaction = () => {
     // Usuwany jest zapisany wpis: payload okna może być niepełny.
-    const saved = activeProfile?.transactions.find((tx) => tx.id === modalState.payload?.id);
+    const editingId = modalState.type === "transaction" ? modalState.payload?.id : undefined;
+    const saved = activeProfile?.transactions.find((tx) => tx.id === editingId);
     if (activeProfile && saved) {
       replaceWithUndo({
         replace: handleReplaceTransactions,
@@ -222,8 +225,9 @@ export function ModalManager() {
               onToggleRule={handleToggleSmartRule}
               onDeleteRule={handleDeleteSmartRule}
               getCategoryName={(id) => {
-                const icon = activeProfile.categories?.find(c => c.id === id)?.icon || "";
-                const name = activeProfile.categories?.find(c => c.id === id)?.name || id;
+                const custom = activeProfile.customCategories?.find((c) => c.id === id || c.name === id);
+                const name = custom?.name || id;
+                const icon = custom?.icon || iconByCategory[name] || "";
                 return icon ? `${icon} ${name}` : name;
               }}
             />

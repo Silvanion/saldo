@@ -260,6 +260,43 @@ export function AppViewRouter({
   }
 
   const renderView = () => {
+    if (activeView === "settings") {
+      return (
+        <SettingsView
+          tab={settingsTab}
+          onTabChange={setSettingsTab}
+          showToast={showToast}
+          state={state}
+          saveState={saveState}
+          profiles={profiles}
+          activeProfileId={activeProfileId}
+          onSelectProfile={onSelectProfile}
+          onUpdateProfile={handleUpdateProfile}
+          onDeleteProfile={handleDeleteProfile}
+          onOpenProfileModal={onOpenProfileModal}
+          onOpenPinModal={onOpenPinModal}
+          transactionRules={activeProfile ? listWordRules(activeProfile) : []}
+          onSaveTransactionRules={handleSaveTransactionRules}
+          recurringRules={activeProfile?.recurringRules || []}
+          onSaveRecurringRules={handleSaveRecurringRules}
+          onSaveAccounts={handleSaveAccounts}
+          onSaveCategories={handleSaveCategories}
+          onOpenExportReports={(tab) => openModal("exportReports", { initialTab: tab })}
+          onOpenDataAuditor={() => openModal("dataAuditor")}
+          onExportData={onExportData}
+          onResetData={onResetData}
+          onImportLocalData={onImportLocalData}
+          theme={theme}
+          onThemeChange={onThemeChange}
+          unlockedProfileId={unlockedProfileId}
+        />
+      );
+    }
+    if (activeView === "help") {
+      return <HelpView onOpenTour={() => openModal("tour")} />;
+    }
+    if (!activeProfile) return null;
+
     switch (activeView) {
       case "dashboard":
         return (
@@ -277,8 +314,8 @@ export function AppViewRouter({
             onOpenDataAuditor={() => openModal("dataAuditor")}
             onOpenFinancialSkills={() => openModal("financialSkills")}
             onTogglePlanItem={handleTogglePlanItem}
-            onChangeView={onChangeView}
-            recurringRules={activeProfile?.recurringRules || []}
+            onChangeView={(view) => onChangeView(view as AppView)}
+            recurringRules={activeProfile.recurringRules || []}
             onAddSettlement={handleAddSettlement}
             onDeleteSettlement={handleDeleteSettlement}
           />
@@ -304,7 +341,7 @@ export function AppViewRouter({
           <PaymentsView
             profile={activeProfile}
             selectedDate={selectedDate}
-            recurringRules={state?.recurringRules || activeProfile?.recurringRules || []}
+            recurringRules={state?.recurringRules || activeProfile.recurringRules || []}
             onOpenPaymentModal={onOpenPaymentModal}
             onTogglePaymentStatus={onTogglePaymentStatus}
             onAddPayment={handleAddPayment}
@@ -338,7 +375,7 @@ export function AppViewRouter({
       case "debts":
         return (
           <DebtsView
-            profile={activeProfile || undefined}
+            profile={activeProfile}
             initialDebtId={targetDebtId}
             initialDebtTab={targetDebtTab}
             onClearInitialDebt={() => {
@@ -357,23 +394,23 @@ export function AppViewRouter({
           />
         );
       case "netWorth":
-        return activeProfile ? (
+        return (
           <NetWorthView
             profile={activeProfile}
-            onChangeView={onChangeView}
+            onChangeView={(view) => onChangeView(view as AppView)}
             onSaveAsset={handleSaveOwnedAsset}
             onDeleteAsset={handleDeleteOwnedAsset}
             onOpenDebt={(debtId) => {
               handleNavigateToDebts(debtId);
             }}
           />
-        ) : null;
+        );
       case "analysis":
         return (
           <AnalysisView
             profile={activeProfile}
             selectedDate={selectedDate}
-            recurringRules={state?.recurringRules || activeProfile?.recurringRules || []}
+            recurringRules={state?.recurringRules || activeProfile.recurringRules || []}
             onPrevMonth={onPrevMonth}
             onNextMonth={onNextMonth}
             onChangeView={onChangeView}
@@ -383,39 +420,6 @@ export function AppViewRouter({
             onOpenB2bTax={() => openModal("b2bTax")}
           />
         );
-      case "settings":
-        return (
-          <SettingsView
-            tab={settingsTab}
-            onTabChange={setSettingsTab}
-            showToast={showToast}
-            state={state}
-            saveState={saveState}
-            profiles={profiles}
-            activeProfileId={activeProfileId}
-            onSelectProfile={onSelectProfile}
-            onUpdateProfile={handleUpdateProfile}
-            onDeleteProfile={handleDeleteProfile}
-            onOpenProfileModal={onOpenProfileModal}
-            onOpenPinModal={onOpenPinModal}
-            transactionRules={activeProfile ? listWordRules(activeProfile) : []}
-            onSaveTransactionRules={handleSaveTransactionRules}
-            recurringRules={activeProfile?.recurringRules || []}
-            onSaveRecurringRules={handleSaveRecurringRules}
-            onSaveAccounts={handleSaveAccounts}
-            onSaveCategories={handleSaveCategories}
-            onOpenExportReports={(tab) => openModal("exportReports", { initialTab: tab })}
-            onOpenDataAuditor={() => openModal("dataAuditor")}
-            onExportData={onExportData}
-            onResetData={onResetData}
-            onImportLocalData={onImportLocalData}
-            theme={theme}
-            onThemeChange={onThemeChange}
-            unlockedProfileId={unlockedProfileId}
-          />
-        );
-      case "help":
-        return <HelpView onOpenTour={() => openModal("tour")} />;
       default:
         return null;
     }

@@ -8,12 +8,14 @@ export function useModalManager() {
   function openModal(type: "payment", payload?: import("../types").Payment | Partial<import("../types").Payment>): void;
   function openModal(type: "payPayment", payload: import("../types").Payment): void;
   function openModal(type: "goal", payload?: Partial<import("../types").Goal>): void;
-  function openModal(type: "profile" | "pin" | "budget" | "changelog" | "smartRulesManager"): void;
-  function openModal(type: "goalDeposit", payload: import("../types").Goal): void;
+  function openModal(type: "profile" | "pin" | "budget" | "changelog" | "smartRulesManager" | "financialSkills" | "dataAuditor" | "bugReport" | "tour"): void;
+  function openModal(type: "goalDeposit", payload: { goal: import("../types").Goal; direction: "deposit" | "withdraw" }): void;
   function openModal(type: "calendarReminder", payload?: import("../types").Payment | Partial<import("../types").Payment>): void;
   function openModal(type: "confirm", payload: import("../uiTypes").ConfirmPayload): void;
   function openModal(type: "exportReports", payload?: { initialTab?: "pdf" | "csv" | "backup" }): void;
-  function openModal(type: "bugReport" | "tour"): void;
+  function openModal(type: "financialStory", payload?: { year?: number; monthIdx?: number }): void;
+  function openModal(type: "b2bTax", payload?: { initialRevenue?: number; initialCosts?: number }): void;
+  function openModal(type: ModalType, payload?: any): void;
   function openModal(type: ModalType, payload?: any) {
     setModalState((type ? { type, payload } : { type: null }) as ModalState);
   }

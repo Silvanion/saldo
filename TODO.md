@@ -22,6 +22,7 @@
 - [x] Audyt Faza 2 (kod/bezpieczeństwo): trwały zapis keyringu (`tx.oncomplete`), usunięcie wyjątku `saldo_vault_sec_`, limity rozmiaru plików IPC, `setPermissionRequestHandler` i `nativeTheme` w Electronie, ścisły CORS i `404` dla `/api/*`, walidacja JSON w Android `StorageScrubPlugin`, zastrzeżenie podatkowe B2B, manifest Winget `1.9.0`
 - [x] Audyt Faza 3A (jakość, CI i porządki): Biome (`lint` bez wymuszania formatowania, w `ci.yml` zamiast podwójnego `tsc`), naprawione naruszenia Rules of Hooks w `SettlementWidget` i `PWABadge`, rozszerzony `typecheck` (`server.ts`, `e2e*`, `scripts/`), natywne testy Androida na wszystkich wyzwalaczach `android-build.yml`, podniesione progi coverage (`75/67/68/77`), usunięte `packages/core`, `@simplewebauthn/browser`, `@capgo/capacitor-native-biometric` i martwy kod Passkeys/WebAuthn z `authService.ts` / `BiometricService.ts`, usunięta stała `ANDROID_SERVER`, `@types/compression` w `devDependencies`, usunięte relikty z `vite.config.ts` / `vitest.config.ts`, rozbite wszystkie 3 cykle importów w `src/`
 - [x] Audyt Faza 3B (strict TypeScript): włączone 7 flag strict w całym repo (`strictNullChecks`, `strictFunctionTypes`, `strictBindCallApply`, `strictPropertyInitialization`, `noImplicitThis`, `alwaysStrict`, `useUnknownInCatchVariables`), osłona na brakujący `profile` w `DebtsView.tsx` i poprawione typowania w pozostałych 8 plikach
+- [x] Audyt Faza 3C (typy React 19): dodane `@types/react` i `@types/react-dom`, naprawione 62 błędy typów React/JSX (w tym 5 ukrytych błędów runtime/danych: brak `document.body` w `createPortal` w `SmartRulesManagerModal`, mapowanie odrzuconych wierszy PDF i `truncated: 0` w `ImportTransactionsModal`, `customCategories` + `iconByCategory` w `ModalManager`, usunięte nieistniejące `state.currencyPreference` w `AppContent`, ochrona przed `formatNumber(null)` w `DebtDetailsModal`)
 
 ---
 
@@ -38,7 +39,7 @@
 ## Backlog techniczny (kolejne etapy Fazy 3)
 
 ### Jakość kodu i CI
-- [ ] Dodać `@types/react` / `@types/react-dom` i włączyć `noImplicitAny` (`strict: true`) w `tsconfig.json`
+- [ ] Włączyć `noImplicitAny` (`strict: true`) w `tsconfig.json` — po dodaniu `@types/react` zostały już tylko 3 błędy (`2 × TS7053`, `1 × TS7016`)
 - [ ] Stopniowo czyścić ostrzeżenia Biome (m.in. `useExhaustiveDependencies` — 48 miejsc, nieużywane importy, `noExplicitAny`)
 - [ ] Zweryfikować włączanie `minifyEnabled true` (R8/ProGuard) dla wydania release na Androidzie
 - [ ] Monitorować alerty Dependabota (m.in. pośredni `minimatch` blokowany przez `electron-builder` i `vite-plugin-pwa`) oraz planować migrację do Vite 8 i Capacitor 9 jako osobne zadania

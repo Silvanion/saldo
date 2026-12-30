@@ -362,7 +362,7 @@ export function DashboardView({
         className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-stretch relative z-0"
       >
         {widgets.filter(w => w.visible || isEditMode).map((widget, index) => {
-          let widgetContent = null;
+          let widgetContent: React.ReactNode = null;
 
           if (widget.id === "health") {
             const debtBridgeCard = debtSummary ? (
