@@ -6,7 +6,33 @@ import {
   calculateCreditVacationImpact,
   compareAnnuityVsDecreasing
 } from "./mortgageCalculations";
+import { calculateDebtAmortizationSchedule, estimateRemainingMonths } from "./debtCalculations";
 import { DebtItem } from "../types";
+
+describe("okres kredytu bez zapisanej liczby rat", () => {
+  const mortgage: DebtItem = {
+    id: "m", name: "Hipoteka", institution: "Bank", type: "mortgage", currency: "PLN", balance: 300000, interestRate: 7,
+    monthlyPayment: 2400, status: "active", createdAt: "2026-12-01"
+  };
+
+  it("wynika z salda, oprocentowania i raty, tak jak w harmonogramie", () => {
+    expect(estimateRemainingMonths(mortgage)).toBe(225);
+    expect(estimateRemainingMonths(mortgage)).toBe(calculateDebtAmortizationSchedule(mortgage).estimatedMonths);
+    expect(estimateRemainingMonths({ ...mortgage, remainingMonths: 180 })).toBe(180);
+  });
+
+  it("bierze datę końca, gdy nie ma raty, i nie zgaduje, gdy rata nie pokrywa odsetek", () => {
+    const now = new Date("2026-12-30T12:00:00");
+    expect(estimateRemainingMonths({ ...mortgage, monthlyPayment: 0, endDate: "2036-12-15" }, now)).toBe(120);
+    expect(estimateRemainingMonths({ ...mortgage, monthlyPayment: 0 }, now)).toBeNull();
+    expect(estimateRemainingMonths({ ...mortgage, monthlyPayment: 1700 }, now)).toBeNull();
+  });
+
+  it("bez zmiany stóp rata się nie zmienia", () => {
+    const result = calculateInterestRateStressTest(300000, 7, 225, 2400);
+    expect(result.scenarios.find((s) => s.rateDelta === 0)).toMatchObject({ simulatedMonthlyPayment: 2400, paymentDiff: 0 });
+  });
+});
 
 describe("mortgageCalculations", () => {
   describe("calculateLtvMetrics", () => {

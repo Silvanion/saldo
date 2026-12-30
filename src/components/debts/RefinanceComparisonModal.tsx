@@ -22,6 +22,7 @@ import { DebtItem } from "../../types";
 import { formatNumber, formatMoney, parseAmountInput } from "../../utils/format";
 import {
   calculateMultiOfferRefinanceComparison,
+  estimateRemainingMonths,
   RefinanceOfferInput,
   RefinanceBenefitStatus
 } from "../../services/debtCalculations";
@@ -75,7 +76,7 @@ export function RefinanceComparisonModal({
     if (isOpen && debt) {
       const suggestedRateA = Math.max(1, Math.round((debt.interestRate - 0.8) * 100) / 100);
       const suggestedRateB = Math.max(1, Math.round((debt.interestRate - 1.3) * 100) / 100);
-      const years = debt.remainingMonths ? Math.round(debt.remainingMonths / 12) : 20;
+      const years = Math.round((estimateRemainingMonths(debt) ?? 240) / 12);
       const initialTerm = String(Math.max(1, years));
 
       setOffers([
@@ -103,7 +104,7 @@ export function RefinanceComparisonModal({
     if (offers.length >= 3 || !debt) return;
     const nextIndex = offers.length + 1;
     const newId = `offer-${Date.now()}`;
-    const years = debt.remainingMonths ? Math.round(debt.remainingMonths / 12) : 20;
+    const years = Math.round((estimateRemainingMonths(debt) ?? 240) / 12);
     const suggestedRate = Math.max(1, Math.round((debt.interestRate - 1.0) * 100) / 100);
 
     const newOffer: OfferState = {
