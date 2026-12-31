@@ -6,7 +6,7 @@
 
 **Prywatne finanse osobiste i domowe. Dane zostają na Twoim urządzeniu, aplikacja działa offline i bez konta, a wszystkie wyliczenia są deterministyczne. Wolne oprogramowanie (AGPL-3.0) na macOS, Windows, Androida i jako PWA.**
 
-[![Wydanie](https://img.shields.io/badge/wydanie-v1.9.0-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
+[![Wydanie](https://img.shields.io/badge/wydanie-v1.9.2-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
 [![Licencja](https://img.shields.io/badge/licencja-GNU%20AGPL%20v3.0-blue?style=for-the-badge)](LICENSE)
 [![Platformy](https://img.shields.io/badge/platformy-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20PWA-7c3aed?style=for-the-badge)](https://github.com/Silvanion/saldo/releases/latest)
 [![Prywatność](https://img.shields.io/badge/architektura-local--first%20%7C%20bez%20chmury-green?style=for-the-badge)](SECURITY_AUTH_PRIVACY.md)
@@ -119,6 +119,17 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 
 ## 🆕 Co nowego
 
+### Wersja 1.9.2 (grudzień 2026)
+
+Wydanie poprawek na macOS, Windows i Androida. **Zaktualizuj, jeśli profil ma PIN z wcześniejszej wersji:** 1.8.0, 1.9.0 i 1.9.1 mogły zastąpić jego dane pustym profilem.
+
+- 🔑 **Jeden PIN do całego Saldo** na komputerze zamiast osobnych PIN-ów profili.
+- 🏦 **Stan konta ma datę**, więc import starszych operacji już go nie zawyża.
+- 💱 **Waluty:** wpis i import dostają walutę konta, a rozliczenie z partnerem przelicza kwoty po kursie NBP.
+- 🏠 **Kredyty:** hipoteka liczy prawdziwy okres spłaty, a skutek nadpłaty uwzględnia odsetki.
+- ↩️ **Wczytanie kopii da się cofnąć**, a „Kopia bazy” w Raportach nie zapisuje już jawnego pliku.
+- 📱 **Android:** system nie zamyka już Saldo razem z Usługami Google.
+
 ### Android 1.9.1, wydanie próbne (grudzień 2026)
 
 Pierwszy APK po 1.6.7: [pobierz i przeczytaj, jak zainstalować](https://github.com/Silvanion/saldo/releases/tag/android-v1.9.1). Sprawdzony na jednym telefonie z Androidem 13.
@@ -177,15 +188,15 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 
 | Platforma | Wariant | Plik |
 | :--- | :--- | :--- |
-| **macOS** | Apple Silicon | `Saldo-1.9.0-arm64.dmg` |
-| **macOS** | Intel | `Saldo-1.9.0.dmg` |
-| **Windows** | Instalator | `Saldo-Setup-1.9.0.exe` |
-| **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.9.0-portable.exe` |
-| **Android** | APK spoza Google Play, **wydanie próbne** | [`Saldo-1.9.1.apk`](https://github.com/Silvanion/saldo/releases/tag/android-v1.9.1) |
+| **macOS** | Apple Silicon | `Saldo-1.9.2-arm64.dmg` |
+| **macOS** | Intel | `Saldo-1.9.2.dmg` |
+| **Windows** | Instalator | `Saldo-Setup-1.9.2.exe` |
+| **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.9.2-portable.exe` |
+| **Android** | APK spoza Google Play | `Saldo-1.9.2.apk` |
 | **iPhone, iPad, przeglądarka** | PWA (brak natywnej aplikacji iOS) | Otwórz wersję webową i wybierz „Dodaj do ekranu głównego”; po pierwszym uruchomieniu działa offline |
 
 > [!IMPORTANT]
-> **Android:** APK jest w osobnym, próbnym wydaniu. Ma nowy podpis i nie zainstaluje się na wersji 1.6.7: trzeba ją odinstalować, a to usuwa jej dane. Najpierw je wyeksportuj ([szczegóły](#-android)).
+> **Android:** APK zainstaluje się na wersji 1.9.1 i zachowa jej dane. Na wersji 1.6.7 się nie zainstaluje, bo ma inny podpis: trzeba ją odinstalować, a to usuwa jej dane. Najpierw je wyeksportuj ([szczegóły](#-android)).
 >
 > **Aktualizacja z 1.6.7 na komputerze jest ręczna.** Pobierz plik z tabeli powyżej i zainstaluj go na starą wersję; dane zostają. Na Windowsie wersja 1.6.7 przyjmuje tylko aktualizacje podpisane przez SignPath Foundation, a nowe wersje nie mają podpisu kodu, więc przycisk aktualizacji w 1.6.7 skończy się błędem. Od 1.8.0 aktualizacje na Windowsie instalują się same. Na macOS aplikacja bez podpisu Apple otwiera stronę wydania zamiast instalować sama. Wersja przenośna Windows też otwiera stronę wydania.
 >
@@ -204,9 +215,9 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 Aplikacja na Androida to ta sama aplikacja webowa uruchomiona w natywnej powłoce [Capacitor](https://capacitorjs.com/) (WebView). Wszystkie moduły, dane i wyliczenia są identyczne jak na desktopie. Natywne dodatki to odblokowanie biometrią, haptyka, obsługa przycisku wstecz i paska stanu oraz pobieranie kursów NBP przez natywny HTTP.
 
 - **Wymagania:** Android 7.0 (API 24) lub nowszy.
-- **Stan:** [1.9.1](https://github.com/Silvanion/saldo/releases/tag/android-v1.9.1) to wydanie próbne, sprawdzone na jednym telefonie (Redmi Note 8, Android 13). Zacznij od zmyślonych danych i ustaw folder na kopie.
-- **Instalacja:** pobierz APK z wydania dla Androida, otwórz go i zezwól na instalację z nieznanego źródła. Telefon musi mieć blokadę ekranu. Zapisz klucz odzyskiwania, który Saldo pokaże przy pierwszym uruchomieniu. Aplikacji nie ma w Google Play ani F-Droid.
-- **Aktualizacje:** APK nie aktualizuje się sam. Możesz śledzić wydania w [Obtainium](https://github.com/ImranR98/Obtainium), dodając adres `https://github.com/Silvanion/saldo` i włączając wersje próbne (pre-release).
+- **Stan:** 1.9.2 przechodzi testy na emulatorach z Androidem 13 i 16, razem z aktualizacją z 1.9.1. Wersję 1.9.1 uruchomiono na jednym telefonie (Redmi Note 8, Android 13). Zacznij od zmyślonych danych i ustaw folder na kopie.
+- **Instalacja:** pobierz APK z [najnowszego wydania](https://github.com/Silvanion/saldo/releases/latest), otwórz go i zezwól na instalację z nieznanego źródła. Telefon musi mieć blokadę ekranu. Zapisz klucz odzyskiwania, który Saldo pokaże przy pierwszym uruchomieniu. Aplikacji nie ma w Google Play ani F-Droid.
+- **Aktualizacje:** APK nie aktualizuje się sam. Możesz śledzić wydania w [Obtainium](https://github.com/ImranR98/Obtainium), dodając adres `https://github.com/Silvanion/saldo`.
 - **Kopia systemu Android:** od wersji 1.8.0 dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.
 - **Zmiana klucza podpisu:** APK 1.6.7 był podpisany kluczem deweloperskim (debug). Od 1.9.1 APK podpisuje stały klucz wydania, a buduje CI. Nowego APK **nie da się zainstalować jako aktualizacji 1.6.7**: trzeba odinstalować 1.6.7, co usuwa dane aplikacji. Przed odinstalowaniem wyeksportuj dane i sprawdź, że plik kopii faktycznie powstał. Szczegóły i ograniczenia eksportu w 1.6.7: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md#przejście-z-wersji-167-klucz-debug).
 

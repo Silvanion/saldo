@@ -1,4 +1,4 @@
-# TODO i Backlog Saldo (stan po v1.9.1)
+# TODO i Backlog Saldo (stan po v1.9.2)
 
 > **Zasada:** Aplikacja jest **local-first, bez konta, bez chmury i w pełni deterministyczna**. Moduły AI/LLM (Ollama, Gemini, OpenAI, Anthropic, BYOK) oraz integracje Google (Auth, Firestore, Drive, Calendar) zostały usunięte. Jedyne połączenia zewnętrzne to:
 > - **Kursy NBP** (`api.nbp.pl`): pobierane tylko gdy profil ma pozycje w obcej walucie lub walutę bazową inną niż PLN, cache 24 h. Na Androidzie przez natywny HTTP Capacitora.
@@ -45,4 +45,3 @@
 
 ### Architektura i wydania
 - [ ] Stopniowo dzielić największe moduły (`DebtDetailsModal.tsx`, `debtCalculations.ts`, `pdfGenerator.ts`, `ImportTransactionsModal.tsx`, `electron/main.cjs`, `DebtsView.tsx`, `parseCsv.ts`)
-- [ ] Zaplanować kolejną wersję release (`1.9.2` lub `1.10.0`, aby nie dublować `versionCode 10901` z próbnego APK `android-v1.9.1`)
