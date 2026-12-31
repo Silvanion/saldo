@@ -22,8 +22,8 @@ export function useExchangeRates(enabled: boolean): RatesInfo {
   return info;
 }
 
-/** Otwarte okno albo formularz w widoku: ponowne montowanie skasowałoby to, co wpisano. */
-const isUserEditing = () => Boolean(document.querySelector('[role="dialog"], #main-content form'));
+/** Otwarte okno, formularz albo jednorazowy kod w widoku: ponowne montowanie skasowałoby to, co wpisano lub pokazano. */
+const isUserEditing = () => Boolean(document.querySelector('[role="dialog"], #main-content form, #main-content [data-keep-mounted]'));
 
 /**
  * Klucz, od którego widoki montują się od nowa z nowymi kursami. Czeka, aż zamknie się otwarte okno i formularz;

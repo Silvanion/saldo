@@ -128,6 +128,8 @@ interface DashboardViewProps {
   recurringRules?: RecurringRule[];
   onAddSettlement?: (entry: { amount: number; isoDate: string; note?: string }) => void;
   onDeleteSettlement?: (settlementId: string) => void;
+  /** Telefon w parze: z kiedy jest stan i co czeka na komputer. */
+  exchangeStatus?: React.ReactNode;
 }
 
 export function DashboardView({
@@ -147,7 +149,8 @@ export function DashboardView({
   onChangeView,
   recurringRules = [],
   onAddSettlement,
-  onDeleteSettlement
+  onDeleteSettlement,
+  exchangeStatus
 }: DashboardViewProps) {
   
   const metrics = useDashboardMetrics(profile, selectedDate, recurringRules);
@@ -260,6 +263,8 @@ export function DashboardView({
         breakdown={metrics.safeBreakdown}
         onChangeView={onChangeView}
       />
+
+      {exchangeStatus}
 
       {profile.transactions.length > 0 && <PhoneBackupReminder />}
 

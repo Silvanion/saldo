@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { Payment, Profile, Transaction, SupportedCurrency } from "../types";
 import { AppView } from "../uiTypes";
-import { SETTINGS_TABS, type SettingsTab } from "./settings/settingsTabs";
+import { getSettingsTabs, type SettingsTab } from "./settings/settingsTabs";
 import { formatMoney, transactionAccountLabel, transactionSign } from "../utils/format";
 import { formatDate, getLocalDateIso } from "../utils/date";
 import { parseQuickEntry } from "../services/localParsers";
@@ -308,7 +308,7 @@ export function CommandPaletteModal({
 
     if (onOpenSettings) {
       items.push(
-        ...SETTINGS_TABS.map(({ id, label, hint, keywords, icon: Icon }): PaletteItem => ({
+        ...getSettingsTabs().map(({ id, label, hint, keywords, icon: Icon }): PaletteItem => ({
           id: `settings-${id}`,
           category: "actions",
           title: `Ustawienia: ${label}`,

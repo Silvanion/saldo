@@ -44,6 +44,7 @@ export function useDemoState() {
       return true;
     },
     canUndo: undoState !== null,
+    clearUndo: () => setUndoState(null),
     makeUndoBackup: (custom?: AppState) => setUndoState(custom ?? state)
   };
 

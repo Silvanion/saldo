@@ -12,7 +12,10 @@ import {
   SettingsBackupSection,
   SettingsSecuritySection
 } from "./settings";
-import { SETTINGS_TABS, type SettingsTab } from "./settings/settingsTabs";
+import { exchangeDevice } from "../services/exchange/restore";
+import { ComputerExchange } from "./exchange/ComputerExchange";
+import { PhoneExchange } from "./exchange/PhoneExchange";
+import { getSettingsTabs, type SettingsTab } from "./settings/settingsTabs";
 
 export { BankAccountsManager, TransactionRulesManager };
 
@@ -97,7 +100,7 @@ export function SettingsView({
 }: SettingsViewProps) {
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
   const activeTab = tab ?? "profiles";
-  const isRealDataTab = ["backup", "security", "automation"].includes(activeTab);
+  const isRealDataTab = ["backup", "security", "automation", "exchange"].includes(activeTab);
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLElement>(null);
 
@@ -120,7 +123,7 @@ export function SettingsView({
     <div className="flex w-full flex-col gap-6 pb-8 lg:flex-row lg:items-start" id="settings-view-container">
       <nav ref={listRef} aria-label="Ustawienia" className={`${tab ? "hidden lg:block" : ""} w-full shrink-0 lg:sticky lg:top-0 lg:w-72`}>
         <ul className="divide-y divide-border/60 rounded-2xl border border-border/70 bg-surface shadow-xs lg:divide-y-0 lg:p-2">
-          {SETTINGS_TABS.map(({ id, label, hint, icon: Icon }) => {
+          {getSettingsTabs().map(({ id, label, hint, icon: Icon }) => {
             const isActive = activeTab === id;
             return (
               <li key={id}>
@@ -193,6 +196,7 @@ export function SettingsView({
               showToast={showToast}
             />
           )}
+          {activeTab === "exchange" && !isDemoMode && (exchangeDevice() === "phone" ? <PhoneExchange /> : <ComputerExchange />)}
           {isRealDataTab && isDemoMode && (
             <p className="text-base text-text-muted" id="settings-demo-notice">Ten dział dotyczy prawdziwych danych, więc nie działa w trybie demonstracyjnym.</p>
           )}

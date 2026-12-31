@@ -1,3 +1,4 @@
+import { isPairedPhone } from "../services/exchange/phone";
 import React, { useState, useEffect, useRef } from "react";
 import { getRatesInfo } from "../services/currencyService";
 import { useScrollLock } from "../hooks/useScrollLock";
@@ -39,6 +40,8 @@ export interface TransactionModalProps {
   onDelete?: () => void;
   onAddSmartRule?: (ruleData: Omit<import("../types").SmartRule, "id" | "createdAt">) => void;
   onShowToast?: (msg: string, type?: "success" | "error" | "info") => void;
+  /** Wpis tylko do podglądu; tekst mówi, czemu nie można go zmienić. */
+  lockedReason?: string;
 }
 
 export function TransactionModal({
@@ -48,6 +51,7 @@ export function TransactionModal({
   initialData,
   onSave,
   onDelete,
+  lockedReason,
   onAddSmartRule,
   onShowToast,
 }: TransactionModalProps) {
@@ -311,7 +315,7 @@ export function TransactionModal({
       history: (activeProfile?.transactions || []).filter((tx: any) => tx.id !== initialData?.id),
       type
     });
-    const suggestion = !isCategoryChosen || automatic.category === category ? null : generateSmartRuleSuggestion(
+    const suggestion = !isCategoryChosen || (state && isPairedPhone(state)) || automatic.category === category ? null : generateSmartRuleSuggestion(
       {
         name,
         category,
@@ -472,12 +476,14 @@ export function TransactionModal({
             <X className="w-5 h-5" />
           </button>
           <h2 id="tx-modal-title" className="text-xl font-semibold pr-12 text-text-main">
-            {isEditing ? "Edytuj wpis" : "Dodaj wpis"}
+            {lockedReason ? "Wpis" : isEditing ? "Edytuj wpis" : "Dodaj wpis"}
           </h2>
         </div>
         
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 min-w-0">
           <div className="flex-1 overflow-y-auto min-w-0 p-6 space-y-4 custom-scrollbar">
+          {lockedReason && <p role="note" className="rounded-xl bg-surface-2 p-3 text-sm text-text-main">{lockedReason}</p>}
+          <fieldset disabled={Boolean(lockedReason)} className="contents">
           <div className="flex rounded-xl bg-surface-2 p-1 border border-border">
             <button
               type="button"
@@ -852,9 +858,10 @@ export function TransactionModal({
             </div>
           )}
 
+          </fieldset>
           </div>
 
-          <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base">
+          {!lockedReason && <div className="shrink-0 p-6 pt-4 border-t border-border bg-bg-base">
             {isEditing ? (
               <div className="mb-3 flex gap-3">
                 {onDelete && (
@@ -887,7 +894,7 @@ export function TransactionModal({
                 {isSubmitting ? "Zapisywanie..." : isEditing ? "Zapisz zmiany" : duplicateWarning ? "Dodaj mimo to" : "Dodaj transakcję"}
               </span>
             </button>
-          </div>
+          </div>}
         </form>
       </motion.div>
     </motion.div>

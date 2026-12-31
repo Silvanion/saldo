@@ -35,24 +35,39 @@ const capture = (name) => {
   const file = `${outDir}/${String(++shot).padStart(2, "0")}-${name.replace(/[^a-z0-9]+/gi, "-").slice(0, 50)}.png`;
   try { writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64e6, timeout: 30_000 })); } catch { /* zrzut jest dodatkiem */ }
 };
+/** Android zamyka aplikacje korzystające z czcionek Usług Google, gdy ich proces się restartuje. */
+const closedWithGoogle = () => tryAdb("logcat -d -s ActivityManager:I").split("\n").filter((l) => /Killing \d+:com\.saldo\.app.*com\.google\.android\.gms.* in dying proc/.test(l)).length;
 async function step(name, fn) {
   const t = Date.now();
   if (results.length && results[0][0] !== "OK") return; // bez działającego startu reszta tylko czeka
   try {
-    const note = await Promise.race([fn(), sleep(90_000).then(() => { throw new Error("krok dłuższy niż 90 s"); })]);
+    const run = () => Promise.race([fn(), sleep(90_000).then(() => { throw new Error("krok dłuższy niż 90 s"); })]);
+    const before = closedWithGoogle();
+    const note = await run().catch((e) => {
+      // Powtórka tylko wtedy, gdy log potwierdza, że w tym kroku system sam zamknął Saldo. Każdy inny błąd zostaje błędem.
+      if (closedWithGoogle() === before || /dłuższy niż/.test(e.message)) throw e;
+      console.log(`  Android zamknął Saldo razem z Usługami Google; powtarzam krok (${String(e.message).split("\n")[0]})`);
+      return run();
+    });
     results.push(["OK", name, note ?? ""]);
   } catch (e) {
+    // Co widać w samym Saldo: zrzut dostępności bywa pusty.
+    const view = await app().then((page) => page.locator("body").innerText({ timeout: 2000 })).catch(() => "");
+    console.log("  SALDO:", view.replace(/\s+/g, " ").slice(0, 200));
     results.push(["BŁĄD", name, String(e.message).split("\n").slice(0, 6).join(" | ")]);
     try { console.log("  LOG:", adbRaw("logcat", "-d", "-t", "1500").split("\n").filter((l) => /com\.saldo\.app|AndroidRuntime/.test(l) && !/uiautomator/i.test(l)).slice(-14).map((l) => "    " + l.slice(0, 220)).join("\n")); } catch { /* */ }
     try { console.log("  OKNO:", focus().replace(/\s+/g, " ").slice(0, 160)); console.log("  EKRAN:", dump().match(/(?:text|content-desc)="[^"]+"/g)?.slice(0, 25).join(" ")); } catch { /* */ }
   }
+  // Nieudany krok nie może zostawić następnym włączonych okien o awariach.
+  tryAdb("settings put global hide_error_dialogs 1");
   capture(name);
   const [s, , n] = results.at(-1);
   console.log(`[${s}] ${name} (${Math.round((Date.now() - t) / 1000)} s) ${n}`);
 }
 
 // --- System ---
-const focus = () => tryAdb("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'");
+// Po „nie odpowiada” dumpsys zaczyna od zapisanego wtedy stanu okien. Bieżący jest na końcu.
+const focus = () => tryAdb("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tail -n 2");
 const promptOpen = () => {
   const f = focus();
   return /BiometricPrompt|ConfirmDeviceCredential|ConfirmLock|AuthCredential|BiometricUI|ConfirmDevice/i.test(f) || /Auth.*Dialog/i.test(f);
@@ -84,6 +99,14 @@ async function confirmWithPin(pin = PIN) {
     if (await until("zamknięcie okna", () => !promptOpen(), 5000).catch(() => false)) return;
   }
   throw new Error("Okno potwierdzenia nie przyjęło PIN-u");
+}
+
+/** Zdarzenia Saldo z logu: powroty, prośby o odblokowanie, błędy. */
+function saldoLog() {
+  const pid = tryAdb(`pidof ${PKG}`).trim();
+  const lines = adbRaw("logcat", "-d", "-t", "6000").split("\n")
+    .filter((l) => (l.split(/\s+/)[2] === pid && !/EGL_emulation|local request|To native|Handling|"secret"/.test(l)) || /Biometric|AuthController|ActivityTaskManager|InputDispatcher|\bANR\b/.test(l));
+  return `  ZDARZENIA (pid ${pid}):\n${lines.slice(-90).map((l) => "    " + l.slice(0, 230)).join("\n")}`;
 }
 
 // --- WebView ---
@@ -129,7 +152,8 @@ async function go(page, view, tab) {
 let recoveryKey = "";
 const sdk = Number(adb("getprop ro.build.version.sdk").trim());
 console.log(`Android ${adb("getprop ro.build.version.release").trim()} (API ${sdk}), WebView: ${tryAdb("dumpsys webviewupdate | grep 'Current WebView'").trim()}`);
-tryAdb("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put secure show_ime_with_hard_keyboard 0; svc power stayon true");
+// hide_error_dialogs: okno „Pixel Launcher nie odpowiada” zasłaniało Saldo. Awarie samego Saldo widać w logu, a krok i tak się wtedy nie uda.
+tryAdb("settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put secure show_ime_with_hard_keyboard 0; svc power stayon true");
 [device] = await _android.devices();
 device.setDefaultTimeout(30_000);
 await until("spokój Usług Google po starcie", async () => { const a = tryAdb("pidof com.google.android.gms.persistent").trim(); await sleep(20_000); return a && a === tryAdb("pidof com.google.android.gms.persistent").trim(); }, 120_000).catch(() => {});
@@ -214,6 +238,90 @@ await step("Anulowanie potwierdzenia i ponowne odblokowanie", async () => {
   await opened(page);
 });
 
+// Okno systemu nad Saldo, takie jak „Pixel Launcher nie odpowiada”. Daje je na żądanie awaria innej aplikacji.
+// Przy drugiej awarii tej samej aplikacji w krótkim czasie system okna nie pokazuje, więc każdy krok psuje inną.
+const SYSTEM_DIALOG = /^(Close app|Wait|OK)$/i; // nie „App info”, bo otwiera Ustawienia
+const SYSTEM_DIALOG_TEXT = /keeps stopping|has stopped|isn.t responding/i;
+const OTHER_APPS = ["android.settings.SETTINGS", "android.intent.action.DIAL", "android.intent.action.SHOW_ALARMS"];
+/** Także wtedy, gdy okno leży pod oknem odcisku palca (Android 13); zrzut dostępności pokazuje tylko okno na wierzchu. */
+const systemDialogOpen = () => /Application (Error|Not Responding)/.test(tryAdb("dumpsys window windows | grep -E 'Window #'"));
+/** Uruchamia inną aplikację tuż przed Saldo: poprzedniej aplikacji system nie zamraża, więc da się wywołać jej awarię. */
+async function openOtherApp() {
+  const action = OTHER_APPS.shift();
+  adb(`am start -W -a ${action}`);
+  await sleep(1500);
+  const name = focus().match(/mFocusedApp=.* ([\w.]+)\/[\w.$]+/)?.[1];
+  if (!name || name === PKG) throw new Error(`Nie otworzyła się aplikacja ${action}`);
+  return name;
+}
+async function coverWithSystemDialog(name) {
+  tryAdb("settings put global hide_error_dialogs 0; settings put global show_first_crash_dialog 1; settings put secure anr_show_background 1");
+  await sleep(1500);
+  tryAdb(`am crash ${name}`);
+  await until(`okno systemu o awarii ${name}`, systemDialogOpen, 20_000);
+  capture("okno-systemu-nad-Saldo");
+}
+async function closeSystemDialog() {
+  await tapText(SYSTEM_DIALOG);
+  await until("zamknięcie okna systemu", () => !systemDialogOpen());
+  tryAdb("settings put global hide_error_dialogs 1");
+}
+/** Po zasłonięciu okno potwierdzenia może czekać dalej albo zniknąć. Wtedy musi działać przycisk „Odblokuj”. */
+async function unlockAfterCover() {
+  const page = await app();
+  const isWaiting = await until("okno potwierdzenia", promptOpen, 4000).catch(() => false);
+  if (!isWaiting) {
+    await expect(page.locator("#vault-title")).toHaveText("Odblokuj Saldo");
+    await page.getByRole("button", { name: "Odblokuj", exact: true }).click();
+  }
+  await confirmWithPin();
+  await opened(page);
+  await go(page, "transactions");
+  await page.locator("*:visible", { hasText: /^Zakupy sprzed aktualizacji$/ }).first().waitFor();
+  return isWaiting ? "okno potwierdzenia czekało" : "zadziałał przycisk „Odblokuj”";
+}
+
+await step("Okno systemu zasłania odblokowanie: po zamknięciu Saldo się otwiera", async () => {
+  stop();
+  const other = await openOtherApp();
+  launch();
+  await until("okno potwierdzenia", promptOpen);
+  await sleep(1000);
+  await coverWithSystemDialog(other);
+  // Android 13 kładzie je pod oknem odcisku palca, a Android 16 na wierzchu.
+  const isOnTop = SYSTEM_DIALOG_TEXT.test(dump());
+  if (isOnTop) await closeSystemDialog();
+  const note = await unlockAfterCover();
+  if (!isOnTop) await closeSystemDialog();
+  return `okno systemu ${isOnTop ? "na wierzchu" : "pod oknem potwierdzenia"}; ${note}`;
+});
+
+await step("Okno systemu otwarte przed startem Saldo nie psuje odblokowania", async () => {
+  stop();
+  const other = await openOtherApp();
+  await coverWithSystemDialog(other);
+  launch();
+  await sleep(4000);
+  const isOnTop = SYSTEM_DIALOG_TEXT.test(dump());
+  if (isOnTop) await closeSystemDialog();
+  const note = await unlockAfterCover();
+  if (!isOnTop && systemDialogOpen()) await closeSystemDialog();
+  return note;
+});
+
+await step("Okno systemu nad otwartym Saldo nie kasuje wpisywanego wydatku", async () => {
+  stop();
+  const other = await openOtherApp();
+  const page = await unlockFromStart();
+  await page.locator("#btn-quick-add-fab").click();
+  await page.locator("#tx-modal input[type=number]").first().fill("12.34");
+  await coverWithSystemDialog(other);
+  await closeSystemDialog();
+  await sleep(1000);
+  await expect(page.locator("#tx-modal input[type=number]").first()).toHaveValue("12.34");
+  await page.locator("#close-tx-modal").click();
+});
+
 await step("Zły PIN ekranu nie otwiera Saldo", async () => {
   stop();
   launch();
@@ -232,14 +340,30 @@ await step("Blokada od razu po zminimalizowaniu", async () => {
   await go(page, "settings", "security");
   await page.locator("#select-lock-after-leave").selectOption("0");
   await sleep(500);
-  adb("input keyevent 3");
-  await sleep(2500);
-  launch();
-  await until("okno potwierdzenia po powrocie", promptOpen);
-  if (await page.locator("#app-root-shell").count()) throw new Error("Dane widoczne pod oknem potwierdzenia");
-  await confirmWithPin();
-  page = await app();
-  await opened(page);
+  // Powrót w różnych chwilach: blokowanie trwa jeszcze albo dawno się skończyło.
+  for (const awayMs of [2500, 300, 1200, 2500]) {
+    adb("input keyevent 3");
+    await sleep(awayMs);
+    launch();
+    try {
+      await until(`okno potwierdzenia po powrocie po ${awayMs} ms`, promptOpen);
+    } catch (e) {
+      // Bardzo szybki powrót: Android nie zdążył zdjąć Saldo z ekranu, więc nie było czego blokować.
+      if (await page.locator("#app-root-shell").count()) {
+        const lastEvent = adbRaw("logcat", "-d").split("\n").filter((l) => /AppPresence.*Notifying|DeviceVault, methodName: unlock/.test(l)).at(-1) ?? "";
+        if (awayMs < 2500 && /methodName: unlock/.test(lastEvent)) { console.log(`  ${awayMs} ms: Saldo nie zeszło z ekranu`); continue; }
+      }
+      console.log(saldoLog());
+      await page.getByRole("button", { name: "Odblokuj", exact: true }).click().catch((err) => console.log("  PRZYCISK:", String(err.message).split("\n")[0]));
+      console.log("  Po stuknięciu „Odblokuj” okno:", Boolean(await until("okno", promptOpen, 5000).catch(() => false)));
+      throw e;
+    }
+    if (await page.locator("#app-root-shell").count()) throw new Error("Dane widoczne pod oknem potwierdzenia");
+    await confirmWithPin();
+    page = await app();
+    await opened(page);
+    await sleep(1500);
+  }
 });
 
 await step("Wszystkie widoki otwierają się bez błędu", async () => {
@@ -458,6 +582,9 @@ const log = adbRaw("logcat", "-d");
 writeFileSync(`${outDir}/logcat.txt`, log);
 const crashes = log.split("\n").filter((l) => /FATAL EXCEPTION|ANR in com\.saldo|Capacitor\/Console: .*(Error|Uncaught)/.test(l) || (/ E Capacitor/.test(l)));
 console.log(`\nAwarie i błędy w logu (${crashes.length}):\n${crashes.slice(0, 40).join("\n")}`);
+// Czemu system pokazał „nie odpowiada”: czyj to proces i co wtedy zajmowało procesor.
+const anr = log.split("\n").filter((l) => /ActivityManager: (ANR in|Reason:|Load:|\s+[\d.]+% \d+\/)|WindowManager: ANR|InputDispatcher: .*(not respond|unresponsive|is not responding)/i.test(l));
+console.log(`\nBrak odpowiedzi aplikacji (${anr.filter((l) => l.includes("ANR in")).length}):\n${anr.slice(0, 60).join("\n")}`);
 const killed = log.split("\n").filter((l) => /Killing \d+:com\.saldo\.app/.test(l) && !/stop com\.saldo|clear data|force stop|installPackage/i.test(l));
 console.log(`\nZamknięcia przez system (${killed.length}):\n${killed.join("\n")}`);
 console.log("\n=== WYNIK ===");

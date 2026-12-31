@@ -4,6 +4,8 @@ import { getLocalDateIso } from "../../utils";
 import { formatMoney } from "../../utils/format";
 
 interface StatedBalanceQuestionProps {
+  /** Różny dla każdego pytania, gdy w oknie jest ich kilka. */
+  idPrefix?: string;
   account: BankAccount;
   currentBalance: number;
   /** null = nie wiadomo jeszcze, które operacje stan już obejmuje. */
@@ -15,20 +17,20 @@ interface StatedBalanceQuestionProps {
 }
 
 /** Ustala, które operacje z wyciągu podany stan konta już obejmuje. Bez daty import się nie zapisze. */
-export function StatedBalanceQuestion({ account, currentBalance, balanceAfter, currency, balanceDate, coveredCount, onChange }: StatedBalanceQuestionProps) {
+export function StatedBalanceQuestion({ idPrefix = "import", account, currentBalance, balanceAfter, currency, balanceDate, coveredCount, onChange }: StatedBalanceQuestionProps) {
   return (
     <section
-      id="import-stated-balance"
-      aria-labelledby="stated-balance-title"
+      id={`${idPrefix}-stated-balance`}
+      aria-labelledby={`${idPrefix}-stated-balance-title`}
       className={`shrink-0 space-y-2 rounded-xl border p-3 ${balanceDate ? "border-border bg-surface" : "border-warning/30 bg-warning-subtle"}`}
     >
-      <h3 id="stated-balance-title" className="text-base font-semibold text-text-main">
+      <h3 id={`${idPrefix}-stated-balance-title`} className="text-base font-semibold text-text-main">
         Stan konta „{account.name}”: {formatMoney(currentBalance, currency)}
       </h3>
       <label className="flex flex-wrap items-center gap-2 text-sm text-text-main">
         Obejmuje operacje do dnia
         <input
-          id="input-import-balance-date"
+          id={`input-${idPrefix}-balance-date`}
           type="date"
           max={getLocalDateIso()}
           value={balanceDate}
@@ -42,7 +44,7 @@ export function StatedBalanceQuestion({ account, currentBalance, balanceAfter, c
           : (
             <>
               Operacje, które stan już obejmuje: {coveredCount}. Zapiszą się w historii, ale go nie zmienią.{" "}
-              Po imporcie konto pokaże <strong className="font-semibold tabular-nums text-text-main" id="import-balance-after">{formatMoney(balanceAfter, currency)}</strong>.
+              Po zapisie konto pokaże <strong className="font-semibold tabular-nums text-text-main" id={`${idPrefix}-balance-after`}>{formatMoney(balanceAfter, currency)}</strong>.
             </>
           )}
       </p>

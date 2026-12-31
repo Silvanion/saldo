@@ -252,6 +252,18 @@ export const helpArticles: HelpArticle[] = [
     keywords: "potrzeby zachcianki oszczędności"
   },
   {
+    id: "phone-and-computer",
+    section: "Dane i bezpieczeństwo",
+    question: "Jak używać Saldo na telefonie i komputerze?",
+    answer: [
+      "Na komputerze otwórz Ustawienia → Telefon i zapisz plik. Prześlij go na telefon z Androidem, wybierz w Ustawieniach → Komputer i przepisz kod. Kodu nie wysyłaj razem z plikiem.",
+      "Potem w telefonie dopisujesz wydatki, wyciągi i opłacone rachunki, a plan zmieniasz na komputerze. Telefon wysyła zaszyfrowany plik ze zmianami, komputer pokazuje je do sprawdzenia i zapisuje stan, który wczytujesz w telefonie.",
+      "Jeśli oba urządzenia mają już dane, przy łączeniu wybierasz w telefonie, który plan zostaje. Gdy zostaje plan z telefonu, telefon wysyła go na komputer. Wpisy z drugiego urządzenia sprawdzasz na komputerze, więc nic się nie podwaja.",
+      "Zgubiony albo wczytany dwa razy plik niczego nie psuje. Pięć ostatnich przyjęć możesz na komputerze cofnąć."
+    ],
+    keywords: "synchronizacja wymiana android połączenie para"
+  },
+  {
     id: "where-data",
     section: "Dane i bezpieczeństwo",
     question: "Gdzie są moje dane?",

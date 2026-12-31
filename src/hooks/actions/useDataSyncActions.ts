@@ -4,6 +4,9 @@ import { ConfirmPayload } from "../../uiTypes";
 import type { ShowToast } from "../useToast";
 import { getLocalDateIso, shareOrDownloadBlob } from "../../utils";
 import { validateAndMigrateState, createEmptyState } from "../../utils/stateMigration";
+import { isPairedPhone } from "../../services/exchange/phone";
+import { exchangeDevice, restoreBackup } from "../../services/exchange/restore";
+import { clearPair } from "../../services/exchange/storage";
 
 interface UseDataSyncActionsProps {
   state: AppState;
@@ -11,6 +14,8 @@ interface UseDataSyncActionsProps {
   makeUndoBackup: () => void;
   /** Przywraca stan z ostatniego makeUndoBackup; false, gdy nie ma czego cofnąć. */
   undo?: () => Promise<boolean>;
+  /** false = kopię do cofania już skasowano, np. po wymianie z telefonem. */
+  canUndo?: boolean;
   lockProfile: () => void;
   setActiveView: (view: any) => void;
   showToast: ShowToast;
@@ -22,6 +27,7 @@ export function useDataSyncActions({
   saveState,
   makeUndoBackup: makeSharedUndoBackup,
   undo,
+  canUndo = true,
   lockProfile,
   setActiveView,
   showToast,
@@ -71,6 +77,8 @@ export function useDataSyncActions({
           // w hostingu statycznym ani w PWA offline. Bez profili aplikacja wraca do ekranu powitalnego.
           makeUndoBackup();
           await saveState({ ...createEmptyState(), profiles: [], activeProfileId: null });
+          // Bez stanu wymiany klucz pary niczego już nie otworzy, więc jego błąd nie może zatrzymać resetu.
+          await clearPair().catch((err) => console.warn("Nie usunięto klucza wymiany:", err));
           lockProfile();
           setActiveView("dashboard");
           showToast("Baza danych została zresetowana do ustawień początkowych.", "success");
@@ -88,6 +96,10 @@ export function useDataSyncActions({
         showToast("Błędna struktura pliku JSON. Import przerwany.", "error");
         return;
       }
+      if (isPairedPhone(state)) {
+        showToast("Ten telefon bierze dane z komputera. Żeby wczytać kopię, najpierw rozłącz go w ustawieniach.", "error");
+        return;
+      }
       const validated = validateAndMigrateState(importedState);
 
       openModal("confirm", {
@@ -98,7 +110,10 @@ export function useDataSyncActions({
         onConfirm: async () => {
           try {
             makeUndoBackup();
-            await saveState(validated);
+            const device = exchangeDevice();
+            // Telefon mógł już wysłać zmiany z numerami, których kopia nie zna, więc musi połączyć się od nowa.
+            if (device === "phone") await clearPair();
+            await saveState(restoreBackup(validated, state, device, Date.now()));
             setCanUndoRestore(true);
             showToast("Kopia lokalna została pomyślnie wczytana!", "success", { label: "Cofnij", onClick: () => void handleUndoRestore() });
           } catch (err) {
@@ -108,14 +123,14 @@ export function useDataSyncActions({
         }
       });
     },
-    [openModal, makeUndoBackup, saveState, showToast, handleUndoRestore]
+    [state, openModal, makeUndoBackup, saveState, showToast, handleUndoRestore]
   );
 
   return {
     handleExportData,
     handleResetData,
     handleImportLocalData,
-    canUndoRestore,
+    canUndoRestore: canUndoRestore && canUndo,
     handleUndoRestore,
     makeUndoBackup
   };

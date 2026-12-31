@@ -6,6 +6,9 @@ import { useApp } from "./providers/AppContext";
 import React, { Suspense, useState, useEffect } from "react";
 import { Profile, Payment, Goal } from "../types";
 import { AppView } from "../uiTypes";
+import type { SettingsTab } from "../components/settings/settingsTabs";
+import { isPairedPhone } from "../services/exchange/phone";
+import { PhoneExchangeStatus } from "../components/exchange/PhoneExchangeStatus";
 import { DashboardView } from "../components/DashboardView";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { lazyView, preloadViewsWhenIdle } from "./lazyView";
@@ -20,6 +23,10 @@ const NetWorthView = lazyView(() => import("../components/wealth/NetWorthView").
 const AnalysisView = lazyView(() => import("../components/AnalysisView").then(m => m.AnalysisView));
 const SettingsView = lazyView(() => import("../components/SettingsView").then(m => m.SettingsView));
 const HelpView = lazyView(() => import("../components/HelpView").then(m => m.HelpView));
+
+/** Widoki i działy ustawień, które w telefonie połączonym z komputerem są tylko podglądem. */
+const PLAN_VIEWS: ReadonlySet<AppView> = new Set(["budget", "payments", "goals", "debts", "netWorth"]);
+const PLAN_TABS: ReadonlySet<SettingsTab> = new Set(["profiles", "accounts", "categories", "automation"]);
 
 function ViewFallback() {
   return (
@@ -258,6 +265,8 @@ export function AppViewRouter({
     );
   }
 
+  const isPlanView = PLAN_VIEWS.has(activeView) || (activeView === "settings" && settingsTab !== null && PLAN_TABS.has(settingsTab));
+
   const renderView = () => {
     if (activeView === "settings") {
         return (
@@ -316,6 +325,7 @@ export function AppViewRouter({
             recurringRules={activeProfile?.recurringRules || []}
             onAddSettlement={handleAddSettlement}
             onDeleteSettlement={handleDeleteSettlement}
+            exchangeStatus={<PhoneExchangeStatus />}
           />
         );
       case "transactions":
@@ -439,6 +449,11 @@ export function AppViewRouter({
         title="Nie udało się załadować widoku"
         message="Wystąpił błąd podczas renderowania wybranego widoku. Twoje dane lokalne są bezpieczne."
       >
+        {isPairedPhone(state) && isPlanView && (
+          <p role="note" id="phone-plan-note" className="mb-4 rounded-xl bg-surface-2 p-3 text-sm text-text-main">
+            Plan prowadzisz na komputerze. Tutaj możesz go obejrzeć{activeView === "payments" ? " i oznaczyć rachunek jako opłacony" : ""}.
+          </p>
+        )}
         <Suspense fallback={<ViewFallback />}>
           {renderView()}
         </Suspense>

@@ -11,6 +11,7 @@ import { replaceWithUndo } from "../utils/transactionUndo";
 import { splitTransaction, type SplitPart } from "../services/transactionSplit";
 import { averageMonthlySpending } from "../services/budgetPlanning";
 import { countEntries } from "../utils/format";
+import { ENTRY_BLOCKED, isEditableOnPhone } from "../services/exchange/phone";
 import { generateEntityId } from "../utils/id";
 import { iconByCategory } from "../utils/categories";
 import {
@@ -40,7 +41,7 @@ const BugReportModal = lazy(() => import("../components/BugReportModal").then(m 
 
 export function ModalManager() {
   const {
-    modalState, closeModal, activeProfile, isProfileLocked, setActiveView, setSettingsTab,
+    state, modalState, closeModal, activeProfile, isProfileLocked, setActiveView, setSettingsTab,
     handleAddTransaction, handleUpdateTransaction, handleReplaceTransactions, handleAddPayment, handleUpdatePayment, handlePayPayment, handleAddGoal, handleUpdateGoal, handleAddGoalDeposit,
     handleAddProfile, handleSetProfilePin, handleSaveBudgets,
     handleExportData,
@@ -130,6 +131,10 @@ export function ModalManager() {
   };
   const onSaveBudgets = (budgets: any) => { handleSaveBudgets(budgets); closeModal(); };
 
+  const isLockedEntry =
+    modalState.type === "transaction" && Boolean(modalState.payload?.id) && activeProfile !== null &&
+    !isEditableOnPhone(state, activeProfile, modalState.payload!.id!);
+
   return (
     <AnimatePresence>
       {modalState.type === "transaction" && activeProfile && (
@@ -140,6 +145,7 @@ export function ModalManager() {
           initialData={modalState.payload}
           onSave={onSaveTransaction}
           onDelete={onDeleteTransaction}
+          lockedReason={isLockedEntry ? ENTRY_BLOCKED : undefined}
         />
       )}
       {modalState.type === "payment" && (

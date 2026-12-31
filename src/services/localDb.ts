@@ -12,6 +12,9 @@ const STORE_NAME = "app_state";
 const STATE_KEY = "current";
 // Keyring (klucz danych opakowany hasłem i kluczem odzyskiwania) — osobny wpis, poza AppState, więc nie trafia do synchronizacji.
 const KEYRING_KEY = "keyring-v2";
+/** Klucz pary i punkty cofania wymiany z telefonem, zaszyfrowane. Poza AppState, więc nie trafiają do kopii ani eksportu. */
+export type ExchangeRecordKey = "exchange-pair" | "exchange-undo";
+const EXCHANGE_KEYS: ExchangeRecordKey[] = ["exchange-pair", "exchange-undo"];
 
 /**
  * Open IndexedDB database connection wrapped in Promise
@@ -230,6 +233,18 @@ export async function loadKeyringLocal(): Promise<Keyring | null> {
   return ((await idbRequest("readonly", (store) => store.get(KEYRING_KEY))) as Keyring | undefined) || null;
 }
 
+export async function saveExchangeRecord(key: ExchangeRecordKey, value: unknown): Promise<void> {
+  await idbRequest("readwrite", (store) => store.put(value, key));
+}
+
+export async function loadExchangeRecord(key: ExchangeRecordKey): Promise<unknown> {
+  return idbRequest("readonly", (store) => store.get(key));
+}
+
+export async function deleteExchangeRecord(key: ExchangeRecordKey): Promise<void> {
+  await idbRequest("readwrite", (store) => store.delete(key));
+}
+
 /**
  * Clears state from IndexedDB and localStorage fallback keys
  */
@@ -247,6 +262,7 @@ export async function clearState(): Promise<void> {
       const store = tx.objectStore(STORE_NAME);
       const req = store.delete(STATE_KEY);
       store.delete(KEYRING_KEY); // reset urządzenia usuwa też keyring (SEC-02)
+      EXCHANGE_KEYS.forEach((key) => store.delete(key)); // zaszyfrowane kluczem, którego już nie ma
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error || req.error);
     });

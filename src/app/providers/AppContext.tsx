@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { Goal, Payment, AppState, Profile } from "../../types";
-import { AppView } from "../../uiTypes";
+import { AppView, type ModalType as AppModalType } from "../../uiTypes";
+import { isPairedPhone, PLAN_BLOCKED } from "../../services/exchange/phone";
 import type { SettingsTab } from "../../components/settings/settingsTabs";
 import { useBudgetState } from "../../hooks/useBudgetState";
 import { useDemoState } from "../../hooks/useDemoState";
@@ -32,10 +33,15 @@ export interface AppContextType extends ThemeData, BudgetData, ProfileSecurityDa
   setSettingsTab: (tab: SettingsTab | null) => void;
   pendingImportFile: File | null;
   setPendingImportFile: (file: File | null) => void;
+  /** Treść pliku wymiany, z którym otwarto Saldo na telefonie. */
+  pendingExchangeFile: string | null;
+  setPendingExchangeFile: (content: string | null) => void;
   isOnline: boolean;
   setIsOnline: (val: boolean) => void;
   activeProfile: Profile | null;
 }
+
+const PLAN_MODALS: ReadonlySet<AppModalType> = new Set(["payment", "goal", "goalDeposit", "profile", "budget", "smartRulesManager", "dataAuditor"]);
 
 export const AppContext = createContext<AppContextType | null>(null);
 
@@ -44,6 +50,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [activeView, setActiveView] = useState<AppView>("dashboard");
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
+  const [pendingExchangeFile, setPendingExchangeFile] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
 
   useEffect(() => {
@@ -79,6 +86,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const themeData = useTheme();
   const toastData = useToast();
 
+  // Formularz planu, którego telefon w parze i tak nie zapisze, nie powinien się otwierać.
+  const openModal = ((type: AppModalType, payload?: unknown) => {
+    if (isPairedPhone(budgetData.state) && PLAN_MODALS.has(type)) toastData.showToast(PLAN_BLOCKED, "error");
+    else (modalData.openModal as (type: AppModalType, payload?: unknown) => void)(type, payload);
+  }) as ModalManagerData["openModal"];
+
   const actionsData = useAppActions({
     state: budgetData.state,
     saveState: budgetData.saveState,
@@ -86,12 +99,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     activeProfile,
     makeUndoBackup: budgetData.makeUndoBackup,
     undo: budgetData.undo,
+    canUndo: budgetData.canUndo,
     unlockProfile: securityData.unlockProfile,
     lockProfile: securityData.lockProfile,
     setActiveView,
     setApiError: budgetData.setApiError,
     showToast: toastData.showToast,
-    openModal: modalData.openModal
+    openModal
   });
 
   const setIsDemoMode = (isOn: boolean) => {
@@ -117,12 +131,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     activeView, setActiveView,
     settingsTab, setSettingsTab,
     pendingImportFile, setPendingImportFile,
+    pendingExchangeFile, setPendingExchangeFile,
     isOnline, setIsOnline,
     activeProfile,
     ...budgetData,
     ...securityData,
     ...actionsData,
     ...modalData,
+    openModal,
     ...themeData,
     ...toastData,
   };

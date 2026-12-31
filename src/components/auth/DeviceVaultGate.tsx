@@ -147,8 +147,9 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     setPhase({ kind: "working", label: "Blokowanie…" });
     try {
       await closeVaultSession();
-    } finally {
+    } catch (err) {
       lockingRef.current = false;
+      throw err;
     }
     const status = await storeRef.current?.status().catch(() => null);
     setPhase({ kind: "unlock", lockoutUntil: status?.lockoutUntil ?? null });
@@ -206,8 +207,14 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
   const phaseKindRef = useRef(phase.kind);
   useEffect(() => {
     phaseKindRef.current = phase.kind;
-    if (phase.kind === "unlock") promptIfAsked();
+    if (phase.kind !== "unlock") return;
+    // Blokowanie trwa aż do ekranu odblokowania. Powrót do Saldo w tej chwili też musi otworzyć okno systemu.
+    lockingRef.current = false;
+    promptIfAsked();
   }, [phase.kind, promptIfAsked]);
+  // Po pierwszym otwarciu nasłuch zakładamy od nowa: ten ze startu strony mógł przepaść (patrz appPresence.ts).
+  const [hasOpened, setHasOpened] = useState(false);
+  if (phase.kind === "open" && !hasOpened) setHasOpened(true);
   useEffect(() => {
     if (!isPhone) return;
     return watchPresence({
@@ -218,7 +225,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
         if (phaseKindRef.current === "unlock") promptIfAsked();
       }
     });
-  }, [isPhone, promptIfAsked]);
+  }, [isPhone, promptIfAsked, hasOpened]);
 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {

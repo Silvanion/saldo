@@ -6,7 +6,8 @@ import { OUTSIDE_ACCOUNT, withBalanceDate, type StatedBalance } from "../../serv
 import { getActiveWordRules } from "../../services/smartRules";
 import { FALLBACK_CATEGORY } from "../../utils/categories";
 import { generateEntityId } from "../../utils/id";
-import { advanceDueDate } from "../../services/debtInstallments";
+import { applyDebtPayments, hasSameDebtEffect, restoreDebtsAfterRemoval } from "../../services/debtEffects";
+import { buildNextPayment } from "../../services/nextPayment";
 import type { ReplaceTransactions } from "../../utils/transactionUndo";
 
 export interface PaymentSettlement {
@@ -18,33 +19,6 @@ export interface PaymentSettlement {
   toAccount?: string;
 }
 
-/** Salda długów po usunięciu wydatków, które je wcześniej zmniejszyły. */
-function restoreDebtsAfterRemoval(debts: Profile["debts"], removed: Transaction[]): Profile["debts"] {
-  const now = new Date().toISOString();
-  return removed.reduce((current, tx) => {
-    if (!tx.debtId || tx.type !== "expense" || !(tx.amount > 0)) return current;
-    return current?.map((d) =>
-      d.id === tx.debtId ? { ...d, balance: calculateDebtPaymentReversal(d, tx.amount), updatedAt: now } : d
-    );
-  }, debts);
-}
-
-/** Salda długów po dodaniu wydatków, które je spłacają. */
-function applyDebtPayments(debts: Profile["debts"], added: Transaction[]): Profile["debts"] {
-  const now = new Date().toISOString();
-  return added.reduce((current, tx) => {
-    if (!tx.debtId || tx.type !== "expense" || !(tx.amount > 0)) return current;
-    return current?.map((d) =>
-      d.id === tx.debtId && d.status !== "closed"
-        ? { ...d, balance: calculateDebtPaymentBreakdown(d, tx.amount).closingBalance, updatedAt: now }
-        : d
-    );
-  }, debts);
-}
-
-const hasSameDebtEffect = (a: Transaction, b: Transaction) =>
-  a.debtId === b.debtId && a.type === b.type && a.amount === b.amount;
-
 /** Usuwa z profilu transakcje opłacające rachunek i przywraca salda długów, które spłacały. */
 function removeLinkedTransactions(p: Profile, paymentId: string): Partial<Profile> {
   const transactions = p.transactions || [];
@@ -55,24 +29,9 @@ function removeLinkedTransactions(p: Profile, paymentId: string): Partial<Profil
   };
 }
 
-const samePaymentName = (a: Payment, b: Payment) => a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
-
-/** Kolejny rachunek po opłaceniu powtarzalnego albo null, gdy się nie powtarza lub następny już jest na liście. */
-function buildNextPayment(payment: Payment, payments: Payment[]): Payment | null {
-  if (!payment.repeat || payment.repeat === "none" || !payment.dueDate) return null;
-  if (payments.some((other) => samePaymentName(other, payment) && other.dueDate > payment.dueDate)) return null;
-  return {
-    ...payment,
-    id: generateEntityId("payment"),
-    dueDate: advanceDueDate(payment.dueDate, payment.repeat),
-    status: "Do opłacenia",
-    previousPaymentId: payment.id
-  };
-}
-
 interface UseTransactionActionsProps {
   activeProfile: Profile | null;
-  updateActiveProfile: (updater: (profile: Profile) => Partial<Profile>) => void;
+  updateActiveProfile: (updater: (profile: Profile) => Partial<Profile>, options?: { isTrusted?: boolean }) => boolean | void;
 }
 
 export function useTransactionActions({
@@ -239,18 +198,19 @@ export function useTransactionActions({
           return {};
         }
 
+        // Potwierdzenie „Ta sama” uzupełnia wpis danymi banku. Telefon wysyła to jako zmianę do sprawdzenia na komputerze.
         return {
           transactions: [...validAndUnique, ...current],
           ...(stated ? { accounts: withBalanceDate(p.accounts, stated) } : {})
         };
-      });
+      }, { isTrusted: true });
     },
     [updateActiveProfile]
   );
 
   const handleReplaceTransactions: ReplaceTransactions = useCallback(
     (profileId, removedIds, added) => {
-      updateActiveProfile((p) => {
+      return updateActiveProfile((p) => {
         // „Cofnij” kliknięte po przełączeniu profilu nie może dopisać wpisów do innego.
         if (p.id !== profileId) return {};
         const removedSet = new Set(removedIds);

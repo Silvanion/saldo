@@ -1,8 +1,8 @@
 import type { Transaction } from "../types";
 import type { ShowToast } from "../hooks/useToast";
 
-/** Usuwa z profilu wpisy o podanych id i wstawia nowe; wpis o tym samym id jest podmieniany w miejscu. */
-export type ReplaceTransactions = (profileId: string, removedIds: string[], added: Transaction[]) => void;
+/** Usuwa z profilu wpisy o podanych id i wstawia nowe; wpis o tym samym id jest podmieniany w miejscu. `false` = zmiany nie wolno zapisać. */
+export type ReplaceTransactions = (profileId: string, removedIds: string[], added: Transaction[]) => boolean | void;
 
 interface ReplaceWithUndoOptions {
   replace: ReplaceTransactions;
@@ -16,7 +16,7 @@ interface ReplaceWithUndoOptions {
 /** Zmienia wpisy i pokazuje komunikat z „Cofnij”, które przywraca ich poprzednią postać. */
 export function replaceWithUndo({ replace, showToast, profileId, removed, added, message }: ReplaceWithUndoOptions) {
   const ids = (list: Transaction[]) => list.map((tx) => tx.id);
-  replace(profileId, ids(removed), added);
+  if (replace(profileId, ids(removed), added) === false) return;
   showToast?.(message, "success", {
     label: "Cofnij",
     onClick: () => replace(profileId, ids(added), removed)

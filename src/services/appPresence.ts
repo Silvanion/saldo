@@ -25,8 +25,27 @@ export const DEFAULT_LOCK_AFTER_LEAVE_MINUTES = 1;
 
 export const canWatchPresence = (): boolean => Capacitor.getPlatform() === "android";
 
+/**
+ * Capacitor przy starcie strony usuwa wszystkie nasłuchy (Bridge.reset w onPageStarted). Na wolnym telefonie robi to
+ * już po pierwszych wywołaniach z JavaScriptu, więc nasłuch założony przed wczytaniem strony mógł przepaść bez błędu.
+ */
+function afterPageLoad(start: () => void): () => void {
+  if (document.readyState === "complete") {
+    start();
+    return () => {};
+  }
+  window.addEventListener("load", start, { once: true });
+  return () => window.removeEventListener("load", start);
+}
+
 export function watchPresence(handlers: PresenceHandlers): () => void {
   if (!canWatchPresence()) return () => {};
-  const handles = (Object.keys(handlers) as Array<keyof PresenceHandlers>).map((name) => plugin.addListener(name, handlers[name]!));
-  return () => handles.forEach((handle) => void handle.then((h) => h.remove()));
+  let handles: Array<Promise<PluginListenerHandle>> = [];
+  const cancelStart = afterPageLoad(() => {
+    handles = (Object.keys(handlers) as Array<keyof PresenceHandlers>).map((name) => plugin.addListener(name, handlers[name]!));
+  });
+  return () => {
+    cancelStart();
+    handles.forEach((handle) => void handle.then((h) => h.remove()));
+  };
 }
