@@ -338,6 +338,11 @@ await step("Blokada od razu po zminimalizowaniu", async () => {
     try {
       await until(`okno potwierdzenia po powrocie po ${awayMs} ms`, promptOpen);
     } catch (e) {
+      // Bardzo szybki powrót: Android nie zdążył zdjąć Saldo z ekranu, więc nie było czego blokować.
+      if (await page.locator("#app-root-shell").count()) {
+        const lastEvent = adbRaw("logcat", "-d").split("\n").filter((l) => /AppPresence.*Notifying|DeviceVault, methodName: unlock/.test(l)).at(-1) ?? "";
+        if (awayMs < 2500 && /methodName: unlock/.test(lastEvent)) { console.log(`  ${awayMs} ms: Saldo nie zeszło z ekranu`); continue; }
+      }
       console.log(saldoLog());
       await page.getByRole("button", { name: "Odblokuj", exact: true }).click().catch((err) => console.log("  PRZYCISK:", String(err.message).split("\n")[0]));
       console.log("  Po stuknięciu „Odblokuj” okno:", Boolean(await until("okno", promptOpen, 5000).catch(() => false)));
