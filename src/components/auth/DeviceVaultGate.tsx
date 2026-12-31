@@ -212,6 +212,9 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     lockingRef.current = false;
     promptIfAsked();
   }, [phase.kind, promptIfAsked]);
+  // Po pierwszym otwarciu nasłuch zakładamy od nowa: ten ze startu strony mógł przepaść (patrz appPresence.ts).
+  const [hasOpened, setHasOpened] = useState(false);
+  if (phase.kind === "open" && !hasOpened) setHasOpened(true);
   useEffect(() => {
     if (!isPhone) return;
     return watchPresence({
@@ -222,7 +225,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
         if (phaseKindRef.current === "unlock") promptIfAsked();
       }
     });
-  }, [isPhone, promptIfAsked]);
+  }, [isPhone, promptIfAsked, hasOpened]);
 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {

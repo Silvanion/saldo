@@ -12,7 +12,7 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Wybór planu przy łączeniu.** Gdy oba urządzenia mają dane, zostaje plan z komputera albo z telefonu, a wpisy z drugiego przechodzą do sprawdzenia.
 
 ### Naprawiono
-- **Android: okno odblokowania pojawia się zawsze po powrocie do Saldo.** Przy szybkim powrocie mogło się nie otworzyć i trzeba było stuknąć „Odblokuj”.
+- **Android: okno odblokowania pojawia się zawsze po powrocie do Saldo.** Przy szybkim powrocie albo po wolnym starcie telefonu mogło się nie otworzyć i trzeba było stuknąć „Odblokuj”.
 
 ## [v1.9.2] - Grudzień 2026
 Wydanie poprawek na macOS, Windows i Androida, wspólne pierwszy raz od 1.6.7. **Zaktualizuj, jeśli profil ma PIN z wcześniejszej wersji:** 1.8.0, 1.9.0 i 1.9.1 mogły zastąpić jego dane pustym profilem.
