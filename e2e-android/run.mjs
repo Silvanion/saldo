@@ -35,11 +35,20 @@ const capture = (name) => {
   const file = `${outDir}/${String(++shot).padStart(2, "0")}-${name.replace(/[^a-z0-9]+/gi, "-").slice(0, 50)}.png`;
   try { writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64e6, timeout: 30_000 })); } catch { /* zrzut jest dodatkiem */ }
 };
+/** Android zamyka aplikacje korzystające z czcionek Usług Google, gdy ich proces się restartuje. */
+const closedWithGoogle = () => tryAdb("logcat -d -s ActivityManager:I").split("\n").filter((l) => /Killing \d+:com\.saldo\.app.*com\.google\.android\.gms.* in dying proc/.test(l)).length;
 async function step(name, fn) {
   const t = Date.now();
   if (results.length && results[0][0] !== "OK") return; // bez działającego startu reszta tylko czeka
   try {
-    const note = await Promise.race([fn(), sleep(90_000).then(() => { throw new Error("krok dłuższy niż 90 s"); })]);
+    const run = () => Promise.race([fn(), sleep(90_000).then(() => { throw new Error("krok dłuższy niż 90 s"); })]);
+    const before = closedWithGoogle();
+    const note = await run().catch((e) => {
+      // Powtórka tylko wtedy, gdy log potwierdza, że w tym kroku system sam zamknął Saldo. Każdy inny błąd zostaje błędem.
+      if (closedWithGoogle() === before || /dłuższy niż/.test(e.message)) throw e;
+      console.log(`  Android zamknął Saldo razem z Usługami Google; powtarzam krok (${String(e.message).split("\n")[0]})`);
+      return run();
+    });
     results.push(["OK", name, note ?? ""]);
   } catch (e) {
     // Co widać w samym Saldo: zrzut dostępności bywa pusty.
@@ -120,17 +129,8 @@ async function app() {
 const title = (page) => page.locator("#vault-title").innerText({ timeout: 1000 }).catch(() => "");
 const opened = async (page) => until("otwarta aplikacja", async () => (await page.locator("#app-root-shell").count()) > 0, 30_000);
 const plain = async (loc) => (await loc.innerText()).replace(/\s+/g, " ");
-/** Android zamyka aplikacje korzystające z czcionek Usług Google, gdy ich proces się restartuje. */
-const closedWithGoogle = () => adbRaw("logcat", "-d").split("\n").filter((l) => /Killing \d+:com\.saldo\.app.*com\.google\.android\.gms.* in dying proc/.test(l)).length;
 async function unlockFromStart() {
-  const before = closedWithGoogle();
   launch();
-  await until("okno potwierdzenia blokady ekranu", promptOpen).catch((e) => {
-    // Ponowny start tylko wtedy, gdy log potwierdza takie zamknięcie. Każdy inny brak okna to błąd.
-    if (closedWithGoogle() === before) throw e;
-    console.log("  Android zamknął Saldo razem z Usługami Google; uruchamiam ponownie");
-    launch();
-  });
   await confirmWithPin();
   const page = await app();
   await opened(page);
