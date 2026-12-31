@@ -57,7 +57,8 @@ async function step(name, fn) {
 }
 
 // --- System ---
-const focus = () => tryAdb("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'");
+// Po „nie odpowiada” dumpsys zaczyna od zapisanego wtedy stanu okien. Bieżący jest na końcu.
+const focus = () => tryAdb("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tail -n 2");
 const promptOpen = () => {
   const f = focus();
   return /BiometricPrompt|ConfirmDeviceCredential|ConfirmLock|AuthCredential|BiometricUI|ConfirmDevice/i.test(f) || /Auth.*Dialog/i.test(f);
@@ -353,7 +354,7 @@ await step("Blokada od razu po zminimalizowaniu", async () => {
       // Bardzo szybki powrót: Android nie zdążył zdjąć Saldo z ekranu, więc nie było czego blokować.
       if (await page.locator("#app-root-shell").count()) {
         const lastEvent = adbRaw("logcat", "-d").split("\n").filter((l) => /AppPresence.*Notifying|DeviceVault, methodName: unlock/.test(l)).at(-1) ?? "";
-        if (awayMs < 2500 && /methodName: unlock/.test(lastEvent)) { console.log(`  ${awayMs} ms: Saldo nie zeszło z ekranu`); continue; }
+        if ((awayMs < 2500 || i >= 6) && /methodName: unlock/.test(lastEvent)) { console.log(`  ${awayMs} ms: Saldo nie zeszło z ekranu`); continue; }
       }
       console.log(saldoLog());
       await page.getByRole("button", { name: "Odblokuj", exact: true }).click().catch((err) => console.log("  PRZYCISK:", String(err.message).split("\n")[0]));
@@ -585,7 +586,7 @@ writeFileSync(`${outDir}/logcat.txt`, log);
 const crashes = log.split("\n").filter((l) => /FATAL EXCEPTION|ANR in com\.saldo|Capacitor\/Console: .*(Error|Uncaught)/.test(l) || (/ E Capacitor/.test(l)));
 console.log(`\nAwarie i błędy w logu (${crashes.length}):\n${crashes.slice(0, 40).join("\n")}`);
 // Czemu system pokazał „nie odpowiada”: czyj to proces i co wtedy zajmowało procesor.
-const anr = log.split("\n").filter((l) => /ActivityManager: (ANR in|Reason:|Load:|\s+[\d.]+% \d+\/)/.test(l));
+const anr = log.split("\n").filter((l) => /ActivityManager: (ANR in|Reason:|Load:|\s+[\d.]+% \d+\/)|WindowManager: ANR|InputDispatcher: .*(not respond|unresponsive|is not responding)/i.test(l));
 console.log(`\nBrak odpowiedzi aplikacji (${anr.filter((l) => l.includes("ANR in")).length}):\n${anr.slice(0, 60).join("\n")}`);
 const killed = log.split("\n").filter((l) => /Killing \d+:com\.saldo\.app/.test(l) && !/stop com\.saldo|clear data|force stop|installPackage/i.test(l));
 console.log(`\nZamknięcia przez system (${killed.length}):\n${killed.join("\n")}`);
