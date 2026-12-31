@@ -129,7 +129,8 @@ async function go(page, view, tab) {
 let recoveryKey = "";
 const sdk = Number(adb("getprop ro.build.version.sdk").trim());
 console.log(`Android ${adb("getprop ro.build.version.release").trim()} (API ${sdk}), WebView: ${tryAdb("dumpsys webviewupdate | grep 'Current WebView'").trim()}`);
-tryAdb("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put secure show_ime_with_hard_keyboard 0; svc power stayon true");
+// hide_error_dialogs: okno „Pixel Launcher nie odpowiada” zasłaniało Saldo. Awarie samego Saldo widać w logu, a krok i tak się wtedy nie uda.
+tryAdb("settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put secure show_ime_with_hard_keyboard 0; svc power stayon true");
 [device] = await _android.devices();
 device.setDefaultTimeout(30_000);
 await until("spokój Usług Google po starcie", async () => { const a = tryAdb("pidof com.google.android.gms.persistent").trim(); await sleep(20_000); return a && a === tryAdb("pidof com.google.android.gms.persistent").trim(); }, 120_000).catch(() => {});
