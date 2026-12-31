@@ -95,7 +95,7 @@ async function confirmWithPin(pin = PIN) {
 function saldoLog() {
   const pid = tryAdb(`pidof ${PKG}`).trim();
   const lines = adbRaw("logcat", "-d", "-t", "6000").split("\n")
-    .filter((l) => (l.split(/\s+/)[2] === pid && !/EGL_emulation|local request|To native|Handling/.test(l)) || /Biometric|AuthController|ActivityTaskManager|InputDispatcher|\bANR\b/.test(l));
+    .filter((l) => (l.split(/\s+/)[2] === pid && !/EGL_emulation|local request|To native|Handling|"secret"/.test(l)) || /Biometric|AuthController|ActivityTaskManager|InputDispatcher|\bANR\b/.test(l));
   return `  ZDARZENIA (pid ${pid}):\n${lines.slice(-90).map((l) => "    " + l.slice(0, 230)).join("\n")}`;
 }
 
