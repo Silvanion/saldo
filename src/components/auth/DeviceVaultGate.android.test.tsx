@@ -33,13 +33,13 @@ vi.mock("../../services/appPresence", () => ({
 
 function phone() {
   let secret: string | null = null;
-  const state = { screenLock: true, failWith: null as string | null, prompts: 0 };
+  const state = { screenLock: true, failWith: null as string | null, prompts: 0, statusReady: Promise.resolve() };
   const prompt = () => {
     state.prompts++;
     if (state.failWith) throw Object.assign(new Error("x"), { code: state.failWith });
   };
   const api: AndroidVaultApi = {
-    async status() { return { screenLock: state.screenLock, enrolled: secret !== null }; },
+    async status() { await state.statusReady; return { screenLock: state.screenLock, enrolled: secret !== null }; },
     async store(o) { prompt(); secret = o.secret; },
     async unlock() { prompt(); return { secret: secret! }; },
     async remove() { secret = null; }
@@ -192,6 +192,23 @@ describe("DeviceVaultGate na Androidzie", () => {
     await act(async () => {});
     expect(state.prompts).toBe(prompts);
     act(() => { fireEvent.click(lockButton); presence.handlers.resumed!({ ownScreen: false }); });
+    await screen.findByText("APLIKACJA");
+    expect(state.prompts).toBe(prompts + 1);
+  });
+
+  it("powrót, gdy blokowanie czeka jeszcze na odpowiedź sejfu, też otwiera okno systemu", async () => {
+    const { store, state } = phone();
+    await createDeviceVault(store);
+    lockVault();
+    mount(store);
+    const lockButton = await screen.findByText("zablokuj");
+    const prompts = state.prompts;
+    let answer = () => {};
+    state.statusReady = new Promise<void>((resolve) => { answer = resolve; });
+    fireEvent.click(lockButton);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    act(() => { presence.handlers.resumed!({ ownScreen: false }); });
+    answer();
     await screen.findByText("APLIKACJA");
     expect(state.prompts).toBe(prompts + 1);
   });

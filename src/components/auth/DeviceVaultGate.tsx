@@ -147,8 +147,9 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     setPhase({ kind: "working", label: "Blokowanie…" });
     try {
       await closeVaultSession();
-    } finally {
+    } catch (err) {
       lockingRef.current = false;
+      throw err;
     }
     const status = await storeRef.current?.status().catch(() => null);
     setPhase({ kind: "unlock", lockoutUntil: status?.lockoutUntil ?? null });
@@ -206,7 +207,10 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
   const phaseKindRef = useRef(phase.kind);
   useEffect(() => {
     phaseKindRef.current = phase.kind;
-    if (phase.kind === "unlock") promptIfAsked();
+    if (phase.kind !== "unlock") return;
+    // Blokowanie trwa aż do ekranu odblokowania. Powrót do Saldo w tej chwili też musi otworzyć okno systemu.
+    lockingRef.current = false;
+    promptIfAsked();
   }, [phase.kind, promptIfAsked]);
   useEffect(() => {
     if (!isPhone) return;

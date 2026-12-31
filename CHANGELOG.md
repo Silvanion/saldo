@@ -11,6 +11,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 - **Wymiana telefonu z komputerem.** Telefon z Androidem dopisuje wydatki, wyciągi i opłacone rachunki, a plan prowadzisz na komputerze. Urządzenia przekazują sobie zaszyfrowane pliki, które przesyłasz samodzielnie; pierwszy otwiera jednorazowy kod. Komputer pokazuje zmiany do sprawdzenia, pyta o prawdopodobne duplikaty i pozwala cofnąć pięć ostatnich przyjęć.
 - **Wybór planu przy łączeniu.** Gdy oba urządzenia mają dane, zostaje plan z komputera albo z telefonu, a wpisy z drugiego przechodzą do sprawdzenia.
 
+### Naprawiono
+- **Android: okno odblokowania pojawia się zawsze po powrocie do Saldo.** Przy szybkim powrocie mogło się nie otworzyć i trzeba było stuknąć „Odblokuj”.
+
 ## [v1.9.2] - Grudzień 2026
 Wydanie poprawek na macOS, Windows i Androida, wspólne pierwszy raz od 1.6.7. **Zaktualizuj, jeśli profil ma PIN z wcześniejszej wersji:** 1.8.0, 1.9.0 i 1.9.1 mogły zastąpić jego dane pustym profilem.
 

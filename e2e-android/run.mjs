@@ -42,6 +42,9 @@ async function step(name, fn) {
     const note = await Promise.race([fn(), sleep(90_000).then(() => { throw new Error("krok dłuższy niż 90 s"); })]);
     results.push(["OK", name, note ?? ""]);
   } catch (e) {
+    // Co widać w samym Saldo: zrzut dostępności bywa pusty.
+    const view = await app().then((page) => page.locator("body").innerText({ timeout: 2000 })).catch(() => "");
+    console.log("  SALDO:", view.replace(/\s+/g, " ").slice(0, 200));
     results.push(["BŁĄD", name, String(e.message).split("\n").slice(0, 6).join(" | ")]);
     try { console.log("  LOG:", adbRaw("logcat", "-d", "-t", "1500").split("\n").filter((l) => /com\.saldo\.app|AndroidRuntime/.test(l) && !/uiautomator/i.test(l)).slice(-14).map((l) => "    " + l.slice(0, 220)).join("\n")); } catch { /* */ }
     try { console.log("  OKNO:", focus().replace(/\s+/g, " ").slice(0, 160)); console.log("  EKRAN:", dump().match(/(?:text|content-desc)="[^"]+"/g)?.slice(0, 25).join(" ")); } catch { /* */ }
@@ -217,7 +220,7 @@ await step("Anulowanie potwierdzenia i ponowne odblokowanie", async () => {
 
 // Okno systemu nad Saldo, takie jak „Pixel Launcher nie odpowiada”. Awaria ekranu głównego daje je na żądanie.
 const HOME = tryAdb("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").trim().split("\n").pop().split("/")[0];
-const SYSTEM_DIALOG = /^(Close app|Wait|App info|OK)$/i;
+const SYSTEM_DIALOG = /^(Close app|Wait|OK)$/i; // nie „App info”, bo otwiera Ustawienia
 async function coverWithSystemDialog() {
   tryAdb("settings put global hide_error_dialogs 0; settings put global show_first_crash_dialog 1; settings put secure anr_show_background 1");
   await until("proces ekranu głównego", () => tryAdb(`pidof ${HOME}`).trim());
