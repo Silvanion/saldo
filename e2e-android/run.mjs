@@ -49,6 +49,8 @@ async function step(name, fn) {
     try { console.log("  LOG:", adbRaw("logcat", "-d", "-t", "1500").split("\n").filter((l) => /com\.saldo\.app|AndroidRuntime/.test(l) && !/uiautomator/i.test(l)).slice(-14).map((l) => "    " + l.slice(0, 220)).join("\n")); } catch { /* */ }
     try { console.log("  OKNO:", focus().replace(/\s+/g, " ").slice(0, 160)); console.log("  EKRAN:", dump().match(/(?:text|content-desc)="[^"]+"/g)?.slice(0, 25).join(" ")); } catch { /* */ }
   }
+  // Nieudany krok nie może zostawić następnym włączonych okien o awariach.
+  tryAdb("settings put global hide_error_dialogs 1");
   capture(name);
   const [s, , n] = results.at(-1);
   console.log(`[${s}] ${name} (${Math.round((Date.now() - t) / 1000)} s) ${n}`);
@@ -109,8 +111,17 @@ async function app() {
 const title = (page) => page.locator("#vault-title").innerText({ timeout: 1000 }).catch(() => "");
 const opened = async (page) => until("otwarta aplikacja", async () => (await page.locator("#app-root-shell").count()) > 0, 30_000);
 const plain = async (loc) => (await loc.innerText()).replace(/\s+/g, " ");
+/** Android zamyka aplikacje korzystające z czcionek Usług Google, gdy ich proces się restartuje. */
+const closedWithGoogle = () => adbRaw("logcat", "-d").split("\n").filter((l) => /Killing \d+:com\.saldo\.app.*com\.google\.android\.gms.* in dying proc/.test(l)).length;
 async function unlockFromStart() {
+  const before = closedWithGoogle();
   launch();
+  await until("okno potwierdzenia blokady ekranu", promptOpen).catch((e) => {
+    // Ponowny start tylko wtedy, gdy log potwierdza takie zamknięcie. Każdy inny brak okna to błąd.
+    if (closedWithGoogle() === before) throw e;
+    console.log("  Android zamknął Saldo razem z Usługami Google; uruchamiam ponownie");
+    launch();
+  });
   await confirmWithPin();
   const page = await app();
   await opened(page);
@@ -223,9 +234,15 @@ const HOME = tryAdb("cmd package resolve-activity --brief -a android.intent.acti
 const SYSTEM_DIALOG = /^(Close app|Wait|OK)$/i; // nie „App info”, bo otwiera Ustawienia
 async function coverWithSystemDialog() {
   tryAdb("settings put global hide_error_dialogs 0; settings put global show_first_crash_dialog 1; settings put secure anr_show_background 1");
-  await until("proces ekranu głównego", () => tryAdb(`pidof ${HOME}`).trim());
-  tryAdb(`am crash ${HOME}`);
-  await until("okno systemu nad Saldo", () => /keeps stopping|has stopped|isn.t responding/i.test(dump()), 20_000);
+  await sleep(1000);
+  // System bywa, że zamyka ekran główny bez okna albo dopiero go uruchamia. Wtedy trzeba powtórzyć.
+  let isShown = false;
+  for (let i = 0; i < 4 && !isShown; i++) {
+    await until("proces ekranu głównego", () => tryAdb(`pidof ${HOME}`).trim());
+    tryAdb(`am crash ${HOME}`);
+    isShown = await until("okno systemu", () => /keeps stopping|has stopped|isn.t responding/i.test(dump()), 8000).catch(() => false);
+  }
+  if (!isShown) throw new Error("System nie pokazał okna o awarii ekranu głównego");
   capture("okno-systemu-nad-Saldo");
 }
 async function closeSystemDialog() {
@@ -268,7 +285,8 @@ await step("Okno systemu otwarte przed startem Saldo nie psuje odblokowania", as
 });
 
 await step("Okno systemu nad otwartym Saldo nie kasuje wpisywanego wydatku", async () => {
-  const page = await app();
+  stop();
+  const page = await unlockFromStart();
   await page.locator("#btn-quick-add-fab").click();
   await page.locator("#tx-modal input[type=number]").first().fill("12.34");
   await coverWithSystemDialog();
