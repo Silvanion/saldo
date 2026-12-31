@@ -63,6 +63,18 @@
             </intent-filter>
         </service>
 
+        <!-- Biblioteka emoji pobiera czcionkę od Usług Google, a gdy ich proces padnie, system zamyka też Saldo.
+             Emoji rysuje tu WebView, więc jest zbędna. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

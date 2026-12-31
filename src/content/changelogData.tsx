@@ -11,6 +11,22 @@ export interface ChangelogEntry {
 
 export const changelogData: ChangelogEntry[] = [
   {
+    version: "v1.9.2",
+    date: "Grudzień 2026",
+    title: "Poprawki danych, kwot i blokad",
+    icon: <Shield className="w-5 h-5 text-brand" />,
+    features: [
+      "[Dane Profilu z PIN-em] Otwarcie zablokowanego profilu w Ustawieniach nie zastępuje już jego danych pustym profilem.",
+      "[Jeden PIN] Na komputerze PIN do Saldo otwiera wszystkie profile. O stary PIN profilu aplikacja zapyta ostatni raz.",
+      "[Stan Konta] Wpisany stan ma datę, więc import starszych operacji go nie zmienia. Nowe wpisy biorą walutę konta, a wydatek opłacony przez partnera nie obciąża Twojego konta.",
+      "[Import] Saldo pyta, czy wpis ręczny i wiersz wyciągu to ta sama operacja. Wklejony wiersz bez daty jest odrzucany.",
+      "[Kredyty] Kalkulator, PDF i prognoza spłaty liczą prawdziwy okres i odsetki.",
+      "[Cofanie Kopii] Wczytanie kopii da się cofnąć do zamknięcia aplikacji.",
+      "[Mac] „Dodaj wpis” na górnej belce znów reaguje na kliknięcie.",
+      "[Android] System nie zamyka już Saldo razem z Usługami Google."
+    ]
+  },
+  {
     version: "v1.9.1",
     date: "Grudzień 2026",
     title: "Android: wydanie próbne",

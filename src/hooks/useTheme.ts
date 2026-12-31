@@ -10,6 +10,9 @@ export function useTheme() {
     return "auto";
   });
 
+  /** Motyw widoczny na ekranie, także gdy wybrano „auto”. */
+  const [isDark, setIsDark] = useState(false);
+
   const handleThemeChange = (newTheme: "light" | "dark" | "auto") => {
     setTheme(newTheme);
     localStorage.setItem("saldo_theme", newTheme);
@@ -18,7 +21,9 @@ export function useTheme() {
   useEffect(() => {
     const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)");
     const applyTheme = () => {
-      document.documentElement.classList.toggle("dark", theme === "dark" || (theme === "auto" && Boolean(systemDark?.matches)));
+      const dark = theme === "dark" || (theme === "auto" && Boolean(systemDark?.matches));
+      document.documentElement.classList.toggle("dark", dark);
+      setIsDark(dark);
     };
     applyTheme();
 
@@ -27,5 +32,5 @@ export function useTheme() {
     return () => systemDark.removeEventListener("change", applyTheme);
   }, [theme]);
 
-  return { theme, handleThemeChange };
+  return { theme, isDark, handleThemeChange };
 }
