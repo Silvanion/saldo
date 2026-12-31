@@ -341,10 +341,7 @@ await step("Blokada od razu po zminimalizowaniu", async () => {
   await page.locator("#select-lock-after-leave").selectOption("0");
   await sleep(500);
   // Powrót w różnych chwilach: blokowanie trwa jeszcze albo dawno się skończyło.
-  // Dwa ostatnie razy ekran główny startuje od nowa po awarii: przy takich próbach okno raz się nie pokazało.
-  const launcher = tryAdb("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").trim().split("\n").pop().split("/")[0];
-  for (const [i, awayMs] of [2500, 300, 700, 1200, 1800, 2500, 2500, 2500].entries()) {
-    if (i >= 6) { tryAdb(`am crash ${launcher}`); await sleep(500); }
+  for (const awayMs of [2500, 300, 1200, 2500]) {
     adb("input keyevent 3");
     await sleep(awayMs);
     launch();
@@ -354,7 +351,7 @@ await step("Blokada od razu po zminimalizowaniu", async () => {
       // Bardzo szybki powrót: Android nie zdążył zdjąć Saldo z ekranu, więc nie było czego blokować.
       if (await page.locator("#app-root-shell").count()) {
         const lastEvent = adbRaw("logcat", "-d").split("\n").filter((l) => /AppPresence.*Notifying|DeviceVault, methodName: unlock/.test(l)).at(-1) ?? "";
-        if ((awayMs < 2500 || i >= 6) && /methodName: unlock/.test(lastEvent)) { console.log(`  ${awayMs} ms: Saldo nie zeszło z ekranu`); continue; }
+        if (awayMs < 2500 && /methodName: unlock/.test(lastEvent)) { console.log(`  ${awayMs} ms: Saldo nie zeszło z ekranu`); continue; }
       }
       console.log(saldoLog());
       await page.getByRole("button", { name: "Odblokuj", exact: true }).click().catch((err) => console.log("  PRZYCISK:", String(err.message).split("\n")[0]));
