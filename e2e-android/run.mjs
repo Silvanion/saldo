@@ -215,6 +215,66 @@ await step("Anulowanie potwierdzenia i ponowne odblokowanie", async () => {
   await opened(page);
 });
 
+// Okno systemu nad Saldo, takie jak „Pixel Launcher nie odpowiada”. Awaria ekranu głównego daje je na żądanie.
+const HOME = tryAdb("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").trim().split("\n").pop().split("/")[0];
+const SYSTEM_DIALOG = /^(Close app|Wait|App info|OK)$/i;
+async function coverWithSystemDialog() {
+  tryAdb("settings put global hide_error_dialogs 0; settings put global show_first_crash_dialog 1; settings put secure anr_show_background 1");
+  await until("proces ekranu głównego", () => tryAdb(`pidof ${HOME}`).trim());
+  tryAdb(`am crash ${HOME}`);
+  await until("okno systemu nad Saldo", () => /keeps stopping|has stopped|isn.t responding/i.test(dump()), 20_000);
+  capture("okno-systemu-nad-Saldo");
+}
+async function closeSystemDialog() {
+  await tapText(SYSTEM_DIALOG);
+  await until("zamknięcie okna systemu", () => !/keeps stopping|has stopped|isn.t responding/i.test(dump()));
+  tryAdb("settings put global hide_error_dialogs 1");
+}
+/** Po zasłonięciu okno potwierdzenia może czekać dalej albo zniknąć. Wtedy musi działać przycisk „Odblokuj”. */
+async function unlockAfterCover() {
+  const page = await app();
+  const isWaiting = await until("okno potwierdzenia", promptOpen, 4000).catch(() => false);
+  if (!isWaiting) {
+    await expect(page.locator("#vault-title")).toHaveText("Odblokuj Saldo");
+    await page.getByRole("button", { name: "Odblokuj", exact: true }).click();
+  }
+  await confirmWithPin();
+  await opened(page);
+  await go(page, "transactions");
+  await page.locator("*:visible", { hasText: /^Zakupy sprzed aktualizacji$/ }).first().waitFor();
+  return isWaiting ? "okno potwierdzenia czekało" : "zadziałał przycisk „Odblokuj”";
+}
+
+await step("Okno systemu zasłania odblokowanie: po zamknięciu Saldo się otwiera", async () => {
+  stop();
+  launch();
+  await until("okno potwierdzenia", promptOpen);
+  await sleep(1000);
+  await coverWithSystemDialog();
+  await closeSystemDialog();
+  return unlockAfterCover();
+});
+
+await step("Okno systemu otwarte przed startem Saldo nie psuje odblokowania", async () => {
+  stop();
+  await coverWithSystemDialog();
+  launch();
+  await sleep(4000);
+  if (/keeps stopping|has stopped|isn.t responding/i.test(dump())) await closeSystemDialog();
+  return unlockAfterCover();
+});
+
+await step("Okno systemu nad otwartym Saldo nie kasuje wpisywanego wydatku", async () => {
+  const page = await app();
+  await page.locator("#btn-quick-add-fab").click();
+  await page.locator("#tx-modal input[type=number]").first().fill("12.34");
+  await coverWithSystemDialog();
+  await closeSystemDialog();
+  await sleep(1000);
+  await expect(page.locator("#tx-modal input[type=number]").first()).toHaveValue("12.34");
+  await page.locator("#close-tx-modal").click();
+});
+
 await step("Zły PIN ekranu nie otwiera Saldo", async () => {
   stop();
   launch();
@@ -459,6 +519,9 @@ const log = adbRaw("logcat", "-d");
 writeFileSync(`${outDir}/logcat.txt`, log);
 const crashes = log.split("\n").filter((l) => /FATAL EXCEPTION|ANR in com\.saldo|Capacitor\/Console: .*(Error|Uncaught)/.test(l) || (/ E Capacitor/.test(l)));
 console.log(`\nAwarie i błędy w logu (${crashes.length}):\n${crashes.slice(0, 40).join("\n")}`);
+// Czemu system pokazał „nie odpowiada”: czyj to proces i co wtedy zajmowało procesor.
+const anr = log.split("\n").filter((l) => /ActivityManager: (ANR in|Reason:|Load:|\s+[\d.]+% \d+\/)/.test(l));
+console.log(`\nBrak odpowiedzi aplikacji (${anr.filter((l) => l.includes("ANR in")).length}):\n${anr.slice(0, 60).join("\n")}`);
 const killed = log.split("\n").filter((l) => /Killing \d+:com\.saldo\.app/.test(l) && !/stop com\.saldo|clear data|force stop|installPackage/i.test(l));
 console.log(`\nZamknięcia przez system (${killed.length}):\n${killed.join("\n")}`);
 console.log("\n=== WYNIK ===");
