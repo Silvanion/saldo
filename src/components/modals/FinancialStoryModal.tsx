@@ -352,7 +352,7 @@ export function FinancialStoryModal({
     >
       <div
         ref={modalRef}
-        className="relative w-full max-w-md bg-slate-950 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col h-[92vh] max-h-[820px]"
+        className="relative w-full max-w-md bg-slate-950 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col h-[92vh] max-h-[820px] [-webkit-app-region:no-drag]"
       >
         {/* Top Story Progress Segments */}
         <div className="absolute top-0 left-0 right-0 z-30 p-3 pt-4 flex gap-1.5 bg-gradient-to-b from-black/80 via-black/40 to-transparent">

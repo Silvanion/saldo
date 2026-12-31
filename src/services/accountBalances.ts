@@ -5,6 +5,12 @@ import { convertAmountToCurrency } from "./currencyService";
 /** Konto, na które import z mBanku zapisuje przelewy na cele. */
 export const MBANK_GOALS_ACCOUNT = "Cele mBank";
 
+/**
+ * Konto wpisu, za który pieniądze nie wyszły z żadnego konta w Saldo ani na nie nie wpłynęły, np. partner zapłacił swoją
+ * kartą. Wpis liczy się w wydatkach i w rozliczeniu, ale nie rusza stanu kont.
+ */
+export const OUTSIDE_ACCOUNT = "Poza kontami w Saldo";
+
 type BalanceProfile = Pick<Profile, "accounts" | "transactions" | "currency" | "removedAccounts">;
 
 const sameAccount = (a?: string, b?: string) =>
@@ -12,6 +18,7 @@ const sameAccount = (a?: string, b?: string) =>
 
 /** Wpływ transakcji na łączne saldo profilu. Przelew własny przenosi pieniądze między kontami, więc daje 0. */
 function totalEffect(tx: Transaction, currency: SupportedCurrency): number {
+  if (sameAccount(tx.account, OUTSIDE_ACCOUNT)) return 0;
   const amount = convertAmountToCurrency(Number(tx.amount) || 0, tx.currency, currency);
   if (tx.type === "income") return amount;
   if (tx.type === "expense") return -amount;
@@ -98,6 +105,7 @@ export function applyAccountsChange(profile: Profile, accounts: BankAccount[]): 
 export function accountNameError(profile: Profile, account: BankAccount, name: string): string | null {
   if (!name.trim()) return "Podaj nazwę konta.";
   if (sameAccount(account.name, name)) return null;
+  if (sameAccount(name, OUTSIDE_ACCOUNT)) return "Tej nazwy Saldo używa dla wpisów opłaconych spoza Twoich kont. Wybierz inną.";
   if (sameAccount(account.name, MBANK_GOALS_ACCOUNT)) {
     return "Import z mBanku rozpoznaje to konto po nazwie, więc nie można jej zmienić.";
   }
@@ -118,6 +126,39 @@ export function calculateAccountBalance(profile: BalanceProfile, account: BankAc
 export function openingBalanceFor(profile: BalanceProfile, account: BankAccount, currentBalance: number): number {
   return roundCurrency(currentBalance - sumAccountMovements(profile, account));
 }
+
+/**
+ * Stan przepisany z banku obejmuje wszystkie operacje do `balanceDate`. Gdy takie operacje są dodawane, usuwane albo
+ * zmieniane, przesuwa się saldo początkowe, a dzisiejszy stan konta zostaje.
+ */
+export function keepStatedBalances(before: BalanceProfile, after: BalanceProfile): BankAccount[] | undefined {
+  if (!after.accounts || before.transactions === after.transactions) return after.accounts;
+  let hasChanges = false;
+  const accounts = after.accounts.map((acc) => {
+    if (!acc.balanceDate) return acc;
+    const until = acc.balanceDate;
+    const nameBefore = before.accounts?.find((other) => other.id === acc.id)?.name ?? acc.name;
+    const coveredSum = (profile: BalanceProfile, name: string) =>
+      sumAccountMovements(
+        { ...profile, transactions: profile.transactions.filter((tx) => Boolean(tx.isoDate) && tx.isoDate <= until) },
+        { ...acc, name }
+      );
+    const shift = roundCurrency(coveredSum(after, acc.name) - coveredSum(before, nameBefore));
+    if (shift === 0) return acc;
+    hasChanges = true;
+    return { ...acc, openingBalance: roundCurrency((Number(acc.openingBalance) || 0) - shift) };
+  });
+  return hasChanges ? accounts : after.accounts;
+}
+
+/** Dzień stanu konta potwierdzony przy imporcie wyciągu. */
+export interface StatedBalance {
+  account: string;
+  balanceDate: string;
+}
+
+export const withBalanceDate = (accounts: BankAccount[] | undefined, { account, balanceDate }: StatedBalance) =>
+  accounts?.map((acc) => (sameAccount(acc.name, account) ? { ...acc, balanceDate } : acc));
 
 /** Suma kont wyłączonych z kwoty do wydania (np. oszczędnościowych), w walucie profilu. */
 export function calculateExcludedBalance(profile: BalanceProfile): number {

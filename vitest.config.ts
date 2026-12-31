@@ -10,16 +10,12 @@ export default defineConfig({
     },
   },
   test: {
-    // rodoManualTest hits a real production Firebase project (live signup/delete) and must
-    // only run manually (e.g. `npx vitest run src/rodoManualTest.integration.test.ts`), never in CI/`npm test`.
     exclude: [
       '**/node_modules/**',
       '**/dist/**',
       '**/e2e/**',
       '**/e2e-prod/**',
       '**/e2e-electron/**',
-      '**/rules-tests/**',
-      '**/rodoManualTest.integration.test.ts',
       'android/**',
     ],
     setupFiles: [path.resolve(__dirname, 'src/testSetup.ts')],
@@ -30,8 +26,8 @@ export default defineConfig({
       exclude: ['src/**/*.test.{ts,tsx}', 'src/**/*.d.ts', 'src/main.tsx', 'src/content/**'],
       reporter: ['text-summary', 'json-summary'],
       reportsDirectory: './coverage',
-      // Progi tuż pod stanem z audytu 2026-11 (69/61/63/70) — chronią przed regresją, nie ustalają celu.
-      thresholds: { statements: 68, branches: 60, functions: 62, lines: 69 },
+      // Progi ok. 2 p.p. pod stanem z 2026-12 (77.8/69.2/70.2/79.3) — chronią przed regresją.
+      thresholds: { statements: 75, branches: 67, functions: 68, lines: 77 },
     },
   },
 });

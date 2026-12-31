@@ -1,10 +1,10 @@
-import React, { ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, RefreshCw, Home, RotateCcw } from "lucide-react";
 
 export interface ErrorBoundaryProps {
   children: ReactNode;
   fallback?: ReactNode | ((props: { error: Error; resetErrorBoundary: () => void }) => ReactNode);
-  onError?: (error: Error, errorInfo: any) => void;
+  onError?: (error: Error, errorInfo: ErrorInfo) => void;
   onReset?: () => void;
   resetKeys?: unknown[];
   title?: string;
@@ -18,27 +18,14 @@ export interface ErrorBoundaryState {
   error: Error | null;
 }
 
-const BaseComponent = (React.Component || class {}) as any;
-
-export class ErrorBoundary extends BaseComponent {
-  public props!: ErrorBoundaryProps;
-  public state: ErrorBoundaryState;
-  public setState!: (updater: any) => void;
-
-  constructor(props: ErrorBoundaryProps) {
-    super(props);
-    this.props = props;
-    this.state = {
-      hasError: false,
-      error: null,
-    };
-  }
+export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  public state: ErrorBoundaryState = { hasError: false, error: null };
 
   public static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return { hasError: true, error };
   }
 
-  public componentDidCatch(error: Error, errorInfo: any) {
+  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     if (typeof process !== "undefined" && process.env?.NODE_ENV !== "production") {
       console.error("ErrorBoundary caught an error:", error, errorInfo);
     }
@@ -48,7 +35,7 @@ export class ErrorBoundary extends BaseComponent {
   public componentDidUpdate(prevProps: ErrorBoundaryProps) {
     if (this.state.hasError && this.props.resetKeys) {
       const hasChanged = this.props.resetKeys.some(
-        (key, i) => !prevProps.resetKeys || key !== (prevProps.resetKeys as any)[i]
+        (key, i) => !prevProps.resetKeys || key !== prevProps.resetKeys[i]
       );
       if (hasChanged) {
         this.resetErrorBoundary();

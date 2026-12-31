@@ -77,32 +77,44 @@ async function addExpense(page: Page, name: string, amount: string) {
   await expect(page.locator("#tx-modal")).toHaveCount(0);
 }
 
+async function enableVault(phone: Page) {
+  if ((await phone.locator("#vault-title").count()) === 0) return;
+  await phone.getByRole("button", { name: /Zabezpiecz|Dalej|Włącz/ }).first().click();
+  const key = await phone.getByTestId("recovery-key").innerText();
+  await phone.getByLabel(/Zapisałem klucz/).check();
+  await phone.getByLabel(/drugą grupę/).fill(key.split("-")[1]);
+  await phone.getByRole("button", { name: /Zaszyfruj/ }).click();
+}
+
+async function createProfile(page: Page, name: string) {
+  await page.locator("#btn-onboarding-start").click();
+  await page.locator("#input-onboarding-name").fill(name);
+  await page.locator("#btn-onboarding-profile-next").click();
+  await skipTour(page);
+}
+
+async function startPairing(computer: Page) {
+  await navigateToView(computer, "settings", { tab: "exchange" });
+  await computer.locator("#btn-exchange-connect").click();
+  const code = await computer.getByTestId("pairing-code").innerText();
+  const pairing = await lastSent(computer);
+  await computer.getByRole("button", { name: "Telefon jest połączony" }).click();
+  return { code, pairing };
+}
+
 test.use({ actionTimeout: 8_000 });
 
 test("telefon i komputer: połączenie, wpisy, przyjęcie, stan i cofnięcie", async ({ browser }) => {
   test.setTimeout(60_000);
   const computer = await openComputer(browser);
-  await computer.locator("#btn-onboarding-start").click();
-  await computer.locator("#input-onboarding-name").fill("Dom");
-  await computer.locator("#btn-onboarding-profile-next").click();
-  await skipTour(computer);
+  await createProfile(computer, "Dom");
   await addExpense(computer, "Czynsz", "900");
 
-  await navigateToView(computer, "settings", { tab: "exchange" });
-  await computer.locator("#btn-exchange-connect").click();
-  const code = await computer.getByTestId("pairing-code").innerText();
-  const pairing = await lastSent(computer);
+  const { code, pairing } = await startPairing(computer);
   expect(pairing.data).not.toContain("Czynsz");
-  await computer.getByRole("button", { name: "Telefon jest połączony" }).click();
 
   const phone = await openPhone(browser);
-  if (await phone.locator("#vault-title").count()) {
-    await phone.getByRole("button", { name: /Zabezpiecz|Dalej|Włącz/ }).first().click();
-    const key = await phone.getByTestId("recovery-key").innerText();
-    await phone.getByLabel(/Zapisałem klucz/).check();
-    await phone.getByLabel(/drugą grupę/).fill(key.split("-")[1]);
-    await phone.getByRole("button", { name: /Zaszyfruj/ }).click();
-  }
+  await enableVault(phone);
   await expect(phone.getByText("Jak chcesz używać Saldo?")).toBeVisible();
   await phone.locator("#btn-onboarding-pair").click();
   await pickFile(phone, "btn-exchange-pairing-file", pairing);
@@ -155,4 +167,67 @@ test("telefon i komputer: połączenie, wpisy, przyjęcie, stan i cofnięcie", a
 
   await phone.reload();
   await expect(phone.locator("#phone-exchange-status")).toContainText("Czeka na komputer: 2 wpisy", { timeout: 20_000 });
+});
+
+test("oba urządzenia mają dane i zostaje plan z telefonu", async ({ browser }) => {
+  test.setTimeout(60_000);
+  const computer = await openComputer(browser);
+  await createProfile(computer, "Komputerowy");
+  await addExpense(computer, "Czynsz", "900");
+  const { code, pairing } = await startPairing(computer);
+
+  const phone = await openPhone(browser);
+  await enableVault(phone);
+  await createProfile(phone, "Telefoniczny");
+  await addExpense(phone, "Kawa", "14.50");
+  const openSettings = async () => {
+    await phone.locator("#btn-mobile-settings").click();
+    await phone.locator("#btn-settings-tab-exchange").click();
+  };
+  await openSettings();
+  await pickFile(phone, "btn-exchange-pairing-file", pairing);
+  await phone.locator("#input-exchange-code").fill(code);
+  await phone.locator("#btn-exchange-open-pairing").click();
+  await expect(phone.locator("#btn-exchange-join")).toBeDisabled();
+  await phone.getByLabel(/Plan z telefonu/).check();
+  await phone.locator("#btn-exchange-join").click();
+
+  const card = phone.locator("#exchange-phone-card");
+  await expect(card).toContainText("Zostaje plan z telefonu");
+  await card.getByRole("button", { name: "Wyślij plan" }).click();
+  await expect.poll(async () => (await lastSent(phone))?.name).toMatch(/^saldo-plan-/);
+  const plan = await lastSent(phone);
+  expect(plan.data).not.toContain("Kawa");
+
+  // Stan komputera sprzed przyjęcia planu skasowałby plan z telefonu, więc telefon go odrzuca.
+  await computer.locator("#btn-exchange-send-state").click();
+  await expect.poll(async () => (await lastSent(computer)).name).toMatch(/^saldo-stan-/);
+  await pickFile(phone, "btn-exchange-load-state", await lastSent(computer));
+  await expect(card.getByRole("alert")).toContainText("Komputer nie ma planu z tego telefonu");
+
+  await pickFile(computer, "btn-exchange-open-changes", plan);
+  const targets = computer.locator("#phone-plan-modal");
+  await expect(targets.getByLabel(/Komputerowy/)).toHaveValue(/.+/);
+  await computer.locator("#btn-phone-plan-next").click();
+  const review = computer.locator("#exchange-review-modal");
+  await expect(review).toContainText("Nowe (1)");
+  await expect(review).toContainText("Czynsz");
+  const account = review.getByLabel(/wpis/).first();
+  if (await account.count() && (await account.evaluate((el) => el.tagName)) === "SELECT") await account.selectOption({ index: 1 });
+  await computer.locator("#btn-exchange-accept").click();
+  await expect(review).toHaveCount(0);
+  await expect(computer.locator("#exchange-undo-card")).toBeVisible();
+  await pickFile(computer, "btn-exchange-open-changes", plan);
+  await expect(computer.getByRole("alert")).toContainText("Plan z telefonu jest już na komputerze");
+  await computer.locator("#btn-exchange-send-state").click();
+  await expect.poll(async () => (await computer.evaluate(() => (window as any).sent.length))).toBe(3);
+
+  await pickFile(phone, "btn-exchange-load-state", await lastSent(computer));
+  await expect(card).toContainText("Komputer ma wszystkie zmiany z telefonu");
+  await phone.getByRole("button", { name: "Transakcje" }).last().click();
+  for (const name of ["Kawa", "Czynsz"]) await expect(phone.getByText(name).filter({ visible: true }).first()).toBeVisible();
+
+  await navigateToView(computer, "settings", { tab: "profiles" });
+  await expect(computer.locator("#main-content")).toContainText("Telefoniczny");
+  await expect(computer.locator("#main-content")).not.toContainText("Komputerowy");
 });

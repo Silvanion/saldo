@@ -140,7 +140,7 @@ test.describe("Business E2E Critical Flows", () => {
     // Switch profile via header user menu
     await page.locator("#btn-top-user-menu").click();
     await page.locator("#btn-header-switch-profile").click();
-    await expect(page.getByRole("heading", { name: "Wybierz profil do pracy" })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole("heading", { name: "Kto dzisiaj zarządza budżetem?" })).toBeVisible({ timeout: 5000 });
 
     // Create second profile
     const createProfileBtn = page.getByRole("button", { name: /Utwórz nowy profil/i });
@@ -162,7 +162,7 @@ test.describe("Business E2E Critical Flows", () => {
     // Switch back to Profile 1 via header user menu
     await page.locator("#btn-top-user-menu").click();
     await page.locator("#btn-header-switch-profile").click();
-    await expect(page.getByRole("heading", { name: "Wybierz profil do pracy" })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole("heading", { name: "Kto dzisiaj zarządza budżetem?" })).toBeVisible({ timeout: 5000 });
     await page.getByRole("button", { name: /Testowy Profil E2E/i }).first().click();
 
     // Wait for shell in Profile 1

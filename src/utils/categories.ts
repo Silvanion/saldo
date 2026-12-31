@@ -1,5 +1,4 @@
-import { CustomCategory, Transaction, TransactionRule } from "../types";
-import { autoCategorizeDetailed } from "../services/autoCategorizer";
+import { CustomCategory } from "../types";
 
 const BUILT_IN_EXPENSE = ['Żywność', 'Dom i rachunki', 'Transport', 'Zdrowie', 'Rozrywka', 'Kredyt konsumencki', 'Raty', 'Kredyt hipoteczny', 'Spłata karty kredytowej', 'Inne'];
 const BUILT_IN_INCOME = ['Wynagrodzenie', 'Premia', 'Działalność', 'Zwrot', 'Inne'];
@@ -70,21 +69,3 @@ export const DEFAULT_PAYMENT_CATEGORY = 'Dom i rachunki';
 
 /** Kategoria przelewów własnych; ustawiana automatycznie, nie ma jej na listach wyboru. */
 export const TRANSFER_CATEGORY = 'Przelew własny';
-
-export function autoCategorizeTransaction(
-  txName: string,
-  rules: TransactionRule[],
-  originalCategory: string,
-  type?: Transaction["type"]
-): { category: string; categoryIcon: string } {
-  const result = autoCategorizeDetailed(txName, {
-    rules,
-    originalCategory,
-    fallback: originalCategory || "Inne",
-    type
-  });
-  return {
-    category: result.category,
-    categoryIcon: result.categoryIcon
-  };
-}

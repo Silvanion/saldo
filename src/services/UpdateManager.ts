@@ -299,7 +299,8 @@ export class UpdateManager {
       this.setState("AVAILABLE");
       return this.releaseInfo;
     } catch (err: any) {
-      this.errorMessage = err?.message || "Nie udało się sprawdzić aktualizacji.";
+      const message = err?.message || "Nie udało się sprawdzić aktualizacji.";
+      this.errorMessage = message;
       // Cichy, automatyczny check (przy starcie apki) nie powinien wyskakiwać
       // z błędem za każdym uruchomieniem, gdy np. GitHub jest chwilowo
       // nieosiągalny — spójnie z natywnym autoUpdaterem (który też pokazuje
@@ -307,7 +308,7 @@ export class UpdateManager {
       // więc UpdateToast (który nic nie renderuje w IDLE) zostaje niewidoczny.
       if (manual) {
         this.setState("ERROR");
-        this.notifyError(this.errorMessage);
+        this.notifyError(message);
       } else {
         this.setState("IDLE");
       }
@@ -335,9 +336,10 @@ export class UpdateManager {
         }
         return true;
       } catch (err: any) {
-        this.errorMessage = err?.message || "Nie udało się pobrać aktualizacji.";
+        const message = err?.message || "Nie udało się pobrać aktualizacji.";
+        this.errorMessage = message;
         this.setState("ERROR");
-        this.notifyError(this.errorMessage);
+        this.notifyError(message);
         return false;
       }
     }
@@ -404,9 +406,10 @@ export class UpdateManager {
       this.setState("READY_TO_INSTALL");
       return true;
     } catch (err: any) {
-      this.errorMessage = err?.message || "Wystąpił błąd podczas pobierania aktualizacji.";
+      const message = err?.message || "Wystąpił błąd podczas pobierania aktualizacji.";
+      this.errorMessage = message;
       this.setState("ERROR");
-      this.notifyError(this.errorMessage);
+      this.notifyError(message);
       return false;
     }
   }

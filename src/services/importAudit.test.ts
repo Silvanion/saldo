@@ -288,7 +288,7 @@ describe("ETAP 14 & 15 — Kompleksowy audyt i testy importu transakcji (Saldo)"
         "2026-05-02;Przelew;-100,00"
       ].join("\n");
 
-      const rows = parseStatementText(text, "2026-05-01");
+      const { rows } = parseStatementText(text);
       // Saldo początkowe w nagłówku lub wierszu z opisem "Saldo początkowe"
       expect(rows.some(r => r.name.toLowerCase().includes("przelew"))).toBe(true);
     });
@@ -560,7 +560,7 @@ describe("ETAP 14 & 15 — Kompleksowy audyt i testy importu transakcji (Saldo)"
         "19.09.2026\tSkrytka Pocztowa 2108\t20 260 919,00\t-1,00"
       ].join("\n");
 
-      const rows = parseStatementText(text);
+      const { rows } = parseStatementText(text);
       expect(rows.length).toBe(1);
       expect(rows[0].amount).toBe(1.00);
       expect(rows[0].type).toBe("expense");

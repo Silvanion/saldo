@@ -82,13 +82,19 @@ export interface StressTestScenario {
   percentageChange: number;
 }
 
+/**
+ * Najmniejszy bufor na wzrost stóp, który bank dolicza przy ocenie zdolności (Rekomendacja S, uchwała KNF 242/2023),
+ * w punktach procentowych. Dotyczy stopy okresowo stałej; przy zmiennej bank może doliczyć więcej.
+ */
+export const KNF_RATE_BUFFER = 2.5;
+
 export interface StressTestResult {
   baseRate: number;
   currentPayment: number;
   remainingMonths: number;
   scenarios: StressTestScenario[];
-  knfPlus300PbPayment: number;
-  knfPlus300PbDiff: number;
+  knfPayment: number;
+  knfDiff: number;
 }
 
 export function calculateInterestRateStressTest(
@@ -106,15 +112,13 @@ export function calculateInterestRateStressTest(
       ? currentPayment
       : calculateAnnuityInstallment(cleanBalance, cleanRate, cleanMonths);
 
-  const deltas = [-3.0, -2.0, -1.0, -0.5, 0, 0.5, 1.0, 2.0, 3.0, 4.0];
+  const deltas = [-3.0, -2.0, -1.0, -0.5, 0, 0.5, 1.0, 2.0, KNF_RATE_BUFFER, 3.0, 4.0];
 
   const scenarios: StressTestScenario[] = deltas.map((delta) => {
     const simulatedRate = Math.max(0.1, Math.round((cleanRate + delta) * 100) / 100);
-    const simulatedMonthlyPayment = calculateAnnuityInstallment(
-      cleanBalance,
-      simulatedRate,
-      cleanMonths
-    );
+    // Bez zmiany stóp rata zostaje taka, jaka jest. Wzór dałby inną, bo ostatnia rata zwykle jest niepełna.
+    const simulatedMonthlyPayment =
+      delta === 0 ? baselinePayment : calculateAnnuityInstallment(cleanBalance, simulatedRate, cleanMonths);
     const paymentDiff = Math.round((simulatedMonthlyPayment - baselinePayment) * 100) / 100;
     const annualBudgetImpact = Math.round(paymentDiff * 12 * 100) / 100;
     const percentageChange =
@@ -132,18 +136,15 @@ export function calculateInterestRateStressTest(
     };
   });
 
-  const knfScenario = scenarios.find((s) => s.rateDelta === 3.0) || {
-    simulatedMonthlyPayment: calculateAnnuityInstallment(cleanBalance, cleanRate + 3.0, cleanMonths),
-    paymentDiff: Math.round((calculateAnnuityInstallment(cleanBalance, cleanRate + 3.0, cleanMonths) - baselinePayment) * 100) / 100
-  };
+  const knfScenario = scenarios.find((s) => s.rateDelta === KNF_RATE_BUFFER)!;
 
   return {
     baseRate: cleanRate,
     currentPayment: baselinePayment,
     remainingMonths: cleanMonths,
     scenarios,
-    knfPlus300PbPayment: knfScenario.simulatedMonthlyPayment,
-    knfPlus300PbDiff: knfScenario.paymentDiff
+    knfPayment: knfScenario.simulatedMonthlyPayment,
+    knfDiff: knfScenario.paymentDiff
   };
 }
 

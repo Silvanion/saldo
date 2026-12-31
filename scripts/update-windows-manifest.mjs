@@ -19,8 +19,7 @@ export function updateWindowsManifest(dir = 'dist-electron') {
   // Znajdź wszystkie pliki .exe wymienione w latest.yml
   const fileRegex = /^\s*(- )?(url|path):\s*([^\r\n]+\.exe)\s*$/gm;
   const referencedFiles = new Set();
-  let match;
-  while ((match = fileRegex.exec(content)) !== null) {
+  for (const match of content.matchAll(fileRegex)) {
     referencedFiles.add(match[3].trim());
   }
 

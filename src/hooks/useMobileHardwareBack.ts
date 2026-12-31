@@ -16,7 +16,7 @@ export interface HardwareBackActions {
   closeSecurityInfo?: () => void;
   closeModal: () => void;
   goToDashboard: () => void;
-  showToast: (msg: string, type?: "info" | "success" | "error" | "warning") => void;
+  showToast: (msg: string, type?: "info" | "success" | "error") => void;
   exitApp?: () => void;
 }
 

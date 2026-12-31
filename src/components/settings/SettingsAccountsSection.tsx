@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { BankAccount, Profile, SupportedCurrency } from "../../types";
+import { formatDate, getLocalDateIso } from "../../utils";
 import { formatMoney, parseAmountInput } from "../../utils/format";
-import { accountNameError, calculateAccountBalance, openingBalanceFor } from "../../services/accountBalances";
+import { accountNameError, calculateAccountBalance, openingBalanceFor, OUTSIDE_ACCOUNT } from "../../services/accountBalances";
 import { ConfirmModal } from "../ConfirmModal";
 import { SettingsCard, fieldClass, iconButtonClass, labelClass, primaryButtonClass, secondaryButtonClass } from "./settingsUi";
 
@@ -35,17 +36,28 @@ export function BankAccountsManager({
   const [editCurrency, setEditCurrency] = useState<SupportedCurrency>(profile.currency);
   const [editExcluded, setEditExcluded] = useState(false);
 
-  /** Puste pole = nie ruszamy salda początkowego. */
+  /**
+   * Puste pole = nie ruszamy salda początkowego. Stan z banku na pewno obejmuje operacje do wczoraj;
+   * dzisiejsze mogą dopiero dojść, więc dalej zmieniają saldo.
+   */
   const withBalance = (acc: BankAccount, rawBalance: string): BankAccount => {
     const entered = parseAmountInput(rawBalance);
-    return entered === null ? acc : { ...acc, openingBalance: openingBalanceFor(profile, acc, entered) };
+    if (entered === null) return acc;
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    return { ...acc, openingBalance: openingBalanceFor(profile, acc, entered), balanceDate: getLocalDateIso(yesterday) };
   };
+
+  const amountError = (raw: string, label: string) =>
+    raw.trim() && parseAmountInput(raw) === null ? `${label} musi być liczbą, na przykład 2450,00.` : "";
+
+  const balanceText = (acc: BankAccount) => calculateAccountBalance(profile, acc).toFixed(2).replace(".", ",");
 
   const startEdit = (acc: BankAccount) => {
     setEditingId(acc.id);
     setEditName(acc.name);
     setEditError("");
-    setEditBalance(calculateAccountBalance(profile, acc).toFixed(2).replace(".", ","));
+    setEditBalance(balanceText(acc));
     setEditCurrency(acc.currency || profile.currency);
     setEditExcluded(Boolean(acc.excludeFromSpending));
   };
@@ -59,11 +71,16 @@ export function BankAccountsManager({
       setEditError(nameError);
       return;
     }
+    const balanceError = amountError(editBalance, "Stan konta");
+    if (balanceError) {
+      setEditError(balanceError);
+      return;
+    }
     // Saldo liczymy jeszcze po starej nazwie, bo pod nią są teraz zapisane wpisy.
-    const updated = {
-      ...withBalance({ ...edited, currency: editCurrency, excludeFromSpending: editExcluded }, editBalance),
-      name: editName.trim()
-    };
+    // Nietknięty stan zostaje przy swoim dniu: zmiana nazwy nie potwierdza stanu z banku.
+    const isBalanceTouched = editBalance !== balanceText(edited) || editCurrency !== (edited.currency || profile.currency);
+    const settings = { ...edited, currency: editCurrency, excludeFromSpending: editExcluded };
+    const updated = { ...(isBalanceTouched ? withBalance(settings, editBalance) : settings), name: editName.trim() };
     onSaveAccounts(accounts.map((acc) => (acc.id === editingId ? updated : acc)));
     setEditingId(null);
   };
@@ -74,6 +91,15 @@ export function BankAccountsManager({
     // Transakcje wskazują konto po nazwie, więc dwa konta o tej samej nazwie miałyby to samo saldo.
     if (accounts.some((a) => a.name.trim().toLowerCase() === accName.trim().toLowerCase())) {
       setFormError("Konto o tej nazwie już istnieje.");
+      return;
+    }
+    if (accName.trim().toLowerCase() === OUTSIDE_ACCOUNT.toLowerCase()) {
+      setFormError("Tej nazwy Saldo używa dla wpisów opłaconych spoza Twoich kont. Wybierz inną.");
+      return;
+    }
+    const balanceError = amountError(accBalance, "Stan konta") || (accHasLimit ? amountError(accLimitAmount, "Limit") : "");
+    if (balanceError) {
+      setFormError(balanceError);
       return;
     }
     setFormError("");
@@ -179,6 +205,9 @@ export function BankAccountsManager({
                       acc.hasCreditLimit && `limit ${formatMoney(acc.creditLimit, acc.currency || profile.currency)}`
                     ].filter(Boolean).join(" · ")}
                   </p>
+                  {acc.balanceDate && (
+                    <p className="text-sm text-text-muted">Stan obejmuje operacje do {formatDate(acc.balanceDate)}. Starsze wpisy go nie zmieniają.</p>
+                  )}
                   {acc.openingBalance === undefined && (
                     <p className="text-sm text-warning">Podaj stan konta. Teraz to tylko suma zapisanych wpisów.</p>
                   )}

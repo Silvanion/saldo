@@ -3,14 +3,17 @@ import { useApp } from "../../app/providers/AppContext";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useScrollLock } from "../../hooks/useScrollLock";
-import { reviewPackage, unresolvedItems, type ChangesPackage, type PackageReview, type ReviewDecisions, type ReviewItem } from "../../services/exchange/computer";
+import { findUndatedBalances, reviewPackage, unresolvedItems, type ChangesPackage, type PackageReview, type ReviewDecisions, type ReviewItem } from "../../services/exchange/computer";
 import { formatExchangeTime } from "../../services/exchange/transfer";
-import type { Transaction } from "../../types";
+import type { AppState, Transaction } from "../../types";
 import { countEntries, formatMoney } from "../../utils/format";
+import { StatedBalanceQuestion } from "../transactions/StatedBalanceQuestion";
 import { fieldClass, primaryButtonClass, secondaryButtonClass } from "../settings/settingsUi";
 
 interface PackageReviewModalProps {
   incoming: ChangesPackage;
+  /** Przyjęcie planu z telefonu: dane telefonu, do których dochodzą wpisy z komputera. */
+  base?: AppState;
   onClose: () => void;
   onAccept: (review: Extract<PackageReview, { status: "ok" }>, decisions: ReviewDecisions) => Promise<void>;
 }
@@ -48,8 +51,12 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 /** Lista zmian z telefonu do sprawdzenia. Dopóki użytkownik jej nie przyjmie, dane komputera się nie zmieniają. */
-export function PackageReviewModal({ incoming, onClose, onAccept }: PackageReviewModalProps) {
-  const { state } = useApp();
+export function PackageReviewModal({ incoming, base, onClose, onAccept }: PackageReviewModalProps) {
+  const { state: ownState } = useApp();
+  const state = base ?? ownState;
+  const isPlan = base !== undefined;
+  // W przeglądzie planu role są odwrócone: dochodzą wpisy z komputera, a zostają te z telefonu.
+  const [incomingLabel, ownLabel] = isPlan ? ["Komputer", "Telefon"] : ["Telefon", "Komputer"];
   const ref = useRef<HTMLDivElement>(null);
   useScrollLock(true);
   useFocusTrap(ref, true, onClose);
@@ -58,13 +65,16 @@ export function PackageReviewModal({ incoming, onClose, onAccept }: PackageRevie
   const [same, setSame] = useState<Record<string, boolean>>({});
   const [usePhone, setUsePhone] = useState<Set<string>>(new Set());
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const [balanceDays, setBalanceDays] = useState<Record<string, string>>(() => Object.assign({}, ...incoming.profiles.map((item) => item.balanceDays)));
 
   const review = useMemo(() => reviewPackage(state, incoming, accountMap), [state, incoming, accountMap]);
   if (review.status !== "ok") return null;
 
   const of = <K extends Kind>(kind: K) => review.items.filter((item): item is ItemOf<K> => item.kind === kind);
-  const decisions: ReviewDecisions = { same, usePhone, skipped };
+  const decisions: ReviewDecisions = { same, usePhone, skipped, balanceDays };
   const unresolved = unresolvedItems(review.items, decisions);
+  const balances = unresolved.length === 0 ? findUndatedBalances(state, review.items, decisions) : [];
+  const isDayMissing = balances.some((item) => item.balanceAfter === null);
   const toggle = (setter: React.Dispatch<React.SetStateAction<Set<string>>>, key: string, isOn: boolean) =>
     setter((current) => {
       const next = new Set(current);
@@ -102,15 +112,19 @@ export function PackageReviewModal({ incoming, onClose, onAccept }: PackageRevie
     <div className="dialog-backdrop z-[100]">
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="exchange-review-title" id="exchange-review-modal" className="dialog-panel flex max-w-2xl flex-col overflow-hidden border border-border bg-surface">
         <header className="shrink-0 border-b border-border/70 p-5">
-          <h2 id="exchange-review-title" className="text-xl font-semibold text-text-main">Zmiany z telefonu</h2>
-          <p className="mt-1 text-sm text-text-muted">Wysłane {formatExchangeTime(incoming.createdAt)}. Odznaczonych komputer nie zapisze i nie zapyta o nie ponownie.</p>
+          <h2 id="exchange-review-title" className="text-xl font-semibold text-text-main">{isPlan ? "Wpisy z komputera" : "Zmiany z telefonu"}</h2>
+          <p className="mt-1 text-sm text-text-muted">
+            {isPlan
+              ? "Dojdą do planu z telefonu. Odznaczone znikną z komputera."
+              : `Wysłane ${formatExchangeTime(incoming.createdAt)}. Odznaczonych komputer nie zapisze i nie zapyta o nie ponownie.`}
+          </p>
         </header>
 
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5">
-          {review.items.length === 0 && <p className="text-base text-text-main">Telefon nie ma nic do dodania. Przyjmij paczkę, żeby potwierdzić jej numer.</p>}
+          {review.items.length === 0 && <p className="text-base text-text-main">{isPlan ? "Z komputera nie ma nic do dodania. Przyjmij, żeby zastąpić plan." : "Telefon nie ma nic do dodania. Przyjmij paczkę, żeby potwierdzić jej numer."}</p>}
 
           {missingAccounts.length > 0 && (
-            <Section title="Na które konto?" hint="Tych kont nie ma na komputerze. Wybór obejmie wszystkie ich wpisy.">
+            <Section title="Na które konto?" hint={`Tych kont nie ma ${isPlan ? "w planie z telefonu" : "na komputerze"}. Wybór obejmie wszystkie ich wpisy.`}>
               {missingAccounts.map((item) => {
                 const accounts = state.profiles.find((profile) => profile.id === item.profileId)?.accounts || [];
                 const keys = withoutAccount.filter((other) => other.accountId === item.accountId && other.profileId === item.profileId).map((other) => other.key);
@@ -150,8 +164,8 @@ export function PackageReviewModal({ incoming, onClose, onAccept }: PackageRevie
               {questions.map((item) => (
                 <li key={item.key} className="flex flex-wrap items-center justify-between gap-3 p-3">
                   <div className="min-w-0 flex-1 basis-64 space-y-2">
-                    <Entry label="Telefon" tx={item.tx} />
-                    <Entry label="Komputer" tx={item.current} />
+                    <Entry label={incomingLabel} tx={item.tx} />
+                    <Entry label={ownLabel} tx={item.current} />
                   </div>
                   <div role="group" aria-label={`${item.tx.name} i ${item.current.name}`} className="flex gap-2">
                     <button type="button" aria-pressed={same[item.key] === true} onClick={() => setSame((current) => ({ ...current, [item.key]: true }))} className={choiceClass(same[item.key] === true)}>Ta sama</button>
@@ -192,7 +206,20 @@ export function PackageReviewModal({ incoming, onClose, onAccept }: PackageRevie
           {missingProfiles.map((item) => (
             <p key={item.key} className="text-sm text-text-main">Profilu „{item.profileName}” nie ma na komputerze. Pominiemy z niego: {countEntries(item.count)}.</p>
           ))}
-          {duplicates.length > 0 && <p className="text-sm text-text-muted">Pominięte, bo komputer już je ma: {countEntries(duplicates.length)}.</p>}
+          {duplicates.length > 0 && <p className="text-sm text-text-muted">Pominięte, bo {isPlan ? "telefon" : "komputer"} już je ma: {countEntries(duplicates.length)}.</p>}
+          {balances.map((item) => (
+            <StatedBalanceQuestion
+              key={item.account.id}
+              idPrefix={`exchange-${item.account.id}`}
+              account={item.account}
+              currentBalance={item.currentBalance}
+              balanceAfter={item.balanceAfter}
+              currency={item.currency}
+              balanceDate={balanceDays[item.account.id] ?? ""}
+              coveredCount={item.coveredCount}
+              onChange={(day) => setBalanceDays((current) => ({ ...current, [item.account.id]: day }))}
+            />
+          ))}
         </div>
 
         <footer className="shrink-0 border-t border-border/70 p-5">
@@ -200,7 +227,7 @@ export function PackageReviewModal({ incoming, onClose, onAccept }: PackageRevie
           {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" onClick={onClose} className={secondaryButtonClass}>Anuluj</button>
-            <button type="button" id="btn-exchange-accept" disabled={busy || unresolved.length > 0} onClick={() => void run(() => onAccept(review, decisions))} className={primaryButtonClass}>Przyjmij zmiany</button>
+            <button type="button" id="btn-exchange-accept" disabled={busy || unresolved.length > 0 || isDayMissing} onClick={() => void run(() => onAccept(review, decisions))} className={primaryButtonClass}>{isPlan ? "Zastąp plan" : "Przyjmij zmiany"}</button>
           </div>
         </footer>
       </div>

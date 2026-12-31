@@ -75,6 +75,21 @@ export function foldChanges<T extends Pick<ExchangeChange, "entryId" | "base" | 
   return [...folded.values()].filter((change) => change.base !== null || change.entry !== null);
 }
 
+/** Rachunki, kredyty i reguły zostają na urządzeniu, którego plan zastąpiono, więc wpis nie może na nie wskazywać. */
+export function withoutPlanLinks({ sourcePaymentId: _p, debtId: _d, recurringRuleId: _r, ...tx }: Transaction): Transaction {
+  return tx;
+}
+
+/** Dni, z których podano stany kont (id konta → dzień). */
+export const balanceDaysOf = (profile: Profile): Record<string, string> =>
+  Object.fromEntries((profile.accounts || []).flatMap((acc) => (acc.balanceDate ? [[acc.id, acc.balanceDate]] : [])));
+
+/** Uzupełnia dzień stanu tam, gdzie go brak. Bez niego starsze wpisy z drugiego urządzenia zmieniłyby stan konta drugi raz. */
+export const withBalanceDays = (profile: Profile, days: Record<string, string>): Profile =>
+  profile.accounts?.some((acc) => !acc.balanceDate && days[acc.id])
+    ? { ...profile, accounts: profile.accounts.map((acc) => (!acc.balanceDate && days[acc.id] ? { ...acc, balanceDate: days[acc.id] } : acc)) }
+    : profile;
+
 /** Zmiana jednego wpisu w profilu: `tx` null usuwa. Obejmuje saldo spłacanego długu i opłacany rachunek. */
 export function putEntry(profile: Profile, entryId: string, tx: Transaction | null): Profile {
   const current = profile.transactions.find((item) => item.id === entryId);

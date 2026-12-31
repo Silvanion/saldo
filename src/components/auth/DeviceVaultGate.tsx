@@ -15,7 +15,7 @@ import {
   DeviceVaultError
 } from "../../services/vaultV2";
 import { setVaultMode } from "../../services/masterKey";
-import { migrateLocalStateToVault, type WriteBackup } from "../../services/deviceVaultMigration";
+import { migrateLocalStateToVault, profilesWithOldPin, removeOldProfilePin, type WriteBackup } from "../../services/deviceVaultMigration";
 import {
   exportPreVaultBackup, hasPreVaultBackup, keepPreVaultBackup, purgePreVaultBackups, writePreVaultBackup
 } from "../../services/preVaultBackup";
@@ -26,19 +26,34 @@ import { PasswordVaultGate } from "./PasswordVaultGate";
 import { SCRUB_LABEL, VaultScreen, input, primary, secondary } from "./vaultScreen";
 import { restoreScrubbedStorage, scrubOldStorage } from "../../services/storageScrub";
 import { watchPresence } from "../../services/appPresence";
-import { isValidNewVaultPin, VAULT_PIN_HINT } from "../../services/pinPolicy";
+import { isValidNewVaultPin, isValidUnlockProfilePin, profilePinLockoutMs, VAULT_PIN_HINT } from "../../services/pinPolicy";
+import { BiometricService } from "../../services/BiometricService";
+import type { Profile } from "../../types";
 
 type Phase =
   | { kind: "checking" }
   | { kind: "pass" }
   | { kind: "screenLock" }
   | { kind: "setup" }
-  | { kind: "showKey"; recoveryKey: string; hasPin: boolean; commit: () => Promise<void> }
+  | { kind: "showKey"; recoveryKey: string; pin?: string; commit: () => Promise<void> }
   | { kind: "working"; label: string }
   | { kind: "unlock"; lockoutUntil: number | null }
   | { kind: "recover"; deviceAvailable: boolean }
+  | { kind: "oldPin"; profiles: Profile[]; canLock: boolean }
+  | { kind: "newPin" }
   | { kind: "open"; canLock: boolean }
   | { kind: "error"; message: string };
+
+/** Profile, przy których wybrano „Nie pamiętam”: start już o nie nie pyta, zostaje pytanie przy otwieraniu profilu. */
+const SKIPPED_OLD_PINS_KEY = "saldo-old-pin-skipped";
+function skippedOldPins(): string[] {
+  try {
+    const ids = JSON.parse(localStorage.getItem(SKIPPED_OLD_PINS_KEY) ?? "[]");
+    return Array.isArray(ids) ? ids : [];
+  } catch {
+    return [];
+  }
+}
 
 export interface DeviceVaultGateProps {
   children: React.ReactNode;
@@ -65,6 +80,8 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
   const [savedAck, setSavedAck] = useState(false);
   const [recoveryInput, setRecoveryInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [oldPinFailures, setOldPinFailures] = useState(0);
+  const [oldPinLockedUntil, setOldPinLockedUntil] = useState(0);
 
   const writeBackup: WriteBackup = useCallback(async (json) => {
     if (writeBackupOverride) return writeBackupOverride(json);
@@ -78,9 +95,14 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
    * Po odblokowaniu: tryb skarbca i dokończenie migracji (idempotentne — po przerwanej migracji
    * albo po zdjęciu PIN-u zostają profile do zaszyfrowania; bez nich nic się nie zapisuje).
    */
-  const openApp = useCallback(async (opts: { existingVault: boolean; canLock: boolean }) => {
+  const finishOpening = useCallback(async (canLock: boolean) => {
+    if (await scrubOldStorage(() => setPhase({ kind: "working", label: SCRUB_LABEL }))) return;
+    setPhase({ kind: "open", canLock });
+  }, []);
+
+  const openApp = useCallback(async (opts: { existingVault: boolean; canLock: boolean; pin?: string }) => {
     setVaultMode(true);
-    let result;
+    let result: Awaited<ReturnType<typeof migrateLocalStateToVault>>;
     try {
       result = await migrateLocalStateToVault(writeBackup);
     } catch (err: any) {
@@ -97,9 +119,19 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       const purge = purgePlaintextBackupsOverride ?? (isPhone ? purgePreVaultBackups : window.electronAPI?.purgePlaintextBackups);
       if (purge) void purge().catch(() => { /* sprzątanie nie może blokować startu */ });
     }
-    if (await scrubOldStorage(() => setPhase({ kind: "working", label: SCRUB_LABEL }))) return;
-    setPhase({ kind: "open", canLock: opts.canLock });
-  }, [writeBackup, purgePlaintextBackupsOverride, isPhone]);
+    // Jeden PIN do całego Saldo: stare PIN-y profili zdejmujemy tutaj, zanim otworzy się aplikacja.
+    if (!isPhone) {
+      const skipped = skippedOldPins();
+      const waiting: Profile[] = [];
+      for (const profile of await profilesWithOldPin()) {
+        const samePin = Boolean(opts.pin) && await removeOldProfilePin(profile.id, opts.pin!).catch(() => false);
+        if (samePin) void BiometricService.removeBiometrics(profile.id).catch(() => {});
+        else if (!skipped.includes(profile.id)) waiting.push(profile);
+      }
+      if (waiting.length > 0) { setPhase({ kind: "oldPin", profiles: waiting, canLock: opts.canLock }); return; }
+    }
+    await finishOpening(opts.canLock);
+  }, [writeBackup, purgePlaintextBackupsOverride, isPhone, finishOpening]);
 
   /**
    * Blokada otwartego skarbca (bezczynność, blokada ekranu, przycisk). Kolejność ma znaczenie: najpierw znika
@@ -154,7 +186,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     try {
       await unlockVaultWithDevice(storeRef.current!, opts);
       setPin("");
-      await openApp({ existingVault: true, canLock: true });
+      await openApp({ existingVault: true, canLock: true, pin: opts.pin });
     } catch (err) {
       setPin("");
       showUnlockError(err);
@@ -283,7 +315,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       try {
         const prepared = await prepareDeviceVault(storeRef.current!, pin ? { pin } : {});
         setPin(""); setPin2("");
-        setPhase({ kind: "showKey", recoveryKey: prepared.recoveryKey, hasPin: Boolean(pin), commit: prepared.commit });
+        setPhase({ kind: "showKey", recoveryKey: prepared.recoveryKey, pin: pin || undefined, commit: prepared.commit });
       } catch (err: any) {
         setError(err instanceof DeviceVaultError ? err.message : String(err?.message || err));
       }
@@ -295,7 +327,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
           ? "Saldo szyfruje wszystkie dane kluczem z sejfu telefonu. Otworzysz je odciskiem palca albo blokadą ekranu. Dostaniesz też klucz odzyskiwania na wypadek, gdyby sejf stracił swój klucz, na przykład po wyłączeniu blokady ekranu."
           : "Saldo szyfruje wszystkie dane kluczem trzymanym w sejfie systemu. Skopiowanie samych plików aplikacji na inny komputer nic nie da. Dostaniesz też klucz odzyskiwania: bez niego po reinstalacji systemu lub zmianie komputera danych nie da się odczytać."}
       </p>
-      {!isPhone && <label className="block text-xs font-medium text-text-muted">PIN do odblokowania (opcjonalny, {VAULT_PIN_HINT})
+      {!isPhone && <label className="block text-xs font-medium text-text-muted">PIN do Saldo (opcjonalny, {VAULT_PIN_HINT})
         <input className={input} type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
       </label>}
       {pin && <label className="block text-xs font-medium text-text-muted">Powtórz PIN
@@ -311,7 +343,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
     const confirm = async () => {
       setError(null);
       if (confirmGroup.trim().toUpperCase() !== groups[1]) { setError("Wpisany fragment nie zgadza się z kluczem."); return; }
-      const { commit, hasPin } = phase;
+      const { commit, pin: chosenPin } = phase;
       setPhase({ kind: "working", label: "Tworzenie kopii i szyfrowanie danych…" });
       try {
         // Kopia PRZED zapisaniem skarbca: jeśli się nie uda, nie powstaje nic, co by zmieniało dane.
@@ -325,7 +357,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
         setPhase({ kind: "error", message: String(err?.message || err) });
         return;
       }
-      await openApp({ existingVault: false, canLock: hasPin || isPhone });
+      await openApp({ existingVault: false, canLock: Boolean(chosenPin) || isPhone, pin: chosenPin });
     };
     return wrap(<>
       <h1 id="vault-title" className="text-lg font-bold">Zapisz klucz odzyskiwania</h1>
@@ -353,8 +385,94 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       {locked && <p className="text-sm text-warning">Za dużo błędnych prób. Spróbuj po {new Date(phase.lockoutUntil!).toLocaleTimeString("pl-PL")}.</p>}
       {errorLine}
       <button className={primary} disabled={(!isPhone && !pin) || locked} onClick={submit}>Odblokuj</button>
-      <button className={secondary} onClick={() => { setError(null); setPhase({ kind: "recover", deviceAvailable: true }); }}>{isPhone ? "Użyj klucza odzyskiwania" : "Nie pamiętam PIN-u — użyj klucza odzyskiwania"}</button>
+      <button className={secondary} onClick={() => { setError(null); setPhase({ kind: "recover", deviceAvailable: true }); }}>{isPhone ? "Użyj klucza odzyskiwania" : "Nie pamiętam PIN-u, użyj klucza odzyskiwania"}</button>
     </>);
+  }
+
+  if (phase.kind === "oldPin") {
+    const [profile, ...rest] = phase.profiles;
+    const isPaused = oldPinLockedUntil > Date.now();
+    const next = async (canLock: boolean) => {
+      setPin("");
+      setOldPinFailures(0);
+      if (rest.length > 0) setPhase({ kind: "oldPin", profiles: rest, canLock });
+      else await finishOpening(canLock);
+    };
+    const submit = async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (unlockingRef.current || isPaused) return;
+      unlockingRef.current = true;
+      setError(null);
+      try {
+        if (!isValidUnlockProfilePin(pin) || !(await removeOldProfilePin(profile.id, pin))) {
+          const failures = oldPinFailures + 1;
+          setOldPinFailures(failures);
+          setOldPinLockedUntil(Date.now() + profilePinLockoutMs(failures));
+          setPin("");
+          setError("Nieprawidłowy PIN.");
+          return;
+        }
+        void BiometricService.removeBiometrics(profile.id).catch(() => {});
+        // Profil był za PIN-em, a Saldo go nie ma: bez tego kroku zdjęcie PIN-u odsłoniłoby dane.
+        if (phase.canLock) await next(true);
+        else if (isValidNewVaultPin(pin)) {
+          const saved = await storeRef.current?.setPin?.({ newPin: pin });
+          if (!saved?.ok) throw new DeviceVaultError(saved?.error ?? "FAILED");
+          await next(true);
+        } else if (rest.length > 0) await next(false);
+        else { setPin(""); setPhase({ kind: "newPin" }); }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        unlockingRef.current = false;
+      }
+    };
+    const skip = () => {
+      localStorage.setItem(SKIPPED_OLD_PINS_KEY, JSON.stringify([...skippedOldPins(), profile.id]));
+      setError(null);
+      void next(phase.canLock);
+    };
+    return wrap(<form onSubmit={submit} className="space-y-4">
+      <h1 id="vault-title" className="text-lg font-bold">Podaj stary PIN profilu „{profile.name}”</h1>
+      <p className="text-sm text-text-muted">
+        Ostatni raz. {phase.canLock
+          ? "Potem wszystkie profile otworzy PIN do Saldo, który już masz."
+          : "Profile nie mają już osobnych PIN-ów. Jeden PIN otwiera całe Saldo: będzie nim ten, jeśli ma co najmniej 6 cyfr, a jeśli jest krótszy, ustawisz nowy."}
+      </p>
+      <label className="block text-xs font-medium text-text-muted">Stary PIN profilu
+        <input key={profile.id} className={input} type="password" inputMode="numeric" autoComplete="off" autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
+      </label>
+      {isPaused && <p className="text-sm text-warning">Za dużo błędnych prób. Spróbuj po {new Date(oldPinLockedUntil).toLocaleTimeString("pl-PL")}.</p>}
+      {errorLine}
+      <button type="submit" className={primary} disabled={!pin}>Dalej</button>
+      <button type="button" className={secondary} onClick={skip}>Nie pamiętam, zostaw ten profil zablokowany</button>
+    </form>);
+  }
+
+  if (phase.kind === "newPin") {
+    const save = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setError(null);
+      if (!isValidNewVaultPin(pin)) { setError(`PIN to ${VAULT_PIN_HINT}.`); return; }
+      if (pin !== pin2) { setError("PIN-y się różnią."); return; }
+      const saved = await storeRef.current?.setPin?.({ newPin: pin });
+      if (!saved?.ok) { setError(new DeviceVaultError(saved?.error ?? "FAILED").message); return; }
+      setPin(""); setPin2("");
+      await finishOpening(true);
+    };
+    return wrap(<form onSubmit={save} className="space-y-4">
+      <h1 id="vault-title" className="text-lg font-bold">Ustaw PIN do Saldo</h1>
+      <p className="text-sm text-text-muted">Stary PIN był za krótki. Nowy otworzy całe Saldo, wszystkie profile naraz.</p>
+      <label className="block text-xs font-medium text-text-muted">Nowy PIN ({VAULT_PIN_HINT})
+        <input className={input} type="password" inputMode="numeric" autoComplete="new-password" autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
+      </label>
+      <label className="block text-xs font-medium text-text-muted">Powtórz PIN
+        <input className={input} type="password" inputMode="numeric" autoComplete="new-password" value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ""))} />
+      </label>
+      {errorLine}
+      <button type="submit" className={primary}>Zapisz PIN</button>
+      <button type="button" className={secondary} onClick={() => { setPin(""); setPin2(""); void finishOpening(false); }}>Otwieraj bez PIN-u</button>
+    </form>);
   }
 
   // recover
@@ -376,7 +494,7 @@ export function DeviceVaultGate({ children, storeOverride, writeBackupOverride, 
       {phase.deviceAvailable
         ? isPhone
           ? "Wpisz klucz odzyskiwania. Saldo zapisze nowy klucz w sejfie telefonu i następnym razem wystarczy odcisk palca albo blokada ekranu."
-          : "Na tym komputerze nie ma klucza skarbca (nowy komputer, reinstalacja albo zapomniany PIN). Wpisz klucz odzyskiwania — skarbiec zostanie powiązany z tym komputerem, a PIN usunięty."
+          : "Na tym komputerze nie ma klucza do danych (nowy komputer, reinstalacja albo zapomniany PIN). Wpisz klucz odzyskiwania. Saldo zapisze nowy klucz w sejfie systemu i usunie PIN; nowy ustawisz w Ustawieniach → Bezpieczeństwo."
         : isPhone
           ? "Telefon nie ma blokady ekranu, więc jego sejf nie działa. Klucz odzyskiwania odblokuje dane tylko na tę sesję. Włącz blokadę ekranu w ustawieniach telefonu, żeby znów otwierać Saldo odciskiem palca."
           : "Sejf systemu jest niedostępny. Klucz odzyskiwania odblokuje dane tylko na tę sesję."}

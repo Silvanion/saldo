@@ -6,7 +6,8 @@ import { applyGoalTransferToProfile } from "../services/goalTransfers";
 import { changeProfileCurrency } from "../services/profileCurrency";
 import { applySmartRulesToTransactions, getCategoryRules, saveListedRules } from "../services/smartRules";
 import { applyCategoriesChange } from "../services/customCategories";
-import { applyAccountsChange } from "../services/accountBalances";
+import type { ShowToast } from "./useToast";
+import { applyAccountsChange, keepStatedBalances } from "../services/accountBalances";
 import { recordNetWorth } from "../services/netWorthHistory";
 import { applyRecurringRules } from "../services/recurringEngine";
 import { useTransactionActions } from "./actions/useTransactionActions";
@@ -23,11 +24,13 @@ interface UseAppActionsProps {
   getLatestState?: () => AppState;
   activeProfile: Profile | null;
   makeUndoBackup: () => void;
+  undo?: () => Promise<boolean>;
+  canUndo?: boolean;
   unlockProfile: (profileId: string) => void;
   lockProfile: () => void;
   setActiveView: (view: any) => void;
   setApiError?: (message: string | null) => void;
-  showToast: (message: string, type?: "success" | "error" | "info") => void;
+  showToast: ShowToast;
   openModal: (type: "confirm", payload: import("../uiTypes").ConfirmPayload) => void;
 }
 
@@ -36,7 +39,9 @@ export function useAppActions({
   saveState,
   getLatestState,
   activeProfile,
-  makeUndoBackup,
+  makeUndoBackup: makeSharedUndoBackup,
+  undo,
+  canUndo,
   unlockProfile,
   lockProfile,
   setActiveView,
@@ -47,7 +52,7 @@ export function useAppActions({
   // Telefon połączony z komputerem odrzuca zmiany planu; po odmowie nie może pojawić się „Zapisano”.
   const wasBlocked = useRef(false);
   const showToast = useCallback<typeof showAnyToast>(
-    (message, type) => { if (!wasBlocked.current) showAnyToast(message, type); },
+    (...toast) => { if (!wasBlocked.current) showAnyToast(...toast); },
     [showAnyToast]
   );
   const persistState = useCallback(
@@ -64,6 +69,19 @@ export function useAppActions({
     },
     [saveState, setApiError]
   );
+
+  const syncActions = useDataSyncActions({
+    state,
+    saveState,
+    makeUndoBackup: makeSharedUndoBackup,
+    undo,
+    canUndo,
+    lockProfile,
+    setActiveView,
+    showToast: showAnyToast,
+    openModal
+  });
+  const { makeUndoBackup } = syncActions;
 
   /** Zmienia aktywny profil. `false` = telefon w parze nie może tego zmienić; `isTrusted` pomija to sprawdzenie. */
   const updateActiveProfile = useCallback(
@@ -88,7 +106,8 @@ export function useAppActions({
           }
           if (isChanged) {
             hasChanges = true;
-            const updated = { ...p, ...patch };
+            const patched = { ...p, ...patch };
+            const updated = { ...patched, accounts: keepStatedBalances(p, patched) };
             // Bieżący miesiąc historii majątku nadąża za zmianami; pierwszy wpis tworzy handleRecordNetWorth.
             const today = getLocalDateIso();
             return updated.netWorthHistory?.some((snapshot) => snapshot.month === today.slice(0, 7))
@@ -724,16 +743,6 @@ export function useAppActions({
   const txActions = useTransactionActions({
     activeProfile,
     updateActiveProfile
-  });
-
-  const syncActions = useDataSyncActions({
-    state,
-    saveState,
-    makeUndoBackup,
-    lockProfile,
-    setActiveView,
-    showToast: showAnyToast,
-    openModal
   });
 
   return {

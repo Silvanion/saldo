@@ -372,7 +372,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
   it("handles single active debt safely with disabled reorder buttons", () => {
     const singleDebtProfile = {
       ...mockProfile,
-      debts: [mockProfile.debts[0]]
+      debts: [mockProfile.debts![0]]
     };
 
     render(<DebtsView profile={singleDebtProfile} />);
@@ -2762,7 +2762,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
 
       it("6. Current 80% -> returns next milestone 100%", () => {
         // ref: 1000, balance: 200 (80% paid). Target 100% = 1000. Remaining: 200. Months: ceil(200/100) = 2.
-        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 200, monthlyPayment: 100, interestRate: 5, status: "active", createdAt: "2026-01-01" };
+        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 200, monthlyPayment: 100, interestRate: 0, status: "active", createdAt: "2026-01-01" };
         const res = calculateNextDebtMilestoneForecast(debt, { now: fixedNow });
         expect(res?.nextMilestone).toBe(100);
         expect(res?.estimatedMonthCount).toBe(2);
@@ -2780,10 +2780,17 @@ describe("DebtsView (Sprint 1 MVP)", () => {
       });
 
       it("9. Remaining amount exactly divisible by monthly signal -> exact month count", () => {
-        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 950, monthlyPayment: 50, interestRate: 5, status: "active", createdAt: "2026-01-01" };
+        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 950, monthlyPayment: 50, interestRate: 0, status: "active", createdAt: "2026-01-01" };
         // 5% paid (50). Target 25% (250). Remaining 200. 200 / 50 = 4 months.
         const res = calculateNextDebtMilestoneForecast(debt, { now: fixedNow });
         expect(res?.estimatedMonthCount).toBe(4);
+      });
+
+      it("9a. Odsetki wydłużają drogę do progu, a rata, która ich nie pokrywa, nie daje żadnej daty", () => {
+        const mortgage: DebtItem = { id: "1", name: "D", institution: "B", type: "mortgage", currency: "PLN", originalAmount: 350000, balance: 300000, monthlyPayment: 2400, interestRate: 7, status: "active", createdAt: "2026-01-01" };
+        // Próg 25% to saldo 262 500 zł. Sama rata dałaby 16 miesięcy, ale na kapitał idzie z niej na początku 650 zł.
+        expect(calculateNextDebtMilestoneForecast(mortgage, { now: fixedNow })?.estimatedMonthCount).toBe(50);
+        expect(calculateNextDebtMilestoneForecast({ ...mortgage, monthlyPayment: 1700 }, { now: fixedNow })).toBeNull();
       });
 
       it("10. Remaining amount not divisible -> uses ceil", () => {
@@ -2806,7 +2813,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
       });
 
       it("13. Deterministic date with injected now", () => {
-        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1200, balance: 1200, monthlyPayment: 100, interestRate: 5, status: "active", createdAt: "2026-01-01" };
+        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1200, balance: 1200, monthlyPayment: 100, interestRate: 0, status: "active", createdAt: "2026-01-01" };
         // Target 25% (300). Remaining 300. Months: 3. Jan 2026 + 3 = Apr 2026.
         const res = calculateNextDebtMilestoneForecast(debt, { now: fixedNow });
         expect(res?.estimatedDate).toBe("2026-04");
@@ -2918,7 +2925,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
         // ref: 1000, balance: 820 (18% paid). Next = 25% (250). Remaining = 70. Monthly = 10. Baseline months = 7.
         // Overpayment: 50. Adjusted balance: 770. Repaid: 230. Remaining: 20. Adjusted months: 2.
         // Accelerated = 5 months.
-        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 820, monthlyPayment: 10, interestRate: 5, status: "active", createdAt: "2026-01-01" };
+        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 820, monthlyPayment: 10, interestRate: 0, status: "active", createdAt: "2026-01-01" };
         const impact = calculateDebtMilestoneOverpaymentImpact(debt, 50, { now: fixedNow });
         expect(impact).not.toBeNull();
         expect(impact?.nextMilestone).toBe(25);
@@ -2939,7 +2946,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
 
       it("9. Overpayment instantly reaches next milestone", () => {
         // ref: 1000, balance: 820, remaining to 25%: 70. Overpayment: 100.
-        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 820, monthlyPayment: 10, interestRate: 5, status: "active", createdAt: "2026-01-01" };
+        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 820, monthlyPayment: 10, interestRate: 0, status: "active", createdAt: "2026-01-01" };
         const impact = calculateDebtMilestoneOverpaymentImpact(debt, 100, { now: fixedNow });
         expect(impact?.isImmediateAchievement).toBe(true);
         expect(impact?.isImmediateCompletion).toBe(false);
@@ -2953,14 +2960,14 @@ describe("DebtsView (Sprint 1 MVP)", () => {
       });
 
       it("11. Deterministic result with injected now", () => {
-        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 820, monthlyPayment: 10, interestRate: 5, status: "active", createdAt: "2026-01-01" };
+        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 820, monthlyPayment: 10, interestRate: 0, status: "active", createdAt: "2026-01-01" };
         const impact = calculateDebtMilestoneOverpaymentImpact(debt, 50, { now: fixedNow });
         expect(impact?.baselineEstimatedDate).toBe("2026-08");
         expect(impact?.adjustedEstimatedDate).toBe("2026-03");
       });
 
       it("12. Input debt is not mutated", () => {
-        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 820, monthlyPayment: 10, interestRate: 5, status: "active", createdAt: "2026-01-01" };
+        const debt: DebtItem = { id: "1", name: "D", institution: "B", type: "cash_loan", currency: "PLN", originalAmount: 1000, balance: 820, monthlyPayment: 10, interestRate: 0, status: "active", createdAt: "2026-01-01" };
         const copy = JSON.stringify(debt);
         calculateDebtMilestoneOverpaymentImpact(debt, 50, { now: fixedNow });
         expect(JSON.stringify(debt)).toBe(copy);
@@ -2976,7 +2983,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
           originalAmount: 100000,
           balance: 80000, // 20% paid, next = 25% (25000). Remaining to 25% = 5000.
           monthlyPayment: 1000, // 5 months baseline
-          interestRate: 6.5,
+          interestRate: 0,
           status: "active",
           createdAt: "2026-01-01"
         };
@@ -3165,7 +3172,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
           originalAmount: 100000,
           balance: 95000, // 5% paid, remaining to 25% = 20000. Rata 1000 -> 20 mies.
           monthlyPayment: 1000,
-          interestRate: 8,
+          interestRate: 0,
           status: "active",
           createdAt: "2026-01-01"
         };
@@ -3178,7 +3185,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
           originalAmount: 10000,
           balance: 7800, // 22% paid, remaining to 25% = 300. Rata 300 -> 1 mies.
           monthlyPayment: 300,
-          interestRate: 6,
+          interestRate: 0,
           status: "active",
           createdAt: "2026-01-01"
         };
@@ -3253,7 +3260,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
           originalAmount: 500000,
           balance: 380000, // 24% paid, remaining to 25% = 5000. Rata 5000 -> 1 mies.
           monthlyPayment: 5000,
-          interestRate: 7.2,
+          interestRate: 0,
           status: "active",
           createdAt: "2026-01-01"
         };

@@ -46,6 +46,7 @@ describe("useProfileSecurity - handleSetProfilePin biometric invalidation", () =
 
     const { result } = renderHook(() => useProfileSecurity({ state, activeProfile: profile, saveState }));
 
+    act(() => { result.current.unlockProfile("p1"); }); // zablokowanemu profilowi PIN-u nie da się zmienić ani zdjąć
     await act(async () => {
       await result.current.handleSetProfilePin(null);
     });
@@ -97,6 +98,15 @@ describe("useProfileSecurity - lockSession (SEC-05)", () => {
     delete (window as any).electronAPI;
   });
 
+  it("zablokowanemu profilowi nie da się ustawić PIN-u: zapis nadpisałby zaszyfrowane dane pustymi", async () => {
+    const profile = makeProfile({ pinHash: "h", salt: "salt", encryptedPayload: "KOPERTA" });
+    const state: AppState = { profiles: [profile], activeProfileId: "p1" } as AppState;
+    const saveState = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() => useProfileSecurity({ state, activeProfile: profile, saveState }));
+    await expect(result.current.handleSetProfilePin("864200")).rejects.toThrow(/odblokuj/);
+    expect(saveState).not.toHaveBeenCalled();
+  });
+
   it("profil bez PIN: lockSession nic nie zapisuje", async () => {
     const profile = makeProfile();
     const state: AppState = { profiles: [profile], activeProfileId: "p1" } as AppState;
@@ -111,7 +121,7 @@ describe("useProfileSecurity - lockSession (SEC-05)", () => {
     const profile = makeProfile();
     const state: AppState = { profiles: [profile], activeProfileId: "p1" } as AppState;
     const { result } = renderHook(() => useProfileSecurity({ state, activeProfile: profile, saveState: vi.fn() }), {
-      wrapper: ({ children }) => createElement(VaultLockContext.Provider, { value: { canLock: true, lock } }, children)
+      wrapper: ({ children }) => createElement(VaultLockContext.Provider, { value: { canLock: true, systemPrompt: false, lock } }, children)
     });
     await act(async () => { await result.current.lockSession(); });
     expect(lock).toHaveBeenCalledOnce();

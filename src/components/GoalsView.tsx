@@ -161,7 +161,7 @@ export function GoalsView({
               const goalCurrency = g.currency || profile.currency || "PLN";
               
               let paceText = "";
-              let badgeInfo = null;
+              let badgeInfo: { text: string; colorClass: string } | null = null;
 
               if (isCompleted) {
                 badgeInfo = { text: "Osiągnięty", colorClass: "bg-brand-subtle text-brand border-brand/20" };

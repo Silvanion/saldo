@@ -7,7 +7,7 @@ import type { PairKey } from "./file";
 
 const MAX_UNDO_POINTS = 5;
 
-/** Stan komputera sprzed przyjęcia paczki. */
+/** Stan komputera sprzed przyjęcia paczki albo planu z telefonu. */
 export interface UndoPoint {
   createdAt: string;
   state: AppState;

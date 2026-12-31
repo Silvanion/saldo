@@ -8,7 +8,7 @@ export async function sendExchangeFile(name: string, content: string): Promise<b
 }
 
 /** Nazwa z godziną: w folderze pobranych widać, który plik jest najnowszy. */
-export function exchangeFileName(kind: "polaczenie" | "zmiany" | "stan", now: Date): string {
+export function exchangeFileName(kind: "polaczenie" | "zmiany" | "plan" | "stan", now: Date): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   return `saldo-${kind}-${day}-${pad(now.getHours())}${pad(now.getMinutes())}.json`;

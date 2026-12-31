@@ -3,12 +3,13 @@ import { Payment, SupportedCurrency } from "../../types";
 import { convertAmountToCurrency } from "../../services/currencyService";
 import { CalendarClock, AlertCircle, Clock, CalendarDays, Calendar, List, PieChart, CheckCircle2 } from "lucide-react";
 import { formatMoney } from "../../utils/format";
+import type { AppView } from "../../uiTypes";
 
 interface PaymentsTimelineWidgetProps {
   currency: string;
   unpaidPayments: Payment[];
   onTogglePaymentStatus: (id: string) => void;
-  onChangeView: (view: string) => void;
+  onChangeView: (view: AppView) => void;
 }
 
 export type TimelineFilter = "all" | "overdue" | "today" | "week" | "month";

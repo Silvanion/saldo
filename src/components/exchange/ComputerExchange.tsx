@@ -2,15 +2,17 @@ import { useEffect, useState } from "react";
 import { useApp } from "../../app/providers/AppContext";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { diffEntries } from "../../services/exchange/changes";
-import { acceptReview, buildComputerState, markRestored, reviewPackage, type ChangesPackage, type PackageReview, type ReviewDecisions } from "../../services/exchange/computer";
-import { createPairingCode, createPairKey, readExchangeFile, writeExchangeFile, writePairingFile } from "../../services/exchange/file";
+import { acceptReview, buildComputerState, checkPhonePlan, markRestored, reviewPackage, type ChangesPackage, type PackageReview, type PhonePlan, type ReviewDecisions } from "../../services/exchange/computer";
+import { createPairingCode, createPairKey, isPlanFile, readExchangeFile, writeExchangeFile, writePairingFile } from "../../services/exchange/file";
 import { leavePair } from "../../services/exchange/phone";
 import { clearPair, dropUndoPointsFrom, listUndoPoints, loadUndoPoint, savePair, saveUndoPoint } from "../../services/exchange/storage";
 import { exchangeFileName, formatExchangeTime, sendExchangeFile } from "../../services/exchange/transfer";
+import type { AppState } from "../../types";
 import { countEntries } from "../../utils/format";
 import { SettingRow, SettingsCard, dangerButtonClass, primaryButtonClass, secondaryButtonClass, textButtonClass } from "../settings/settingsUi";
 import { ExchangeFileButton } from "./ExchangeFileButton";
 import { PackageReviewModal } from "./PackageReviewModal";
+import { PhonePlanModal } from "./PhonePlanModal";
 import { usePair } from "./usePair";
 
 const REFUSALS: Record<Exclude<PackageReview["status"], "ok">, string> = {
@@ -27,6 +29,7 @@ export function ComputerExchange() {
   const { busy, error, run } = useAsyncAction();
   const [code, setCode] = useState<string | null>(null);
   const [incoming, setIncoming] = useState<ChangesPackage | null>(null);
+  const [phonePlan, setPhonePlan] = useState<PhonePlan | null>(null);
   const [isStateDue, setIsStateDue] = useState(false);
   const [undoPoints, setUndoPoints] = useState<string[]>([]);
   const refreshUndoPoints = async () => setUndoPoints(await listUndoPoints());
@@ -50,10 +53,28 @@ export function ComputerExchange() {
 
   const openPackage = async (text: string) => {
     if (!pair) return;
+    if (isPlanFile(text)) {
+      const plan = await readExchangeFile("plan", text, pair);
+      const check = checkPhonePlan(getLatestState(), plan);
+      if (check !== "ok") throw new Error(check === "otherPhone" ? REFUSALS.otherPhone : "Plan z telefonu jest już na komputerze. Zapisz stan i wczytaj go w telefonie.");
+      setPhonePlan(plan);
+      return;
+    }
     const content = await readExchangeFile("changes", text, pair);
     const review = reviewPackage(getLatestState(), content);
     if (review.status !== "ok") throw new Error(REFUSALS[review.status]);
     setIncoming(content);
+  };
+
+  const finishAccept = async (before: AppState, after: AppState, touchedIds: string[], message: string) => {
+    await saveUndoPoint({ createdAt: new Date().toISOString(), state: before, touchedIds });
+    await saveState(after);
+    clearUndo();
+    setIncoming(null);
+    setPhonePlan(null);
+    setIsStateDue(true);
+    await refreshUndoPoints();
+    showToast(message, "success");
   };
 
   const accept = async (review: Extract<PackageReview, { status: "ok" }>, decisions: ReviewDecisions) => {
@@ -63,13 +84,12 @@ export function ComputerExchange() {
       const previous = before.profiles.find((item) => item.id === profile.id);
       return previous ? diffEntries(previous, profile).map((change) => change.entryId) : [];
     });
-    await saveUndoPoint({ createdAt: new Date().toISOString(), state: before, touchedIds });
-    await saveState(after);
-    clearUndo();
-    setIncoming(null);
-    setIsStateDue(true);
-    await refreshUndoPoints();
-    showToast(touchedIds.length > 0 ? `Przyjęto z telefonu: ${countEntries(touchedIds.length)}.` : "Przyjęto zmiany z telefonu.", "success");
+    await finishAccept(before, after, touchedIds, touchedIds.length > 0 ? `Przyjęto z telefonu: ${countEntries(touchedIds.length)}.` : "Przyjęto zmiany z telefonu.");
+  };
+
+  const acceptPlan = async (after: AppState) => {
+    const entryIds = after.profiles.flatMap((profile) => profile.transactions.map((tx) => tx.id));
+    await finishAccept(getLatestState(), after, entryIds, "Na komputerze jest teraz plan z telefonu. Zapisz stan dla telefonu.");
   };
 
   const sendState = async () => {
@@ -142,7 +162,7 @@ export function ComputerExchange() {
       >
         {exchange && <p className="mb-3 text-sm text-text-main">Na tym komputerze nie ma klucza do wymiany z telefonem. Tak jest po przywróceniu kopii na nowym komputerze.</p>}
         <p className="mb-4 text-sm text-text-muted">
-          Saldo zapisze plik ze wszystkimi profilami i pokaże kod. Plik otworzy tylko ten kod. Jeśli na telefonie masz już plan, zostanie zastąpiony planem z komputera, a wpisy przejdą do sprawdzenia.
+          Saldo zapisze plik ze wszystkimi profilami i pokaże kod. Plik otworzy tylko ten kod. Jeśli na telefonie masz już dane, tam wybierzesz, który plan zostaje. Wpisy z drugiego urządzenia przejdą do sprawdzenia.
         </p>
         <button type="button" id="btn-exchange-connect" disabled={busy || state.profiles.length === 0} onClick={() => void run(connect)} className={primaryButtonClass}>
           Zapisz plik i pokaż kod
@@ -155,16 +175,18 @@ export function ComputerExchange() {
   return (
     <div className="space-y-5">
       {code && (
-        <SettingsCard id="exchange-code-card" title="Przepisz kod na telefon">
-          <ol className="list-decimal space-y-2 pl-5 text-base text-text-main">
-            <li>Prześlij zapisany plik na telefon.</li>
-            <li>W Saldo na telefonie otwórz Ustawienia → Komputer i wybierz ten plik.</li>
-            <li>Wpisz kod. Nie wysyłaj go razem z plikiem: kto ma jedno i drugie, zobaczy wszystkie dane.</li>
-          </ol>
-          <p data-testid="pairing-code" className="my-4 break-words rounded-xl bg-surface-2 p-4 text-center font-mono text-xl font-semibold tracking-wide text-text-main">{code}</p>
-          <button type="button" onClick={() => setCode(null)} className={secondaryButtonClass}>Telefon jest połączony</button>
-          <p className="mt-2 text-sm text-text-muted">Po zamknięciu kodu nie da się pokazać drugi raz. W razie potrzeby połącz telefon od nowa.</p>
-        </SettingsCard>
+        <div data-keep-mounted>
+          <SettingsCard id="exchange-code-card" title="Przepisz kod na telefon">
+            <ol className="list-decimal space-y-2 pl-5 text-base text-text-main">
+              <li>Prześlij zapisany plik na telefon.</li>
+              <li>W Saldo na telefonie otwórz Ustawienia → Komputer i wybierz ten plik.</li>
+              <li>Wpisz kod. Nie wysyłaj go razem z plikiem: kto ma jedno i drugie, zobaczy wszystkie dane.</li>
+            </ol>
+            <p data-testid="pairing-code" className="my-4 break-words rounded-xl bg-surface-2 p-4 text-center font-mono text-xl font-semibold tracking-wide text-text-main">{code}</p>
+            <button type="button" onClick={() => setCode(null)} className={secondaryButtonClass}>Telefon jest połączony</button>
+            <p className="mt-2 text-sm text-text-muted">Po zamknięciu kodu nie da się pokazać drugi raz. W razie potrzeby połącz telefon od nowa.</p>
+          </SettingsCard>
+        </div>
       )}
 
       <SettingsCard
@@ -173,7 +195,7 @@ export function ComputerExchange() {
         description="Najpierw wczytaj zmiany z telefonu, potem zapisz stan i wczytaj go w telefonie."
       >
         <div className="divide-y divide-border/60">
-          <SettingRow title="Zmiany z telefonu" description="Zobaczysz listę i zdecydujesz, co przyjąć. Ten sam plik możesz wczytać kilka razy, nic się nie podwoi.">
+          <SettingRow title="Zmiany z telefonu" description="Zmiany albo plan. Zobaczysz listę i zdecydujesz, co przyjąć. Ten sam plik możesz wczytać kilka razy, nic się nie podwoi.">
             <ExchangeFileButton id="btn-exchange-open-changes" disabled={busy} onFile={(text) => void run(() => openPackage(text))} className={isStateDue ? secondaryButtonClass : primaryButtonClass}>
               Wczytaj zmiany
             </ExchangeFileButton>
@@ -209,6 +231,7 @@ export function ComputerExchange() {
         <button type="button" id="btn-exchange-disconnect" disabled={busy} onClick={disconnect} className={dangerButtonClass}>Rozłącz</button>
       } />
 
+      {phonePlan && <PhonePlanModal plan={phonePlan} onClose={() => setPhonePlan(null)} onAccept={acceptPlan} />}
       {incoming && <PackageReviewModal incoming={incoming} onClose={() => setIncoming(null)} onAccept={accept} />}
     </div>
   );

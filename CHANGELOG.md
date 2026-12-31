@@ -7,6 +7,51 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+### Dodano
+- **Wymiana telefonu z komputerem.** Telefon z Androidem dopisuje wydatki, wyciągi i opłacone rachunki, a plan prowadzisz na komputerze. Urządzenia przekazują sobie zaszyfrowane pliki, które przesyłasz samodzielnie; pierwszy otwiera jednorazowy kod. Komputer pokazuje zmiany do sprawdzenia, pyta o prawdopodobne duplikaty i pozwala cofnąć pięć ostatnich przyjęć.
+- **Wybór planu przy łączeniu.** Gdy oba urządzenia mają dane, zostaje plan z komputera albo z telefonu, a wpisy z drugiego przechodzą do sprawdzenia.
+
+## [v1.9.2] - Grudzień 2026
+Wydanie poprawek na macOS, Windows i Androida, wspólne pierwszy raz od 1.6.7. **Zaktualizuj, jeśli profil ma PIN z wcześniejszej wersji:** 1.8.0, 1.9.0 i 1.9.1 mogły zastąpić jego dane pustym profilem.
+
+### Zmieniono
+- **Jeden PIN do całego Saldo na Macu, Windowsie i Linuksie z magazynem haseł.** Osobne PIN-y profili ze starszych wersji znikają: Saldo prosi o każdy ostatni raz przy starcie, a potem wszystkie profile otwiera PIN do Saldo. Jeśli go nie było, zostaje nim stary PIN profilu, a gdy ma mniej niż 6 cyfr, Saldo proponuje ustawić nowy.
+- „PIN skarbca” nazywa się teraz „PIN do Saldo”, a Pomoc wyjaśnia, który PIN, hasło albo klucz do czego służy.
+- **Raporty: „Kopia bazy” nie zapisuje już jawnego pliku** ze wszystkimi danymi. Prowadzi do Ustawień → Kopie i raporty, gdzie kopia jest szyfrowana hasłem.
+- **Wpisany stan konta ma datę.** Dopisanie, zmiana albo usunięcie operacji sprzed tego dnia nie rusza stanu konta. Przy koncie z wcześniejszych wersji import zapyta o ten dzień raz.
+
+### Naprawiono
+- **Wpis dostaje walutę wybranego konta.** Wydatek z konta w EUR zapisywał się jako PLN, jeśli nie zmieniono waluty ręcznie. To samo dotyczyło importu pliku bez kolumny waluty.
+- **Wydatek opłacony przez partnera nie zmniejsza stanu Twojego konta.** Nowe wpisy i rachunki dostają konto „Poza kontami w Saldo”; można też wskazać konto z listy. Wcześniejsze wpisy zostają bez zmian.
+- **Wklejony wyciąg: wiersz bez daty jest odrzucany** i widać go na liście. Wcześniej dostawał dzisiejszą datę.
+- **Pobranie kursów NBP nie zamyka otwartego importu ani formularza.** Przy koncie lub wpisach w obcej walucie znikało wtedy to, co wpisano.
+- **Stan konta i limit, które nie są liczbą, dają komunikat.** Wcześniej były pomijane po cichu.
+- **Bufor KNF wynosi 2,5 p.p. na ekranie i w PDF.** Ekran podawał 3 p.p.
+- **Nowy widok otwiera się od góry**, a nie w miejscu przewinięcia poprzedniego.
+- **Import starszych operacji nie zawyża stanu konta.** Wyciąg sprzed dnia, w którym podano stan, był do niego doliczany drugi raz. Okno importu pokazuje teraz stan po imporcie.
+- **Wczytanie kopii da się cofnąć.** Saldo to obiecywało, ale przycisku nie było. Działa do zamknięcia aplikacji.
+- **Hipoteka: kalkulator i PDF liczą prawdziwy okres kredytu**, z kwoty, raty i oprocentowania. Wcześniej zawsze przyjmowały 20 lat.
+- **Kredyty: prognoza progu spłaty i skutek nadpłaty uwzględniają odsetki.** Wcześniej cała rata liczyła się jako kapitał, więc data wychodziła za wczesna.
+- **Rozliczenie z partnerem przelicza waluty** po kursie NBP. Wcześniej 100 EUR liczyło się jak 100 zł.
+- **Tryb demonstracyjny ma przykładowe dane** i nie pokazuje prawdziwych profili. Nic się w nim nie zapisuje.
+- **„Utwórz nowy profil” na ekranie wyboru profilu działa.** Wcześniej kliknięcie nic nie robiło.
+- **Utrata danych profilu z PIN-em.** Otwarcie zablokowanego profilu w Ustawieniach pokazywało okno „Ustaw kod PIN” zamiast prośby o PIN, a zapisanie w nim nowego PIN-u zastępowało zaszyfrowane dane pustym profilem. Teraz Saldo prosi o obecny PIN, a zablokowanemu profilowi nie da się ustawić nowego.
+- **macOS: „Dodaj wpis” na górnej belce działa.** Od wersji 1.3.1 system traktował kliknięcie w ten przycisk jak chwycenie okna. To samo dotyczyło ustawień na belce w wąskim oknie oraz górnych krawędzi wysokich okien dialogowych.
+- **„Edytuj reguły” otwiera listę reguł.** Zamiast niej pojawiał się komunikat o błędzie.
+- **Kredyty: historia płatności nie wywraca się**, gdy po filtrach w bieżącym okresie nie zostaje żadna płatność.
+- **Import PDF: odrzucone wiersze pokazują numer linii i treść.** Wcześniej lista była pusta.
+- **Licznik rachunków na ikonie** liczy dzień według czasu lokalnego, a nie UTC.
+- **Kopia, której nie da się odczytać albo ma ponad 100 MB, daje komunikat** w Ustawieniach.
+- **Komputer:** tło okna przy starcie zgadza się z motywem systemu.
+- **Import pyta, czy wpis ręczny i wiersz wyciągu to ta sama operacja**, zamiast dopisywać ją drugi raz.
+- **Android: system nie zamyka już Saldo razem z Usługami Google.** Zbędna biblioteka emoji łączyła się z ich procesem.
+- **Motyw „auto”:** pasek stanu na Androidzie i przełącznik motywu w wyszukiwarce zgadzają się z tym, co widać na ekranie.
+
+### Bezpieczeństwo
+- **Komputer:** okno ma dostęp tylko do powiadomień i zapisu do schowka, a lokalny serwer przyjmuje zapytania wyłącznie z własnego adresu. Pliki z kluczem i danymi biometrii może czytać tylko właściciel konta (macOS i Linux). Wyciąg otwierany z systemu może mieć do 50 MB.
+- **macOS:** przy starcie znikają zaszyfrowane klucze usług AI, które mogły zostać po starszych wersjach. Windows i Linux usuwały je już wcześniej.
+- **Android:** Capacitor 8.7.2.
+
 ## [v1.9.1] - Grudzień 2026, tylko Android, wydanie próbne
 Pierwszy APK po 1.6.7. Na macOS i Windows najnowsza pozostaje wersja 1.9.0. APK ma nowy podpis, więc 1.6.7 trzeba odinstalować; to usuwa jej dane. Sprawdzone na jednym telefonie z Androidem 13.
 

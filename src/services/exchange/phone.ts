@@ -1,8 +1,10 @@
 /** Strona telefonu: numeruje zmiany, przygotowuje paczkę i wczytuje stan z komputera. Niczego nie łączy. */
-import type { AppState, ExchangeChange, ExchangeState, Profile, Transaction } from "../../types";
-import { diffEntries, entryFingerprint, foldChanges, packEntry, putEntry, unpackEntry } from "./changes";
+import type { AppState, ExchangeChange, ExchangeState, Profile } from "../../types";
+import { balanceDaysOf, diffEntries, entryFingerprint, foldChanges, packEntry, putEntry, unpackEntry, withBalanceDays, withoutPlanLinks } from "./changes";
+import { keepStatedBalances } from "../accountBalances";
+import { plaintextStateForExport } from "../exportCrypto";
 import { PROFILE_DATA_FIELDS } from "../profileFields";
-import type { ChangesPackage, ComputerState } from "./computer";
+import type { ChangesPackage, ComputerState, PhonePlan } from "./computer";
 
 /** Tyle potwierdzone zmiany czekają na wypadek cofnięcia wymiany albo przywrócenia kopii na komputerze. */
 const KEEP_DAYS = 90;
@@ -35,7 +37,7 @@ export function recordPhoneChanges(before: AppState, after: AppState, todayIso: 
 /** W telefonie można poprawić tylko wpis, którego przyjęcia komputer jeszcze nie potwierdził. */
 export function isEditableOnPhone(state: AppState, profile: Profile, entryId: string): boolean {
   const { exchange } = state;
-  if (exchange?.role !== "phone") return true;
+  if (exchange?.role !== "phone" || exchange.ownPlan === "waiting") return true;
   return journalOf(profile).some((change) => change.entryId === entryId && change.base === null && change.no > exchange.lastAccepted);
 }
 
@@ -47,12 +49,22 @@ const ENTRY_FIELDS: readonly string[] = ["payments", "debts"];
 
 export const isPairedPhone = (state: Pick<AppState, "exchange">): boolean => state.exchange?.role === "phone";
 
+/** Telefon czeka, aż komputer przyjmie jego plan. Do tego czasu to jego dane są jedyną wersją planu. */
+export const isPlanWaiting = ({ exchange }: Pick<AppState, "exchange">): boolean => exchange?.role === "phone" && exchange.ownPlan === "waiting";
+
+/** Wpis sprzed dnia, z którego podano stan konta, przesuwa saldo początkowe. To skutek wpisu, a nie zmiana konta. */
+const isOnlyOpeningBalanceChanged = (before: Profile, after: Profile): boolean => {
+  const strip = (profile: Profile) => JSON.stringify((profile.accounts || []).map(({ openingBalance: _balance, ...acc }) => acc));
+  return strip(before) === strip(after);
+};
+
 /** Czemu telefon w parze nie może zapisać tej zmiany profilu; null = może. */
 export function explainPhoneBlock(state: AppState, before: Profile, after: Profile): string | null {
   if (!isPairedPhone(state)) return null;
   const isEntryChanged = before.transactions !== after.transactions;
   const isPlanChanged = PROFILE_DATA_FIELDS.some(
-    (field) => before[field] !== after[field] && !FREE_FIELDS.includes(field) && !(isEntryChanged && ENTRY_FIELDS.includes(field))
+    (field) => before[field] !== after[field] && !FREE_FIELDS.includes(field) &&
+      !(isEntryChanged && (ENTRY_FIELDS.includes(field) || (field === "accounts" && isOnlyOpeningBalanceChanged(before, after))))
   );
   if (isPlanChanged) return PLAN_BLOCKED;
   const touchesConfirmed = diffEntries(before, after).some((change) => change.base !== null && !isEditableOnPhone(state, before, change.entryId));
@@ -72,7 +84,7 @@ export function oldestUnconfirmedDay(state: AppState): string | null {
  * `targets`: profil telefonu → profil komputera; brak = wpisy z tego profilu nie przechodzą.
  */
 export function joinComputer(state: AppState, incoming: ComputerState, targets: Record<string, string>, todayIso: string): AppState {
-  const wasPaired = isPairedPhone(state);
+  const wasPaired = isPairedPhone(state) && !isPlanWaiting(state);
   let no = 0;
   const journals = new Map<string, ExchangeChange[]>();
   for (const profile of state.profiles) {
@@ -93,9 +105,20 @@ export function joinComputer(state: AppState, incoming: ComputerState, targets: 
   return loaded.state;
 }
 
-/** Rachunki, kredyty i reguły z telefonu nie przechodzą na komputer, więc wpis nie może na nie wskazywać. */
-function withoutPlanLinks({ sourcePaymentId: _p, debtId: _d, recurringRuleId: _r, ...tx }: Transaction): Transaction {
-  return tx;
+/** Łączy telefon z komputerem, gdy zostaje plan z telefonu. Dane telefonu się nie zmieniają: najpierw musi je przyjąć komputer. */
+export function joinWithOwnPlan(state: AppState, phoneId: string): AppState {
+  return {
+    ...state,
+    profiles: state.profiles.map((profile) => ({ ...profile, exchangeJournal: [] })),
+    exchange: { role: "phone", phoneId, lastNo: 0, lastAccepted: 0, line: 0, version: 0, prunedTo: 0, stateCreatedAt: "", ownPlan: "waiting" }
+  };
+}
+
+/** Komplet danych telefonu dla komputera. Zawiera też wszystkie zmiany z dziennika, więc komputer przyjmie od razu ich numery. */
+export function buildPhonePlan(state: AppState, createdAt: string): PhonePlan {
+  const { phoneId, lastNo } = requirePhone(state);
+  const profiles = plaintextStateForExport(state).profiles.filter((profile) => !profile.is_demo);
+  return { phoneId, upTo: lastNo, createdAt, profiles: profiles.map(({ exchangeJournal: _journal, ...profile }) => profile) };
 }
 
 /** Koniec pary: telefon zostaje z danymi, które ma, i dalej działa samodzielnie. */
@@ -121,7 +144,7 @@ export function buildChangesPackage(state: AppState, createdAt: string): Changes
     upTo: lastNo,
     createdAt,
     profiles: state.profiles
-      .map((profile) => ({ profileId: profile.id, profileName: profile.name, changes: journalOf(profile).filter((change) => change.no > after) }))
+      .map((profile) => ({ profileId: profile.id, profileName: profile.name, balanceDays: balanceDaysOf(profile), changes: journalOf(profile).filter((change) => change.no > after) }))
       .filter((item) => item.changes.length > 0)
   };
 }
@@ -129,6 +152,8 @@ export function buildChangesPackage(state: AppState, createdAt: string): Changes
 export type LoadStateResult =
   | { status: "ok"; state: AppState; /** Niewysłane zmiany z profili usuniętych na komputerze. */ droppedChanges: number }
   | { status: "older"; currentCreatedAt: string }
+  /** Zostać miał plan z telefonu, a komputer go nie ma. Wczytanie jego stanu skasowałoby ten plan. */
+  | { status: "planMissing" }
   | { status: "otherPhone" };
 
 /** Zastępuje dane telefonu stanem z komputera i dokłada zmiany, których komputer jeszcze nie przyjął. */
@@ -138,6 +163,8 @@ export function loadComputerState(state: AppState, incoming: ComputerState, toda
   const isOlder = incoming.line < exchange.line || (incoming.line === exchange.line && incoming.version <= exchange.version);
   if (isOlder) return { status: "older", currentCreatedAt: exchange.stateCreatedAt };
 
+  if (exchange.ownPlan && !incoming.hasPhonePlan) return { status: "planMissing" };
+
   const keepFrom = new Date(`${todayIso}T12:00:00Z`);
   keepFrom.setUTCDate(keepFrom.getUTCDate() - KEEP_DAYS);
   const keepFromIso = keepFrom.toISOString().slice(0, 10);
@@ -145,10 +172,13 @@ export function loadComputerState(state: AppState, incoming: ComputerState, toda
 
   const allChanges = state.profiles.flatMap(journalOf);
   const profiles = incoming.profiles.map((profile) => {
-    const journal = journalOf(state.profiles.find((item) => item.id === profile.id) ?? profile);
+    const own = state.profiles.find((item) => item.id === profile.id);
+    const journal = journalOf(own ?? profile);
     const pending = foldChanges(journal.filter((change) => change.no > incoming.lastAccepted));
     const kept = journal.filter((change) => !isPrunable(change));
-    return { ...pending.reduce(applyPending, profile), exchangeJournal: kept };
+    const before = own ? withBalanceDays(profile, balanceDaysOf(own)) : profile;
+    const after = pending.reduce(applyPending, before);
+    return { ...after, accounts: keepStatedBalances(before, after), exchangeJournal: kept };
   });
   const incomingIds = new Set(incoming.profiles.map((profile) => profile.id));
   const droppedChanges = state.profiles
@@ -168,6 +198,7 @@ export function loadComputerState(state: AppState, incoming: ComputerState, toda
         line: incoming.line,
         version: incoming.version,
         stateCreatedAt: incoming.createdAt,
+        ...(exchange.ownPlan ? { ownPlan: "taken" as const } : {}),
         prunedTo: Math.max(exchange.prunedTo, ...allChanges.filter(isPrunable).map((change) => change.no))
       }
     }

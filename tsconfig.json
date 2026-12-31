@@ -21,9 +21,15 @@
       ]
     },
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "strict": true
   },
   "include": [
-    "src"
+    "src",
+    "server.ts",
+    "e2e",
+    "e2e-prod",
+    "e2e-electron",
+    "scripts"
   ]
 }

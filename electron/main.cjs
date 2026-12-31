@@ -61,7 +61,7 @@ let importListenerReady = false;
 // the in-app dropzone (ImportTransactionsModal), which only reacts to drops
 // made while that modal is already open.
 const IMPORT_FILE_EXTENSIONS = ['.csv', '.pdf', '.sta', '.mt940', '.940', '.xml', '.ofx', '.qfx'];
-const MAX_IMPORT_FILE_BYTES = 20 * 1024 * 1024; // 20 MB (spójnie z LaunchRequestPlugin.java)
+const MAX_IMPORT_FILE_BYTES = 50 * 1024 * 1024; // 50 MB, tyle samo co PDF wybrany w oknie importu (parsePdf.ts)
 
 function isImportableFile(filePath) {
   return typeof filePath === 'string' && IMPORT_FILE_EXTENSIONS.includes(path.extname(filePath).toLowerCase());
@@ -84,7 +84,7 @@ async function openImportFile(filePath) {
     const stat = await fs.promises.stat(filePath);
     if (stat.size > MAX_IMPORT_FILE_BYTES) {
       log.warn(`[OpenFile] Odrzucono plik przekraczający limit rozmiaru (${stat.size} B): ${path.basename(filePath)}`);
-      dialog.showErrorBox('Plik jest za duży', 'Maksymalny rozmiar pliku wyciągu do importu to 20 MB.');
+      dialog.showErrorBox('Plik jest za duży', 'Maksymalny rozmiar pliku wyciągu do importu to 50 MB.');
       return;
     }
     const bytes = await fs.promises.readFile(filePath);
@@ -1233,12 +1233,12 @@ app.whenReady().then(async () => {
     log.warn("[Biometrics] Nie udało się ograniczyć praw pliku:", err);
   }
   try {
-    // Usuń PIN-y profili zapisane przez wcześniejsze wersje tam, gdzie biometria nie jest już obsługiwana (SEC-07).
+    // Usuń PIN-y profili tam, gdzie biometria nie jest już obsługiwana (SEC-07), i wszędzie dawne klucze usług AI.
     const stored = loadBiometricsData();
     const kept = biometricsPolicy.purgeUnsupportedProfilePins(process.platform, stored);
     if (Object.keys(kept).length !== Object.keys(stored).length) {
       saveBiometricsData(kept);
-      log.info("[Biometrics] Usunięto zapisane PIN-y profili (platforma bez obsługi biometrii).");
+      log.info("[Biometrics] Usunięto wpisy, których ta wersja nie używa.");
     }
   } catch (err) {
     log.warn("[Biometrics] Nie udało się wyczyścić zapisanych PIN-ów:", err);

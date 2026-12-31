@@ -46,6 +46,10 @@ export interface SettingsViewProps {
   onResetData: () => void;
 
   onImportLocalData: (state: AppState) => void;
+  /** Jest tylko wtedy, gdy wczytanie kopii da się jeszcze cofnąć. */
+  onUndoRestore?: () => void;
+  /** W trybie demonstracyjnym znikają działy, które zmieniają prawdziwe dane, kopie albo blokady. */
+  isDemoMode?: boolean;
 
   // Theme settings
   theme: "light" | "dark" | "auto";
@@ -80,6 +84,8 @@ export function SettingsView({
   onExportData,
   onResetData,
   onImportLocalData,
+  onUndoRestore,
+  isDemoMode = false,
   theme,
   onThemeChange,
   recurringRules,
@@ -94,6 +100,7 @@ export function SettingsView({
 }: SettingsViewProps) {
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
   const activeTab = tab ?? "profiles";
+  const isRealDataTab = ["backup", "security", "automation", "exchange"].includes(activeTab);
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLElement>(null);
 
@@ -178,7 +185,7 @@ export function SettingsView({
             ) : (
               <p className="text-base text-text-muted">Najpierw otwórz profil. Własne kategorie należą do profilu.</p>
             ))}
-          {activeTab === "automation" && (
+          {activeTab === "automation" && !isDemoMode && (
             <SettingsAutomationSection
               transactionRules={transactionRules}
               onSaveTransactionRules={onSaveTransactionRules}
@@ -189,14 +196,18 @@ export function SettingsView({
               showToast={showToast}
             />
           )}
-          {activeTab === "exchange" && (exchangeDevice() === "phone" ? <PhoneExchange /> : <ComputerExchange />)}
-          {activeTab === "backup" && (
+          {activeTab === "exchange" && !isDemoMode && (exchangeDevice() === "phone" ? <PhoneExchange /> : <ComputerExchange />)}
+          {isRealDataTab && isDemoMode && (
+            <p className="text-base text-text-muted" id="settings-demo-notice">Ten dział dotyczy prawdziwych danych, więc nie działa w trybie demonstracyjnym.</p>
+          )}
+          {activeTab === "backup" && !isDemoMode && (
             <SettingsBackupSection
               state={state}
               activeProfile={activeProfile}
               activeProfileId={activeProfileId}
               unlockedProfileId={unlockedProfileId}
               onImportLocalData={onImportLocalData}
+              onUndoRestore={onUndoRestore}
               onExportData={onExportData}
               onOpenPinModal={onOpenPinModal}
               onOpenExportReports={onOpenExportReports}
@@ -204,7 +215,7 @@ export function SettingsView({
               showToast={showToast}
             />
           )}
-          {activeTab === "security" && (
+          {activeTab === "security" && !isDemoMode && (
             <SettingsSecuritySection
               state={state}
               saveState={saveState}

@@ -6,7 +6,33 @@ import {
   calculateCreditVacationImpact,
   compareAnnuityVsDecreasing
 } from "./mortgageCalculations";
+import { calculateDebtAmortizationSchedule, estimateRemainingMonths } from "./debtCalculations";
 import { DebtItem } from "../types";
+
+describe("okres kredytu bez zapisanej liczby rat", () => {
+  const mortgage: DebtItem = {
+    id: "m", name: "Hipoteka", institution: "Bank", type: "mortgage", currency: "PLN", balance: 300000, interestRate: 7,
+    monthlyPayment: 2400, status: "active", createdAt: "2026-12-01"
+  };
+
+  it("wynika z salda, oprocentowania i raty, tak jak w harmonogramie", () => {
+    expect(estimateRemainingMonths(mortgage)).toBe(225);
+    expect(estimateRemainingMonths(mortgage)).toBe(calculateDebtAmortizationSchedule(mortgage).estimatedMonths);
+    expect(estimateRemainingMonths({ ...mortgage, remainingMonths: 180 })).toBe(180);
+  });
+
+  it("bierze datę końca, gdy nie ma raty, i nie zgaduje, gdy rata nie pokrywa odsetek", () => {
+    const now = new Date("2026-12-30T12:00:00");
+    expect(estimateRemainingMonths({ ...mortgage, monthlyPayment: 0, endDate: "2036-12-15" }, now)).toBe(120);
+    expect(estimateRemainingMonths({ ...mortgage, monthlyPayment: 0 }, now)).toBeNull();
+    expect(estimateRemainingMonths({ ...mortgage, monthlyPayment: 1700 }, now)).toBeNull();
+  });
+
+  it("bez zmiany stóp rata się nie zmienia", () => {
+    const result = calculateInterestRateStressTest(300000, 7, 225, 2400);
+    expect(result.scenarios.find((s) => s.rateDelta === 0)).toMatchObject({ simulatedMonthlyPayment: 2400, paymentDiff: 0 });
+  });
+});
 
 describe("mortgageCalculations", () => {
   describe("calculateLtvMetrics", () => {
@@ -65,7 +91,7 @@ describe("mortgageCalculations", () => {
   });
 
   describe("calculateInterestRateStressTest", () => {
-    it("generates realistic scenarios and KNF +300 pb stress test", () => {
+    it("generates realistic scenarios and KNF buffer stress test", () => {
       const result = calculateInterestRateStressTest(400000, 7.0, 300);
       expect(result.baseRate).toBe(7.0);
       expect(result.scenarios.length).toBeGreaterThanOrEqual(8);
@@ -77,10 +103,10 @@ describe("mortgageCalculations", () => {
       expect(plus100Scenario?.simulatedRate).toBe(8.0);
       expect(plus100Scenario?.paymentDiff).toBeGreaterThan(200);
 
-      const plus300Scenario = result.scenarios.find((s) => s.rateDelta === 3.0);
-      expect(plus300Scenario?.simulatedRate).toBe(10.0);
-      expect(result.knfPlus300PbPayment).toBe(plus300Scenario?.simulatedMonthlyPayment);
-      expect(result.knfPlus300PbDiff).toBeGreaterThan(0);
+      const knfScenario = result.scenarios.find((s) => s.rateDelta === 2.5);
+      expect(knfScenario?.simulatedRate).toBe(9.5);
+      expect(result.knfPayment).toBe(knfScenario?.simulatedMonthlyPayment);
+      expect(result.knfDiff).toBeGreaterThan(0);
     });
   });
 

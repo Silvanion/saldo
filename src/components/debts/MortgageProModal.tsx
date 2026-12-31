@@ -26,8 +26,10 @@ import {
   calculateLtvMetrics,
   calculateInterestRateStressTest,
   calculateCreditVacationImpact,
-  compareAnnuityVsDecreasing
+  compareAnnuityVsDecreasing,
+  KNF_RATE_BUFFER
 } from "../../services/mortgageCalculations";
+import { estimateRemainingMonths } from "../../services/debtCalculations";
 import { dialogMotion } from "../ui/dialogMotion";
 
 export type MortgageProTab = "stress_test" | "vacation" | "annuity_vs_decreasing" | "ltv";
@@ -67,7 +69,7 @@ export function MortgageProModal({
   const [activeTab, setActiveTab] = useState<MortgageProTab>(initialTab);
 
   // Tab 1: Stress Test State
-  const [selectedDelta, setSelectedDelta] = useState<number>(3.0); // Domyślnie test KNF +300 pb
+  const [selectedDelta, setSelectedDelta] = useState<number>(KNF_RATE_BUFFER);
 
   // Tab 2: Credit Vacation State
   const [vacationMonths, setVacationMonths] = useState<number>(4);
@@ -101,16 +103,18 @@ export function MortgageProModal({
     }
   }, [currentDebt?.id]);
 
+  const remainingMonths = useMemo(() => (currentDebt ? estimateRemainingMonths(currentDebt) : null), [currentDebt]);
+
   // Tab 1: Stress test calculation
   const stressTest = useMemo(() => {
-    if (!currentDebt) return null;
+    if (!currentDebt || !remainingMonths) return null;
     return calculateInterestRateStressTest(
       currentDebt.balance,
       currentDebt.interestRate,
-      currentDebt.remainingMonths || 240,
+      remainingMonths,
       currentDebt.monthlyPayment
     );
-  }, [currentDebt]);
+  }, [currentDebt, remainingMonths]);
 
   const activeScenario = useMemo(() => {
     if (!stressTest) return null;
@@ -129,13 +133,13 @@ export function MortgageProModal({
 
   // Tab 3: Annuity vs Decreasing calculation
   const comparison = useMemo(() => {
-    if (!currentDebt) return null;
+    if (!currentDebt || !remainingMonths) return null;
     return compareAnnuityVsDecreasing(
       currentDebt.balance,
       currentDebt.interestRate,
-      currentDebt.remainingMonths || 240
+      remainingMonths
     );
-  }, [currentDebt]);
+  }, [currentDebt, remainingMonths]);
 
   // Tab 4: LTV calculation
   const ltvMetrics = useMemo(() => {
@@ -248,6 +252,7 @@ export function MortgageProModal({
                 <div className="flex items-center gap-3 text-text-muted tabular-nums">
                   <span>Saldo: <strong className="text-text-main font-semibold">{formatMoney(currentDebt.balance, currency)}</strong></span>
                   <span>Oprocentowanie: <strong className="text-text-main font-semibold">{formatNumber(currentDebt.interestRate)}%</strong></span>
+                  {remainingMonths && <span>Do końca: <strong className="text-text-main font-semibold" id="mortgage-remaining-months">{remainingMonths} mies.</strong></span>}
                   <span>Rata: <strong className="text-brand font-semibold">{formatMoney(currentDebt.monthlyPayment, currency)}</strong></span>
                 </div>
               )}
@@ -319,23 +324,32 @@ export function MortgageProModal({
               </div>
             ) : (
               <>
+                {!remainingMonths && (activeTab === "stress_test" || activeTab === "annuity_vs_decreasing") && (
+                  <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-subtle p-4 text-sm text-text-main" id="mortgage-term-unknown">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+                    {currentDebt.monthlyPayment > 0
+                      ? "Nie da się policzyć, ile rat zostało, bo zapisana rata nie pokrywa odsetek. Sprawdź saldo, oprocentowanie i ratę kredytu."
+                      : "Nie da się policzyć, ile rat zostało. Uzupełnij miesięczną ratę kredytu."}
+                  </p>
+                )}
+
                 {/* TAB 1: STRESS TEST */}
                 {activeTab === "stress_test" && stressTest && (
                   <div className="space-y-6 animate-fade-in">
-                    {/* KNF Recommendation 300 pb Card */}
+                    {/* Bufor z Rekomendacji S */}
                     <div className="bg-brand-subtle/40 border border-brand/20 rounded-xl p-4 flex items-start gap-3.5 shadow-xs">
                       <Sparkles className="w-5 h-5 text-brand shrink-0 mt-0.5" />
                       <div className="text-xs space-y-1">
                         <strong className="font-bold text-text-main block">
-                          Bufor ostrożnościowy KNF (+3.00 p.p. / +300 pb)
+                          Bufor ostrożnościowy KNF (+{formatNumber(KNF_RATE_BUFFER)} p.p.)
                         </strong>
                         <p className="text-text-muted leading-relaxed">
-                          Komisja Nadzoru Finansowego nakazuje bankom testować odporność kredytobiorców na skok stóp o 300 pb.
-                          Przy stopie <strong className="text-text-main font-semibold tabular-nums">{formatNumber(stressTest.baseRate + 3)}%</strong> Twoja rata wzrośnie z{" "}
+                          Przy ocenie zdolności kredytowej bank dolicza do stopy co najmniej {formatNumber(KNF_RATE_BUFFER)} p.p. (Rekomendacja S). Przy zmiennej stopie może doliczyć więcej.
+                          Przy stopie <strong className="text-text-main font-semibold tabular-nums">{formatNumber(stressTest.baseRate + KNF_RATE_BUFFER)}%</strong> Twoja rata wzrośnie z{" "}
                           <strong className="text-text-main font-semibold tabular-nums">{formatMoney(stressTest.currentPayment, currency)}</strong> do{" "}
-                          <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPlus300PbPayment, currency)}</strong>{" "}
-                          (wzrost o <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPlus300PbDiff, currency)}/mc</strong>, czyli{" "}
-                          <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPlus300PbDiff * 12, currency)}/rok</strong>).
+                          <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfPayment, currency)}</strong>{" "}
+                          (wzrost o <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfDiff, currency)}/mc</strong>, czyli{" "}
+                          <strong className="text-brand font-bold tabular-nums">{formatMoney(stressTest.knfDiff * 12, currency)}/rok</strong>).
                         </p>
                       </div>
                     </div>
@@ -345,7 +359,7 @@ export function MortgageProModal({
                       <label className="text-xs font-bold text-text-muted uppercase tracking-wider block mb-2">
                         Wybierz symulowaną zmianę stóp procentowych:
                       </label>
-                      <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5">
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                         {stressTest.scenarios.map((sc) => (
                           <button
                             key={sc.rateDelta}

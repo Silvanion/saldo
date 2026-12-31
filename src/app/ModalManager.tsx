@@ -13,6 +13,7 @@ import { averageMonthlySpending } from "../services/budgetPlanning";
 import { countEntries } from "../utils/format";
 import { ENTRY_BLOCKED, isEditableOnPhone } from "../services/exchange/phone";
 import { generateEntityId } from "../utils/id";
+import { iconByCategory } from "../utils/categories";
 import {
   TransactionModal,
   PaymentModal,
@@ -53,9 +54,11 @@ export function ModalManager() {
     handleApplyAuditRepair
   } = useApp();
 
+  const editedTransactionId = modalState.type === "transaction" ? modalState.payload?.id : undefined;
+
   const onSaveTransaction = (data: any, splitParts?: SplitPart[]) => {
     if (splitParts?.length && activeProfile) {
-      const saved = activeProfile.transactions.find((tx) => tx.id === modalState.payload?.id);
+      const saved = activeProfile.transactions.find((tx) => tx.id === editedTransactionId);
       const { needsReview: _needsReview, ...whole } = { ...saved, ...data, id: saved?.id ?? generateEntityId("transaction") };
       const parts = splitTransaction(whole, splitParts);
       replaceWithUndo({
@@ -80,7 +83,7 @@ export function ModalManager() {
 
   const onDeleteTransaction = () => {
     // Usuwany jest zapisany wpis: payload okna może być niepełny.
-    const saved = activeProfile?.transactions.find((tx) => tx.id === modalState.payload?.id);
+    const saved = activeProfile?.transactions.find((tx) => tx.id === editedTransactionId);
     if (activeProfile && saved) {
       replaceWithUndo({
         replace: handleReplaceTransactions,
@@ -117,7 +120,15 @@ export function ModalManager() {
     return calculateSafeToSpend(afterDeposit, activeProfile.recurringRules || []).safeToSpend;
   };
   const onSaveProfile = (data: any) => { handleAddProfile(data); closeModal(); };
-  const onSavePin = async (pin: string) => { await handleSetProfilePin(pin); closeModal(); };
+  const onSavePin = async (pin: string) => {
+    try {
+      await handleSetProfilePin(pin);
+    } catch (err) {
+      // Profil zablokował się przy otwartym oknie: PIN-u nie zmieniamy, zostaje prośba o obecny.
+      showToast(err instanceof Error ? err.message : "Nie udało się zapisać PIN-u.", "error");
+    }
+    closeModal();
+  };
   const onSaveBudgets = (budgets: any) => { handleSaveBudgets(budgets); closeModal(); };
 
   const isLockedEntry =
@@ -228,9 +239,8 @@ export function ModalManager() {
               onToggleRule={handleToggleSmartRule}
               onDeleteRule={handleDeleteSmartRule}
               getCategoryName={(id) => {
-                const icon = activeProfile.categories?.find(c => c.id === id)?.icon || "";
-                const name = activeProfile.categories?.find(c => c.id === id)?.name || id;
-                return icon ? `${icon} ${name}` : name;
+                const icon = iconByCategory[id];
+                return icon ? `${icon} ${id}` : id;
               }}
             />
           </Suspense>
@@ -261,7 +271,11 @@ export function ModalManager() {
               onClose={closeModal}
               activeProfile={activeProfile}
               initialTab={modalState.payload?.initialTab}
-              onExportData={handleExportData}
+              onOpenBackupSettings={() => {
+                closeModal();
+                setSettingsTab("backup");
+                setActiveView("settings");
+              }}
               showToast={showToast}
             />
           </Suspense>

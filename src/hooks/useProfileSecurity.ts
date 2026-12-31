@@ -4,10 +4,8 @@ import { Profile, AppState } from "../types";
 import { hashPin } from "../utils";
 import { deriveKeyFromPin, activeKeys, decryptProfile, encryptProfile, generateRandomSalt, isNewerFormatProfile } from "../services/crypto";
 import { BiometricService } from "../services/BiometricService";
+import { profilePinLockoutMs } from "../services/pinPolicy";
 import { useVaultLock } from "../components/auth/VaultLockContext";
-
-const MAX_ATTEMPTS_BEFORE_LOCKOUT = 5;
-const BASE_LOCKOUT_MS = 30_000; // 30 seconds
 
 /** Skarbiec zdjął PIN profilu, więc jego kopia zapisana dla biometrii nie jest już do niczego potrzebna. */
 async function forgetConvertedPin(before: Profile, after: Profile): Promise<void> {
@@ -143,11 +141,8 @@ export function useProfileSecurity({
         // Failed attempt
         const newAttempts = failedAttempts + 1;
         setFailedAttempts(newAttempts);
-        if (newAttempts >= MAX_ATTEMPTS_BEFORE_LOCKOUT) {
-          const exponent = newAttempts - MAX_ATTEMPTS_BEFORE_LOCKOUT;
-          const lockoutMs = BASE_LOCKOUT_MS * Math.pow(2, Math.min(exponent, 6)); // cap at ~32 min
-          setLockoutUntil(Date.now() + lockoutMs);
-        }
+        const lockoutMs = profilePinLockoutMs(newAttempts);
+        if (lockoutMs > 0) setLockoutUntil(Date.now() + lockoutMs);
         return false;
       } catch (err) {
         console.error("Unlock profile error:", err);
@@ -160,6 +155,8 @@ export function useProfileSecurity({
   const handleSetProfilePin = useCallback(
     async (pin: string | null) => {
       if (!activeProfile) return;
+      // Zablokowany profil ma w pamięci puste pola. Nowy PIN zaszyfrowałby je i nadpisał prawdziwe dane.
+      if (isProfileLocked) throw new Error("Najpierw odblokuj profil obecnym PIN-em.");
       // Zmiana lub usunięcie PIN-u unieważnia to, co Touch ID/Windows Hello ma
       // zapisane w Keychain/DPAPI — bez tego biometryczne odblokowanie po
       // zmianie PIN-u po cichu się nie udaje (odszyfrowuje stary PIN, który
@@ -196,7 +193,7 @@ export function useProfileSecurity({
         await saveState({ ...state, profiles: updatedProfiles });
       }
     },
-    [activeProfile, state, saveState, unlockProfile]
+    [activeProfile, isProfileLocked, state, saveState, unlockProfile]
   );
 
   // Aktywuje i (jeśli podano PIN) odszyfrowuje wskazany profil w jednym kroku —

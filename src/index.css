@@ -223,6 +223,8 @@ html.android #main-content::before {
 }
 
 .dialog-panel {
+  /* Na Macu górna belka przeciąga okno także przez to, co ją zasłania. */
+  -webkit-app-region: no-drag;
   width: 100%;
   max-width: none;
   max-height: calc(100% - max(1.5rem, var(--safe-area-top)));

@@ -33,6 +33,7 @@ import { formatNumber, formatMoney } from "../../utils/format";
 import { formatDate } from "../../utils/date";
 import { downloadFile } from "../../utils/csv";
 import {
+  type DebtDetailTab,
   DEBT_REPAYMENT_MILESTONES,
   calculateDebtRepaymentProgress,
   calculateNextDebtMilestoneForecast,
@@ -65,7 +66,7 @@ import { useScrollLock } from "../../hooks/useScrollLock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { dialogMotion } from "../ui/dialogMotion";
 
-export type DebtDetailTab = "overview" | "history" | "schedule" | "overpayment" | "refinance" | "terms";
+export type { DebtDetailTab };
 
 export interface DebtPaymentHistorySessionFilters {
   status: DebtPaymentHistoryStatusFilter;
@@ -1552,7 +1553,7 @@ export function DebtDetailsModal({
                             <div className="text-[11px] font-semibold text-text-muted">
                               {comparisonSnapshot.previousPrincipalSharePct !== null ? (
                                 <span>
-                                  vs {formatNumber(comparisonSnapshot.previousPrincipalSharePct)}% · różnica {comparisonSnapshot.principalShareDeltaPctPoints !== null && comparisonSnapshot.principalShareDeltaPctPoints >= 0 ? `+${formatNumber(comparisonSnapshot.principalShareDeltaPctPoints)}` : formatNumber(comparisonSnapshot.principalShareDeltaPctPoints)} pp
+                                  vs {formatNumber(comparisonSnapshot.previousPrincipalSharePct)}%{comparisonSnapshot.principalShareDeltaPctPoints !== null && ` · różnica ${comparisonSnapshot.principalShareDeltaPctPoints >= 0 ? "+" : ""}${formatNumber(comparisonSnapshot.principalShareDeltaPctPoints)} pp`}
                                 </span>
                               ) : (
                                 <span>Brak danych z poprzedniego okresu</span>

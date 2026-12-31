@@ -29,7 +29,9 @@ import { DelayedTooltip } from "./dashboard/DelayedTooltip";
 import { autoCategorizeDetailed } from "../services/autoCategorizer";
 import { checkDuplicate, DuplicateCheckResult } from "../services/duplicateDetector";
 import { findAutoRecorded, findManualMatches, findRecordedSplit, findRecordedTransfer, mergeManualEntry } from "../services/transactionReview";
+import { calculateAccountBalance, keepStatedBalances, withBalanceDate, type StatedBalance } from "../services/accountBalances";
 import { ManualMatchQuestions, type ManualMatchItem } from "./transactions/ManualMatchQuestions";
+import { StatedBalanceQuestion } from "./transactions/StatedBalanceQuestion";
 import { getActiveWordRules } from "../services/smartRules";
 import { categoriesForType, FALLBACK_CATEGORY } from "../utils/categories";
 import type { ImportHint } from "../services/aliorImport";
@@ -56,7 +58,7 @@ interface ImportTransactionsModalProps {
   isOpen: boolean;
   onClose: () => void;
   /** `confirmed`: ręczne wpisy rozpoznane na wyciągu, uzupełnione jego danymi. */
-  onImport: (transactions: Transaction[], confirmed: Transaction[]) => void;
+  onImport: (transactions: Transaction[], confirmed: Transaction[], stated?: StatedBalance) => void;
   onBeforeImport?: () => void;
   // Pre-supplied file (dropped on the OS window/Dock icon, or opened via
   // "Open with Saldo") to process automatically as soon as the modal mounts,
@@ -97,6 +99,8 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   // Przy kilku kontach wybór jest obowiązkowy: domyślne konto po cichu psułoby salda pozostałych.
   const [chosenAccount, setChosenAccount] = useState("");
   const importAccount = accountNames.length > 1 ? chosenAccount : accountNames[0] || "Konto główne";
+  /** Dzień stanu konta zmieniony w podglądzie, osobno dla każdego konta. */
+  const [balanceDates, setBalanceDates] = useState<Record<string, string>>({});
   const [typeStrategy, setTypeStrategy] = useState<"auto" | "expense" | "income">("auto");
 
   // Stan zakładki "wklej tekst wyciągu"
@@ -131,6 +135,8 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
 
   // Waluty liczone z podglądu, więc każda ścieżka importu (CSV, PDF, tekst, pliki bankowe) pokazuje własne.
   const profileCurrency: SupportedCurrency = activeProfile?.currency || "PLN";
+  // Plik bez kolumny waluty jest w walucie konta, z którego pochodzi.
+  const importCurrency: SupportedCurrency = activeProfile?.accounts?.find((acc) => acc.name === importAccount)?.currency || profileCurrency;
   const detectedCurrencies = React.useMemo(() => {
     const counts: Partial<Record<SupportedCurrency, number>> = {};
     for (const tx of mappedTransactions) {
@@ -337,7 +343,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
   const processStatement = (text: string, format: StatementFormat, name: string) => {
     try {
       const result = parseStatementFile(text, format, {
-        currency: activeProfile?.currency || "PLN",
+        currency: importCurrency,
         account: importAccount,
         rules,
         fileName: name
@@ -386,7 +392,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       const result = parseAndMapCsv({
         rawCsvText: cleaned,
         presetId: selectedPresetId,
-        currency: activeProfile?.currency || "PLN",
+        currency: importCurrency,
         rules
       });
 
@@ -473,7 +479,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         throw new Error("Ten PDF nie zawiera warstwy tekstowej (jest zeskanowanym obrazem). Pobierz plik CSV ze swojego banku lub PDF z warstwą tekstową.");
       }
       const result = parsePdfTransactions(text, {
-        currency: activeProfile?.currency || "PLN",
+        currency: importCurrency,
         account: importAccount,
         rules
       });
@@ -493,7 +499,8 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         invalidAmount: result.rejectedRows.filter((row) => row.reason.includes("kwoty")).length,
         invalidDate: result.rejectedRows.filter((row) => row.reason.includes("daty")).length,
         skippedEmpty: 0,
-        tooMany: result.transactions.length >= 2000
+        tooMany: result.transactions.length >= 2000,
+        truncated: 0
       });
       setStep(3);
     } catch (error: any) {
@@ -523,7 +530,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         defaultCategory,
         defaultAccount: importAccount,
         typeStrategy,
-        currency: activeProfile?.currency || "PLN",
+        currency: importCurrency,
         rules
       });
 
@@ -575,15 +582,14 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     setIsTextProcessing(true);
     setTextError("");
     try {
-      const parsed = parseStatementText(
+      const { rows: parsed, rejectedRows: undated } = parseStatementText(
         pastedText,
-        getLocalDateIso(),
         rules,
         importAccount
       );
 
       if (parsed.length === 0) {
-        setTextError("Nie rozpoznano żadnej transakcji. Sprawdź, czy każdy wiersz zawiera opis i kwotę.");
+        setTextError(undated.length > 0 ? "Żaden wiersz z kwotą nie ma daty. Skopiuj wyciąg razem z kolumną daty albo dopisz ją, np. 05.01.2026." : "Nie rozpoznano żadnej transakcji. Sprawdź, czy każdy wiersz zawiera opis i kwotę.");
         return;
       }
 
@@ -596,7 +602,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
         category: t.category || defaultCategory,
         categoryIcon: t.categoryIcon || iconByCategory[t.category] || "✨",
         account: importAccount,
-        currency: activeProfile?.currency || "PLN"
+        currency: importCurrency
       }));
 
       setStatement(null);
@@ -605,7 +611,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
       setDuplicateWarningsByTxId(warningsMap);
       setManualMatches(matches);
       setSelectedTxIds(nonDuplicateIds);
-      setRejectedRows([]);
+      setRejectedRows(undated);
       setStep(3);
     } catch (err: any) {
       setTextError(err.message || "Wystąpił problem podczas przetwarzania tekstu.");
@@ -638,20 +644,35 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
     });
   };
 
+  const toImport = mappedTransactions
+    .filter((tx) => selectedTxIds.has(tx.id))
+    .map((tx) => ({
+      ...withImportAccount(tx),
+      ...(tx.type !== "transfer" && tx.category === FALLBACK_CATEGORY ? { needsReview: true } : {})
+    }));
+  const confirmed = confirmedMatches.flatMap(({ rowId, entry }) => {
+    const row = mappedTransactions.find((tx) => tx.id === rowId);
+    return row ? [mergeManualEntry({ row, entry })] : [];
+  });
+
+  // Konto z podanym stanem: operacje, które ten stan już obejmuje, nie mogą go zmienić drugi raz.
+  const statedAccount = activeProfile?.accounts?.find((acc) => acc.name === importAccount && acc.openingBalance !== undefined);
+  const balanceDate = statedAccount ? balanceDates[statedAccount.id] ?? statedAccount.balanceDate ?? "" : "";
+  const isBalanceDateMissing = Boolean(statedAccount) && toImport.length > 0 && !balanceDate;
+  const stated = statedAccount && balanceDate ? { account: statedAccount.name, balanceDate } : undefined;
+  const getBalanceAfterImport = () => {
+    if (!activeProfile || !statedAccount || !stated) return null;
+    const confirmedById = new Map(confirmed.map((tx) => [tx.id, tx]));
+    const current = activeProfile.transactions.map((tx) => confirmedById.get(tx.id) ?? tx);
+    const after = { ...activeProfile, transactions: [...toImport, ...current], accounts: withBalanceDate(activeProfile.accounts, stated) };
+    const account = keepStatedBalances(activeProfile, after)?.find((acc) => acc.id === statedAccount.id);
+    return account ? calculateAccountBalance(after, account) : null;
+  };
+
   const handleConfirmImport = () => {
-    const toImport = mappedTransactions
-      .filter((tx) => selectedTxIds.has(tx.id))
-      .map((tx) => ({
-        ...withImportAccount(tx),
-        ...(tx.type !== "transfer" && tx.category === FALLBACK_CATEGORY ? { needsReview: true } : {})
-      }));
-    const confirmed = confirmedMatches.flatMap(({ rowId, entry }) => {
-      const row = mappedTransactions.find((tx) => tx.id === rowId);
-      return row ? [mergeManualEntry({ row, entry })] : [];
-    });
-    if (!importAccount || hasUnansweredMatch || toImport.length + confirmed.length === 0) return;
+    if (isBalanceDateMissing || !importAccount || hasUnansweredMatch || toImport.length + confirmed.length === 0) return;
     if (onBeforeImport) onBeforeImport();
-    onImport(toImport, confirmed);
+    onImport(toImport, confirmed, stated);
     const summary = [`Zapisane operacje: ${toImport.length} (konto „${importAccount}”).`];
     if (confirmed.length > 0) summary.push(`Połączone z ręcznymi wpisami: ${confirmed.length}.`);
     const skippedCount = mappedTransactions.length - toImport.length - confirmed.length;
@@ -1196,6 +1217,18 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
 
               <ManualMatchQuestions matches={manualMatches} rows={mappedTransactions} onAnswer={answerManualMatches} />
 
+              {statedAccount && toImport.length + confirmed.length > 0 && (
+                <StatedBalanceQuestion
+                  account={statedAccount}
+                  currentBalance={activeProfile ? calculateAccountBalance(activeProfile, statedAccount) : 0}
+                  balanceAfter={getBalanceAfterImport()}
+                  currency={statedAccount.currency || profileCurrency}
+                  balanceDate={balanceDate}
+                  coveredCount={balanceDate ? toImport.filter((tx) => tx.isoDate <= balanceDate).length : 0}
+                  onChange={(date) => setBalanceDates((dates) => ({ ...dates, [statedAccount.id]: date }))}
+                />
+              )}
+
               {/* 2. Selection Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5 shrink-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1416,7 +1449,7 @@ export function ImportTransactionsModal({ isOpen, onClose, onImport, onBeforeImp
                     type="button"
                     id="btn-confirm-import"
                     onClick={handleConfirmImport}
-                    disabled={selectedTxIds.size + confirmedMatches.length === 0 || hasUnansweredMatch || !importAccount}
+                    disabled={selectedTxIds.size + confirmedMatches.length === 0 || hasUnansweredMatch || isBalanceDateMissing || !importAccount}
                     className="bg-brand text-text-inverse font-bold py-2.5 px-6 rounded-xl hover:bg-brand-hover active:scale-[0.98] transition-all shadow-md text-xs disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     <Check className="w-4 h-4" />

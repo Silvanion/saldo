@@ -1,5 +1,6 @@
 import React, { useState, memo } from "react";
 import { DebtItem } from "../../types";
+import { monthsToReachBalance } from "../../services/debtCalculations";
 import { formatMoney } from "../../utils/format";
 import {
   Home,
@@ -17,7 +18,7 @@ import {
   Landmark,
   Check
 } from "lucide-react";
-import { DebtDetailTab } from "./DebtDetailsModal";
+export type DebtDetailTab = "overview" | "history" | "schedule" | "overpayment" | "refinance" | "terms";
 
 export const DEBT_REPAYMENT_MILESTONES = [25, 50, 75, 100] as const;
 export type DebtRepaymentMilestone = (typeof DEBT_REPAYMENT_MILESTONES)[number];
@@ -148,7 +149,10 @@ export function calculateNextDebtMilestoneForecast(
     return null;
   }
 
-  const estimatedMonthCount = Math.max(1, Math.ceil(remainingAmountToMilestone / monthlyRepaymentSignal));
+  // Tylko część kapitałowa raty zbliża do progu.
+  const monthsToMilestone = monthsToReachBalance(debt, monthlyRepaymentSignal, progress.referenceAmount - targetRepaidAmount);
+  if (monthsToMilestone === null) return null;
+  const estimatedMonthCount = Math.max(1, monthsToMilestone);
   const baseDate = options?.now ? new Date(options.now) : new Date();
 
   const targetYear = baseDate.getFullYear() + Math.floor((baseDate.getMonth() + estimatedMonthCount) / 12);
@@ -242,7 +246,12 @@ export function calculateDebtMilestoneOverpaymentImpact(
     };
   }
 
-  const adjustedMonthCount = Math.max(1, Math.ceil(remainingToTarget / baseline.monthlyRepaymentSignal));
+  const monthsToTarget = monthsToReachBalance(
+    adjustedDebt,
+    baseline.monthlyRepaymentSignal,
+    adjustedProgress.referenceAmount - targetRepaidAmount
+  );
+  const adjustedMonthCount = Math.max(1, monthsToTarget ?? baseline.estimatedMonthCount);
   const monthsAccelerated = Math.max(0, baseline.estimatedMonthCount - adjustedMonthCount);
 
   const targetYear = baseDate.getFullYear() + Math.floor((baseDate.getMonth() + adjustedMonthCount) / 12);

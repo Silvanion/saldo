@@ -28,7 +28,7 @@ import {
 } from "../src/services/budgetCalculations";
 import { getFinancialHealthSummary } from "../src/services/financialHealth";
 import { runDataAudit } from "../src/services/dataAuditor";
-import { parsePdfTransactions, findPdfDuplicates } from "../src/services/parsePdf";
+import { parsePdfTransactions } from "../src/services/parsePdf";
 import { parseAndMapCsv, detectCsvSeparator, cleanCsvBomAndEncoding } from "../src/services/parseCsv";
 import { checkDuplicate } from "../src/services/duplicateDetector";
 import { calculateDashboardMetrics } from "../src/hooks/useDashboardMetrics";
@@ -551,7 +551,11 @@ async function main() {
     // Stage 3: Deduplication against existing transactions (500 items in profile)
     const existingSample = datasets[1000].transactions;
     const t_dedup_start = performance.now();
-    const duplicates = findPdfDuplicates(parseResult.transactions, existingSample);
+    const duplicates = new Set(
+      parseResult.transactions
+        .filter((tx) => checkDuplicate(tx, existingSample).isLikelyDuplicate)
+        .map((tx) => tx.id)
+    );
     const t_dedup_end = performance.now() - t_dedup_start;
 
     pdfStagesResults[size] = {

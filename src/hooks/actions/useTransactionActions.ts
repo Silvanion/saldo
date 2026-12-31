@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { Profile, Transaction, Payment } from "../../types";
 import { autoCategorizeTransaction, getLocalDateIso, iconByCategory, DEFAULT_PAYMENT_CATEGORY, TRANSFER_CATEGORY } from "../../utils";
 import { calculateDebtPaymentBreakdown, calculateDebtPaymentReversal } from "../../services/debtCalculations";
+import { OUTSIDE_ACCOUNT, withBalanceDate, type StatedBalance } from "../../services/accountBalances";
 import { getActiveWordRules } from "../../services/smartRules";
 import { FALLBACK_CATEGORY } from "../../utils/categories";
 import { generateEntityId } from "../../utils/id";
@@ -164,7 +165,7 @@ export function useTransactionActions({
   // identyczne operacje jednego dnia (np. dwie kawy) to nie pomyłka. Tutaj odpada tylko powtórzone id.
   // `confirmed` to istniejące wpisy uzupełnione danymi z wyciągu; podmieniają się w miejscu po id.
   const handleImportTransactions = useCallback(
-    (newTransactions: Transaction[], confirmed: Transaction[] = []) => {
+    (newTransactions: Transaction[], confirmed: Transaction[] = [], stated?: StatedBalance) => {
       updateActiveProfile((p) => {
         const confirmedById = new Map(confirmed.map((tx) => [tx.id, tx]));
         const current = confirmed.length > 0 ? p.transactions.map((tx) => confirmedById.get(tx.id) ?? tx) : p.transactions;
@@ -197,8 +198,11 @@ export function useTransactionActions({
           return {};
         }
 
-        return { transactions: [...validAndUnique, ...current] };
         // Potwierdzenie „Ta sama” uzupełnia wpis danymi banku. Telefon wysyła to jako zmianę do sprawdzenia na komputerze.
+        return {
+          transactions: [...validAndUnique, ...current],
+          ...(stated ? { accounts: withBalanceDate(p.accounts, stated) } : {})
+        };
       }, { isTrusted: true });
     },
     [updateActiveProfile]
@@ -256,7 +260,7 @@ export function useTransactionActions({
       };
       updateActiveProfile((p) => ({ payments: [...p.payments, newPayment] }));
     },
-    [updateActiveProfile]
+    [updateActiveProfile, activeProfile?.currency]
   );
 
   const handleUpdatePayment = useCallback(
@@ -327,7 +331,7 @@ export function useTransactionActions({
           amount: settlement?.amount ?? payment.amount,
           category,
           categoryIcon: iconByCategory[category] || "✨",
-          account: settlement?.account || payment.account || p.accounts?.[0]?.name || "Konto główne",
+          account: settlement?.account || payment.account || (p.kind === "shared" && payment.paidBy === "partner" ? OUTSIDE_ACCOUNT : p.accounts?.[0]?.name) || "Konto główne",
           type: isTransfer ? "transfer" : "expense",
           isoDate: settlement?.isoDate || getLocalDateIso(),
           sourcePaymentId: payment.id,

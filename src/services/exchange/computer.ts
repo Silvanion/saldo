@@ -1,9 +1,10 @@
 /** Strona komputera: jedyne miejsce, w którym zmiany z telefonu łączą się z resztą danych. */
-import type { AppState, ExchangeChange, ExchangeState, Profile, Transaction } from "../../types";
+import type { AppState, BankAccount, ExchangeChange, ExchangeState, Profile, SupportedCurrency, Transaction } from "../../types";
+import { calculateAccountBalance, keepStatedBalances } from "../accountBalances";
 import { checkDuplicate } from "../duplicateDetector";
 import { plaintextStateForExport } from "../exportCrypto";
 import { findManualMatches, findRecordedSplit, findRecordedTransfer, mergeManualEntry } from "../transactionReview";
-import { entryFingerprint, foldChanges, putEntry, unpackEntry } from "./changes";
+import { entryFingerprint, foldChanges, packEntry, putEntry, unpackEntry, withBalanceDays, withoutPlanLinks } from "./changes";
 
 export interface ChangesPackage {
   phoneId: string;
@@ -11,7 +12,20 @@ export interface ChangesPackage {
   after: number;
   upTo: number;
   createdAt: string;
-  profiles: { profileId: string; profileName: string; changes: ExchangeChange[] }[];
+  profiles: {
+    profileId: string; profileName: string; changes: ExchangeChange[];
+    /** Dni, z których na telefonie podano stany kont (id konta → dzień). */
+    balanceDays?: Record<string, string>;
+  }[];
+}
+
+/** Komplet danych telefonu, gdy przy łączeniu wybrano jego plan. Zastępuje plan komputera. */
+export interface PhonePlan {
+  phoneId: string;
+  /** Numer ostatniej zmiany z telefonu, którą te dane już zawierają. */
+  upTo: number;
+  createdAt: string;
+  profiles: Profile[];
 }
 
 export interface ComputerState {
@@ -21,6 +35,7 @@ export interface ComputerState {
   version: number;
   createdAt: string;
   profiles: Profile[];
+  hasPhonePlan?: boolean;
 }
 
 type ComputerExchange = Extract<ExchangeState, { role: "computer" }>;
@@ -56,6 +71,8 @@ export interface ReviewDecisions {
   usePhone?: ReadonlySet<string>;
   /** Pozycje odznaczone. Ich numery też są przyjęte, więc komputer nie zapyta o nie ponownie. */
   skipped?: ReadonlySet<string>;
+  /** Dni, z których podano stany kont, uzupełnione przy przeglądzie (id konta → dzień). */
+  balanceDays?: Record<string, string>;
 }
 
 function requireComputer(state: AppState): ComputerExchange {
@@ -187,16 +204,53 @@ export function unresolvedItems(items: ReviewItem[], decisions: ReviewDecisions)
   });
 }
 
+function applyReview(profile: Profile, items: ReviewItem[], decisions: ReviewDecisions): Profile {
+  const before = withBalanceDays(profile, decisions.balanceDays || {});
+  const after = items
+    .filter((item) => item.profileId === profile.id && !decisions.skipped?.has(item.key))
+    .reduce((current, item) => applyItem(current, item, decisions), before);
+  return { ...after, accounts: keepStatedBalances(before, after) };
+}
+
+export interface UndatedBalance {
+  account: BankAccount;
+  currency: SupportedCurrency;
+  currentBalance: number;
+  /** null = dnia jeszcze nie podano. */
+  balanceAfter: number | null;
+  coveredCount: number;
+}
+
+/** Konta z podanym stanem bez dnia, które przegląd zmieni. Starsze wpisy mogą już w tym stanie być, więc trzeba o dzień zapytać. */
+export function findUndatedBalances(state: AppState, items: ReviewItem[], decisions: ReviewDecisions): UndatedBalance[] {
+  return state.profiles.flatMap((profile) => {
+    const undated = (profile.accounts || []).filter((acc) => acc.openingBalance !== undefined && !acc.balanceDate);
+    if (undated.length === 0) return [];
+    const plain = applyReview(profile, items, { ...decisions, balanceDays: {} });
+    const dated = applyReview(profile, items, decisions);
+    const previousIds = new Set(profile.transactions.map((tx) => tx.id));
+    return undated.flatMap((account): UndatedBalance[] => {
+      const currentBalance = calculateAccountBalance(profile, account);
+      if (calculateAccountBalance(plain, account) === currentBalance) return [];
+      const day = decisions.balanceDays?.[account.id];
+      const after = dated.accounts!.find((acc) => acc.id === account.id)!;
+      const isCovered = (tx: Transaction) => !previousIds.has(tx.id) && (tx.account === account.name || tx.toAccount === account.name) && tx.isoDate <= day!;
+      return [{
+        account, currentBalance,
+        currency: account.currency || profile.currency,
+        balanceAfter: day ? calculateAccountBalance(dated, after) : null,
+        coveredCount: day ? dated.transactions.filter(isCovered).length : 0
+      }];
+    });
+  });
+}
+
 /** Zapisuje przegląd w stanie komputera i przyjmuje numery zmian. */
 export function acceptReview(state: AppState, review: Extract<PackageReview, { status: "ok" }>, decisions: ReviewDecisions = {}): AppState {
   const exchange = requireComputer(state);
   if (unresolvedItems(review.items, decisions).length > 0) throw new Error("Przed przyjęciem odpowiedz na wszystkie pytania.");
 
-  const profiles = state.profiles.map((profile) =>
-    review.items
-      .filter((item) => item.profileId === profile.id && !decisions.skipped?.has(item.key))
-      .reduce((current, item) => applyItem(current, item, decisions), profile)
-  );
+  const profiles = state.profiles.map((profile) => applyReview(profile, review.items, decisions));
   return { ...state, profiles, exchange: { ...exchange, lastAccepted: review.upTo } };
 }
 
@@ -216,15 +270,57 @@ function applyItem(profile: Profile, item: ReviewItem, decisions: ReviewDecision
   }
 }
 
+export type PlanCheck = "ok" | "alreadyAccepted" | "otherPhone";
+
+/** Plan z telefonu wchodzi raz. Późniejsze dane z telefonu idą już jako zmiany, bo plan zmienia komputer. */
+export function checkPhonePlan(state: AppState, plan: PhonePlan): PlanCheck {
+  const { phoneId, hasPhonePlan } = requireComputer(state);
+  if (plan.phoneId !== phoneId) return "otherPhone";
+  return hasPhonePlan ? "alreadyAccepted" : "ok";
+}
+
+/**
+ * Zastąpienie planu komputera planem z telefonu. `base` to dane telefonu, a `incoming` wpisy z komputera do sprawdzenia
+ * tym samym przeglądem co paczka z telefonu. `targets`: profil komputera → profil telefonu; brak = wpisy przepadają.
+ */
+export function preparePlanSwap(state: AppState, plan: PhonePlan, targets: Record<string, string>): { base: AppState; incoming: ChangesPackage } {
+  const exchange = requireComputer(state);
+  let no = 0;
+  const profiles = state.profiles.filter((profile) => targets[profile.id]).map((profile) => ({
+    profileId: targets[profile.id],
+    profileName: profile.name,
+    changes: [...profile.transactions].reverse().map((tx) => ({
+      no: ++no, isoDate: tx.isoDate, entryId: tx.id, base: null, entry: packEntry(withoutPlanLinks(tx), profile)
+    }))
+  }));
+  const active = state.activeProfileId && targets[state.activeProfileId];
+  return {
+    base: {
+      ...state,
+      profiles: plan.profiles,
+      activeProfileId: active || plan.profiles[0]?.id || null,
+      exchange: { ...exchange, lastAccepted: 0, hasPhonePlan: true }
+    },
+    // Bez wpisów na komputerze przegląd i tak musi się otworzyć, żeby potwierdzić zastąpienie planu.
+    incoming: { phoneId: exchange.phoneId, after: 0, upTo: Math.max(no, 1), createdAt: plan.createdAt, profiles }
+  };
+}
+
+/** Przyjmuje plan z telefonu razem z wybranymi wpisami komputera. */
+export function acceptPlanSwap(base: AppState, plan: PhonePlan, review: Extract<PackageReview, { status: "ok" }>, decisions: ReviewDecisions = {}): AppState {
+  const accepted = acceptReview(base, review, decisions);
+  return { ...accepted, exchange: { ...requireComputer(accepted), lastAccepted: plan.upTo } };
+}
+
 /** Stan do wysłania na telefon i dane komputera z nowym numerem wersji, który trzeba zapisać razem z plikiem. */
 export function buildComputerState(state: AppState, createdAt: string): { state: AppState; content: ComputerState } {
   const exchange = requireComputer(state);
   const version = exchange.version + 1;
   const profiles = plaintextStateForExport(state).profiles.filter((profile) => !profile.is_demo);
-  const { phoneId, lastAccepted, line } = exchange;
+  const { phoneId, lastAccepted, line, hasPhonePlan } = exchange;
   return {
     state: { ...state, exchange: { ...exchange, version } },
-    content: { phoneId, lastAccepted, line, version, createdAt, profiles }
+    content: { phoneId, lastAccepted, line, version, createdAt, profiles, ...(hasPhonePlan ? { hasPhonePlan } : {}) }
   };
 }
 
@@ -237,6 +333,12 @@ export function markRestored(restored: AppState, replaced: AppState, now: number
   const { phoneId, line } = replaced.exchange;
   const saved = restored.exchange;
   // Kopia sprzed połączenia nie zna żadnej zmiany z tego telefonu.
-  const lastAccepted = saved?.role === "computer" && saved.phoneId === phoneId ? saved.lastAccepted : 0;
-  return { ...restored, exchange: { role: "computer", phoneId, lastAccepted, line: Math.max(now, line + 1), version: 0 } };
+  const known = saved?.role === "computer" && saved.phoneId === phoneId ? saved : null;
+  return {
+    ...restored,
+    exchange: {
+      role: "computer", phoneId, lastAccepted: known?.lastAccepted ?? 0, line: Math.max(now, line + 1), version: 0,
+      ...(known?.hasPhonePlan ? { hasPhonePlan: true } : {})
+    }
+  };
 }

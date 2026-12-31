@@ -3,6 +3,8 @@ import { Profile, DebtItem, SupportedCurrency } from "../types";
 import { convertAmountToCurrency } from "./currencyService";
 import { getMonthName, expenseCategories, iconByCategory, cleanPolishChars } from "../utils";
 import { formatMoney, transactionSign } from "../utils/format";
+import { estimateRemainingMonths } from "./debtCalculations";
+import { KNF_RATE_BUFFER } from "./mortgageCalculations";
 import { calculateAccountBalance } from "./accountBalances";
 import {
   calculate503020,
@@ -1431,7 +1433,8 @@ export function generateMortgageReportPdf(
   doc.setFontSize(8.5);
   doc.setTextColor(...colors.mutedText);
   doc.text(cleanStr(`Instytucja: ${debt.institution || "Bank"} | Status: ${debt.status === "active" ? "Aktywny" : "Zamkniety"}`), 18, y + 13);
-  doc.text(cleanStr(`Pozostaly okres: ${debt.remainingMonths || 240} miesiecy (${Math.round(((debt.remainingMonths || 240) / 12) * 10) / 10} lat)`), 18, y + 18);
+  const months = estimateRemainingMonths(debt);
+  doc.text(cleanStr(months ? `Pozostaly okres: ${months} miesiecy (${Math.round((months / 12) * 10) / 10} lat)` : "Pozostaly okres: brak danych, sprawdz rate"), 18, y + 18);
 
   const balanceText = cleanStr(`Saldo: ${formatMoney(debt.balance, currency)}`);
   const rateText = cleanStr(`Oprocentowanie: ${debt.interestRate}%`);
@@ -1487,12 +1490,11 @@ export function generateMortgageReportPdf(
     doc.text(cleanStr("Wymaga uzupelnienia wartosci nieruchomosci."), 18, y + 21);
   }
 
-  // Card 2: KNF Stress Test (+250 pb — Rekomendacja S minimum since X 2022)
-  const monthlyRate = (debt.interestRate + 2.5) / 100 / 12;
-  const months = debt.remainingMonths || 240;
-  const pow = Math.pow(1 + monthlyRate, months);
-  const knfPayment = Math.round(((debt.balance * monthlyRate * pow) / (pow - 1)) * 100) / 100;
-  const knfDiff = Math.max(0, Math.round((knfPayment - debt.monthlyPayment) * 100) / 100);
+  // Card 2: KNF Stress Test (Rekomendacja S)
+  const monthlyRate = (debt.interestRate + KNF_RATE_BUFFER) / 100 / 12;
+  const pow = Math.pow(1 + monthlyRate, months ?? 0);
+  const knfPayment = months ? Math.round(((debt.balance * monthlyRate * pow) / (pow - 1)) * 100) / 100 : null;
+  const knfDiff = knfPayment === null ? 0 : Math.max(0, Math.round((knfPayment - debt.monthlyPayment) * 100) / 100);
 
   doc.setFillColor(...colors.surfaceLight);
   doc.roundedRect(108, y, 88, 26, 2, 2, "F");
@@ -1502,17 +1504,17 @@ export function generateMortgageReportPdf(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(...colors.expenseCoral);
-  doc.text(cleanStr("TEST ODPORNOSCI KNF (+2.50 P.P.)"), 112, y + 6);
+  doc.text(cleanStr(`TEST ODPORNOSCI KNF (+${KNF_RATE_BUFFER.toFixed(2)} P.P.)`), 112, y + 6);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.setTextColor(...colors.darkInk);
-  doc.text(cleanStr(formatMoney(knfPayment, currency)), 112, y + 14);
+  doc.text(cleanStr(knfPayment === null ? "Brak danych" : formatMoney(knfPayment, currency)), 112, y + 14);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(...colors.mutedText);
-  doc.text(cleanStr(`Wzrost raty: +${formatMoney(knfDiff, currency)}/mc (+${formatMoney(knfDiff * 12, currency)}/rok)`), 112, y + 21);
+  doc.text(cleanStr(knfPayment === null ? "Zapisana rata nie wystarcza do obliczen." : `Wzrost raty: +${formatMoney(knfDiff, currency)}/mc (+${formatMoney(knfDiff * 12, currency)}/rok)`), 112, y + 21);
 
   y += 32;
 
@@ -1537,7 +1539,7 @@ export function generateMortgageReportPdf(
 
   let currentBal = debt.balance;
   const baseMonthlyRate = (debt.interestRate / 100) / 12;
-  const previewMonths = Math.min(16, debt.remainingMonths || 240);
+  const previewMonths = Math.min(16, months ?? 16);
 
   for (let m = 1; m <= previewMonths; m++) {
     if (m % 2 === 0) {

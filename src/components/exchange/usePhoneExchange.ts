@@ -1,6 +1,6 @@
 import { useApp } from "../../app/providers/AppContext";
 import { readExchangeFile, writeExchangeFile, type PairKey } from "../../services/exchange/file";
-import { buildChangesPackage, loadComputerState } from "../../services/exchange/phone";
+import { buildChangesPackage, buildPhonePlan, isPlanWaiting, loadComputerState } from "../../services/exchange/phone";
 import { exchangeFileName, formatExchangeTime, sendExchangeFile } from "../../services/exchange/transfer";
 import { getLocalDateIso } from "../../utils";
 import { countEntries } from "../../utils/format";
@@ -11,8 +11,13 @@ export function usePhoneExchange(pair: PairKey | null | undefined) {
 
   const sendChanges = async () => {
     if (!pair) return;
-    const file = await writeExchangeFile("changes", buildChangesPackage(getLatestState(), new Date().toISOString()), pair);
-    if (await sendExchangeFile(exchangeFileName("zmiany", new Date()), file)) {
+    const state = getLatestState();
+    const now = new Date();
+    const isPlan = isPlanWaiting(state);
+    const file = isPlan
+      ? await writeExchangeFile("plan", buildPhonePlan(state, now.toISOString()), pair)
+      : await writeExchangeFile("changes", buildChangesPackage(state, now.toISOString()), pair);
+    if (await sendExchangeFile(exchangeFileName(isPlan ? "plan" : "zmiany", now), file)) {
       showToast("Plik przekazany. Wczytaj go na komputerze.", "success");
     }
   };
@@ -23,6 +28,11 @@ export function usePhoneExchange(pair: PairKey | null | undefined) {
     const result = loadComputerState(getLatestState(), content, getLocalDateIso());
     if (result.status === "otherPhone") throw new Error("Ten plik jest dla innego telefonu.");
     if (result.status === "older") throw new Error(`Telefon ma już ten sam albo nowszy stan, z ${formatExchangeTime(result.currentCreatedAt)}. Wybierz najnowszy plik.`);
+    if (result.status === "planMissing") {
+      const current = getLatestState();
+      if (current.exchange?.role === "phone") await saveState({ ...current, exchange: { ...current.exchange, ownPlan: "waiting" } });
+      throw new Error("Komputer nie ma planu z tego telefonu, więc ten stan by go skasował. Wyślij plan, przyjmij go na komputerze i dopiero wtedy wczytaj nowy stan.");
+    }
     const save = async () => {
       await saveState(result.state);
       clearUndo();

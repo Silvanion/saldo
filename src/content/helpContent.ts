@@ -48,7 +48,8 @@ export const helpArticles: HelpArticle[] = [
     question: "Jak prowadzić wspólny budżet?",
     answer: [
       "Utwórz profil wspólny w Ustawieniach → Profile. Każdy profil ma osobne konta, wpisy i cele.",
-      "Przy wydatku zaznacz, kto płacił i jak dzielicie koszt. Saldo podaje jedną kwotę wyrównania."
+      "Przy wydatku zaznacz, kto płacił i jak dzielicie koszt. Saldo podaje jedną kwotę wyrównania. Wydatki w obcej walucie przelicza po kursie NBP.",
+      "Gdy płacił partner, konto ustawia się na „Poza kontami w Saldo” i stan Twoich kont się nie zmienia. Jeśli prowadzisz tu także konto partnera, wybierz je z listy. Wpisy z wcześniejszych wersji zostają przy swoim koncie; popraw je przez edycję."
     ],
     keywords: "partner rozliczenia podział 50/50 domowy"
   },
@@ -60,6 +61,16 @@ export const helpArticles: HelpArticle[] = [
       "Samouczek pokazuje się raz, po utworzeniu pierwszego profilu. Możesz go obejrzeć ponownie w każdej chwili: wybierz „Pokaż samouczek” u góry tej strony."
     ],
     keywords: "wprowadzenie przewodnik tour animacja"
+  },
+  {
+    id: "demo",
+    section: "Pierwsze kroki",
+    question: "Jak wypróbować Saldo bez własnych danych?",
+    answer: [
+      "Na pierwszym ekranie albo przy wyborze profilu włącz tryb demonstracyjny. Zobaczysz przykładowe konta, wpisy, rachunki, cele i kredyt.",
+      "Zmiany w tym trybie nigdzie się nie zapisują, a Twoich profili w nim nie widać. Wyjdziesz przyciskiem na pasku u góry."
+    ],
+    keywords: "demo przykład test próba"
   },
   {
     id: "to-spend",
@@ -91,6 +102,7 @@ export const helpArticles: HelpArticle[] = [
       "Przy pliku CSV wybierz bank. Gotowe układy mają mBank, PKO BP, ING, Erste (dawny Santander), Millennium, Pekao, Alior, BNP Paribas i Revolut. Działa też wklejony tekst i PDF, w którym da się zaznaczyć tekst.",
       "Przed zapisem zobaczysz podgląd. Operacje podobne do zapisanych wcześniej są oznaczone, żeby się nie podwoiły. Dotyczy to też wpisów cyklicznych i opłaconych rachunków, które bank nazywa inaczej.",
       "Jeśli wydatek był już dodany ręcznie, Saldo zapyta, czy to ta sama operacja. Wpisy łączą się wtedy w jeden: data i opis są z banku, a kategoria z Twojego wpisu.",
+      "Import starszych operacji nie zmienia stanu konta, który wpisałeś w Ustawieniach → Konta. Saldo pamięta dzień, do którego ten stan jest aktualny, i pokazuje stan po imporcie, zanim cokolwiek zapisze. Dzień możesz tam poprawić.",
       "Na telefonie z Androidem nie trzeba szukać pliku: w aplikacji banku lub poczty użyj „Udostępnij” i wybierz Saldo."
     ],
     keywords: "csv sta xml excel duplikaty format santander"
@@ -246,6 +258,7 @@ export const helpArticles: HelpArticle[] = [
     answer: [
       "Na komputerze otwórz Ustawienia → Telefon i zapisz plik. Prześlij go na telefon z Androidem, wybierz w Ustawieniach → Komputer i przepisz kod. Kodu nie wysyłaj razem z plikiem.",
       "Potem w telefonie dopisujesz wydatki, wyciągi i opłacone rachunki, a plan zmieniasz na komputerze. Telefon wysyła zaszyfrowany plik ze zmianami, komputer pokazuje je do sprawdzenia i zapisuje stan, który wczytujesz w telefonie.",
+      "Jeśli oba urządzenia mają już dane, przy łączeniu wybierasz w telefonie, który plan zostaje. Gdy zostaje plan z telefonu, telefon wysyła go na komputer. Wpisy z drugiego urządzenia sprawdzasz na komputerze, więc nic się nie podwaja.",
       "Zgubiony albo wczytany dwa razy plik niczego nie psuje. Pięć ostatnich przyjęć możesz na komputerze cofnąć."
     ],
     keywords: "synchronizacja wymiana android połączenie para"
@@ -260,6 +273,19 @@ export const helpArticles: HelpArticle[] = [
       "Z internetu pobiera kursy NBP, gdy używasz obcej waluty. Wersja na komputer sprawdza też aktualizacje, co wyłączysz w Ustawieniach → Wygląd i aplikacja."
     ],
     keywords: "prywatność serwer ai local-first internet szyfrowanie google synchronizacja chmura"
+  },
+  {
+    id: "which-code",
+    section: "Dane i bezpieczeństwo",
+    question: "Który PIN, hasło albo klucz do czego służy?",
+    answer: [
+      "Na co dzień na Macu i Windowsie: jeden PIN do Saldo, wspólny dla wszystkich profili. Jest opcjonalny, ustawisz go w Ustawieniach → Bezpieczeństwo. W przeglądarce zamiast niego jest hasło, a na telefonie odcisk palca albo blokada ekranu.",
+      "Awaryjnie: klucz odzyskiwania. Potrzebny, gdy zapomnisz PIN-u, zmienisz komputer albo otwierasz automatyczną kopię z innego urządzenia.",
+      "Do pliku: hasło, które sam nadajesz przy zapisywaniu zaszyfrowanej kopii. Otwiera tylko ten plik.",
+      "Starsze wersje miały też osobny PIN każdego profilu. Saldo na komputerze poprosi o niego ostatni raz i już go nie używa.",
+      "Okno macOS z prośbą o hasło do Pęku kluczy pochodzi od systemu, a nie od Saldo. Wpisuje się w nim hasło do komputera."
+    ],
+    keywords: "pin hasło kod klucz odzyskiwania blokada pęk kluczy profil"
   },
   {
     id: "lost-password",
@@ -291,7 +317,8 @@ export const helpArticles: HelpArticle[] = [
       "W Ustawieniach → Kopie i raporty zapisz kopię zaszyfrowaną hasłem i wczytaj ją na drugim urządzeniu.",
       "Na komputerze Saldo samo trzyma kopie z ostatnich 7 dni, ale na tym samym dysku. W tym samym dziale wybierz folder na drugą kopię, na przykład na dysku zewnętrznym albo w folderze synchronizowanym z chmurą.",
       "Na telefonie wybierz w tym samym dziale folder na automatyczne kopie. Kopia w pamięci telefonu zginie razem z nim, więc co jakiś czas użyj „Wyślij kopię”.",
-      "Do wybranego folderu trafiają tylko zaszyfrowane kopie. Na nowym urządzeniu otworzy je klucz odzyskiwania, więc trzymaj go osobno."
+      "Do wybranego folderu trafiają tylko zaszyfrowane kopie. Na nowym urządzeniu otworzy je klucz odzyskiwania, więc trzymaj go osobno.",
+      "Wczytanie kopii zastępuje obecne dane. Pomyłkę cofniesz przyciskiem „Cofnij wczytanie kopii” w tym samym dziale, ale tylko do zamknięcia Saldo."
     ],
     keywords: "backup eksport json nowy komputer przywracanie"
   },

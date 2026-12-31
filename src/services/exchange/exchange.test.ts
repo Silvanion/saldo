@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { AppState, Profile, Transaction } from "../../types";
 import { validateAndMigrateState } from "../../utils/stateMigration";
-import { applyAccountsChange } from "../accountBalances";
+import { applyAccountsChange, calculateAccountBalance, keepStatedBalances } from "../accountBalances";
 import { applyCategoriesChange } from "../customCategories";
 import { putEntry } from "./changes";
 import {
-  acceptReview, buildComputerState, markRestored, reviewPackage, unresolvedItems,
+  acceptPlanSwap, acceptReview, buildComputerState, checkPhonePlan, findUndatedBalances, markRestored, preparePlanSwap, reviewPackage, unresolvedItems,
   type ChangesPackage, type ComputerState, type ReviewDecisions, type ReviewItem
 } from "./computer";
 import {
-  buildChangesPackage, countUnconfirmed, ENTRY_BLOCKED, explainPhoneBlock, isEditableOnPhone, joinComputer, leavePair, loadComputerState, PLAN_BLOCKED, recordPhoneChanges
+  buildChangesPackage, buildPhonePlan, countUnconfirmed, ENTRY_BLOCKED, explainPhoneBlock, isEditableOnPhone, isPlanWaiting, joinComputer, joinWithOwnPlan, leavePair, loadComputerState, PLAN_BLOCKED, recordPhoneChanges
 } from "./phone";
 import { restoreBackup, undoTo } from "./restore";
 
@@ -344,6 +344,125 @@ describe("łączenie urządzeń", () => {
     const joined = joinComputer(d.phone, d.sendState(), { p1: "p1" }, TODAY);
     expect(names(joined)).toEqual(["Wpis t1", "Wpis t2"]);
     expect(kinds(d.accept(buildChangesPackage(joined, NOW)))).toEqual(["add"]);
+  });
+});
+
+describe("zostaje plan z telefonu", () => {
+  const goal = (id: string) => ({ id, name: id, target: 100, saved: 0, currency: "PLN" as const });
+  const phoneAlone: AppState = {
+    profiles: [profile({ id: "t1", name: "Telefon", goals: [goal("rower")], accounts: [{ id: "k1", name: "Portfel", bankName: "", hasCreditLimit: false, creditLimit: 0 }],
+      transactions: [tx("m1", { name: "Kino", amount: 30, account: "Portfel" })] })],
+    activeProfileId: "t1"
+  };
+  const computerAlone: AppState = {
+    profiles: [profile({ goals: [goal("auto")], transactions: [tx("c1", { name: "Kino", amount: 30 }), tx("c2", { name: "Czynsz", amount: 900, debtId: "d1", sourcePaymentId: "r1" })] })],
+    activeProfileId: "p1", exchange: { role: "computer", phoneId: "tel", lastAccepted: 0, line: 1, version: 1 }
+  };
+  const swap = (computer: AppState, phone: AppState) => {
+    const plan = structuredClone(buildPhonePlan(phone, NOW));
+    const { base, incoming } = preparePlanSwap(computer, plan, { p1: "t1" });
+    const accountMap = { a1: "k1", a2: "k1" };
+    const review = reviewPackage(base, incoming, accountMap);
+    if (review.status !== "ok") throw new Error(review.status);
+    const same = Object.fromEntries(review.items.filter((item) => item.kind === "question").map((item) => [item.key, true]));
+    return { plan, review, computer: acceptPlanSwap(base, plan, review, { same }) };
+  };
+
+  it("komputer dostaje plan telefonu, a jego wpisy przechodzą przez ten sam przegląd", () => {
+    let phone = joinWithOwnPlan(phoneAlone, "tel");
+    expect(isPlanWaiting(phone)).toBe(true);
+    phone = recordPhoneChanges(phone, { ...phone, profiles: phone.profiles.map(add(tx("m2", { name: "Kawa", account: "Portfel" }))) }, TODAY);
+    const { plan, review, computer } = swap(computerAlone, phone);
+    expect(plan.upTo).toBe(1);
+    expect(review.items.map((item) => item.kind).sort()).toEqual(["add", "question"]);
+    expect(computer.activeProfileId).toBe("t1");
+    expect(computer.profiles[0].goals.map((item) => item.id)).toEqual(["rower"]);
+    expect(names(computer)).toEqual(["Czynsz", "Kawa", "Kino"]);
+    const rent = computer.profiles[0].transactions.find((item) => item.id === "c2")!;
+    expect([rent.account, rent.debtId, rent.sourcePaymentId]).toEqual(["Portfel", undefined, undefined]);
+    expect(checkPhonePlan(computer, plan)).toBe("alreadyAccepted");
+
+    // Wpis dodany po wysłaniu planu dochodzi już zwykłą paczką.
+    phone = recordPhoneChanges(phone, { ...phone, profiles: phone.profiles.map(add(tx("m3", { name: "Chleb", account: "Portfel", isoDate: "2026-12-29" }))) }, TODAY);
+    const loaded = loadComputerState(phone, structuredClone(buildComputerState(computer, NOW).content), TODAY);
+    if (loaded.status !== "ok") throw new Error(loaded.status);
+    expect(isPlanWaiting(loaded.state)).toBe(false);
+    expect(names(loaded.state)).toEqual(["Chleb", "Czynsz", "Kawa", "Kino"]);
+    expect(countUnconfirmed(loaded.state)).toBe(1);
+    expect(kinds(reviewPackage(computer, buildChangesPackage(loaded.state, NOW)))).toEqual(["add"]);
+  });
+
+  it("stan komputera bez planu z telefonu niczego w telefonie nie kasuje, także po cofnięciu", () => {
+    const phone = joinWithOwnPlan(phoneAlone, "tel");
+    expect(loadComputerState(phone, buildComputerState(computerAlone, NOW).content, TODAY).status).toBe("planMissing");
+
+    const { computer } = swap(computerAlone, phone);
+    const loaded = loadComputerState(phone, structuredClone(buildComputerState(computer, NOW).content), TODAY);
+    if (loaded.status !== "ok") throw new Error(loaded.status);
+    const undone = markRestored(computerAlone, computer, 50);
+    expect(loadComputerState(loaded.state, buildComputerState(undone, NOW).content, TODAY).status).toBe("planMissing");
+
+    // Ponownie wysłany plan zawiera już wpisy, które wcześniej przyszły z komputera: nic się nie podwaja.
+    const again = swap(undone, loaded.state).computer;
+    expect(names(again)).toEqual(names(computer));
+    // Cofnięcie późniejszej paczki planu nie odbiera.
+    expect(markRestored(computer, computer, 60).exchange).toMatchObject({ hasPhonePlan: true });
+  });
+
+  it("czekając na komputer, telefon może poprawić każdy swój wpis, a przy zmianie zdania wysyła wszystkie", () => {
+    const phone = joinWithOwnPlan(phoneAlone, "tel");
+    expect(isEditableOnPhone(phone, phone.profiles[0], "m1")).toBe(true);
+    const joined = joinComputer(phone, buildComputerState(computerAlone, NOW).content, { t1: "p1" }, TODAY);
+    expect(isPlanWaiting(joined)).toBe(false);
+    expect(countUnconfirmed(joined)).toBe(1);
+  });
+
+  it("wybór planu przeżywa ponowne wczytanie danych", () => {
+    const phone = validateAndMigrateState(JSON.parse(JSON.stringify(joinWithOwnPlan(phoneAlone, "tel"))));
+    expect(isPlanWaiting(phone)).toBe(true);
+  });
+});
+
+describe("stany kont podane z banku", () => {
+  const stated = (balanceDate?: string) => profile({
+    accounts: [{ id: "a1", name: "Osobiste", bankName: "", hasCreditLimit: false, creditLimit: 0, openingBalance: 1000, balanceDate }]
+  });
+  const balance = (state: AppState) => calculateAccountBalance(state.profiles[0], state.profiles[0].accounts![0]);
+  const old = tx("m1", { isoDate: "2026-12-10", amount: 100 });
+  const fresh = tx("m2", { isoDate: "2026-12-29", amount: 7 });
+
+  it("wpis sprzed dnia stanu nie zmienia go na żadnym urządzeniu", () => {
+    const pair = pairOf(stated("2026-12-20"));
+    const save = (item: Transaction) => (p: Profile) => {
+      const next = putEntry(p, item.id, item);
+      const updated = { ...next, accounts: keepStatedBalances(p, next) };
+      expect(explainPhoneBlock(pair.phone, p, updated)).toBeNull();
+      return updated;
+    };
+    pair.onPhone(save(old));
+    pair.onPhone(save(fresh));
+    expect(balance(pair.phone)).toBe(993);
+    pair.load(pair.sendState());
+    expect(balance(pair.phone)).toBe(993);
+    pair.accept(pair.pack());
+    expect(balance(pair.computer)).toBe(993);
+    pair.load(pair.sendState());
+    expect(balance(pair.phone)).toBe(993);
+  });
+
+  it("konto bez dnia: komputer o niego pyta, a dzień podany w telefonie przychodzi z paczką", () => {
+    const pair = pairOf(stated());
+    pair.onPhone((p) => add(old)({ ...p, accounts: p.accounts!.map((acc) => ({ ...acc, balanceDate: "2026-12-20" })) }));
+    const incoming = pair.pack();
+    expect(incoming.profiles[0].balanceDays).toEqual({ a1: "2026-12-20" });
+    const review = pair.review(incoming);
+    if (review.status !== "ok") throw new Error(review.status);
+    expect(findUndatedBalances(pair.computer, review.items, {})).toMatchObject([{ currentBalance: 1000, balanceAfter: null }]);
+    const decisions = { balanceDays: incoming.profiles[0].balanceDays };
+    expect(findUndatedBalances(pair.computer, review.items, decisions)).toMatchObject([{ balanceAfter: 1000, coveredCount: 1 }]);
+    pair.accept(incoming, () => decisions);
+    expect(balance(pair.computer)).toBe(1000);
+    expect(findUndatedBalances(pair.computer, review.items, {})).toEqual([]);
   });
 });
 

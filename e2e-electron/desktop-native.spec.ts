@@ -138,6 +138,7 @@ test.beforeAll(() => {
   fs.writeFileSync(path.join(userData, "update-settings.json"), JSON.stringify({ autoCheck: false }));
 });
 
+// biome-ignore lint/correctness/noEmptyPattern: Playwright wymaga destrukturyzacji pierwszego argumentu przy użyciu info.
 test.afterEach(async ({}, info) => {
   if (running && info.status !== info.expectedStatus) await shot(running.page, `BLAD-${info.title.slice(0, 30).replace(/[^\p{L}\d]+/gu, "-")}`).catch(() => {});
 });
@@ -175,7 +176,7 @@ test("szyfruje jawne dane ze starszej wersji kluczem z sejfu systemu", async () 
 
   await expect(page.getByRole("heading", { name: "Zaszyfruj dane na tym komputerze" })).toBeVisible({ timeout: 30_000 });
   await shot(page, "01-szyfrowanie");
-  await page.getByLabel(/^PIN do odblokowania/).fill(PIN);
+  await page.getByLabel(/^PIN do Saldo/).fill(PIN);
   await page.getByLabel("Powtórz PIN").fill(PIN);
   await page.getByRole("button", { name: "Dalej" }).click();
   recoveryKey = (await page.getByTestId("recovery-key").innerText()).trim();
@@ -210,10 +211,11 @@ test("liczy sumy i rysuje wykresy na znanych danych", async () => {
   expect(await digits(page, "#dash-income-total")).toContain(DEMO.incomeText);
   expect(await digits(page, "#dash-expense-total")).toContain(DEMO.expenseText);
 
-  for (const [name, nav, tab] of [
+  const views: readonly (readonly [string, string, string?])[] = [
     ["02-start", "start"], ["03-transakcje", "transactions"], ["04-budzet", "plan", "budget"], ["05-platnosci", "plan", "payments"],
     ["06-cele", "plan", "goals"], ["07-majatek", "wealth", "netWorth"], ["08-kredyty", "wealth", "debts"], ["09-analizy", "analysis"],
-  ] as const) {
+  ];
+  for (const [name, nav, tab] of views) {
     await page.locator(`#nav-${nav}`).click();
     if (tab) await page.locator(`#tab-${tab}`).click();
     await expect(page.locator("#main-content")).not.toBeEmpty();

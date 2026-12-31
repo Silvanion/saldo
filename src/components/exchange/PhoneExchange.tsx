@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../../app/providers/AppContext";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
-import { countUnconfirmed, leavePair } from "../../services/exchange/phone";
+import { countUnconfirmed, isPlanWaiting, leavePair } from "../../services/exchange/phone";
 import { clearPair } from "../../services/exchange/storage";
 import { formatExchangeTime } from "../../services/exchange/transfer";
 import { countEntries } from "../../utils/format";
@@ -44,18 +44,19 @@ export function PhoneExchange() {
   };
 
   if (pair === undefined) return null;
+  const isPlan = isPlanWaiting(state);
   const waiting = exchange ? countUnconfirmed(state) : 0;
 
   return (
     <div className="space-y-5">
       {exchange && pair ? (
-        <SettingsCard id="exchange-phone-card" title="Wymiana z komputerem" description={`Telefon pokazuje stan z komputera z ${formatExchangeTime(exchange.stateCreatedAt)}.`}>
+        <SettingsCard id="exchange-phone-card" title="Wymiana z komputerem" description={isPlan ? "Zostaje plan z telefonu. Zmienisz go na komputerze, gdy komputer go przyjmie." : `Telefon pokazuje stan z komputera z ${formatExchangeTime(exchange.stateCreatedAt)}.`}>
           <div className="divide-y divide-border/60">
             <SettingRow
-              title="Zmiany z telefonu"
-              description={waiting > 0 ? `Komputer jeszcze nie potwierdził: ${countEntries(waiting)}. Plik zawiera wszystkie, także wysłane wcześniej.` : "Komputer ma wszystkie zmiany z telefonu."}
+              title={isPlan ? "Plan z telefonu" : "Zmiany z telefonu"}
+              description={isPlan ? "Plik zawiera wszystkie dane z telefonu. Wczytaj go na komputerze w Ustawieniach → Telefon." : waiting > 0 ? `Komputer jeszcze nie potwierdził: ${countEntries(waiting)}. Plik zawiera wszystkie, także wysłane wcześniej.` : "Komputer ma wszystkie zmiany z telefonu."}
             >
-              <button type="button" id="btn-exchange-send-changes" disabled={busy || waiting === 0} onClick={() => void run(sendChanges)} className={primaryButtonClass}>Wyślij zmiany</button>
+              <button type="button" id="btn-exchange-send-changes" disabled={busy || (!isPlan && waiting === 0)} onClick={() => void run(sendChanges)} className={primaryButtonClass}>{isPlan ? "Wyślij plan" : "Wyślij zmiany"}</button>
             </SettingRow>
             <SettingRow title="Stan z komputera" description="Zastąpi dane w telefonie. Niepotwierdzone zmiany zostaną.">
               <ExchangeFileButton id="btn-exchange-load-state" disabled={busy} onFile={(text) => void run(() => loadState(text))} className={secondaryButtonClass}>Wczytaj stan</ExchangeFileButton>

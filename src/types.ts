@@ -172,6 +172,8 @@ export interface BankAccount {
   creditLimit: number;
   /** Stan konta przed pierwszą zapisaną transakcją, w walucie konta. Brak = 0. */
   openingBalance?: number;
+  /** Ostatni dzień, którego operacje podany stan konta już obejmuje. Zmiany wpisów do tego dnia nie ruszają salda. */
+  balanceDate?: string;
   /** Brak = waluta profilu. */
   currency?: SupportedCurrency;
   /** Konto nie wchodzi do kwoty do wydania (np. oszczędnościowe). */
@@ -181,6 +183,8 @@ export interface BankAccount {
 export interface SettlementEntry {
   id: string;
   amount: number; // amount > 0: partner oddał mi (partner paid me), amount < 0: ja oddałem partnerowi (I paid partner)
+  /** Brak = waluta profilu. Zapisywana przy zmianie waluty profilu, żeby rozliczone saldo nie zmieniało się z kursem. */
+  currency?: SupportedCurrency;
   isoDate: string;
   note?: string;
   createdAt: string;
@@ -338,13 +342,19 @@ export interface ExchangeChange {
  * `line` rośnie przy każdym przywróceniu danych komputera, a `version` przy każdym wysłanym stanie.
  */
 export type ExchangeState =
-  | { role: "computer"; phoneId: string; lastAccepted: number; line: number; version: number }
+  | {
+      role: "computer"; phoneId: string; lastAccepted: number; line: number; version: number;
+      /** Plan w tych danych pochodzi z telefonu, który wybrano przy łączeniu. */
+      hasPhonePlan?: boolean;
+    }
   | {
       role: "phone"; phoneId: string; lastNo: number; lastAccepted: number; line: number; version: number;
       /** Zmiany do tego numeru włącznie usunięto już z dziennika. */
       prunedTo: number;
       /** Kiedy komputer zapisał ostatnio wczytany stan. */
       stateCreatedAt: string;
+      /** Przy łączeniu wybrano plan z telefonu: „waiting” = komputer go jeszcze nie ma, „taken” = już przyjął. */
+      ownPlan?: "waiting" | "taken";
     };
 
 export interface AppState {

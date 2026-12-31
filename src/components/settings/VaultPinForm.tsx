@@ -38,7 +38,7 @@ export function VaultPinForm({ showToast }: VaultPinFormProps) {
     setIsSaving(true);
     try {
       await changePin(hasPin ? currentPin : undefined, mode === "remove" ? null : newPin);
-      showToast(mode === "remove" ? "PIN skarbca został zdjęty." : "PIN skarbca został zapisany.", "success");
+      showToast(mode === "remove" ? "PIN do Saldo został zdjęty." : "PIN do Saldo został zapisany.", "success");
       close();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Nie udało się zmienić PIN-u.");
@@ -52,7 +52,7 @@ export function VaultPinForm({ showToast }: VaultPinFormProps) {
     return (
       <div className="flex flex-wrap gap-2 py-3">
         <button type="button" id="btn-set-vault-pin" className={secondaryButtonClass} onClick={() => setMode("set")}>
-          {hasPin ? "Zmień PIN skarbca" : "Ustaw PIN skarbca"}
+          {hasPin ? "Zmień PIN do Saldo" : "Ustaw PIN do Saldo"}
         </button>
         {hasPin && (
           <button type="button" id="btn-remove-vault-pin" className={secondaryButtonClass} onClick={() => setMode("remove")}>

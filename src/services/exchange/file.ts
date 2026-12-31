@@ -4,7 +4,7 @@
  * dlatego kod nie może iść tą samą drogą co plik.
  */
 import { formatRecoveryKey, parseRecoveryKey } from "../cryptoV2";
-import type { ChangesPackage, ComputerState } from "./computer";
+import type { ChangesPackage, ComputerState, PhonePlan } from "./computer";
 
 const FORMAT = "saldo-exchange";
 const PAIRING_INFO = "saldo-pairing-v1";
@@ -16,7 +16,7 @@ export interface PairKey {
 }
 
 export interface PairingContent { pair: PairKey; state: ComputerState }
-interface Contents { pairing: PairingContent; changes: ChangesPackage; state: ComputerState }
+interface Contents { pairing: PairingContent; changes: ChangesPackage; plan: PhonePlan; state: ComputerState }
 export type ExchangeFileKind = keyof Contents;
 
 interface ExchangeFile {
@@ -86,7 +86,7 @@ async function seal(kind: ExchangeFileKind, pairId: string, key: CryptoKey, cont
   return JSON.stringify(file);
 }
 
-export async function writeExchangeFile<K extends "changes" | "state">(kind: K, content: Contents[K], pair: PairKey): Promise<string> {
+export async function writeExchangeFile<K extends "changes" | "plan" | "state">(kind: K, content: Contents[K], pair: PairKey): Promise<string> {
   return seal(kind, pair.pairId, await importPairKey(pair), content);
 }
 
@@ -105,6 +105,11 @@ function parseHeader(text: string, kind: ExchangeFileKind): ExchangeFile {
   return file as ExchangeFile;
 }
 
+/** Telefon wysyła zmiany albo cały plan; komputer ma na to jeden przycisk. */
+export function isPlanFile(text: string): boolean {
+  try { return (JSON.parse(text) as Partial<ExchangeFile> | null)?.kind === "plan"; } catch { return false; }
+}
+
 async function open<K extends ExchangeFileKind>(kind: K, file: ExchangeFile, key: CryptoKey): Promise<Contents[K]> {
   const plain = await subtle().decrypt(
     { name: "AES-GCM", iv: fromB64(file.iv), additionalData: additionalData(kind, file.pairId) },
@@ -114,7 +119,7 @@ async function open<K extends ExchangeFileKind>(kind: K, file: ExchangeFile, key
   return JSON.parse(new TextDecoder().decode(plain));
 }
 
-export async function readExchangeFile<K extends "changes" | "state">(kind: K, text: string, pair: PairKey): Promise<Contents[K]> {
+export async function readExchangeFile<K extends "changes" | "plan" | "state">(kind: K, text: string, pair: PairKey): Promise<Contents[K]> {
   const file = parseHeader(text, kind);
   if (file.pairId !== pair.pairId) throw new ExchangeFileError("OTHER_PAIR");
   try {
