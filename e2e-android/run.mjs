@@ -91,6 +91,14 @@ async function confirmWithPin(pin = PIN) {
   throw new Error("Okno potwierdzenia nie przyjęło PIN-u");
 }
 
+/** Zdarzenia Saldo z logu: powroty, prośby o odblokowanie, błędy. */
+function saldoLog() {
+  const pid = tryAdb(`pidof ${PKG}`).trim();
+  const lines = adbRaw("logcat", "-d", "-t", "6000").split("\n")
+    .filter((l) => (l.split(/\s+/)[2] === pid && !/EGL_emulation|local request|To native|Handling/.test(l)) || /Biometric|AuthController|ActivityTaskManager|InputDispatcher|\bANR\b/.test(l));
+  return `  ZDARZENIA (pid ${pid}):\n${lines.slice(-90).map((l) => "    " + l.slice(0, 230)).join("\n")}`;
+}
+
 // --- WebView ---
 let device;
 let fingerprint = false;
@@ -229,25 +237,30 @@ await step("Anulowanie potwierdzenia i ponowne odblokowanie", async () => {
   await opened(page);
 });
 
-// Okno systemu nad Saldo, takie jak „Pixel Launcher nie odpowiada”. Awaria ekranu głównego daje je na żądanie.
-const HOME = tryAdb("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").trim().split("\n").pop().split("/")[0];
+// Okno systemu nad Saldo, takie jak „Pixel Launcher nie odpowiada”. Daje je na żądanie awaria innej aplikacji.
+// Przy drugiej awarii tej samej aplikacji w krótkim czasie system okna nie pokazuje, więc każdy krok psuje inną.
 const SYSTEM_DIALOG = /^(Close app|Wait|OK)$/i; // nie „App info”, bo otwiera Ustawienia
-async function coverWithSystemDialog() {
+const SYSTEM_DIALOG_TEXT = /keeps stopping|has stopped|isn.t responding/i;
+const OTHER_APPS = ["android.settings.SETTINGS", "android.intent.action.DIAL", "android.intent.action.SHOW_ALARMS"];
+/** Uruchamia inną aplikację tuż przed Saldo: poprzedniej aplikacji system nie zamraża, więc da się wywołać jej awarię. */
+async function openOtherApp() {
+  const action = OTHER_APPS.shift();
+  adb(`am start -W -a ${action}`);
+  await sleep(1500);
+  const name = focus().match(/mFocusedApp=.* ([\w.]+)\/[\w.$]+/)?.[1];
+  if (!name || name === PKG) throw new Error(`Nie otworzyła się aplikacja ${action}`);
+  return name;
+}
+async function coverWithSystemDialog(name) {
   tryAdb("settings put global hide_error_dialogs 0; settings put global show_first_crash_dialog 1; settings put secure anr_show_background 1");
-  await sleep(1000);
-  // System bywa, że zamyka ekran główny bez okna albo dopiero go uruchamia. Wtedy trzeba powtórzyć.
-  let isShown = false;
-  for (let i = 0; i < 4 && !isShown; i++) {
-    await until("proces ekranu głównego", () => tryAdb(`pidof ${HOME}`).trim());
-    tryAdb(`am crash ${HOME}`);
-    isShown = await until("okno systemu", () => /keeps stopping|has stopped|isn.t responding/i.test(dump()), 8000).catch(() => false);
-  }
-  if (!isShown) throw new Error("System nie pokazał okna o awarii ekranu głównego");
+  await sleep(1500);
+  tryAdb(`am crash ${name}`);
+  await until(`okno systemu o awarii ${name}`, () => SYSTEM_DIALOG_TEXT.test(dump()), 20_000);
   capture("okno-systemu-nad-Saldo");
 }
 async function closeSystemDialog() {
   await tapText(SYSTEM_DIALOG);
-  await until("zamknięcie okna systemu", () => !/keeps stopping|has stopped|isn.t responding/i.test(dump()));
+  await until("zamknięcie okna systemu", () => !SYSTEM_DIALOG_TEXT.test(dump()));
   tryAdb("settings put global hide_error_dialogs 1");
 }
 /** Po zasłonięciu okno potwierdzenia może czekać dalej albo zniknąć. Wtedy musi działać przycisk „Odblokuj”. */
@@ -267,29 +280,32 @@ async function unlockAfterCover() {
 
 await step("Okno systemu zasłania odblokowanie: po zamknięciu Saldo się otwiera", async () => {
   stop();
+  const other = await openOtherApp();
   launch();
   await until("okno potwierdzenia", promptOpen);
   await sleep(1000);
-  await coverWithSystemDialog();
+  await coverWithSystemDialog(other);
   await closeSystemDialog();
   return unlockAfterCover();
 });
 
 await step("Okno systemu otwarte przed startem Saldo nie psuje odblokowania", async () => {
   stop();
-  await coverWithSystemDialog();
+  const other = await openOtherApp();
+  await coverWithSystemDialog(other);
   launch();
   await sleep(4000);
-  if (/keeps stopping|has stopped|isn.t responding/i.test(dump())) await closeSystemDialog();
+  if (SYSTEM_DIALOG_TEXT.test(dump())) await closeSystemDialog();
   return unlockAfterCover();
 });
 
 await step("Okno systemu nad otwartym Saldo nie kasuje wpisywanego wydatku", async () => {
   stop();
+  const other = await openOtherApp();
   const page = await unlockFromStart();
   await page.locator("#btn-quick-add-fab").click();
   await page.locator("#tx-modal input[type=number]").first().fill("12.34");
-  await coverWithSystemDialog();
+  await coverWithSystemDialog(other);
   await closeSystemDialog();
   await sleep(1000);
   await expect(page.locator("#tx-modal input[type=number]").first()).toHaveValue("12.34");
@@ -314,14 +330,25 @@ await step("Blokada od razu po zminimalizowaniu", async () => {
   await go(page, "settings", "security");
   await page.locator("#select-lock-after-leave").selectOption("0");
   await sleep(500);
-  adb("input keyevent 3");
-  await sleep(2500);
-  launch();
-  await until("okno potwierdzenia po powrocie", promptOpen);
-  if (await page.locator("#app-root-shell").count()) throw new Error("Dane widoczne pod oknem potwierdzenia");
-  await confirmWithPin();
-  page = await app();
-  await opened(page);
+  // Powrót w różnych chwilach: blokowanie trwa jeszcze albo dawno się skończyło.
+  for (const awayMs of [2500, 300, 700, 1200, 1800, 2500]) {
+    adb("input keyevent 3");
+    await sleep(awayMs);
+    launch();
+    try {
+      await until(`okno potwierdzenia po powrocie po ${awayMs} ms`, promptOpen);
+    } catch (e) {
+      console.log(saldoLog());
+      await page.getByRole("button", { name: "Odblokuj", exact: true }).click().catch((err) => console.log("  PRZYCISK:", String(err.message).split("\n")[0]));
+      console.log("  Po stuknięciu „Odblokuj” okno:", Boolean(await until("okno", promptOpen, 5000).catch(() => false)));
+      throw e;
+    }
+    if (await page.locator("#app-root-shell").count()) throw new Error("Dane widoczne pod oknem potwierdzenia");
+    await confirmWithPin();
+    page = await app();
+    await opened(page);
+    await sleep(1500);
+  }
 });
 
 await step("Wszystkie widoki otwierają się bez błędu", async () => {
