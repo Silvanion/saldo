@@ -242,6 +242,8 @@ await step("Anulowanie potwierdzenia i ponowne odblokowanie", async () => {
 const SYSTEM_DIALOG = /^(Close app|Wait|OK)$/i; // nie „App info”, bo otwiera Ustawienia
 const SYSTEM_DIALOG_TEXT = /keeps stopping|has stopped|isn.t responding/i;
 const OTHER_APPS = ["android.settings.SETTINGS", "android.intent.action.DIAL", "android.intent.action.SHOW_ALARMS"];
+/** Także wtedy, gdy okno leży pod oknem odcisku palca (Android 13); zrzut dostępności pokazuje tylko okno na wierzchu. */
+const systemDialogOpen = () => /Application (Error|Not Responding)/.test(tryAdb("dumpsys window windows | grep -E 'Window #'"));
 /** Uruchamia inną aplikację tuż przed Saldo: poprzedniej aplikacji system nie zamraża, więc da się wywołać jej awarię. */
 async function openOtherApp() {
   const action = OTHER_APPS.shift();
@@ -255,12 +257,12 @@ async function coverWithSystemDialog(name) {
   tryAdb("settings put global hide_error_dialogs 0; settings put global show_first_crash_dialog 1; settings put secure anr_show_background 1");
   await sleep(1500);
   tryAdb(`am crash ${name}`);
-  await until(`okno systemu o awarii ${name}`, () => SYSTEM_DIALOG_TEXT.test(dump()), 20_000);
+  await until(`okno systemu o awarii ${name}`, systemDialogOpen, 20_000);
   capture("okno-systemu-nad-Saldo");
 }
 async function closeSystemDialog() {
   await tapText(SYSTEM_DIALOG);
-  await until("zamknięcie okna systemu", () => !SYSTEM_DIALOG_TEXT.test(dump()));
+  await until("zamknięcie okna systemu", () => !systemDialogOpen());
   tryAdb("settings put global hide_error_dialogs 1");
 }
 /** Po zasłonięciu okno potwierdzenia może czekać dalej albo zniknąć. Wtedy musi działać przycisk „Odblokuj”. */
@@ -285,8 +287,12 @@ await step("Okno systemu zasłania odblokowanie: po zamknięciu Saldo się otwie
   await until("okno potwierdzenia", promptOpen);
   await sleep(1000);
   await coverWithSystemDialog(other);
-  await closeSystemDialog();
-  return unlockAfterCover();
+  // Android 13 kładzie je pod oknem odcisku palca, a Android 16 na wierzchu.
+  const isOnTop = SYSTEM_DIALOG_TEXT.test(dump());
+  if (isOnTop) await closeSystemDialog();
+  const note = await unlockAfterCover();
+  if (!isOnTop) await closeSystemDialog();
+  return `okno systemu ${isOnTop ? "na wierzchu" : "pod oknem potwierdzenia"}; ${note}`;
 });
 
 await step("Okno systemu otwarte przed startem Saldo nie psuje odblokowania", async () => {
@@ -295,8 +301,11 @@ await step("Okno systemu otwarte przed startem Saldo nie psuje odblokowania", as
   await coverWithSystemDialog(other);
   launch();
   await sleep(4000);
-  if (SYSTEM_DIALOG_TEXT.test(dump())) await closeSystemDialog();
-  return unlockAfterCover();
+  const isOnTop = SYSTEM_DIALOG_TEXT.test(dump());
+  if (isOnTop) await closeSystemDialog();
+  const note = await unlockAfterCover();
+  if (!isOnTop && systemDialogOpen()) await closeSystemDialog();
+  return note;
 });
 
 await step("Okno systemu nad otwartym Saldo nie kasuje wpisywanego wydatku", async () => {
@@ -331,7 +340,10 @@ await step("Blokada od razu po zminimalizowaniu", async () => {
   await page.locator("#select-lock-after-leave").selectOption("0");
   await sleep(500);
   // Powrót w różnych chwilach: blokowanie trwa jeszcze albo dawno się skończyło.
-  for (const awayMs of [2500, 300, 700, 1200, 1800, 2500]) {
+  // Dwa ostatnie razy ekran główny startuje od nowa po awarii: przy takich próbach okno raz się nie pokazało.
+  const launcher = tryAdb("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").trim().split("\n").pop().split("/")[0];
+  for (const [i, awayMs] of [2500, 300, 700, 1200, 1800, 2500, 2500, 2500].entries()) {
+    if (i >= 6) { tryAdb(`am crash ${launcher}`); await sleep(500); }
     adb("input keyevent 3");
     await sleep(awayMs);
     launch();
