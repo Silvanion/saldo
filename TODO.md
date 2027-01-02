@@ -1,4 +1,4 @@
-# TODO i Backlog Saldo (stan po v1.9.2)
+# TODO i Backlog Saldo (stan po v1.10.0)
 
 > **Zasada:** Aplikacja jest **local-first, bez konta, bez chmury i w pełni deterministyczna**. Moduły AI/LLM (Ollama, Gemini, OpenAI, Anthropic, BYOK) oraz integracje Google (Auth, Firestore, Drive, Calendar) zostały usunięte. Jedyne połączenia zewnętrzne to:
 > - **Kursy NBP** (`api.nbp.pl`): pobierane tylko gdy profil ma pozycje w obcej walucie lub walutę bazową inną niż PLN, cache 24 h. Na Androidzie przez natywny HTTP Capacitora.
@@ -6,7 +6,7 @@
 
 ---
 
-## Zrobione (v1.8.0 – v1.9.1 + audyt Faza 1/2)
+## Zrobione (v1.8.0 – v1.10.0 + audyt Faza 1/2)
 
 - [x] Nowy układ aplikacji: Start, Transakcje, Plan, Majątek, Analizy, Ustawienia w 6 działach, nowa pomoc i samouczek
 - [x] Salda kont, przelewy własne, własne kategorie, zmiana nazwy konta, podział wpisu na kategorie
@@ -15,6 +15,7 @@
 - [x] Czyszczenie jawnych resztek LevelDB (`StorageScrub`) na desktopie i Androidzie
 - [x] Zaszyfrowane kopie automatyczne (desktop: 7 dni + drugi folder; Android: SAF + „Wyślij kopię”)
 - [x] Android v1.9.1 (wydanie próbne): wyciąg przez „Udostępnij”, szybki wydatek, blokada po zminimalizowaniu, przypomnienia o rachunkach bez nazw i kwot
+- [x] Wymiana telefonu z komputerem zaszyfrowanymi plikami (v1.10.0)
 - [x] Usunięcie AI/LLM oraz logowania i synchronizacji Google/Firebase; czyszczenie starych pozostałości przy starcie (`legacyCloudCleanup.ts`)
 - [x] CSP bez `unsafe-inline` (`helmet` + `<meta>`), e2e na buildzie produkcyjnym (`e2e-prod`), Electron fuses, testy natywne macOS/Windows w CI
 - [x] Dostępność: kontrast tokenów WCAG AA, `prefers-reduced-motion`, audyt `axe-core` w e2e
