@@ -128,7 +128,7 @@ Wydanie poprawek na macOS, Windows i Androida. **Zaktualizuj, jeśli profil ma P
 - 💱 **Waluty:** wpis i import dostają walutę konta, a rozliczenie z partnerem przelicza kwoty po kursie NBP.
 - 🏠 **Kredyty:** hipoteka liczy prawdziwy okres spłaty, a skutek nadpłaty uwzględnia odsetki.
 - ↩️ **Wczytanie kopii da się cofnąć**, a „Kopia bazy” w Raportach nie zapisuje już jawnego pliku.
-- 📱 **Android:** system nie zamyka już Saldo razem z Usługami Google.
+- 📱 **Android:** system rzadziej zamyka Saldo razem z Usługami Google.
 
 ### Android 1.9.1, wydanie próbne (grudzień 2026)
 

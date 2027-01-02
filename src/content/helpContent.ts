@@ -256,12 +256,13 @@ export const helpArticles: HelpArticle[] = [
     section: "Dane i bezpieczeństwo",
     question: "Jak używać Saldo na telefonie i komputerze?",
     answer: [
-      "Na komputerze otwórz Ustawienia → Telefon i zapisz plik. Prześlij go na telefon z Androidem, wybierz w Ustawieniach → Komputer i przepisz kod. Kodu nie wysyłaj razem z plikiem.",
+      "Na komputerze otwórz Ustawienia → Telefon i zapisz plik. Prześlij go na telefon z Androidem, wybierz w Ustawieniach → Komputer i przepisz kod. Kodu nie wysyłaj razem z plikiem. Na obu urządzeniach potrzebne jest Saldo 1.10.0 lub nowsze.",
       "Potem w telefonie dopisujesz wydatki, wyciągi i opłacone rachunki, a plan zmieniasz na komputerze. Telefon wysyła zaszyfrowany plik ze zmianami, komputer pokazuje je do sprawdzenia i zapisuje stan, który wczytujesz w telefonie.",
       "Jeśli oba urządzenia mają już dane, przy łączeniu wybierasz w telefonie, który plan zostaje. Gdy zostaje plan z telefonu, telefon wysyła go na komputer. Wpisy z drugiego urządzenia sprawdzasz na komputerze, więc nic się nie podwaja.",
-      "Zgubiony albo wczytany dwa razy plik niczego nie psuje. Pięć ostatnich przyjęć możesz na komputerze cofnąć."
+      "Zgubiony albo wczytany dwa razy plik niczego nie psuje. Pięć ostatnich przyjęć możesz na komputerze cofnąć.",
+      "Wymianę zakończysz w tym samym miejscu przyciskiem „Rozłącz”. Każde urządzenie zachowa swoje dane. Najpierw wyślij zmiany z telefonu, bo po rozłączeniu komputer ich nie przyjmie."
     ],
-    keywords: "synchronizacja wymiana android połączenie para"
+    keywords: "synchronizacja wymiana android połączenie para rozłączenie"
   },
   {
     id: "where-data",
@@ -314,7 +315,7 @@ export const helpArticles: HelpArticle[] = [
     section: "Dane i bezpieczeństwo",
     question: "Jak zrobić kopię lub przenieść dane?",
     answer: [
-      "W Ustawieniach → Kopie i raporty zapisz kopię zaszyfrowaną hasłem i wczytaj ją na drugim urządzeniu.",
+      "W Ustawieniach → Kopie i raporty zapisz kopię zaszyfrowaną hasłem i wczytaj ją na drugim urządzeniu. Do używania telefonu i komputera na zmianę służy wymiana (na komputerze Ustawienia → Telefon), ale kopii nie zastępuje.",
       "Na komputerze Saldo samo trzyma kopie z ostatnich 7 dni, ale na tym samym dysku. W tym samym dziale wybierz folder na drugą kopię, na przykład na dysku zewnętrznym albo w folderze synchronizowanym z chmurą.",
       "Na telefonie wybierz w tym samym dziale folder na automatyczne kopie. Kopia w pamięci telefonu zginie razem z nim, więc co jakiś czas użyj „Wyślij kopię”.",
       "Do wybranego folderu trafiają tylko zaszyfrowane kopie. Na nowym urządzeniu otworzy je klucz odzyskiwania, więc trzymaj go osobno.",
