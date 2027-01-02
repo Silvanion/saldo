@@ -6,7 +6,7 @@
 
 **Prywatne finanse osobiste i domowe. Dane zostają na Twoim urządzeniu, aplikacja działa offline i bez konta, a wszystkie wyliczenia są deterministyczne. Wolne oprogramowanie (AGPL-3.0) na macOS, Windows, Androida i jako PWA.**
 
-[![Wydanie](https://img.shields.io/badge/wydanie-v1.9.2-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
+[![Wydanie](https://img.shields.io/badge/wydanie-v1.10.0-137566?style=for-the-badge&logo=github)](https://github.com/Silvanion/saldo/releases/latest)
 [![Licencja](https://img.shields.io/badge/licencja-GNU%20AGPL%20v3.0-blue?style=for-the-badge)](LICENSE)
 [![Platformy](https://img.shields.io/badge/platformy-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20PWA-7c3aed?style=for-the-badge)](https://github.com/Silvanion/saldo/releases/latest)
 [![Prywatność](https://img.shields.io/badge/architektura-local--first%20%7C%20bez%20chmury-green?style=for-the-badge)](SECURITY_AUTH_PRIVACY.md)
@@ -31,7 +31,7 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 
 | | |
 | :--- | :--- |
-| 🛡️ **Lokalnie, bez konta** | Dane są zapisywane na urządzeniu (IndexedDB z kopią w localStorage). Nie ma konta, logowania ani synchronizacji w chmurze; do pełnego działania nie potrzeba internetu. |
+| 🛡️ **Lokalnie, bez konta** | Dane są zapisywane na urządzeniu (IndexedDB z kopią w localStorage). Nie ma konta, logowania ani synchronizacji w chmurze, a telefon i komputer wymieniają dane zaszyfrowanymi plikami; do pełnego działania nie potrzeba internetu. |
 | 🧮 **Deterministyczne wyliczenia** | Budżet, prognozy, harmonogramy kredytów, podatki i kategoryzacja działają według jawnych reguł. Ten sam wynik za każdym razem, bez modeli AI i bez wysyłania danych. Moduły AI usunięto w wersji 1.8.0. |
 | 🧩 **Deterministyczna logika domenowa** | Logika finansowa (podatki B2B 2026/2027, strategie spłaty długów, 50/30/20, LTV, parsery wyciągów) jest oddzielona od warstwy interfejsu i pokryta testami jednostkowymi. |
 | 🇵🇱 **Polskie realia** | Import wyciągów w formatach MT940, CAMT.053 i OFX, dedykowane parsery Alior Bank i Zen, uniwersalny import CSV, kursy walut NBP, kalkulator rezerw podatkowych JDG na 2026/2027 (ryczałt, liniowy, skala, ZUS, składka zdrowotna). |
@@ -119,6 +119,15 @@ Wiele aplikacji finansowych wymaga konta w chmurze, łączy się z bankiem przez
 
 ## 🆕 Co nowego
 
+### Wersja 1.10.0 (styczeń 2027)
+
+Wymiana danych między telefonem z Androidem a komputerem. **Zanim połączysz urządzenia, zainstaluj 1.10.0 na obu.**
+
+- 🔄 **Telefon i komputer:** w telefonie dopisujesz wydatki, wyciągi i opłacone rachunki, a plan prowadzisz na komputerze. Zacznij na komputerze: Ustawienia → Telefon.
+- 🔐 **Zaszyfrowane pliki, które przesyłasz samodzielnie.** Pierwszy otwiera jednorazowy kod, a Saldo nie wysyła niczego w tle.
+- ✅ **Sprawdzanie przed zapisem:** komputer pokazuje zmiany z telefonu, pyta o duplikaty i pozwala cofnąć pięć ostatnich przyjęć.
+- 📱 **Android:** okno odblokowania otwiera się zawsze po powrocie do Saldo.
+
 ### Wersja 1.9.2 (grudzień 2026)
 
 Wydanie poprawek na macOS, Windows i Androida. **Zaktualizuj, jeśli profil ma PIN z wcześniejszej wersji:** 1.8.0, 1.9.0 i 1.9.1 mogły zastąpić jego dane pustym profilem.
@@ -188,15 +197,15 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 
 | Platforma | Wariant | Plik |
 | :--- | :--- | :--- |
-| **macOS** | Apple Silicon | `Saldo-1.9.2-arm64.dmg` |
-| **macOS** | Intel | `Saldo-1.9.2.dmg` |
-| **Windows** | Instalator | `Saldo-Setup-1.9.2.exe` |
-| **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.9.2-portable.exe` |
-| **Android** | APK spoza Google Play | `Saldo-1.9.2.apk` |
+| **macOS** | Apple Silicon | `Saldo-1.10.0-arm64.dmg` |
+| **macOS** | Intel | `Saldo-1.10.0.dmg` |
+| **Windows** | Instalator | `Saldo-Setup-1.10.0.exe` |
+| **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.10.0-portable.exe` |
+| **Android** | APK spoza Google Play | `Saldo-1.10.0.apk` |
 | **iPhone, iPad, przeglądarka** | PWA (brak natywnej aplikacji iOS) | Publiczny adres w przygotowaniu. Na razie tylko z własnego serwera: otwórz stronę i wybierz „Dodaj do ekranu głównego”; po pierwszym uruchomieniu działa offline |
 
 > [!IMPORTANT]
-> **Android:** APK zainstaluje się na wersji 1.9.1 i zachowa jej dane. Na wersji 1.6.7 się nie zainstaluje, bo ma inny podpis: trzeba ją odinstalować, a to usuwa jej dane. Najpierw je wyeksportuj ([szczegóły](#-android)).
+> **Android:** APK zainstaluje się na wersji 1.9.1 lub 1.9.2 i zachowa jej dane. Telefonu połączonego z komputerem nie cofaj do 1.9.2, bo jego wpisy nie trafią na komputer. Na wersji 1.6.7 się nie zainstaluje, bo ma inny podpis: trzeba ją odinstalować, a to usuwa jej dane. Najpierw je wyeksportuj ([szczegóły](#-android)).
 >
 > **Aktualizacja z 1.6.7 na komputerze jest ręczna.** Pobierz plik z tabeli powyżej i zainstaluj go na starą wersję; dane zostają. Na Windowsie wersja 1.6.7 przyjmuje tylko aktualizacje podpisane przez SignPath Foundation, a nowe wersje nie mają podpisu kodu, więc przycisk aktualizacji w 1.6.7 skończy się błędem. Od 1.8.0 aktualizacje na Windowsie instalują się same. Na macOS aplikacja bez podpisu Apple otwiera stronę wydania zamiast instalować sama. Wersja przenośna Windows też otwiera stronę wydania.
 >
@@ -215,7 +224,7 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 Aplikacja na Androida to ta sama aplikacja webowa uruchomiona w natywnej powłoce [Capacitor](https://capacitorjs.com/) (WebView). Wszystkie moduły, dane i wyliczenia są identyczne jak na desktopie. Natywne dodatki to odblokowanie biometrią, haptyka, obsługa przycisku wstecz i paska stanu oraz pobieranie kursów NBP przez natywny HTTP.
 
 - **Wymagania:** Android 7.0 (API 24) lub nowszy.
-- **Stan:** 1.9.2 przechodzi testy na emulatorach z Androidem 13 i 16, razem z aktualizacją z 1.9.1. Wersję 1.9.1 uruchomiono na jednym telefonie (Redmi Note 8, Android 13). Zacznij od zmyślonych danych i ustaw folder na kopie.
+- **Stan:** 1.10.0 przechodzi testy na emulatorach z Androidem 13 i 16, razem z aktualizacją z 1.9.1. Wersję 1.9.1 uruchomiono na jednym telefonie (Redmi Note 8, Android 13). Zacznij od zmyślonych danych i ustaw folder na kopie.
 - **Instalacja:** pobierz APK z [najnowszego wydania](https://github.com/Silvanion/saldo/releases/latest), otwórz go i zezwól na instalację z nieznanego źródła. Telefon musi mieć blokadę ekranu. Zapisz klucz odzyskiwania, który Saldo pokaże przy pierwszym uruchomieniu. Aplikacji nie ma w Google Play ani F-Droid.
 - **Aktualizacje:** APK nie aktualizuje się sam. Możesz śledzić wydania w [Obtainium](https://github.com/ImranR98/Obtainium), dodając adres `https://github.com/Silvanion/saldo`.
 - **Kopia systemu Android:** od wersji 1.8.0 dane Saldo nie trafiają do kopii Google ani do przenoszenia danych na nowy telefon (`allowBackup=false` i reguły `data_extraction_rules`). Przy zmianie telefonu przenieś dane zaszyfrowanym eksportem. Wydanie 1.6.7 jeszcze na tę kopię pozwala.
