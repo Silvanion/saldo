@@ -19,8 +19,8 @@ przenieść dane plikiem kopii ze starego adresu. Starego adresu nie wolno więc
 
 1. Załóż darmowe konto Cloudflare i włącz na nim weryfikację dwuetapową. Kto przejmie to konto albo konto GitHub,
    może podmienić stronę i przechwycić hasła użytkowników.
-2. Utwórz projekt: `npx wrangler login`, potem `npx wrangler pages project create`, z gałęzią produkcyjną `main`.
-   Gdy nazwa jest zajęta, Cloudflare dopisuje do adresu losowe znaki: sprawdź adres, zanim go podasz.
+2. Wybierz nazwę projektu: będzie częścią adresu. Projekt założy pierwsze uruchomienie workflow. Gdy nazwa jest
+   zajęta, Cloudflare dopisuje do adresu losowe znaki: sprawdź adres w logu, zanim go podasz.
 3. Utwórz token API z jednym uprawnieniem: Account → Cloudflare Pages → Edit.
 4. W ustawieniach repozytorium (Secrets and variables → Actions) dodaj sekrety `CLOUDFLARE_API_TOKEN`
    i `CLOUDFLARE_ACCOUNT_ID` oraz zmienną `CLOUDFLARE_PAGES_PROJECT` z nazwą projektu.

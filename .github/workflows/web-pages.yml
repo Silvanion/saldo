@@ -41,4 +41,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
-        run: npx --yes wrangler@4.177.0 pages deploy dist-web --project-name="$PAGES_PROJECT" --branch=main
+        run: |
+          # Pierwsze uruchomienie zakłada projekt. Przy kolejnych polecenie zgłasza, że projekt już istnieje; inne błędy zatrzymają publikację niżej.
+          npx --yes wrangler@4.177.0 pages project create "$PAGES_PROJECT" --production-branch=main || true
+          npx --yes wrangler@4.177.0 pages deploy dist-web --project-name="$PAGES_PROJECT" --branch=main
