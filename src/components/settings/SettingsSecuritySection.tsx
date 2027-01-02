@@ -7,6 +7,7 @@ import { isVaultMode } from "../../services/masterKey";
 import { ConfirmModal } from "../ConfirmModal";
 import { BiometricService, BiometricHardwareStatus } from "../../services/BiometricService";
 import { getDeviceKeyStore } from "../../services/deviceKey";
+import { forgetBrowserBackup } from "../../services/browserStorage";
 import { forgetPhoneBackups } from "../../services/phoneBackup";
 import { disablePaymentReminders } from "../../services/paymentReminders";
 import { deletePreVaultBackups } from "../../services/preVaultBackup";
@@ -119,6 +120,7 @@ export function SettingsSecuritySection({
         if (!res.ok) throw new Error("Nie udało się usunąć automatycznych kopii. Dane nie zostały wyczyszczone.");
       }
       await clearState();
+      forgetBrowserBackup();
       await Promise.all(state.profiles.map((p) => BiometricService.removeBiometrics(p.id)));
       if (vaultLock.systemPrompt) {
         await deletePreVaultBackups();

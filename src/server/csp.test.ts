@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import path from "path";
-import { getConnectSrc, getCspDirectives, getCspMetaContent } from "./csp";
+import { getConnectSrc, getCspDirectives, getCspMetaContent, getStaticHostHeaders } from "./csp";
 
 describe("CSP connect-src", () => {
   it("wersja web łączy się tylko z sobą i tabelą kursów NBP", () => {
@@ -43,5 +43,20 @@ describe("dyrektywy CSP (SEC-13)", () => {
     expect(meta).toContain("script-src 'self';");
     expect(meta).toContain("object-src 'none'");
     expect(meta).toMatch(/connect-src 'self' https:\/\/api\.nbp\.pl/);
+  });
+});
+
+describe("nagłówki hostingu statycznego (_headers)", () => {
+  const headers = getStaticHostHeaders();
+
+  it("zabraniają osadzania Saldo w ramce i łączą tylko z NBP", () => {
+    expect(headers).toMatch(/^\/\*\n {2}Content-Security-Policy: /);
+    expect(headers).toContain("frame-ancestors 'none'");
+    expect(headers).toContain("connect-src 'self' https://api.nbp.pl;");
+    expect(headers).not.toContain("github");
+  });
+
+  it("mieszczą się w limicie 2000 znaków na linię (Cloudflare Pages)", () => {
+    expect(Math.max(...headers.split("\n").map((line) => line.length))).toBeLessThan(2000);
   });
 });

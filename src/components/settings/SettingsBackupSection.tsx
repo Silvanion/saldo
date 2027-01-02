@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Upload } from "lucide-react";
 import { AppState, Profile } from "../../types";
 import { shareOrDownloadBlob, backupFileAccept } from "../../utils";
+import { markBrowserBackup } from "../../services/browserStorage";
 import { encryptExport, decryptExport, isEncryptedExport, type EncryptedExport } from "../../services/exportCrypto";
 import { openBackupWithRecoveryKey, prepareBackupRestore, UNRECOVERABLE_BACKUP_MESSAGE, type BackupState } from "../../services/vaultBackup";
 import { ExportPasswordModal } from "./ExportPasswordModal";
@@ -63,6 +64,7 @@ export function SettingsBackupSection({
     } else {
       const blob = new Blob([json], { type: "application/json" });
       const result = await shareOrDownloadBlob(blob, `saldo-kopia-zaszyfrowana.json`, "Zaszyfrowana kopia Saldo");
+      if (!result.cancelled) markBrowserBackup();
       if (result.savedTo) showToast(`Zapisano zaszyfrowaną kopię: ${result.savedTo}`, "success");
     }
   };

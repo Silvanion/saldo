@@ -30,12 +30,32 @@ export function getCspDirectives(allowUpdateHosts: boolean) {
   };
 }
 
+const serializeCsp = (directives: Record<string, string[]>): string =>
+  Object.entries(directives)
+    .map(([name, values]) => `${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} ${values.join(" ")}`)
+    .join("; ");
+
 /**
  * Treść <meta http-equiv="Content-Security-Policy">. Hosty aktualizacji są tu zawsze, bo ten sam build trafia
  * na Androida; gdy stronę podaje nasz serwer, jego nagłówek i tak zawęża listę (obowiązują obie polityki naraz).
  */
 export function getCspMetaContent(): string {
-  return Object.entries(getCspDirectives(true))
-    .map(([name, values]) => `${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} ${values.join(" ")}`)
-    .join("; ");
+  return serializeCsp(getCspDirectives(true));
+}
+
+/**
+ * Plik `_headers` dla hostingu statycznego (Cloudflare Pages, `npm run build:web`). Zakazu osadzania w ramce
+ * (`frame-ancestors`) nie da się zapisać w znaczniku <meta>, więc wymaga hostingu z własnymi nagłówkami.
+ */
+export function getStaticHostHeaders(): string {
+  const headers = {
+    "Content-Security-Policy": serializeCsp({ ...getCspDirectives(false), frameAncestors: ["'none'"] }),
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=31536000",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+  };
+  return ["/*", ...Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`), ""].join("\n");
 }

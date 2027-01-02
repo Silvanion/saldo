@@ -3,10 +3,13 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { getCspMetaContent } from './src/server/csp';
+import { getCspMetaContent, getStaticHostHeaders } from './src/server/csp';
 import pkg from './package.json' with { type: 'json' };
 
-export default defineConfig(() => {
+/** Strona dla nieistniejących adresów: bez niej hosting odsyła index.html ze statusem 200, także zamiast brakującego skryptu. */
+const NOT_FOUND_HTML = '<!doctype html><html lang="pl"><meta charset="utf-8"><title>Saldo</title><p>Nie ma takiej strony. <a href="/">Otwórz Saldo</a></p></html>\n';
+
+export default defineConfig(({ mode }) => {
   return {
     cacheDir: './.vite-cache',
     // Single source of truth for the running app's version (UpdateManager,
@@ -21,6 +24,14 @@ export default defineConfig(() => {
         transformIndexHtml: () => [
           { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: getCspMetaContent() }, injectTo: 'head-prepend' },
         ],
+      },
+      // `npm run build:web`: pliki potrzebne tylko na hostingu statycznym (docs/WEB_RELEASE.md).
+      mode === 'web' && {
+        name: 'saldo-static-host',
+        generateBundle() {
+          this.emitFile({ type: 'asset', fileName: '_headers', source: getStaticHostHeaders() });
+          this.emitFile({ type: 'asset', fileName: '404.html', source: NOT_FOUND_HTML });
+        },
       },
       react(),
       tailwindcss(),
@@ -58,7 +69,7 @@ export default defineConfig(() => {
           // Precache tylko powłoki aplikacji i fontów. Ciężkie, leniwe paczki (PDF, eksport, canvas) NIE są
           // pobierane w tle przy instalacji PWA (PERF-03) — trafiają do cache przy pierwszym użyciu.
           globPatterns: ['**/*.{js,css,html,ico,svg,webmanifest,woff2}', '*.png'], // '*.png' = ikony w katalogu głównym
-          globIgnores: ['**/vendor-pdfjs-*', '**/vendor-jspdf-*', '**/vendor-html2canvas-*', '**/vendor-canvg-*', '**/vendor-dompurify-*', '**/vendor-fflate-*', '**/pdf.worker.min-*'],
+          globIgnores: ['404.html', '**/vendor-pdfjs-*', '**/vendor-jspdf-*', '**/vendor-html2canvas-*', '**/vendor-canvg-*', '**/vendor-dompurify-*', '**/vendor-fflate-*', '**/pdf.worker.min-*'],
           runtimeCaching: [
             {
               urlPattern: /\/assets\/(vendor-(pdfjs|jspdf|html2canvas|canvg|dompurify|fflate)|pdf\.worker\.min)-.*/i,

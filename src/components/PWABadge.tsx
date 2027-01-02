@@ -50,7 +50,7 @@ function PWABadgeInner() {
           <WifiOff className="w-5 h-5 text-warning shrink-0" aria-hidden="true" />
           <div className="text-xs">
             <p className="font-bold">Jesteś offline</p>
-            <p className="opacity-80">Aplikacja działa w trybie offline. Dane zapisywane są lokalnie i zostaną zsynchronizowane po powrocie do sieci.</p>
+            <p className="opacity-80">Saldo działa dalej, a zmiany zapisują się na tym urządzeniu.</p>
           </div>
         </div>
       )}

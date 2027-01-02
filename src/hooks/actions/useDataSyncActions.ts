@@ -1,3 +1,4 @@
+import { markBrowserBackup } from "../../services/browserStorage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "../../types";
 import { ConfirmPayload } from "../../uiTypes";
@@ -62,6 +63,7 @@ export function useDataSyncActions({
     const filename = `saldo-kopia-zapasowa-${getLocalDateIso()}.json`;
     const title = `Kopia zapasowa Saldo ${getLocalDateIso()}`;
     const result = await shareOrDownloadBlob(blob, filename, title);
+    if (!result.cancelled) markBrowserBackup();
     if (result.savedTo) showToast(`Zapisano kopię: ${result.savedTo}`, "success");
   }, [state, showToast]);
 

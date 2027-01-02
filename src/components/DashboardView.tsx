@@ -32,7 +32,7 @@ import {
   ArrowRight
 } from "lucide-react";
 import { useDashboardMetrics } from "../hooks/useDashboardMetrics";
-import { SafeToSpendHero, ForecastWidget, StatsWidget, CashflowChartWidget, BillsWidget, BudgetWarningsWidget, ActivityWidget, SettlementWidget, PaymentsTimelineWidget, FinancialHealthBridgeCard, NetWorthWidget, PhoneBackupReminder } from "./dashboard";
+import { SafeToSpendHero, ForecastWidget, StatsWidget, CashflowChartWidget, BillsWidget, BudgetWarningsWidget, ActivityWidget, SettlementWidget, PaymentsTimelineWidget, FinancialHealthBridgeCard, NetWorthWidget, PhoneBackupReminder, BrowserBackupReminder } from "./dashboard";
 import { MonthNav, monthNavButtonClass } from "./ui/MonthNav";
 import { formatMoney } from "../utils/format";
 import { convertAmountToCurrency } from "../services/currencyService";
@@ -125,6 +125,7 @@ interface DashboardViewProps {
   onOpenFinancialSkills?: () => void;
   onTogglePlanItem?: (planId: string, itemId: string) => void;
   onChangeView: (view: AppView) => void;
+  onOpenBackupSettings: () => void;
   recurringRules?: RecurringRule[];
   onAddSettlement?: (entry: { amount: number; isoDate: string; note?: string }) => void;
   onDeleteSettlement?: (settlementId: string) => void;
@@ -147,6 +148,7 @@ export function DashboardView({
   onOpenFinancialSkills,
   onTogglePlanItem,
   onChangeView,
+  onOpenBackupSettings,
   recurringRules = [],
   onAddSettlement,
   onDeleteSettlement,
@@ -267,6 +269,7 @@ export function DashboardView({
       {exchangeStatus}
 
       {profile.transactions.length > 0 && <PhoneBackupReminder />}
+      {profile.transactions.length > 0 && <BrowserBackupReminder onOpenBackup={onOpenBackupSettings} />}
 
       <SettlementWidget
         profile={profile}

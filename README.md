@@ -193,7 +193,7 @@ Paczki są w sekcji **[Releases](https://github.com/Silvanion/saldo/releases/lat
 | **Windows** | Instalator | `Saldo-Setup-1.9.2.exe` |
 | **Windows** | Wersja przenośna (bez instalacji) | `Saldo-1.9.2-portable.exe` |
 | **Android** | APK spoza Google Play | `Saldo-1.9.2.apk` |
-| **iPhone, iPad, przeglądarka** | PWA (brak natywnej aplikacji iOS) | Otwórz wersję webową i wybierz „Dodaj do ekranu głównego”; po pierwszym uruchomieniu działa offline |
+| **iPhone, iPad, przeglądarka** | PWA (brak natywnej aplikacji iOS) | Publiczny adres w przygotowaniu. Na razie tylko z własnego serwera: otwórz stronę i wybierz „Dodaj do ekranu głównego”; po pierwszym uruchomieniu działa offline |
 
 > [!IMPORTANT]
 > **Android:** APK zainstaluje się na wersji 1.9.1 i zachowa jej dane. Na wersji 1.6.7 się nie zainstaluje, bo ma inny podpis: trzeba ją odinstalować, a to usuwa jej dane. Najpierw je wyeksportuj ([szczegóły](#-android)).
