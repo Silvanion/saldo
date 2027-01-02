@@ -1214,6 +1214,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
     const onChangeView = vi.fn();
     render(
       <DashboardView
+        onOpenBackupSettings={vi.fn()}
         profile={mockProfile}
         selectedDate={new Date(2026, 0, 1)}
         onPrevMonth={vi.fn()}
@@ -1258,6 +1259,7 @@ describe("DebtsView (Sprint 1 MVP)", () => {
 
     render(
       <DashboardView
+        onOpenBackupSettings={vi.fn()}
         profile={emptyProfile}
         selectedDate={new Date(2026, 0, 1)}
         onPrevMonth={vi.fn()}

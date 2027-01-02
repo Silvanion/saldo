@@ -271,6 +271,7 @@ export const helpArticles: HelpArticle[] = [
     answer: [
       "Tylko na tym urządzeniu. Saldo nie ma konta, chmury ani statystyk użycia i nie korzysta ze sztucznej inteligencji. Logowanie Google i synchronizacja zostały usunięte w wersji 1.8.0.",
       "Na komputerze wszystkie dane są zaszyfrowane kluczem z sejfu systemu (Pęk kluczy na macOS, DPAPI na Windows). W przeglądarce chroni je Twoje hasło.",
+      "Wyczyszczenie danych przeglądarki kasuje też Saldo. Na iPhonie dodaj je do ekranu głównego, bo Safari usuwa dane stron, na które długo nie wchodzisz. Kopię zapisuj poza tym urządzeniem.",
       "Z internetu pobiera kursy NBP, gdy używasz obcej waluty. Wersja na komputer sprawdza też aktualizacje, co wyłączysz w Ustawieniach → Wygląd i aplikacja."
     ],
     keywords: "prywatność serwer ai local-first internet szyfrowanie google synchronizacja chmura"

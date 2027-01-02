@@ -322,6 +322,7 @@ export function AppViewRouter({
             onOpenFinancialSkills={() => openModal("financialSkills")}
             onTogglePlanItem={handleTogglePlanItem}
             onChangeView={onChangeView}
+            onOpenBackupSettings={() => { setSettingsTab("backup"); onChangeView("settings"); }}
             recurringRules={activeProfile?.recurringRules || []}
             onAddSettlement={handleAddSettlement}
             onDeleteSettlement={handleDeleteSettlement}

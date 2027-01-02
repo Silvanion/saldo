@@ -145,6 +145,23 @@ test.describe("Tryb w pełni lokalny — ścieżki podstawowe", () => {
     await expect(page.locator("#tx-table").getByText("E2E tajna transakcja")).toBeVisible();
   });
 
+  test("Start przypomina o kopii, prowadzi do niej, a po zapisaniu pliku przypomnienie znika", async ({ page }) => {
+    await onboardLocal(page, "Przypomnienie E2E");
+    await expect(page.locator("#browser-backup-reminder")).toHaveCount(0); // bez wpisów nie ma czego kopiować
+    await addTransaction(page, "E2E wpis do kopii", "15");
+    await navigateToView(page, "dashboard");
+    await page.locator("#browser-backup-reminder").getByRole("button", { name: "Zapisz kopię" }).click();
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Eksport zaszyfrowanej kopii" }).click();
+    await page.getByLabel("Hasło", { exact: true }).fill(EXPORT_PASSWORD);
+    await page.getByLabel("Powtórz hasło").fill(EXPORT_PASSWORD);
+    await page.getByRole("button", { name: "Zaszyfruj i zapisz" }).click();
+    await downloadPromise;
+    await navigateToView(page, "dashboard");
+    await expect(page.locator("#browser-backup-reminder")).toHaveCount(0);
+  });
+
   test("kopia czytelna JSON → przywrócenie z ekranu powitalnego na nowym urządzeniu", async ({ page, browser }, testInfo) => {
     await onboardLocal(page, "Kopia E2E");
     await addTransaction(page, "E2E transakcja w kopii", "250");

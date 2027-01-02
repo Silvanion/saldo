@@ -7,6 +7,13 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+### Dodano
+- **Przeglądarka: przypomnienie o kopii.** Start przypomina, gdy nie ma jeszcze kopii albo ostatnia ma ponad 30 dni. Saldo prosi też przeglądarkę, żeby nie kasowała danych sama.
+- Przygotowanie publikacji wersji w przeglądarce na Cloudflare Pages (`docs/WEB_RELEASE.md`). Publiczny adres nie jest jeszcze włączony.
+
+### Naprawiono
+- **Komunikat „Jesteś offline” nie obiecuje już synchronizacji**, której w Saldo nie ma.
+
 ## [v1.10.0] - Styczeń 2027
 Wymiana danych między telefonem z Androidem a komputerem. **Zanim połączysz urządzenia, zainstaluj 1.10.0 na obu.** Starsze wersje nie znają wymiany, więc połączonego telefonu nie cofaj do 1.9.2.
 

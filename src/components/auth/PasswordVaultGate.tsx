@@ -10,6 +10,7 @@ import { Capacitor } from "@capacitor/core";
 import { MIN_PASSWORD_LENGTH, validateMasterPassword } from "../../services/cryptoV2";
 import { migrateLocalStateToVault } from "../../services/deviceVaultMigration";
 import * as localDb from "../../services/localDb";
+import { requestPersistentStorage } from "../../services/browserStorage";
 import { setVaultMode } from "../../services/masterKey";
 import { scrubOldStorage } from "../../services/storageScrub";
 import { closeVaultSession } from "../../services/vaultSession";
@@ -99,6 +100,7 @@ export function PasswordVaultGate({ enabled, children }: { enabled: boolean; chi
     try {
       await encryptExistingData();
       if (await scrubOldStorage(() => goTo({ kind: "working", label: SCRUB_LABEL }))) return;
+      void requestPersistentStorage();
       goTo({ kind: "open" });
     } catch (err) {
       setVaultMode(false);

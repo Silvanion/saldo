@@ -27,6 +27,7 @@ describe("DashboardView - Deep Integration (Doktor Saldo & Action Plans)", () =>
   it("nie wyświetla baneru Doktora Saldo gdy baza nie ma anomalii", () => {
     render(
       <DashboardView
+        onOpenBackupSettings={vi.fn()}
         showToast={vi.fn()}
         profile={baseProfile}
         selectedDate={new Date(2026, 8, 1)}
@@ -75,6 +76,7 @@ describe("DashboardView - Deep Integration (Doktor Saldo & Action Plans)", () =>
 
     render(
       <DashboardView
+        onOpenBackupSettings={vi.fn()}
         showToast={vi.fn()}
         profile={profileWithDuplicates}
         selectedDate={new Date(2026, 8, 1)}
@@ -121,6 +123,7 @@ describe("DashboardView - Deep Integration (Doktor Saldo & Action Plans)", () =>
 
     render(
       <DashboardView
+        onOpenBackupSettings={vi.fn()}
         showToast={onToast}
         profile={profileWithPlan}
         selectedDate={new Date(2026, 8, 1)}
@@ -173,6 +176,7 @@ describe("DashboardView: Start", () => {
   const renderStart = () =>
     render(
       <DashboardView
+        onOpenBackupSettings={vi.fn()}
         showToast={vi.fn()}
         profile={profile}
         selectedDate={new Date(2026, 8, 1)}
