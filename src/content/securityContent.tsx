@@ -35,7 +35,7 @@ export const securityFeatures: SecurityFeature[] = [
     description: (
       <>
         Zmiany są zapisywane wyłącznie na tym urządzeniu (IndexedDB z kopią w pamięci lokalnej).
-        Saldo nie wysyła ich do żadnej chmury; kopię przeniesiesz na inne urządzenie eksportem pliku.
+        Saldo nie wysyła ich do żadnej chmury; na inne urządzenie przeniesiesz je kopią albo zaszyfrowaną wymianą telefonu z komputerem.
       </>
     )
   }

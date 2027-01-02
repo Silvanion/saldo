@@ -6,10 +6,11 @@ Dokument opisuje, jak Saldo chroni dane na urządzeniu, i czego ta ochrona nie g
 
 ## 1. Model danych
 
-- **Bez konta i bez chmury.** Saldo nie ma logowania ani synchronizacji. Logowanie Google/e-mail (Firebase), kopia na Dysku Google i Kalendarz Google zostały usunięte. Dane leżą tylko na urządzeniu (IndexedDB z kopią w `localStorage`); na inne urządzenie przenosi się je eksportem pliku.
+- **Bez konta i bez chmury.** Saldo nie ma logowania ani synchronizacji. Logowanie Google/e-mail (Firebase), kopia na Dysku Google i Kalendarz Google zostały usunięte. Dane leżą tylko na urządzeniu (IndexedDB z kopią w `localStorage`); na inne urządzenie przenosi się je eksportem pliku albo wymianą telefonu z komputerem.
 - **Połączenia z internetem:** tabela kursów NBP (tylko przy walutach obcych) i, w aplikacji desktopowej, sprawdzanie aktualizacji na GitHubie (przy starcie; wyłącznik w Ustawieniach → Wygląd). GitHub widzi wtedy adres IP. Sprawdzanie pisowni jest wyłączone, bo na Windows i Linuksie Chromium pobierał słownik z serwera Google. CSP (`src/server/csp.ts`; nagłówek serwera i znacznik `<meta>` w zbudowanym `index.html`, także na Androidzie) blokuje każdy inny host, także dawne hosty Google/Firebase; testy `e2e-prod/csp.spec.ts` i `e2e-prod/local-only.spec.ts` to sprawdzają.
 - **Sprzątanie po starszych wersjach:** przy starcie aplikacja usuwa sesję logowania Firebase (`firebase:*` w `localStorage`/`sessionStorage`, bazy IndexedDB `firebaseLocalStorageDb` i `firebase-heartbeat-database`) oraz znaczniki synchronizacji (`src/services/legacyCloudCleanup.ts`). Kopia danych w Firestore i plik na Dysku Google, jeśli kiedyś powstały, zostają na koncie Google: aplikacja nie ma już do nich dostępu, usuwa się je w ustawieniach konta Google.
 - **Szyfrowanie profili z PIN-em:** `AES-GCM` (256 bit), klucz z PIN-u przez `PBKDF2-SHA256` (100 000 iteracji, sól na profil). Klucze odszyfrowanych profili są tylko w pamięci (`activeKeys`), nigdy w `localStorage`.
+- **Wymiana telefonu z komputerem (od 1.10.0):** użytkownik sam przesyła pliki, Saldo niczego nie wysyła w tle. Szyfruje je losowy klucz pary (`AES-GCM`, 256 bit), zapisany w skarbcu obu urządzeń. Pierwszy plik zawiera ten klucz i wszystkie profile; otwiera go jednorazowy kod (128 bitów, `HKDF-SHA256`), więc kodu nie wolno przesyłać razem z plikiem.
 - **Eksport zaszyfrowany:** cała baza jednym hasłem eksportu (min. 12 znaków, `PBKDF2-SHA256` 600 000 iteracji, `AES-GCM`), niezależnie od PIN-ów.
 
 ---

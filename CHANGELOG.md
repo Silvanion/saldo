@@ -7,6 +7,9 @@ Zasady bazują na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/).
 
 ## [Unreleased]
 
+## [v1.10.0] - Styczeń 2027
+Wymiana danych między telefonem z Androidem a komputerem. **Zanim połączysz urządzenia, zainstaluj 1.10.0 na obu.** Starsze wersje nie znają wymiany, więc połączonego telefonu nie cofaj do 1.9.2.
+
 ### Dodano
 - **Wymiana telefonu z komputerem.** Telefon z Androidem dopisuje wydatki, wyciągi i opłacone rachunki, a plan prowadzisz na komputerze. Urządzenia przekazują sobie zaszyfrowane pliki, które przesyłasz samodzielnie; pierwszy otwiera jednorazowy kod. Komputer pokazuje zmiany do sprawdzenia, pyta o prawdopodobne duplikaty i pozwala cofnąć pięć ostatnich przyjęć.
 - **Wybór planu przy łączeniu.** Gdy oba urządzenia mają dane, zostaje plan z komputera albo z telefonu, a wpisy z drugiego przechodzą do sprawdzenia.
@@ -47,7 +50,7 @@ Wydanie poprawek na macOS, Windows i Androida, wspólne pierwszy raz od 1.6.7. *
 - **Kopia, której nie da się odczytać albo ma ponad 100 MB, daje komunikat** w Ustawieniach.
 - **Komputer:** tło okna przy starcie zgadza się z motywem systemu.
 - **Import pyta, czy wpis ręczny i wiersz wyciągu to ta sama operacja**, zamiast dopisywać ją drugi raz.
-- **Android: system nie zamyka już Saldo razem z Usługami Google.** Zbędna biblioteka emoji łączyła się z ich procesem.
+- **Android: system rzadziej zamyka Saldo razem z Usługami Google.** Zbędna biblioteka emoji łączyła się z ich procesem. Drugie powiązanie zostało, więc nadal może się to zdarzyć.
 - **Motyw „auto”:** pasek stanu na Androidzie i przełącznik motywu w wyszukiwarce zgadzają się z tym, co widać na ekranie.
 
 ### Bezpieczeństwo

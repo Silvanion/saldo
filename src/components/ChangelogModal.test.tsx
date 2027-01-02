@@ -53,9 +53,9 @@ describe("ChangelogModal Component", () => {
 
   it("shows the installed app version in the header and the current release notes", () => {
     render(<ChangelogModal isOpen={true} onClose={vi.fn()} />);
-    const appVersion = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "1.9.2";
+    const appVersion = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "1.10.0";
     expect(document.getElementById("btn-check-for-updates")?.textContent).toContain(`Wersja v${appVersion}`);
-    expect(screen.getByText("v1.9.2")).toBeTruthy();
+    expect(screen.getByText("v1.10.0")).toBeTruthy();
   });
 
   it("tells the user they are up to date when no update is found", async () => {

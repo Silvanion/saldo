@@ -11,6 +11,19 @@ export interface ChangelogEntry {
 
 export const changelogData: ChangelogEntry[] = [
   {
+    version: "v1.10.0",
+    date: "Styczeń 2027",
+    title: "Wymiana telefonu z komputerem",
+    icon: <Smartphone className="w-5 h-5 text-brand" />,
+    features: [
+      "[Telefon i Komputer] Telefon z Androidem dopisuje wydatki, wyciągi i opłacone rachunki, a plan prowadzisz na komputerze. Zacznij na komputerze: Ustawienia → Telefon.",
+      "[Zaszyfrowane Pliki] Urządzenia przekazują sobie pliki, które przesyłasz samodzielnie. Pierwszy otwiera jednorazowy kod.",
+      "[Sprawdzanie Zmian] Komputer pokazuje zmiany z telefonu przed zapisaniem i pyta o prawdopodobne duplikaty. Pięć ostatnich przyjęć można cofnąć.",
+      "[Wybór Planu] Gdy oba urządzenia mają dane, przy łączeniu wybierasz, który plan zostaje.",
+      "[Android] Okno odblokowania otwiera się zawsze po powrocie do Saldo."
+    ]
+  },
+  {
     version: "v1.9.2",
     date: "Grudzień 2026",
     title: "Poprawki danych, kwot i blokad",
@@ -23,7 +36,7 @@ export const changelogData: ChangelogEntry[] = [
       "[Kredyty] Kalkulator, PDF i prognoza spłaty liczą prawdziwy okres i odsetki.",
       "[Cofanie Kopii] Wczytanie kopii da się cofnąć do zamknięcia aplikacji.",
       "[Mac] „Dodaj wpis” na górnej belce znów reaguje na kliknięcie.",
-      "[Android] System nie zamyka już Saldo razem z Usługami Google."
+      "[Android] System rzadziej zamyka Saldo razem z Usługami Google."
     ]
   },
   {
